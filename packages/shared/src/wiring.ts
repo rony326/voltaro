@@ -1,10 +1,13 @@
 import type * as Y from 'yjs';
-import { run, type AppliedCommand, type CommandContext, type Recorder } from './commands';
+import { combine, run, undoCommand, type AppliedCommand, type CommandContext, type Recorder } from './commands';
 import { nearestOnPolyline, simplify, snap, eq, type Pt } from './geometry';
 import type { Id } from './ids';
+import { readIndex } from './index-doc';
+import { autoPotential, endPotential } from './multipole';
 import { connectionRoute, endpointKey, readPage, type Connection, type Endpoint, type PageModel } from './page';
 import { shiftedRails } from './rails';
 import type { SymbolDef } from './symbols';
+import type { Terminal } from './terminals';
 
 export type WireTarget =
   | { type: 'pin'; placement: Id; pin: string }
@@ -14,10 +17,16 @@ export type WireTarget =
   /** Abgriff an einer Schiene; `x` wird aufs Raster gesetzt. */
   | { type: 'rail'; rail: Id; x: number };
 
-function createConnection(r: Recorder, a: Endpoint, b: Endpoint, via: Pt[], from?: Connection, core?: Id | null): Id {
+function createConnection(r: Recorder, a: Endpoint, b: Endpoint, via: Pt[], from?: Connection, core?: Id | null, potentialId?: Id): Id {
   const number = from ? { value: from.number.value, mode: from.number.mode } : { value: '', mode: 'auto' as const };
-  return r.create('connections', { a, b, via, color: from?.color ?? '', crossSection: from?.crossSection ?? '', splitFrom: from?.id, potentialId: from?.potentialId ?? undefined, coreId: core ?? undefined }, { number });
+  return r.create('connections', {
+    a, b, via, color: from?.color ?? '', crossSection: from?.crossSection ?? '', splitFrom: from?.id, potentialId: from?.potentialId ?? potentialId, coreId: core ?? undefined,
+    lineColor: from?.lineColor ?? undefined,
+  }, { number });
 }
+
+/** Projektangaben, mit denen eine neue Leitung N und PE selbst übernimmt. */
+export interface WireLink { indexDoc: Y.Doc; terminals: Map<Id, Terminal> }
 
 /** Teilt eine Verbindung am Punkt; die Hälften übernehmen Aderdaten und den bisherigen Verlauf. */
 function split(r: Recorder, model: PageModel, symbols: Map<string, SymbolDef>, id: Id, point: Pt): Endpoint | null {
@@ -36,9 +45,12 @@ function split(r: Recorder, model: PageModel, symbols: Map<string, SymbolDef>, i
   return junction;
 }
 
-/** Zieht eine Verbindung. `null`, wenn nichts Sinnvolles entsteht (gleicher Endpunkt, schon vorhanden, Ziel weg). */
+/**
+ * Zieht eine Verbindung. `null`, wenn nichts Sinnvolles entsteht (gleicher Endpunkt, schon vorhanden, Ziel weg).
+ * Mit `link` erhält eine Leitung an N oder PE dieses Potenzial; ein dafür angelegtes Potenzial gehört zum selben Rückgängig-Schritt.
+ */
 export function connect(
-  doc: Y.Doc, ctx: CommandContext, symbols: Map<string, SymbolDef>, from: WireTarget, to: WireTarget, via: Pt[] = [],
+  doc: Y.Doc, ctx: CommandContext, symbols: Map<string, SymbolDef>, from: WireTarget, to: WireTarget, via: Pt[] = [], link?: WireLink,
 ): { applied: AppliedCommand; end: Endpoint } | null {
   const model = readPage(doc);
   const snapped = (t: WireTarget): WireTarget => (t.type === 'rail' ? { ...t, x: snap(t.x) } : t);
@@ -67,18 +79,46 @@ export function connect(
   if (from.type === 'wire' && to.type === 'wire' && from.connection === to.connection) return null;
   if (from.type === 'free' && to.type === 'free' && eq(from.point, to.point)) return null;
   if (from.type === 'rail' && to.type === 'rail' && from.rail === to.rail && from.x === to.x) return null;
-  let end: Endpoint | null = null;
-  const applied = run(doc, ctx, 'Verbinden', (r) => {
-    const resolve = (t: WireTarget): Endpoint | null => {
-      if (t.type === 'free') return { junction: r.create('junctions', { pos: t.point }) };
-      if (t.type === 'wire') return split(r, readPage(doc), symbols, t.connection, t.point);
-      if (t.type === 'rail') return known(t) ?? { junction: r.create('junctions', { pos: [t.x, model.rails.get(t.rail)!.y], railId: t.rail }) };
-      return known(t);
-    };
-    const a = resolve(from), b = resolve(to);
-    if (a && b && endpointKey(a) !== endpointKey(b)) { createConnection(r, a, b, via); end = b; }
-  });
-  return end ? { applied, end } : null;
+  let potential: { id: Id; applied: AppliedCommand } | null = null;
+  if (link) {
+    const index = readIndex(link.indexDoc);
+    const ends = [from, to].map((t) => endPotential(model, symbols, index, link.terminals, t));
+    const roles = ends.map((e) => e.role);
+    // Die Schiene oder das Netz am Ende bringt sein Potenzial schon mit; sonst nach Name, bei Bedarf angelegt.
+    const carried = ends.find((e) => e.role !== 'phase' && e.potentialId)?.potentialId;
+    if (!(roles.includes('n') && roles.includes('pe'))) {
+      if (carried) potential = { id: carried, applied: { label: 'Verbinden', changes: [] } };
+      else if (roles.some((role) => role !== 'phase')) {
+        // Erst die Seite prüfen: Das Potenzial liegt im Strukturdokument und darf nicht allein stehen bleiben.
+        ctx.guard?.(doc, 'connections', null);
+        potential = autoPotential(link.indexDoc, ctx, roles);
+      }
+    }
+  }
+  const created = potential?.applied.changes.length ? potential.applied : null;
+  let end: Endpoint | null = null as Endpoint | null;
+  let applied: AppliedCommand;
+  try {
+    applied = run(doc, ctx, 'Verbinden', (r) => {
+      const resolve = (t: WireTarget): Endpoint | null => {
+        if (t.type === 'free') return { junction: r.create('junctions', { pos: t.point }) };
+        if (t.type === 'wire') return split(r, readPage(doc), symbols, t.connection, t.point);
+        if (t.type === 'rail') return known(t) ?? { junction: r.create('junctions', { pos: [t.x, model.rails.get(t.rail)!.y], railId: t.rail }) };
+        return known(t);
+      };
+      const a = resolve(from), b = resolve(to);
+      if (a && b && endpointKey(a) !== endpointKey(b)) { createConnection(r, a, b, via, undefined, undefined, potential?.id); end = b; }
+    });
+  } catch (error) {
+    // Kein Potenzial ohne Leitung stehen lassen.
+    if (created) undoCommand(ctx, created);
+    throw error;
+  }
+  if (!end) {
+    if (created) undoCommand(ctx, created);
+    return null;
+  }
+  return { applied: created ? combine('Verbinden', created, applied) : applied, end };
 }
 
 export type Selection = Iterable<Id>;

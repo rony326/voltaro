@@ -55,5 +55,5 @@ export async function createDocumentPdf({ projectId, projectName, documents, req
       };
     }
   }
-  return renderPdf({ title: projectName, fontPath, pages: rendered(), destinations });
+  return renderPdf({ title: projectName, fontPath, pages: rendered(), destinations, blackWhite: request.blackWhite === true });
 }

@@ -1,5 +1,5 @@
 import type * as Y from 'yjs';
-import { DEVICE_DATA, GRID, type DeviceData, type EntityKind, type PageFormat } from './entities';
+import { DEVICE_DATA, GRID, readColor, type DeviceData, type EntityKind, type PageFormat } from './entities';
 import { entityMap, readEntities, type InvalidEntity, type Location } from './index-doc';
 import { route, transform, transformDir, add, type Dir, type Pt, type Rot } from './geometry';
 import type { Id } from './ids';
@@ -20,7 +20,7 @@ export interface Placement {
 /** Mit `railId` ein Abgriff; dessen Höhe kommt aus der Schiene. */
 export interface Junction { id: Id; pos: Pt; railId?: Id | null }
 export interface Rail { id: Id; potentialId: Id; y: number; x1: number; x2: number }
-export interface Connection { id: Id; a: Endpoint; b: Endpoint; via: Pt[]; color: string; crossSection: string; number: MvValue; splitFrom: Id | null; potentialId?: Id | null; coreId?: Id | null }
+export interface Connection { id: Id; a: Endpoint; b: Endpoint; via: Pt[]; color: string; crossSection: string; number: MvValue; splitFrom: Id | null; potentialId?: Id | null; coreId?: Id | null; lineColor?: string | null }
 export interface PageText { id: Id; pos: Pt; text: string; size: number }
 export interface PageModel {
   placements: Map<Id, Placement>; junctions: Map<Id, Junction>; connections: Map<Id, Connection>; texts: Map<Id, PageText>; rails: Map<Id, Rail>; invalid: InvalidEntity[];
@@ -59,7 +59,7 @@ export function readPage(doc: Y.Doc): PageModel {
     model.junctions.set(id, { id, pos: y === undefined ? pos : [pos[0], y], ...(railId ? { railId } : {}) });
   }
   for (const { id, plain, mv } of live('connections'))
-    model.connections.set(id, { id, a: plain.a as Endpoint, b: plain.b as Endpoint, via: plain.via as Pt[], color: plain.color as string, crossSection: plain.crossSection as string, number: mv('number'), splitFrom: (plain.splitFrom as Id | undefined) ?? null, potentialId: (plain.potentialId as Id | undefined) ?? null, coreId: (plain.coreId as Id | undefined) ?? null });
+    model.connections.set(id, { id, a: plain.a as Endpoint, b: plain.b as Endpoint, via: plain.via as Pt[], color: plain.color as string, crossSection: plain.crossSection as string, number: mv('number'), splitFrom: (plain.splitFrom as Id | undefined) ?? null, potentialId: (plain.potentialId as Id | undefined) ?? null, coreId: (plain.coreId as Id | undefined) ?? null, lineColor: readColor(plain.lineColor) });
   for (const { id, plain } of live('texts')) model.texts.set(id, { id, pos: plain.pos as Pt, text: plain.text as string, size: plain.size as number });
   return model;
 }

@@ -1,14 +1,14 @@
 /** Mehrpolige Leitung: mehrere Pole in einem Zug verbinden, gestaffelt und ohne Überdeckung. */
 import type * as Y from 'yjs';
-import { combine, undoCommand, type AppliedCommand, type CommandContext } from './commands';
+import { combine, createPotential, undoCommand, type AppliedCommand, type CommandContext } from './commands';
 import { GRID } from './entities';
 import { route, simplify, snap, type Dir, type Pt } from './geometry';
 import type { Id } from './ids';
-import type { ProjectIndex } from './index-doc';
+import { byOrder, readIndex, type ProjectIndex } from './index-doc';
 import { netPotentials, resolveEndpoint, type PageModel } from './page';
 import type { SymbolDef } from './symbols';
 import type { Terminal } from './terminals';
-import { connect, type WireTarget } from './wiring';
+import { connect, type WireLink, type WireTarget } from './wiring';
 
 export type PoleRole = 'n' | 'pe' | 'phase';
 export interface Pole { target: WireTarget; at: Pt; role: PoleRole }
@@ -96,6 +96,31 @@ function candidates(model: PageModel, symbols: Map<string, SymbolDef>, index: Pr
 }
 
 const plain = ({ target, at, role }: Candidate): Pole => ({ target, at, role });
+
+/**
+ * Rolle eines Leitungsendes wie beim mehrpoligen Verbinden, dazu das Potenzial, das Schiene oder Netz schon mitbringen.
+ */
+export function endPotential(
+  model: PageModel, symbols: Map<string, SymbolDef>, index: ProjectIndex, terminals: Map<Id, Terminal>, target: WireTarget,
+): { role: PoleRole; potentialId: Id | null } {
+  const role = candidates(model, symbols, index, terminals, target)[0]?.role ?? 'phase';
+  const t = normalized(model, target);
+  const potentialId = t.type === 'rail' ? model.rails.get(t.rail)?.potentialId : t.type === 'wire' ? netPotentials(model).get(t.connection) : undefined;
+  return { role, potentialId: potentialId ?? null };
+}
+
+/**
+ * Potenzial «N» bzw. «PE» für eine neue Leitung mit diesen Enden: das erste lebende gleichnamige, sonst neu angelegt
+ * (N gestrichelt, PE strichpunktiert). Ohne N/PE oder mit beiden zugleich `null`.
+ */
+export function autoPotential(indexDoc: Y.Doc, ctx: CommandContext, ends: Pole['role'][]): { id: Id; applied: AppliedCommand } | null {
+  const n = ends.includes('n'), pe = ends.includes('pe');
+  if (n === pe) return null;
+  const name = n ? 'N' : 'PE';
+  const existing = [...readIndex(indexDoc).potentials.values()].sort(byOrder).find((p) => !p.deleted && p.name.value === name);
+  if (existing) return { id: existing.id, applied: { label: 'Potenzial anlegen', changes: [] } };
+  return createPotential(indexDoc, ctx, name, { style: n ? 'dash' : 'dashdot' });
+}
 
 /** Die ersten `count` Pole ab dem angeklickten. */
 export function poles(
@@ -219,12 +244,12 @@ export function planPoles(
   return { pairs: [head, ...others], missing: [...missing, ...lost].map(plain) };
 }
 
-/** Legt alle geplanten Leitungen als einzelne Verbindungen an, in einem Rückgängig-Schritt. */
-export function connectPoles(doc: Y.Doc, ctx: CommandContext, symbols: Map<string, SymbolDef>, plan: PolePlan): AppliedCommand | null {
+/** Legt alle geplanten Leitungen als einzelne Verbindungen an, in einem Rückgängig-Schritt; mit `link` samt N und PE. */
+export function connectPoles(doc: Y.Doc, ctx: CommandContext, symbols: Map<string, SymbolDef>, plan: PolePlan, link?: WireLink): AppliedCommand | null {
   const done: AppliedCommand[] = [];
   try {
     for (const { from, to, via } of plan.pairs) {
-      const made = connect(doc, ctx, symbols, from.target, to.target, via);
+      const made = connect(doc, ctx, symbols, from.target, to.target, via, link);
       if (made) done.push(made.applied);
     }
   } catch (error) {

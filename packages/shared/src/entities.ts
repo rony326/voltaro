@@ -28,6 +28,10 @@ export const TAP_STYLES = ['dot', 'loop'] as const;
 export type LineStyle = (typeof LINE_STYLES)[number];
 export type TapStyle = (typeof TAP_STYLES)[number];
 
+/** Farbe von Potenzial oder Leitung; anderes wird beim Lesen übergangen. */
+export const COLOR_PATTERN = /^#[0-9a-f]{6}$/;
+export const readColor = (value: unknown): string | null => (typeof value === 'string' && COLOR_PATTERN.test(value) ? value : null);
+
 export const TERMINAL_KINDS = ['standard', 'pe', 'n'] as const;
 export type TerminalKind = (typeof TERMINAL_KINDS)[number];
 
@@ -39,7 +43,8 @@ export const KINDS = {
     plain: z.looseObject({ order, deletedAt, plantId: z.uuid(), numberFormat: z.string().max(60).nullish(), numberStart: z.number().int().min(0).nullish(), pathsA3L: pathCountValue.nullish(), pathsA4P: pathCountValue.nullish(), pathsA4L: pathCountValue.nullish(), rowsA3L: rowCountValue.nullish(), rowsA4P: rowCountValue.nullish(), rowsA4L: rowCountValue.nullish() }),
   },
   pages: { doc: 'index', mv: ['number', 'name'], plain: z.looseObject({ order, deletedAt, locationId: z.uuid(), type: z.enum(PAGE_TYPES), format: z.enum(PAGE_FORMATS) }) },
-  potentials: { doc: 'index', mv: ['name'], plain: z.looseObject({ order, deletedAt, style: z.enum(LINE_STYLES).nullish(), tap: z.enum(TAP_STYLES).nullish() }) },
+  /** `color`: `#rrggbb`, sonst beim Lesen übergangen. */
+  potentials: { doc: 'index', mv: ['name'], plain: z.looseObject({ order, deletedAt, style: z.enum(LINE_STYLES).nullish(), tap: z.enum(TAP_STYLES).nullish(), color: z.string().max(20).nullish() }) },
   /** Vorlagen für mehrere Schienen auf einmal; Potenziale werden beim Platzieren nach Name gesucht. */
   railSets: {
     doc: 'index', mv: ['name'],
@@ -62,9 +67,10 @@ export const KINDS = {
   junctions: { doc: 'page', mv: [], plain: z.looseObject({ deletedAt, pos: point, railId: z.uuid().nullish() }) },
   /** Waagrechte Schiene eines Potenzials; `x1 < x2`, alles im Raster (prüfen die Befehle). */
   rails: { doc: 'page', mv: [], plain: z.looseObject({ deletedAt, potentialId: z.uuid(), y: coord, x1: coord, x2: coord }) },
+  /** `color` ist die Aderfarbe (Kürzel); `lineColor` färbt die Linie (`#rrggbb`, sonst beim Lesen übergangen). */
   connections: {
     doc: 'page', mv: ['number'],
-    plain: z.looseObject({ potentialId: z.uuid().nullish(), coreId: z.uuid().nullish(), deletedAt, a: endpoint, b: endpoint, via: z.array(point).max(200), color: z.string().max(20), crossSection: z.string().max(20), splitFrom: z.uuid().nullish() }),
+    plain: z.looseObject({ potentialId: z.uuid().nullish(), coreId: z.uuid().nullish(), deletedAt, a: endpoint, b: endpoint, via: z.array(point).max(200), color: z.string().max(20), crossSection: z.string().max(20), splitFrom: z.uuid().nullish(), lineColor: z.string().max(20).nullish() }),
   },
   texts: { doc: 'page', mv: [], plain: z.looseObject({ deletedAt, pos: point, text: z.string().max(500), size: z.number().int().min(100).max(2000) }) },
 } as const;

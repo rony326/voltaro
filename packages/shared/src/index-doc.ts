@@ -1,5 +1,5 @@
 import * as Y from 'yjs';
-import { isLazyField, KINDS, ENTITY_KINDS, mvFields, plainFields, type EntityKind, type LineStyle, type PageFormat, type PageType, type TapStyle } from './entities';
+import { isLazyField, KINDS, readColor, ENTITY_KINDS, mvFields, plainFields, type EntityKind, type LineStyle, type PageFormat, type PageType, type TapStyle } from './entities';
 import { isId, type Id } from './ids';
 import { flatEntries, resolveMv, type MvValue } from './mv';
 
@@ -24,7 +24,7 @@ export interface Location {
 export interface Page {
   kind: 'pages'; id: Id; locationId: Id; number: MvValue; name: MvValue; order: string; deleted: boolean; type: PageType; format: PageFormat;
 }
-export interface Potential { kind: 'potentials'; id: Id; name: MvValue; order: string; deleted: boolean; style: LineStyle; tap: TapStyle }
+export interface Potential { kind: 'potentials'; id: Id; name: MvValue; order: string; deleted: boolean; style: LineStyle; tap: TapStyle; color: string | null }
 export interface RailEntry { name: string; style: LineStyle; tap: TapStyle }
 /** Eigener Satz, wie gespeichert. Zusammen mit den eingebauten liefert ihn `railSets`. */
 export interface StoredRailSet { kind: 'railSets'; id: Id; name: MvValue; order: string; deleted: boolean; entries: RailEntry[] }
@@ -86,7 +86,7 @@ export function readIndex(doc: Y.Doc): ProjectIndex {
   for (const kind of ENTITY_KINDS) {
     for (const { id, plain, mv } of readEntities(doc, kind, result.invalid)) {
       const common = { id, order: plain.order as string, deleted: plain.deletedAt != null };
-      if (kind === 'potentials') result.potentials.set(id, { kind, ...common, name: mv('name'), style: (plain.style as LineStyle | undefined) ?? 'solid', tap: (plain.tap as TapStyle | undefined) ?? 'dot' });
+      if (kind === 'potentials') result.potentials.set(id, { kind, ...common, name: mv('name'), style: (plain.style as LineStyle | undefined) ?? 'solid', tap: (plain.tap as TapStyle | undefined) ?? 'dot', color: readColor(plain.color) });
       else if (kind === 'railSets') result.railSets.set(id, { kind, ...common, name: mv('name'), entries: plain.entries as RailEntry[] });
       else if (kind === 'cables') result.cables.set(id, { kind, ...common, tag: mv('tag'), type: plain.type as string });
       else if (kind === 'cores') result.cores.set(id, { kind, ...common, cableId: plain.cableId as Id, name: mv('name'), color: plain.color as string, crossSection: plain.crossSection as string });

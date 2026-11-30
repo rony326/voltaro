@@ -1,4 +1,4 @@
-import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 import * as S from '@voltaro/shared';
@@ -308,5 +308,32 @@ describe('Schienen im PDF', () => {
     expect(await Promise.all(pages[0]!.links.map((l) => target(l.dest)))).toEqual([1]);
     expect(await Promise.all(pages[1]!.links.map((l) => target(l.dest)))).toEqual([0]);
     [index, first, second].forEach((s) => s.close()); d.close();
+  });
+  it('zeichnen Potenzialfarben, mit blackWhite=1 alles schwarz', async () => {
+    const d = await drawn();
+    const index = d.p.admin.open(d.p.id);
+    const first = d.p.admin.open(d.p.id, new Y.Doc(), `p/${d.p.id}/page/${d.page}`);
+    await until(() => [index, first].every((s) => s.state.synced));
+    const potentialId = S.createPotential(index.doc, cmd, 'L1').id;
+    S.setPlain(index.doc, cmd, { kind: 'potentials', id: potentialId, field: 'color' }, '#a05a2c');
+    S.createRail(first.doc, cmd, { potentialId, y: 3000, x1: 3500, x2: 40000 });
+    await until(async () => S.readPage(await ctx.app.collab.snapshot(`p/${d.p.id}/page/${d.page}`)).rails.size === 1);
+    await until(async () => S.readIndex(await ctx.app.collab.snapshot(S.indexDocName(d.p.id))).potentials.get(potentialId)?.color === '#a05a2c');
+    /** Alle gesetzten Farben der ersten Seite als `#rrggbb`. */
+    const colors = async (query: string) => {
+      const res = await d.p.admin.req('GET', `/api/projects/${d.p.id}/pdf?page=${d.page}${query}`);
+      expect(res.status).toBe(200);
+      const pdf = await getDocument({ data: new Uint8Array(res.buffer), verbosity: 0 }).promise;
+      const ops = await (await pdf.getPage(1)).getOperatorList();
+      const hex = (args: unknown): string => {
+        const list = args as (string | number)[];
+        if (typeof list[0] === 'string') return list[0].toLowerCase();
+        return `#${list.slice(0, 3).map((v) => Math.round(Number(v)).toString(16).padStart(2, '0')).join('')}`;
+      };
+      return new Set(ops.fnArray.flatMap((fn, i) => (fn === OPS.setStrokeRGBColor || fn === OPS.setFillRGBColor ? [hex(ops.argsArray[i])] : [])));
+    };
+    expect(await colors('')).toContain('#a05a2c');
+    expect(await colors('&blackWhite=1')).not.toContain('#a05a2c');
+    [index, first].forEach((s) => s.close()); d.close();
   });
 });

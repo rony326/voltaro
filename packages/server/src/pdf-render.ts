@@ -2,12 +2,13 @@ import PDFDocument from 'pdfkit';
 import { arcPath, dashPattern, LINE_WIDTH, SHEETS, type Image, type PageFormat, type Shape } from '@voltaro/shared';
 
 export interface PdfPage { format: PageFormat; bookmark: string; section: string; pageId?: string; shapes: Shape[]; images: Image[] }
-export interface PdfInput { title: string; fontPath: string; pages: Iterable<PdfPage>; destinations: ReadonlySet<string> }
+/** `blackWhite`: Farben der Potenziale und Leitungen übergehen, alles schwarz. */
+export interface PdfInput { title: string; fontPath: string; pages: Iterable<PdfPage>; destinations: ReadonlySet<string>; blackWhite?: boolean }
 
 /** 1/100 mm in PDF-Punkte. */
 const UNIT = 72 / 2540;
 
-export function renderPdf({ title, fontPath, pages, destinations }: PdfInput): Promise<Buffer> {
+export function renderPdf({ title, fontPath, pages, destinations, blackWhite = false }: PdfInput): Promise<Buffer> {
   // `font` verhindert, dass pdfkit eine nicht eingebettete Standardschrift lädt.
   const doc = new PDFDocument({ autoFirstPage: false, font: fontPath, margin: 0, info: { Title: title }, displayTitle: true, lang: 'de-CH' });
   const chunks: Buffer[] = [];
@@ -30,6 +31,8 @@ export function renderPdf({ title, fontPath, pages, destinations }: PdfInput): P
     /** Klickflächen in Blattkoordinaten; sie werden ohne Skalierung eingetragen. */
     const links: { x: number; y: number; w: number; h: number; to: string }[] = [];
     for (const s of page.shapes) {
+      const color = !blackWhite && s.t !== 'arc' ? s.color : undefined;
+      if (color) doc.save().strokeColor(color).fillColor(color);
       if (s.t === 'text') {
         doc.fontSize(s.size);
         const w = doc.widthOfString(s.text);
@@ -57,6 +60,7 @@ export function renderPdf({ title, fontPath, pages, destinations }: PdfInput): P
         if (s.fill) doc.fillAndStroke(); else doc.stroke();
         if (pattern) doc.undash();
       }
+      if (color) doc.restore();
     }
     for (const image of page.images) {
       let source = images.get(image.data);

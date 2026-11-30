@@ -55,9 +55,9 @@ export function placementShapes(p: Placement, symbol: SymbolDef | undefined, tag
   return shapes;
 }
 
-export function connectionShapes(c: Connection, path: Pt[], potential = '', core = '', style: LineStyle = 'solid'): Shape[] {
+export function connectionShapes(c: Connection, path: Pt[], potential = '', core = '', style: LineStyle = 'solid', color?: string): Shape[] {
   const dash = lineDash(style);
-  const shapes: Shape[] = [{ t: 'line', pts: path, ...(dash ? { dash } : {}) }];
+  const shapes: Shape[] = [{ t: 'line', pts: path, ...(dash ? { dash } : {}), ...(color ? { color } : {}) }];
   const label = [potential, core, c.number.value, c.color, c.crossSection && `${c.crossSection} mm²`].filter(Boolean).join(' ');
   if (label) {
     let best = 0, length = -1;
@@ -101,10 +101,11 @@ function tapOf(model: PageModel, potentials: Map<Id, Potential> | undefined, j: 
   return rail ? (potentials?.get(rail.potentialId)?.tap ?? 'dot') : null;
 }
 
-/** Punkt am Abgriff; ohne Schiene ein offenes Ende (`open`) als Kreis. */
+/** Punkt am Abgriff in der Farbe der Schiene; ohne Schiene ein offenes Ende (`open`) als Kreis. */
 export function junctionShapes(model: PageModel, potentials: Map<Id, Potential> | undefined, j: Junction, open = false): Shape[] {
   const tap = tapOf(model, potentials, j);
-  if (tap) return tap === 'dot' ? [{ t: 'circle', c: j.pos, r: 70, fill: true }] : [];
+  const color = j.railId ? potentials?.get(model.rails.get(j.railId)?.potentialId ?? '')?.color : null;
+  if (tap) return tap === 'dot' ? [{ t: 'circle', c: j.pos, r: 70, fill: true, ...(color ? { color } : {}) }] : [];
   return open ? [{ t: 'circle', c: j.pos, r: 70 }] : [];
 }
 
@@ -132,6 +133,32 @@ export function wireStyles(model: PageModel, potentials: Map<Id, Potential> | un
   return result;
 }
 
+/**
+ * Farbe je Leitung, nur wo sie nicht schwarz ist: die eigene Linienfarbe, sonst die Farbe des Potenzials ihres Netzes.
+ * Widersprüchliche Netze bleiben schwarz. Die Aderfarbe färbt nichts.
+ */
+export function wireColors(model: PageModel, potentials: Map<Id, Potential> | undefined): Map<Id, string> {
+  const result = new Map<Id, string>();
+  const nets = netPotentials(model);
+  for (const c of model.connections.values()) {
+    const potential = nets.get(c.id);
+    const color = c.lineColor ?? (potential ? potentials?.get(potential)?.color : null);
+    if (color) result.set(c.id, color);
+  }
+  return result;
+}
+
+/** Verzweigungspunkte; ein Punkt auf einer farbigen Leitung erhält deren Farbe. */
+export function branchShapes(model: PageModel, symbols: Map<string, SymbolDef>, colors: Map<Id, string>): Shape[] {
+  const at = new Map<string, string>();
+  for (const [id, color] of colors) {
+    const c = model.connections.get(id);
+    const path = c && connectionRoute(model, symbols, c);
+    for (const p of path ?? []) if (!at.has(p.join())) at.set(p.join(), color);
+  }
+  return branchPoints(model, symbols).map((c): Shape => { const color = at.get(c.join()); return { t: 'circle', c, r: 70, fill: true, ...(color ? { color } : {}) }; });
+}
+
 const ARROW = 300, REF_GAP = 100, REF_SIZE = 220;
 
 /**
@@ -142,11 +169,12 @@ export function railShapes(rail: Rail, potential: Potential | undefined, c: Rail
   const { y } = rail;
   const x1 = Math.min(rail.x1, rail.x2), x2 = Math.max(rail.x1, rail.x2);
   const dash = lineDash(potential?.style);
+  const color = potential?.color ? { color: potential.color } : {};
   const shapes: Shape[] = [
-    { t: 'line', pts: [[x1, y], [x2, y]], ...(dash ? { dash } : {}) },
-    { t: 'text', at: [x1 + 100, y - 80], text: potential?.name.value || '?', size: REF_SIZE, anchor: 'start' },
+    { t: 'line', pts: [[x1, y], [x2, y]], ...(dash ? { dash } : {}), ...color },
+    { t: 'text', at: [x1 + 100, y - 80], text: potential?.name.value || '?', size: REF_SIZE, anchor: 'start', ...color },
   ];
-  const arrow = (tip: number): Shape => ({ t: 'line', closed: true, fill: true, pts: [[tip, y], [tip - ARROW, y - 120], [tip - ARROW, y + 120]] });
+  const arrow = (tip: number): Shape => ({ t: 'line', closed: true, fill: true, pts: [[tip, y], [tip - ARROW, y - 120], [tip - ARROW, y + 120]], ...color });
   const baseline = y + Math.round(REF_SIZE * 0.35);
   if (c.left) shapes.push(arrow(x1), { t: 'text', at: [x1 - ARROW - REF_GAP, baseline], text: c.left.text, size: REF_SIZE, anchor: 'end', to: c.left.pageId });
   if (c.right) shapes.push(arrow(x2 + ARROW), { t: 'text', at: [x2 + ARROW + REF_GAP, baseline], text: c.right.text, size: REF_SIZE, anchor: 'start', to: c.right.pageId });
@@ -230,14 +258,14 @@ export interface PageContent {
 export function pageShapes({ model, symbols, devices, format, paths, title, rows = 0, continuation, annotations, potentials, terminals, cables }: PageContent): Shape[] {
   const shapes = sheetShapes(format, paths, title, rows);
   for (const r of model.rails.values()) shapes.push(...railShapes(r, potentials?.get(r.potentialId), continuation?.(r.id) ?? {}));
-  const styles = wireStyles(model, potentials);
+  const styles = wireStyles(model, potentials), colors = wireColors(model, potentials);
   for (const c of model.connections.values()) {
     const path = wirePath(model, symbols, potentials, c);
-    if (path) shapes.push(...connectionShapes(c, path, (c.potentialId && potentials?.get(c.potentialId)?.name.value) || '', coreLabel(c.coreId, cables), styles.get(c.id)));
+    if (path) shapes.push(...connectionShapes(c, path, (c.potentialId && potentials?.get(c.potentialId)?.name.value) || '', coreLabel(c.coreId, cables), styles.get(c.id), colors.get(c.id)));
   }
-  const branches = branchPoints(model, symbols);
-  const taken = new Set(branches.map((p) => p.join()));
-  for (const c of branches) shapes.push({ t: 'circle', c, r: 70, fill: true });
+  const branches = branchShapes(model, symbols, colors);
+  const taken = new Set(branches.map((p) => (p.t === 'circle' ? p.c.join() : '')));
+  shapes.push(...branches);
   for (const j of model.junctions.values()) if (!taken.has(j.pos.join())) shapes.push(...junctionShapes(model, potentials, j));
   for (const p of model.placements.values()) {
     shapes.push(...placementShapes(p, symbols.get(p.symbol), placementTag(p, devices, terminals)));

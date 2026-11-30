@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  symbolFunction, placementTag, coreLabel, sheetImages, add, branchPoints, connect, connectionRoute, connectionShapes, createText, drawingArea, extractFragment, GRID, insertFragment, junctionDegrees, junctionShapes, moveElements, nearestOnPolyline,
-  orientElements, placementShapes, railShapes, removeElements, resolveEndpoint, route, SHEETS, sheetShapes, snap as toGrid, snapPoint, T, transform, UNKNOWN_SYMBOL, wirePath, wireStyles,
+  symbolFunction, placementTag, coreLabel, sheetImages, add, branchShapes, connect, connectionRoute, connectionShapes, createText, drawingArea, extractFragment, GRID, insertFragment, junctionDegrees, junctionShapes, moveElements, nearestOnPolyline,
+  orientElements, placementShapes, railShapes, removeElements, resolveEndpoint, route, SHEETS, sheetShapes, snap as toGrid, snapPoint, T, transform, UNKNOWN_SYMBOL, wireColors, wirePath, wireStyles,
   type Fragment, type Id, type PageModel, type Pt, type Rot, type Shape, type TitleInfo, type WireTarget,
 } from '@voltaro/shared';
 import type { ProjectSession, Snapshot } from '../session';
@@ -132,7 +132,7 @@ export function Canvas({ session, snap, state, title, nav }: Props) {
 
   const finishWire = (to: WireTarget) => {
     if (!wire) return;
-    session.insert(() => connect(handle.doc, session.ctx, symbols, wire.from, to, wire.via) ?? { applied: { label: '', changes: [] } });
+    session.insert(() => connect(handle.doc, session.ctx, symbols, wire.from, to, wire.via, { indexDoc: session.doc, terminals: snap.project.terminals }) ?? { applied: { label: '', changes: [] } });
     setWire(null);
   };
 
@@ -253,6 +253,7 @@ export function Canvas({ session, snap, state, title, nav }: Props) {
   const degrees = junctionDegrees(shown);
   const potentials = snap.index.potentials;
   const styles = useMemo(() => wireStyles(shown, potentials), [shown, potentials]);
+  const colors = useMemo(() => wireColors(shown, potentials), [shown, potentials]);
   // Schienen mit Fortsetzung; die Verweise springen wie Querverweise zur Nachbarseite.
   const rails = [...shown.rails.values()].map((rail) => {
     const next = snap.project.continuation(rail.id);
@@ -296,13 +297,13 @@ export function Canvas({ session, snap, state, title, nav }: Props) {
         {rails.map(({ rail, shapes }) => <Element key={rail.id} id={rail.id} kind="rail" shapes={shapes} selected={selection.has(rail.id)} peer={marks.get(rail.id)} hit={[[rail.x1, rail.y], [rail.x2, rail.y]]} box={null} />)}
         {[...shown.connections.values()].map((c) => {
           const path = wirePath(shown, symbols, potentials, c);
-          return path && <Element key={c.id} id={c.id} kind="connection" shapes={connectionShapes(c, path, (c.potentialId && potentials.get(c.potentialId)?.name.value) || '', coreLabel(c.coreId, snap.index), styles.get(c.id))} selected={selection.has(c.id)} peer={marks.get(c.id)} hit={path} box={null} />;
+          return path && <Element key={c.id} id={c.id} kind="connection" shapes={connectionShapes(c, path, (c.potentialId && potentials.get(c.potentialId)?.name.value) || '', coreLabel(c.coreId, snap.index), styles.get(c.id), colors.get(c.id))} selected={selection.has(c.id)} peer={marks.get(c.id)} hit={path} box={null} />;
         })}
         {[...shown.junctions.values()].map((j) => {
           const shapes = junctionShapes(shown, potentials, j, degrees.get(j.id) === 1);
           return <Element key={j.id} id={j.id} kind="junction" shapes={shapes} selected={selection.has(j.id)} peer={marks.get(j.id)} hit={null} box={[j.pos[0] - 120, j.pos[1] - 120, 240, 240]} />;
         })}
-        <g className="branches"><Shapes shapes={branchPoints(shown, symbols).map((c): Shape => ({ t: 'circle', c, r: 70, fill: true }))} /></g>
+        <g className="branches"><Shapes shapes={branchShapes(shown, symbols, colors)} /></g>
         {[...shown.placements.values()].map((p) => {
           const symbol = symbols.get(p.symbol);
           const shapes = placementShapes(p, symbol, placementTag(p, devices, snap.project.terminals));

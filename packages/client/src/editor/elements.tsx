@@ -1,14 +1,17 @@
 import { memo } from 'react';
 import { arcPath, dashPattern, FONT_FAMILY, LINE_WIDTH, type Shape } from '@voltaro/shared';
 
+/** Farbige Formen setzen `color`; eine Auswahl färbt sie trotzdem in der Auswahlfarbe (Stilvorlage). */
+const tint = (s: Shape) => (s.t !== 'arc' && s.color ? { className: 'colored', stroke: 'currentColor', style: { color: s.color } } : {});
+
 export function Shapes({ shapes }: { shapes: Shape[] }) {
   return <>{shapes.map((s, i) => {
-    if (s.t === 'text') return <text key={i} x={s.at[0]} y={s.at[1]} fontSize={s.size} textAnchor={s.anchor} {...(s.vertical ? { transform: `rotate(-90 ${s.at[0]} ${s.at[1]})` } : {})} fontFamily={FONT_FAMILY} fill="currentColor" stroke="none">{s.text}</text>;
-    if (s.t === 'circle') return <circle key={i} cx={s.c[0]} cy={s.c[1]} r={s.r} strokeWidth={LINE_WIDTH} fill={s.fill ? 'currentColor' : 'none'} />;
+    if (s.t === 'text') return <text key={i} {...tint(s)} x={s.at[0]} y={s.at[1]} fontSize={s.size} textAnchor={s.anchor} {...(s.vertical ? { transform: `rotate(-90 ${s.at[0]} ${s.at[1]})` } : {})} fontFamily={FONT_FAMILY} fill="currentColor" stroke="none">{s.text}</text>;
+    if (s.t === 'circle') return <circle key={i} {...tint(s)} cx={s.c[0]} cy={s.c[1]} r={s.r} strokeWidth={LINE_WIDTH} fill={s.fill ? 'currentColor' : 'none'} />;
     if (s.t === 'arc') return <path key={i} d={arcPath(s)} strokeWidth={LINE_WIDTH} fill="none" />;
     const points = s.pts.map((p) => p.join(',')).join(' ');
     const pattern = dashPattern(s.dash);
-    const props = { points, strokeWidth: s.w ?? LINE_WIDTH, fill: s.fill ? 'currentColor' : 'none', ...(pattern ? { strokeDasharray: pattern.join(' ') } : {}) };
+    const props = { ...tint(s), points, strokeWidth: s.w ?? LINE_WIDTH, fill: s.fill ? 'currentColor' : 'none', ...(pattern ? { strokeDasharray: pattern.join(' ') } : {}) };
     return s.closed ? <polygon key={i} {...props} /> : <polyline key={i} {...props} />;
   })}</>;
 }

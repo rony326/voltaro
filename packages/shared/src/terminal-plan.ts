@@ -22,8 +22,27 @@ function side(project: Project, drawings: Located[], pin: string): TerminalSide 
     if (core && !core.deleted) { cables.add(project.index.cables.get(core.cableId)?.tag.value ?? '?'); cores.add(core.name.value); }
     else if (number) cores.add(number);
   };
+  /**
+   * Abgriff «Punkt»: der Potenzialname. «Durchgeschlauft»: die Anschlüsse am nächsten Abgriff links und rechts
+   * derselben Schiene, am Rand der Verweis auf die Fortsetzung.
+   */
+  const railTargets = (l: Located, railId: string) => {
+    const rail = project.rail(l.pageId, railId);
+    if (!rail) return;
+    const potential = project.index.potentials.get(rail.potentialId);
+    if (potential?.tap !== 'loop') { targets.add(potential?.name.value ?? '?'); return; }
+    const others = rail.taps.filter((t) => !(t.at.placement.id === l.placement.id && t.pin === pin));
+    const continuation = project.continuation(railId);
+    for (const own of rail.taps.filter((t) => t.at.placement.id === l.placement.id && t.pin === pin)) {
+      const left = others.filter((t) => t.x < own.x).at(-1)?.x, right = others.find((t) => t.x > own.x)?.x;
+      for (const t of others) if (t.x === own.x || t.x === left || t.x === right) targets.add(name(l, t.at, t.pin));
+      if (left === undefined && continuation.left) targets.add(`→ ${continuation.left.text}`);
+      if (right === undefined && continuation.right) targets.add(`→ ${continuation.right.text}`);
+    }
+  };
   for (const l of drawings) for (const wire of project.wiresAt(l, pin)) {
     addCore(wire.core, wire.number);
+    if (wire.rail) { railTargets(l, wire.rail); continue; }
     const far = wire.far;
     if (!far) continue;
     if (symbolFunction(far.symbol) !== 'link') { targets.add(name(l, far, wire.farPin)); continue; }

@@ -94,6 +94,28 @@ export function junctionDegrees(model: PageModel): Map<Id, number> {
   return degrees;
 }
 
+/**
+ * Potenzial je Verbindung: Leitungen, die über Verbindungspunkte zusammenhängen, bilden bis zum nächsten Gerät ein
+ * Netz. Es trägt das Potenzial der Schienen seiner Abgriffe und die von Hand gesetzten Potenziale. Nur Netze mit
+ * genau einem Potenzial erscheinen.
+ */
+export function netPotentials(model: PageModel): Map<Id, Id> {
+  const parent = new Map<string, string>();
+  const find = (k: string): string => { let root = k; while (parent.has(root)) root = parent.get(root)!; if (root !== k) parent.set(k, root); return root; };
+  const union = (a: string, b: string) => { const [x, y] = [find(a), find(b)]; if (x !== y) parent.set(x, y); };
+  for (const c of model.connections.values()) for (const e of [c.a, c.b]) if ('junction' in e) union(`c:${c.id}`, `j:${e.junction}`);
+  const found = new Map<string, Set<Id>>();
+  const mark = (key: string, potential: Id) => { const root = find(key); const set = found.get(root); if (set) set.add(potential); else found.set(root, new Set([potential])); };
+  for (const j of model.junctions.values()) { const rail = j.railId ? model.rails.get(j.railId) : undefined; if (rail) mark(`j:${j.id}`, rail.potentialId); }
+  for (const c of model.connections.values()) if (c.potentialId) mark(`c:${c.id}`, c.potentialId);
+  const result = new Map<Id, Id>();
+  for (const c of model.connections.values()) {
+    const set = found.get(find(`c:${c.id}`));
+    if (set?.size === 1) result.set(c.id, [...set][0]!);
+  }
+  return result;
+}
+
 export interface Net { pins: { placement: Id; pin: string }[]; connections: Id[] }
 
 /** Netzliste einer Seite: verbundene Endpunkte, unabhängig von der Zeichnung. */

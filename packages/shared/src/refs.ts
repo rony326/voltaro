@@ -19,11 +19,13 @@ const extra = z.object({ p: str.optional(), r: str.optional(), rc: z.array(str).
 /**
  * Kompakter Seitenauszug, Elemente werden über ihren Platz in `p` angesprochen.
  * p: [id, Symbol, Betriebsmittel, x, y, Drehung, gespiegelt, Zusatz?]
- * w: je Anschluss alle über Verbindungspunkte erreichbaren Gegenstellen [von, Anschluss, nach (-1 = offen), Anschluss, Adernummer, Ader]
+ * w: je Anschluss alle über Verbindungspunkte erreichbaren Gegenstellen [von, Anschluss, nach (-1 = offen, -2 = Schiene), Anschluss oder Schiene, Adernummer, Ader].
+ *    Die Suche endet am Abgriff einer lebenden Schiene.
  * m: Anschlüsse mit mehr als einer direkten Verbindung
- * n: Netze mit Abbruchstelle, Klemme oder Potenzial [[Elemente], [[Potenzial, Objekt, 1 = Verbindung]]]
+ * n: Netze mit Abbruchstelle, Klemme oder Potenzial [[Elemente], [[Potenzial, Objekt, 0 = Symbol, 1 = Verbindung, 2 = Schiene]]]
  * c: belegte Adern [Ader, Verbindung]
  * r: lebende Schienen [id, Potenzial, y, x1, x2]
+ * a: Anschlüsse an Abgriffen lebender Schienen [Schiene, x des Abgriffs, Element, Anschluss]
  */
 export const extractSchema = z.object({
   p: z.array(z.union([z.tuple([str, str, str, int, int, int, int]), z.tuple([str, str, str, int, int, int, int, extra])])),
@@ -32,6 +34,7 @@ export const extractSchema = z.object({
   n: z.array(z.tuple([z.array(int), z.array(z.tuple([str, str, int]))])),
   c: z.array(z.tuple([str, str])),
   r: z.array(z.tuple([str, str, int, int, int])),
+  a: z.array(z.tuple([str, int, int, str])),
 });
 export type PageExtract = z.infer<typeof extractSchema>;
 
@@ -58,7 +61,10 @@ export function extractPage(model: PageModel): PageExtract {
     const entry = at.get(key);
     if (entry) entry.push({ c, other }); else at.set(key, [{ c, other }]);
   }
-  const w: PageExtract['w'] = [], m: PageExtract['m'] = [];
+  const w: PageExtract['w'] = [], m: PageExtract['m'] = [], a: PageExtract['a'] = [];
+  const tapped = new Set<string>();
+  /** Abgriff an einer lebenden Schiene; dort endet die Suche. */
+  const railOf = (e: Endpoint) => { const j = 'junction' in e ? model.junctions.get(e.junction) : undefined; return j?.railId && model.rails.has(j.railId) ? j : undefined; };
   for (const [key, direct] of at) {
     if (!key.startsWith('p:')) continue;
     const [, id, ...rest] = key.split(':');
@@ -74,8 +80,14 @@ export function extractPage(model: PageModel): PageExtract {
         const nextKey = endpointKey(next);
         if (seen.has(nextKey)) continue;
         seen.add(nextKey);
+        const tap = railOf(next);
         if ('placement' in next) { w.push([from, pin, index.get(next.placement)!, next.pin, first.c.number.value, first.c.coreId ?? '']); found = true; }
-        else for (const further of at.get(nextKey) ?? []) queue.push(further.other);
+        else if (tap) {
+          w.push([from, pin, -2, tap.railId!, first.c.number.value, first.c.coreId ?? '']);
+          found = true;
+          const seenKey = `${tap.id}|${key}`;
+          if (!tapped.has(seenKey)) { tapped.add(seenKey); a.push([tap.railId!, tap.pos[0], from, pin]); }
+        } else for (const further of at.get(nextKey) ?? []) queue.push(further.other);
       }
       if (!found) w.push([from, pin, -1, '', first.c.number.value, first.c.coreId ?? '']);
     }
@@ -88,6 +100,12 @@ export function extractPage(model: PageModel): PageExtract {
   const nets = new Map<string, PageExtract['n'][number]>();
   const net = (key: string) => { const root = find(key); let n = nets.get(root); if (!n) nets.set(root, (n = [[], []])); return n; };
   for (const c of valid) if (c.potentialId) net(endpointKey(c.a))[1].push([c.potentialId, c.id, 1]);
+  // Das Netz eines Abgriffs trägt das Potenzial seiner Schiene.
+  for (const j of model.junctions.values()) {
+    const rail = j.railId ? model.rails.get(j.railId) : undefined;
+    const key = endpointKey({ junction: j.id });
+    if (rail && at.has(key)) net(key)[1].push([rail.potentialId, rail.id, 2]);
+  }
   for (const [i, e] of list.entries()) {
     const role = keyFunction(e.symbol);
     const linking = role === 'link' || role === 'terminal';
@@ -105,7 +123,7 @@ export function extractPage(model: PageModel): PageExtract {
   }
   const c = valid.flatMap((x): PageExtract['c'] => (x.coreId ? [[x.coreId, x.id]] : []));
   const r = [...model.rails.values()].map((x): PageExtract['r'][number] => [x.id, x.potentialId, x.y, x.x1, x.x2]);
-  return { p, w, m, c, r, n: [...nets.values()].filter(([members, potentials]) => members.length || potentials.length) };
+  return { p, w, m, c, r, a, n: [...nets.values()].filter(([members, potentials]) => members.length || potentials.length) };
 }
 
 const parsed = new WeakMap<object, PageExtract | null>();
@@ -135,7 +153,12 @@ export interface Located {
 export interface ProjectDevice extends Device { locationId: Id }
 export interface ProjectTerminal extends Terminal { locationId: Id }
 export interface CoreUse { pageId: Id; locationId: Id; connectionId: Id }
-export interface WireEnd { far: Located | undefined; farPin: string; number: string; core: string }
+/** `rail`: Die Leitung endet am Abgriff dieser Schiene. */
+export interface WireEnd { far: Located | undefined; farPin: string; number: string; core: string; rail?: Id }
+/** Ein Anschluss, der an einem Abgriff bei `x` liegt. */
+export interface RailTap { x: number; at: Located; pin: string }
+/** Eine lebende Schiene mit den Anschlüssen an ihren Abgriffen, nach `x` geordnet. */
+export interface ProjectRail { id: Id; pageId: Id; potentialId: Id; x1: number; x2: number; taps: RailTap[] }
 export type RefFormat = '.' | '/';
 /** Projekteinstellung `refFormat`: `13.1` (Vorgabe) oder `13/1`. */
 export const refFormat = (indexDoc: Y.Doc): RefFormat => (indexDoc.getMap('settings').get('refFormat') === '/' ? '/' : '.');
@@ -182,12 +205,14 @@ export interface Project {
   pageRef: (pageId: Id, path: number) => string;
   /** Fortsetzung einer Schiene auf der vorherigen und nächsten Seite desselben Schranks. */
   continuation: (railId: Id) => RailContinuation;
+  /** Schiene einer Seite mit ihren Abgriffen. */
+  rail: (pageId: Id, railId: Id) => ProjectRail | undefined;
   /** `=Anlage+Ort-BMK` */
   designation: (deviceId: Id) => string;
 }
 
 interface Wire { to: number; toPin: string; n: string; core: string }
-interface RailRow { id: Id; potentialId: Id; x1: number; x2: number }
+interface RailRow { id: Id; potentialId: Id; x1: number; x2: number; taps: RailTap[] }
 /** Schienen eines Potenzials in einem Schrank, je Seite. */
 const railKey = (locationId: Id, potentialId: Id) => `${locationId}|${potentialId}`;
 interface LocalIssue { code: 'pin-open'; located: Located; pin: string }
@@ -304,6 +329,13 @@ export class ProjectResolver {
       const wire = { to, toPin, n, core };
       if (entry) entry.push(wire); else wires.set(key, [wire]);
     }
+    const rails = extract.r.map(([id, potentialId, , x1, x2]): RailRow => ({ id, potentialId, x1, x2, taps: [] }));
+    const railById = new Map(rails.map((r) => [r.id, r]));
+    for (const [railId, x, element, pin] of extract.a) {
+      const rail = railById.get(railId), at = list[element];
+      if (rail && at) rail.taps.push({ x, at, pin });
+    }
+    for (const rail of rails) rail.taps.sort((a, b) => a.x - b.x);
     const local: LocalIssue[] = [];
     const multi = new Set(extract.m.map(([i, pin]) => wireKey(list[i]?.placement.id ?? '', pin)));
     for (const l of list) for (const pin of l.symbol?.pins ?? []) {
@@ -314,7 +346,7 @@ export class ProjectResolver {
       links: list.filter((l) => symbolFunction(l.symbol) === 'link'),
       special: list.filter((l) => l.placement.r !== undefined || l.placement.rc !== undefined),
       terminals: list.filter((l) => symbolFunction(l.symbol) === 'terminal'), multi,
-      rails: extract.r.map(([id, potentialId, , x1, x2]) => ({ id, potentialId, x1, x2 })),
+      rails,
     };
   }
 
@@ -449,6 +481,10 @@ export class ProjectResolver {
       if (after && outer(on, 'right').id === railId) { const r = outer(dir.get(after)!, 'left'); result.right = railEnd(after, r, r.x1); }
       return result;
     };
+    const rail = (pageId: Id, railId: Id): ProjectRail | undefined => {
+      const row = pages.get(pageId)?.rails.find((r) => r.id === railId);
+      return row && { ...row, pageId };
+    };
     const designation = (deviceId: Id) => {
       const device = devices.get(deviceId);
       const location = device && index.locations.get(device.locationId);
@@ -460,7 +496,8 @@ export class ProjectResolver {
     const endName = (l: Located, pin: string) => `${tagOf(l) ?? l.symbol?.name ?? '?'}:${pinName(l, pin)}`;
     const wiresAt = (l: Located, pin: string): WireEnd[] => {
       const entry = pages.get(l.pageId)!;
-      return (entry.wires.get(wireKey(l.placement.id, pin)) ?? []).map((w) => ({ far: entry.list[w.to], farPin: w.toPin, number: w.n, core: w.core }));
+      return (entry.wires.get(wireKey(l.placement.id, pin)) ?? []).map((w) =>
+        (w.to === -2 ? { far: undefined, farPin: '', rail: w.toPin, number: w.n, core: w.core } : { far: entry.list[w.to], farPin: w.toPin, number: w.n, core: w.core }));
     };
     const stripCache = () => {
       if (this.strips?.terminals !== terminals) {
@@ -586,6 +623,7 @@ export class ProjectResolver {
       for (const pageId of ordered) {
         const entry = pages.get(pageId)!;
         for (const { code, located: l, pin } of entry.local) issue(code, 'placements', l.placement.id, [endName(l, pin)], { pageId, field: pin });
+        for (const r of entry.rails) if (index.potentials.get(r.potentialId)?.deleted !== false) issue('rail-potential', 'rails', r.id, [], { pageId });
         for (const l of entry.terminals) {
           if (!terminalOf(l)) issue('terminal-missing', 'placements', l.placement.id, [tagOf(l) ?? l.symbol!.name], { pageId });
           for (const pin of l.symbol!.pins) {
@@ -618,7 +656,11 @@ export class ProjectResolver {
             const t = terminalOf(l);
             if (t) { join(`t:${t.id}`, key); if (t.bridge) join(`b:${t.stripId}:${t.bridge}`, key); }
           }
-          for (const [potential, entity, connection] of potentials) found.push({ key, potential, kind: connection ? 'connections' : 'placements', entity, pageId });
+          for (const [potential, entity, source] of potentials) {
+            // Alle Schienen eines Potenzials in einem Schrank sind ein Netz.
+            if (source === 2) join(`r:${entry.locationId}|${potential}`, key);
+            found.push({ key, potential, kind: source === 2 ? 'rails' : source === 1 ? 'connections' : 'placements', entity, pageId });
+          }
         }
       }
       for (const [target, sources] of incomingAt) {
@@ -671,7 +713,7 @@ export class ProjectResolver {
       index, devices, terminals, wiresAt, endName, coreUse: (id) => coreUses().get(id) ?? [],
       coreEnds,
       strip: (id) => stripCache().get(id) ?? [], strips: () => [...stripCache().keys()].flatMap((id) => { const d = devices.get(id); return d && !d.deleted ? [d] : []; }),
-      placements, byDevice, incoming: { get: incoming }, annotations, refText, pageRef, continuation, designation,
+      placements, byDevice, incoming: { get: incoming }, annotations, refText, pageRef, continuation, rail, designation,
       links: () => ordered.flatMap((id) => pages.get(id)!.links),
       get issues() { return (issueCache ??= collectIssues()); },
     };

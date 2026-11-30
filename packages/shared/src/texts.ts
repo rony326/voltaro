@@ -29,6 +29,11 @@ const ISSUES: Record<CheckIssue['code'], (i: CheckIssue) => string> = {
   'core-busy': (i) => `Ader ${i.values[0]} ist mehrfach belegt`,
   'core-missing': () => 'Belegte Ader ist nicht mehr vorhanden',
   potentials: (i) => `Widersprüchliche Potenziale in einem Netz: ${i.values.join(' / ')}`,
+  'rail-tap': () => 'Abgriff liegt ausserhalb der Schiene',
+  'rail-missing': () => 'Abgriff an einer gelöschten Schiene',
+  'rail-potential': () => 'Schiene ohne gültiges Potenzial',
+  'rail-overlap': () => 'Schiene überlappt eine andere Schiene auf gleicher Höhe',
+  'rail-length': () => 'Schiene ohne Länge: linkes Ende liegt nicht vor dem rechten',
 };
 export const issueText = (issue: CheckIssue): string => ISSUES[issue.code](issue);
 

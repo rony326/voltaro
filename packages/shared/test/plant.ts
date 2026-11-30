@@ -28,11 +28,21 @@ export function plant() {
     const model = () => S.readPage(doc);
     const tag = (id: string) => S.readDevices(cab.doc).get(model().placements.get(id)!.deviceId!)!.tag.value;
     const link = (id: string, value: string, who = A, on = doc) => S.setValue(on, who, { kind: 'placements', id, field: 'ref' }, value);
-    return { id: pageId, doc, place, wire, model, tag, link, target };
+    /** Abgriff an einer Schiene bei x (1/100 mm), mit dem Anschluss verbunden. */
+    const tap = (railId: string, x: number, placement?: string, pin = '1') => {
+      const id = S.createJunction(doc, A, [x, 0], railId).id;
+      if (placement) S.connect(doc, A, S.readSymbols(index), { type: 'pin', placement, pin }, { type: 'junction', id });
+      return id;
+    };
+    const join = (a: string, b: string) => S.connect(doc, A, S.readSymbols(index), { type: 'junction', id: a }, { type: 'junction', id: b })!;
+    const checks = (code: S.CheckCode) => S.checkPage(model(), S.readSymbols(index), new Map()).filter((i) => i.code === code);
+    const stripOf = (id: string) => S.readTerminals(cab.doc).get(model().placements.get(id)!.terminalId!)!.stripId;
+    return { id: pageId, doc, place, wire, model, tag, link, target, tap, join, checks, stripOf };
   };
   const project = () => {
     const devices = new Map([s1, s2].flatMap((c) => [...S.readDevices(c.doc)].map(([id, d]) => [id, { ...d, locationId: c.id }] as const)));
-    return S.resolveProject({ indexDoc: index, index: S.readIndex(index), symbols: S.readSymbols(index), devices, extracts: new Map([...pages].map(([id, d]) => [id, S.extractPage(S.readPage(d))])) });
+    const terminals = new Map([s1, s2].flatMap((c) => [...S.readTerminals(c.doc)].map(([id, t]) => [id, { ...t, locationId: c.id }] as const)));
+    return S.resolveProject({ indexDoc: index, index: S.readIndex(index), symbols: S.readSymbols(index), devices, terminals, extracts: new Map([...pages].map(([id, d]) => [id, S.extractPage(S.readPage(d))])) });
   };
   const texts = (id: string) => (project().annotations.get(id) ?? []).map((a) => a.shape.text);
   const codes = (code: S.CheckCode) => project().issues.filter((i) => i.code === code);

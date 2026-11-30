@@ -2,12 +2,13 @@ import type { EntityKind } from './entities';
 import { buildTree, type ProjectIndex } from './index-doc';
 import type { Id } from './ids';
 import type { MvValue } from './mv';
-import { junctionDegrees, resolveEndpoint, type Device, type PageModel } from './page';
+import { junctionDegrees, resolveEndpoint, type Device, type PageModel, type Rail } from './page';
 import type { SymbolDef } from './symbols';
 
 export type CheckCode =
   | 'conflict' | 'duplicate' | 'orphan' | 'invalid' | 'empty' | 'dangling' | 'open-end' | 'split' | 'no-device' | 'no-symbol'
-  | 'ref-open' | 'ref-broken' | 'ref-unchecked' | 'pin-open' | 'terminal-busy' | 'terminal-missing' | 'core-busy' | 'core-missing' | 'potentials';
+  | 'ref-open' | 'ref-broken' | 'ref-unchecked' | 'pin-open' | 'terminal-busy' | 'terminal-missing' | 'core-busy' | 'core-missing' | 'potentials'
+  | 'rail-tap' | 'rail-missing' | 'rail-potential' | 'rail-overlap' | 'rail-length';
 export interface CheckIssue {
   code: CheckCode;
   kind: EntityKind;
@@ -81,7 +82,27 @@ export function checkPage(model: PageModel, symbols: Map<string, SymbolDef>, dev
     if ([...count.values()].filter((n) => n >= 2).length > 1) issue('split', 'connections', [...entries.values()][0]!);
   }
   const degrees = junctionDegrees(model);
-  for (const j of model.junctions.values()) if (degrees.get(j.id) === 1) issue('open-end', 'junctions', j.id);
+  for (const j of model.junctions.values()) {
+    // Ein Abgriff ist kein offenes Ende, er meldet aber eine fehlende oder zu kurze Schiene.
+    if (j.railId) {
+      const rail = model.rails.get(j.railId);
+      if (!rail) issue('rail-missing', 'junctions', j.id);
+      else if (j.pos[0] < rail.x1 || j.pos[0] > rail.x2) issue('rail-tap', 'junctions', j.id);
+    } else if (degrees.get(j.id) === 1) issue('open-end', 'junctions', j.id);
+  }
+  // Gleichzeitiges Kürzen von beiden Seiten kann eine Schiene ohne Länge hinterlassen.
+  const rails = [...model.rails.values()].filter((r) => {
+    if (r.x1 < r.x2) return true;
+    issue('rail-length', 'rails', r.id);
+    return false;
+  }).sort((a, b) => a.y - b.y || a.x1 - b.x1);
+  const overlapping = new Set<Id>();
+  for (let i = 0, reach: Rail | undefined; i < rails.length; i++) {
+    const r = rails[i]!;
+    if (reach && reach.y === r.y && r.x1 < reach.x2) { overlapping.add(reach.id); overlapping.add(r.id); }
+    if (!reach || reach.y !== r.y || r.x2 > reach.x2) reach = r;
+  }
+  for (const id of overlapping) issue('rail-overlap', 'rails', id);
   for (const p of model.placements.values()) {
     if (!symbols.has(p.symbol)) issue('no-symbol', 'placements', p.id, [p.symbol]);
     if (p.deviceId && devices.size > 0 && (devices.get(p.deviceId)?.deleted ?? true)) issue('no-device', 'placements', p.id);

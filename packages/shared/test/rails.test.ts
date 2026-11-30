@@ -346,3 +346,147 @@ describe('Fortsetzungen und Verweisformat', () => {
     expect(snapshot(resolver.resolve(input())).filter(([, c]) => Object.keys(c as object).length).length).toBeGreaterThan(3);
   });
 });
+
+describe('Netze, Prüfungen und Klemmenplan', () => {
+  const external = (p: ReturnType<typeof plant>, stripId: string) => S.terminalPlan(p.project(), stripId).map((r) => r.external.targets);
+
+  it('Auszug: die Suche nach Gegenstellen endet an der Schiene', () => {
+    const p = plant(), page = p.page(p.s1, '1');
+    const r = p.rail(page, 'L1', 3000);
+    const fuse = page.place('sicherung', 90, 60), other = page.place('sicherung', 130, 60);
+    const t = page.tap(r, 9000, fuse);
+    page.tap(r, 13000, other);
+    const x = S.extractPage(page.model());
+    const i = x.p.findIndex((e) => e[0] === fuse);
+    expect(x.w.filter((w) => w[0] === i)).toEqual([[i, '1', -2, r, '', '']]);
+    const project = p.project();
+    expect(project.wiresAt(project.placements.get(fuse)!, '1')).toEqual([{ far: undefined, farPin: '', rail: r, number: '', core: '' }]);
+    // Ohne Schiene ist der Abgriff ein gewöhnlicher Verbindungspunkt.
+    S.removeRails(page.doc, A, [r]);
+    expect(S.extractPage(page.model()).w.filter((w) => w[0] === i)).toEqual([[i, '1', -1, '', '', '']]);
+    expect(page.model().junctions.has(t)).toBe(true);
+  });
+  it('Klemme an L1: Ziel ist der Potenzialname', () => {
+    const p = plant(), page = p.page(p.s1, '1');
+    const r = p.rail(page, 'L1', 3000);
+    const term = page.place('klemme', 90, 100);
+    page.tap(r, 9000, term, '2');
+    expect(external(p, page.stripOf(term))).toEqual([['L1']]);
+  });
+  it('durchgeschlauft: Nachbarn links und rechts, am Rand die Fortsetzung', () => {
+    const p = plant(), page = p.page(p.s1, '1');
+    S.createPotential(p.index, A, 'LoxLink +', { tap: 'loop' });
+    const r = p.rail(page, 'LoxLink +', 3000);
+    const fuse = page.place('sicherung', 50, 100), [t1, t2, t3] = [100, 150, 200].map((x) => page.place('klemme', x, 100));
+    page.tap(r, 5000, fuse);
+    page.tap(r, 10000, t1, '2'); page.tap(r, 15000, t2, '2'); page.tap(r, 20000, t3, '2');
+    const stripId = page.stripOf(t1!);
+    const project = p.project();
+    const names = [t1!, t2!, t3!].map((t) => project.endName(project.placements.get(t)!, '2'));
+    expect(names.map((n) => n.split(':')[1])).toEqual(['1', '2', '3']);
+    expect(external(p, stripId)).toEqual([[`${page.tag(fuse)}:1`, names[1]], [names[0], names[2]], [names[1]]]);
+    // Rechts geht es auf der nächsten Seite weiter.
+    const next = p.page(p.s1, '2');
+    p.rail(next, 'LoxLink +', 3000);
+    expect(external(p, stripId)[2]).toEqual([names[1], '→ 2.1']);
+  });
+  it('KNX + mit KNX - verbunden: widersprüchliche Potenziale, je Schrank ein Netz', () => {
+    const p = plant(), page = p.page(p.s1, '1');
+    const plus = p.rail(page, 'KNX +', 3000), minus = p.rail(page, 'KNX -', 3750);
+    page.join(page.tap(plus, 5000), page.tap(minus, 5000));
+    expect(p.codes('potentials').map((i) => i.values)).toEqual([['KNX +', 'KNX -']]);
+    // Ein zweiter Kurzschluss auf derselben Schiene ist dasselbe Netz.
+    const other = p.page(p.s1, '2');
+    const plus2 = p.rail(other, 'KNX +', 3000), minus2 = p.rail(other, 'KNX -', 3750);
+    other.join(other.tap(plus2, 8000), other.tap(minus2, 8000));
+    expect(p.codes('potentials')).toHaveLength(1);
+    // Ein anderer Schrank ist ein eigenes Netz.
+    const far = p.page(p.s2, '3');
+    far.join(far.tap(p.rail(far, 'KNX +', 3000), 5000), far.tap(p.rail(far, 'KNX -', 3750), 5000));
+    expect(p.codes('potentials')).toHaveLength(2);
+  });
+  it('gültiger Abgriff ist kein offenes Ende; verkürzte Schiene meldet rail-tap', () => {
+    const p = plant(), page = p.page(p.s1, '1');
+    const r = p.rail(page, 'L1', 3000, 2500, 40000);
+    const fuse = page.place('sicherung', 90, 60);
+    const t = page.tap(r, 9000, fuse);
+    expect([page.checks('open-end'), page.checks('rail-tap')]).toEqual([[], []]);
+    S.resizeRail(page.doc, A, r, 10000, 40000);
+    expect(page.checks('rail-tap').map((i) => [i.kind, i.id])).toEqual([['junctions', t]]);
+    expect(page.checks('open-end')).toEqual([]);
+    // Ein freier Verbindungspunkt mit einer Leitung bleibt ein offenes Ende.
+    const free = S.createJunction(page.doc, A, [9000, 9000]).id;
+    S.connect(page.doc, A, S.readSymbols(p.index), { type: 'pin', placement: fuse, pin: '2' }, { type: 'junction', id: free });
+    expect(page.checks('open-end').map((i) => i.id)).toEqual([free]);
+  });
+  it('rail-missing: Abgriff an gelöschter Schiene', () => {
+    const p = plant(), page = p.page(p.s1, '1');
+    const r = p.rail(page, 'L1', 3000);
+    const t = page.tap(r, 9000, page.place('sicherung', 90, 60));
+    expect(page.checks('rail-missing')).toEqual([]);
+    S.removeRails(page.doc, A, [r]);
+    expect(page.checks('rail-missing').map((i) => [i.kind, i.id])).toEqual([['junctions', t]]);
+  });
+  it('rail-potential: Potenzial gelöscht, fehlt oder wurde mit einem Satz rückgängig gemacht', () => {
+    const p = plant(), page = p.page(p.s1, '1');
+    const r = p.rail(page, 'L1', 3000);
+    expect(p.codes('rail-potential')).toEqual([]);
+    S.deleteEntity(p.index, A, 'potentials', p.potential('L1'));
+    expect(p.codes('rail-potential').map((i) => [i.kind, i.id, i.pageId])).toEqual([['rails', r, page.id]]);
+    const unknown = S.createRail(page.doc, A, { potentialId: S.newId(), y: 4500, x1: 2500, x2: 10000 }).id;
+    expect(p.codes('rail-potential').map((i) => i.id)).toEqual([r, unknown]);
+    // Ein Satz legt Potenziale an; die zweite Seite übernimmt die Schienen, dann wird der Satz rückgängig gemacht.
+    const q = plant(), one = q.page(q.s1, '1'), two = q.page(q.s1, '2');
+    const set = S.railSets(S.readIndex(q.index)).find((s) => s.name === 'KNX')!;
+    const history = new S.CommandHistory(A);
+    history.push(S.placeRailSet({ indexDoc: q.index, pageDoc: one.doc, format: 'A3L' }, A, set.entries, 3000).applied);
+    S.copyRails(one.doc, two.doc, A);
+    history.undo();
+    expect(q.codes('rail-potential').map((i) => i.pageId)).toEqual([two.id, two.id]);
+  });
+  it('rail-overlap: gleiche Höhe und überlappende Bereiche', () => {
+    const p = plant(), page = p.page(p.s1, '1');
+    const a = p.rail(page, 'L1', 3000, 2500, 20000);
+    p.rail(page, 'L2', 3000, 20000, 30000);
+    p.rail(page, 'L3', 3750, 2500, 30000);
+    expect(page.checks('rail-overlap')).toEqual([]);
+    const b = p.rail(page, 'L1', 3000, 15000, 17500);
+    expect(page.checks('rail-overlap').map((i) => i.id).sort()).toEqual([a, b].sort());
+  });
+  it('rail-length: gleichzeitiges Kürzen von beiden Seiten', () => {
+    const p = plant(), page = p.page(p.s1, '1');
+    const r = p.rail(page, 'L1', 3000, 2500, 40000);
+    const copy = new Y.Doc();
+    sync(page.doc, copy);
+    S.resizeRail(page.doc, A, r, 30000, 40000);
+    S.resizeRail(copy, B, r, 2500, 10000);
+    sync(page.doc, copy);
+    expect(page.model().rails.get(r)).toMatchObject({ x1: 30000, x2: 10000 });
+    expect(page.checks('rail-length').map((i) => [i.kind, i.id])).toEqual([['rails', r]]);
+    expect(page.checks('rail-overlap')).toEqual([]);
+  });
+  it('neue Prüfcodes haben Texte', () => {
+    for (const code of ['rail-tap', 'rail-missing', 'rail-potential', 'rail-overlap', 'rail-length'] as const)
+      expect(S.issueText({ code, kind: 'rails', id: 'x', values: [] })).toMatch(/Schiene|Abgriff/);
+  });
+  it('netPotentials: Leitungen bis zum nächsten Gerät, nur eindeutige Netze', () => {
+    const p = plant(), page = p.page(p.s1, '1');
+    const n = p.rail(page, 'N', 3000), l1 = p.rail(page, 'L1', 3750);
+    const fuse = page.place('sicherung', 90, 60), lamp = page.place('sicherung', 90, 120);
+    const t = page.tap(n, 9000);
+    const mid = S.createJunction(page.doc, A, [9000, 4500]).id;
+    page.join(t, mid);
+    S.connect(page.doc, A, S.readSymbols(p.index), { type: 'pin', placement: fuse, pin: '1' }, { type: 'junction', id: mid });
+    page.wire(fuse, '2', lamp, '1');
+    const short1 = page.tap(l1, 20000), short2 = page.tap(n, 20000);
+    page.join(short1, short2);
+    const model = page.model();
+    const map = S.netPotentials(model);
+    const tapped = [...model.connections.values()].filter((c) => [c.a, c.b].some((e) => 'junction' in e && (e.junction === t || e.junction === mid)));
+    expect(tapped).toHaveLength(2);
+    for (const c of tapped) expect(map.get(c.id)).toBe(p.potential('N'));
+    const behind = [...model.connections.values()].find((c) => [c.a, c.b].some((e) => 'placement' in e && e.placement === lamp))!;
+    expect(map.has(behind.id)).toBe(false);
+    expect([...map.values()].filter((v) => v === p.potential('L1'))).toEqual([]);
+  });
+});

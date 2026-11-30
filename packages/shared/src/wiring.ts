@@ -84,15 +84,12 @@ export function connect(
     const index = readIndex(link.indexDoc);
     const ends = [from, to].map((t) => endPotential(model, symbols, index, link.terminals, t));
     const roles = ends.map((e) => e.role);
-    // Die Schiene oder das Netz am Ende bringt sein Potenzial schon mit; sonst nach Name, bei Bedarf angelegt.
-    const carried = ends.find((e) => e.role !== 'phase' && e.potentialId)?.potentialId;
-    if (!(roles.includes('n') && roles.includes('pe'))) {
-      if (carried) potential = { id: carried, applied: { label: 'Verbinden', changes: [] } };
-      else if (roles.some((role) => role !== 'phase')) {
-        // Erst die Seite prüfen: Das Potenzial liegt im Strukturdokument und darf nicht allein stehen bleiben.
-        ctx.guard?.(doc, 'connections', null);
-        potential = autoPotential(link.indexDoc, ctx, roles);
-      }
+    // Bringt ein Ende schon ein Potenzial mit (Schiene oder Netz), gilt es über das Netz; gespeichert wird dann nichts,
+    // sonst entstünde selbsttätig ein Widerspruch oder ein veralteter Wert.
+    if (!ends.some((e) => e.potentialId) && roles.some((role) => role !== 'phase')) {
+      // Erst die Seite prüfen: Das Potenzial liegt im Strukturdokument und darf nicht allein stehen bleiben.
+      ctx.guard?.(doc, 'connections', null);
+      potential = autoPotential(link.indexDoc, ctx, roles);
     }
   }
   const created = potential?.applied.changes.length ? potential.applied : null;

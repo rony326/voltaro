@@ -85,28 +85,59 @@ describe('N und PE beim Zeichnen', () => {
     expect(t.index().potentials.size).toBe(0);
   });
 
-  it('an einer N-Schiene gilt deren Potenzial, auch wenn es gelöscht ist', () => {
+  it('an einer N-Schiene gilt deren Potenzial über das Netz, auch wenn es gelöscht ist', () => {
     const t = setup(['N']);
     const railPotential = t.page.model().rails.get(t.ids.N!)!.potentialId;
+    S.setPlain(t.p.index, A, { kind: 'potentials', id: railPotential, field: 'color' }, '#0000ff');
+    S.setPlain(t.p.index, A, { kind: 'potentials', id: railPotential, field: 'style' }, 'dash');
     S.deleteEntity(t.p.index, A, 'potentials', railPotential);
     const k = t.page.place('klemme', 150, 100);
     t.wire(t.rail('N', 15000), t.pin(k, '1'));
-    expect(only(t.page.model().connections).potentialId).toBe(railPotential);
+    const c = only(t.page.model().connections);
+    // Nichts gespeichert: Das Potenzial kommt aus dem Netz der Schiene.
+    expect(c.potentialId).toBeNull();
     expect(t.live('N')).toHaveLength(0);
+    expect(S.netPotentials(t.page.model()).get(c.id)).toBe(railPotential);
+    expect(S.wireStyles(t.page.model(), t.index().potentials).get(c.id)).toBe('dash');
+    expect(S.wireColors(t.page.model(), t.index().potentials).get(c.id)).toBe('#0000ff');
   });
 
-  it('die geteilte Leitung behält ihr Potenzial', () => {
+  it('Schiene L1 an einen N-Anschluss: kein N', () => {
+    const t = setup(['L1']);
+    const fi = t.page.place('fi-4p', 100, 100);
+    t.wire(t.rail('L1', 20000), t.pin(fi, 'N'));
+    const c = only(t.page.model().connections);
+    expect(c.potentialId).toBeNull();
+    expect(t.live('N')).toHaveLength(0);
+    expect(S.netPotentials(t.page.model()).get(c.id)).toBe(t.page.model().rails.get(t.ids.L1!)!.potentialId);
+  });
+
+  it('Abzweig von einer L1-Leitung an N: kein N, das Netz bleibt L1', () => {
     const t = setup();
-    const l1 = S.createPotential(t.p.index, A, 'L1').id;
+    const l1 = S.createPotential(t.p.index, A, 'L1', { style: 'dash' }).id;
     const a = t.page.place('klemme', 100, 100), b = t.page.place('klemme', 100, 150), fi = t.page.place('fi-4p', 200, 50);
-    const first = t.wire(t.pin(a, '2'), t.pin(b, '1'))!;
+    expect(t.wire(t.pin(a, '2'), t.pin(b, '1'))).not.toBeNull();
     const id = [...t.page.model().connections.keys()][0]!;
     S.setPlain(t.page.doc, A, { kind: 'connections', id, field: 'potentialId' }, l1);
-    expect(first).not.toBeNull();
     t.wire({ type: 'wire', connection: id, point: [10000, 12500] }, t.pin(fi, 'N2'));
-    const list = [...t.page.model().connections.values()];
-    expect(list.filter((c) => c.potentialId === l1)).toHaveLength(2);
-    expect(list.filter((c) => c.potentialId === t.live('N')[0]!.id)).toHaveLength(1);
+    const model = t.page.model();
+    const list = [...model.connections.values()];
+    expect(list.map((c) => c.potentialId).sort()).toEqual([l1, l1, null].sort());
+    expect(t.live('N')).toHaveLength(0);
+    expect(list.every((c) => S.netPotentials(model).get(c.id) === l1)).toBe(true);
+    expect(list.every((c) => S.wireStyles(model, t.index().potentials).get(c.id) === 'dash')).toBe(true);
+  });
+
+  it('mehrpolig ab Schienen: nichts gespeichert, Linienart aus dem Netz', () => {
+    const t = setup(['L1', 'L2', 'L3', 'N']);
+    S.setPlain(t.p.index, A, { kind: 'potentials', id: t.page.model().rails.get(t.ids.N!)!.potentialId, field: 'style' }, 'dash');
+    const fi = t.page.place('fi-4p', 100, 100);
+    const plan = S.planPoles(t.page.model(), t.symbols(), t.index(), t.link().terminals, t.rail('L1', 10000), t.pin(fi, '1'), 4, []);
+    S.connectPoles(t.page.doc, A, t.symbols(), plan, t.link());
+    const model = t.page.model();
+    expect([...model.connections.values()].map((c) => c.potentialId)).toEqual([null, null, null, null]);
+    expect([...S.wireStyles(model, t.index().potentials).values()]).toEqual(['dash']);
+    expect(t.index().potentials.size).toBe(4);
   });
 
   it('gesperrte Seite: weder Leitung noch Potenzial', () => {

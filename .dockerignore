@@ -7,3 +7,4 @@ node_modules
 test-results
 playwright-report
 backups
+core.[0-9]*

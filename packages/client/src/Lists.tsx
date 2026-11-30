@@ -92,9 +92,8 @@ export function Legends({ session, selected }: { session: ProjectSession; select
           <ValueInput key={legend.id} label={`${T.legendName} ändern`} value={legend.name} readOnly={readOnly} onSave={(v) => { if (v) change({ name: v.slice(0, 100) }); }} />
           <select aria-label={T.format} value={legend.format} onChange={(e) => change({ format: e.target.value as Legend['format'] })}>{LEGEND_FORMATS.map((f) => <option key={f} value={f}>{PAGE_FORMAT_NAMES[f]}</option>)}</select>
           <button type="button" onClick={() => {
-            if (!confirm(T.confirmDelete)) return;
             const { id, ...value } = legend;
-            save(id, { ...value, deletedAt: Date.now() });
+            session.remove(T.deletedNamed(legend.name), () => setSetting(session.doc, session.ctx, `legend:${id}`, { ...value, deletedAt: Date.now() }));
             setChosen(null);
           }}>{T.delete}</button>
         </div>

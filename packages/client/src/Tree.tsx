@@ -42,7 +42,7 @@ function TreeView({ session, snap, selected, onSelect }: Props) {
             {add}
             <button title={T.up} aria-label={T.up} disabled={!before} onClick={() => before && session.run(() => moveEntity(doc, ctx, kind, item.id, { beforeId: before.id }))}>↑</button>
             <button title={T.down} aria-label={T.down} disabled={at < 0 || at === siblings.length - 1} onClick={() => session.run(() => moveEntity(doc, ctx, kind, item.id, afterNext ? { beforeId: afterNext.id } : {}))}>↓</button>
-            <button title={T.delete} aria-label={T.delete} onClick={() => { if (confirm(T.confirmDelete)) { session.run(() => deleteEntity(doc, ctx, kind, item.id)); onSelect(null); } }}>×</button>
+            <button title={T.delete} aria-label={T.delete} onClick={(e) => { const name = e.currentTarget.closest('.node')?.querySelector('.label')?.textContent?.trim() ?? KIND_NAMES[kind]; session.remove(T.deletedNamed(name), () => deleteEntity(doc, ctx, kind, item.id)); onSelect(null); }}>×</button>
           </span>}
         </div>
         {children && <ul>{children}</ul>}

@@ -86,7 +86,7 @@ export function Terminals({ session, selected }: { session: ProjectSession; sele
                 <button title={T.up} aria-label={`${T.up} ${i + 1}`} disabled={i === 0} onClick={() => run(() => moveTerminal(doc, session.ctx, t.id, list[i - 1]!.id))}>↑</button>
                 <button title={T.down} aria-label={`${T.down} ${i + 1}`} disabled={i === rows.length - 1} onClick={() => run(() => moveTerminal(doc, session.ctx, t.id, list[i + 2]?.id ?? null))}>↓</button>
                 <button title={T.insertAfter} aria-label={`${T.insertAfter} ${i + 1}`} onClick={() => run(() => createTerminal(doc, session.ctx, { stripId: strip.id, afterId: t.id }).applied)}>+</button>
-                <button title={T.delete} aria-label={`${T.delete} ${i + 1}`} onClick={() => { if (!pages.length || confirm(T.confirmDeleteTerminal)) set('deletedAt', Date.now()); }}>×</button>
+                <button title={T.delete} aria-label={`${T.delete} ${i + 1}`} onClick={() => session.remove(T.deletedTerminal(t.number.value, pages.length > 0), () => setPlain(doc, session.ctx, { kind: 'terminals', id: t.id, field: 'deletedAt' }, Date.now()))}>×</button>
               </span>}</td>
             </tr>
           );

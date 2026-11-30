@@ -29,6 +29,8 @@ export interface Snapshot {
   comments: Comment[]; commentError: string | null;
   /** Zählt, wenn sich Versionsstände oder Revisionen ändern. */
   reviewRevision: number;
+  /** Hinweis nach dem Löschen mit dem Angebot, es rückgängig zu machen. */
+  undoOffer: string | null;
 }
 
 const REJECT_AFTER_MS = 3000;
@@ -124,6 +126,8 @@ export class ProjectSession extends Store {
   private outdated = false;
   private notice: string | null = null;
   private warning: string | null = null;
+  /** Zuletzt Gelöschtes, solange es der nächste Schritt zurück ist. */
+  private offer: { command: AppliedCommand; text: string } | null = null;
   role: Role;
   private scheduled = false;
   private rejectedSince: number | null = null;
@@ -304,6 +308,7 @@ export class ProjectSession extends Store {
       canUndo: this.history.canUndo && !readOnly, canRedo: this.history.canRedo && !readOnly, notice: this.notice,
       locks, lockedPending: this.lockedSince !== null && Date.now() - this.lockedSince >= REJECT_AFTER_MS,
       comments: this.comments.list, commentError: this.comments.error, reviewRevision: this.reviewRevision, outdated: this.outdated,
+      undoOffer: !readOnly && this.offer && this.history.next('undo') === this.offer.command ? this.offer.text : null,
     };
   }
 
@@ -325,6 +330,15 @@ export class ProjectSession extends Store {
     this.warning = null;
     this.attempt(() => this.history.push(command()));
   }
+  /** Löschen ohne Rückfrage: Danach wird angeboten, es rückgängig zu machen. */
+  remove(text: string, command: () => AppliedCommand): void {
+    const before = this.history.next('undo');
+    this.run(command);
+    const made = this.history.next('undo');
+    this.offer = made && made !== before ? { command: made, text } : null;
+    this.refresh();
+  }
+  dismissOffer(): void { this.offer = null; this.refresh(); }
   insert<R extends { applied: AppliedCommand }>(command: () => R): R | null {
     if (this.snapshot.readOnly) return null;
     this.notice = null;

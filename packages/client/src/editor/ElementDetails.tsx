@@ -63,15 +63,26 @@ export function ElementDetails({ session, snap, state, nav }: { session: Project
   });
   const netText = (pins: { placement: Id; pin: string }[]) => pins.map((p) => `${tagOf(p.placement)}:${p.pin}`).join(', ');
 
+  /** Häufiges steht oben, gleich beim Namen. */
+  const actions = !readOnly && <div className="actions">
+        {[...selection].some((s) => model.placements.has(s)) && <>
+          <button onClick={() => session.run(() => orientElements(handle.doc, session.ctx, ids, 'rotate'))}>{T.rotate}</button>
+          <button onClick={() => session.run(() => orientElements(handle.doc, session.ctx, ids, 'mirror'))}>{T.mirror}</button>
+        </>}
+        <button onClick={() => session.run(() => removeElements(handle.doc, session.ctx, ids))}>{T.delete}</button>
+      </div>;
+
   return (
     <div className="details">
       <h3>{ids.length > 1 ? T.selected(ids.length) : placement ? (symbol?.name ?? KIND_NAMES.placements) : connection ? KIND_NAMES.connections : text ? KIND_NAMES.texts : KIND_NAMES.junctions}</h3>
       {others.map((p) => <p key={p.clientId} className="hint" style={{ borderColor: p.color }}>{T.editingElement(p.name)}</p>)}
+      {!placement && actions}
       {placement && <>
         {device && <MvField key={device.id} session={session} handle={state.deviceHandle(device.id)} peers={state.deviceHandle(device.id).peers} issues={state.issues} readOnly={readOnly} kind="devices" id={device.id} field="tag" value={device.tag} label={T.deviceTag} />}
         {symbol && symbolFunction(symbol) === 'terminal' && <TerminalAssignment session={session} snap={snap} state={state} id={id} />}
+        {device && !placement.terminalId && <p className="designation" data-testid="designation">{snap.project.designation(device.id)}</p>}
+        {actions}
         {device && !placement.terminalId && <>
-          <p className="designation" data-testid="designation">{snap.project.designation(device.id)}</p>
           {(truncated || deviceQuery) && <input type="search" aria-label={T.searchDevice} placeholder={T.searchDevice} value={deviceQuery} onChange={(e) => setDeviceQuery(e.target.value)} />}
           <label className="plain">{T.device}<select aria-label={T.device} value={device.id} disabled={readOnly}
             onChange={(e) => { const d = devices.get(e.target.value)!; session.run(() => combine('Betriebsmittel zuordnen', ...assign(id, d.id, d.locationId))); }}>
@@ -103,17 +114,10 @@ export function ElementDetails({ session, snap, state, nav }: { session: Project
         <p className="muted">{T.net}: {netText(nets.find((n) => n.connections.includes(id))?.pins ?? []) || '–'}</p>
       </>}
       {text && <PlainInput key={id} label={KIND_NAMES.texts} value={text.text} readOnly={readOnly} onSave={(v) => set('texts', 'text', v)} />}
-      {!readOnly && <div className="actions">
-        {[...selection].some((s) => model.placements.has(s)) && <>
-          <button onClick={() => session.run(() => orientElements(handle.doc, session.ctx, ids, 'rotate'))}>{T.rotate}</button>
-          <button onClick={() => session.run(() => orientElements(handle.doc, session.ctx, ids, 'mirror'))}>{T.mirror}</button>
-        </>}
-        <button onClick={() => session.run(() => removeElements(handle.doc, session.ctx, ids))}>{T.delete}</button>
-      </div>}
-      {!readOnly && ids.some((s) => model.placements.has(s)) && <form className="row" onSubmit={(e) => { e.preventDefault(); saveMacro(session.doc, name.trim(), extractFragment(model, symbols, ids, devices)); setName(''); }}>
+      {!readOnly && ids.some((s) => model.placements.has(s)) && <details className="macro-save"><summary>{T.macro}</summary><form className="row" onSubmit={(e) => { e.preventDefault(); saveMacro(session.doc, name.trim(), extractFragment(model, symbols, ids, devices)); setName(''); }}>
         <input aria-label={T.macroName} placeholder={T.macroName} required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
         <button>{T.saveMacro}</button>
-      </form>}
+      </form></details>}
     </div>
   );
 }

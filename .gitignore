@@ -8,3 +8,5 @@ test-results/
 playwright-report/
 *.tsbuildinfo
 backups/
+# Speicherabbilder abgestürzter Prozesse
+/core.[0-9]*

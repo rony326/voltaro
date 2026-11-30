@@ -19,6 +19,11 @@ In der Projektliste entsteht ein neues Projekt, oder man liest eine Projektdatei
 
 Anlage (`=A1`) → Schrank (`+S1`) → Seiten. Links im Projektbaum anlegen, umsortieren und löschen. Rechts stehen die Eigenschaften des gewählten Objekts, darunter die Prüfungen. Ein Klick auf einen Hinweis führt zur Stelle.
 
+## Oberfläche
+
+- Das dunkle Erscheinungsbild folgt der Einstellung des Betriebssystems. Zeichenblatt und PDF bleiben weiss.
+- Gelöschtes (Anlagen, Schränke, Seiten, Klemmen, Kabel, Legenden) lässt sich im Hinweis am unteren Rand sofort zurückholen, auch später mit «Rückgängig», solange das Projekt offen ist. Das Löschen einer **Bibliothek** ist endgültig und fragt vorher nach.
+
 ## Zeichnen
 
 | Taste | Wirkung |

@@ -36,7 +36,7 @@ export function Cables({ session }: { session: ProjectSession }) {
             {name('cables', cable.id, 'tag', T.cableTag, cable.tag)}
             <ValueInput label={`${T.cableType} ${cable.tag.value}`} value={cable.type} readOnly={readOnly} onSave={(v) => set('cables', cable.id, 'type', v.slice(0, 100))} />
             {!readOnly && <><button onClick={() => session.run(() => addCore(session.doc, session.ctx, cable.id).applied)}>{T.addCore}</button>
-              <button onClick={() => { if (confirm(T.confirmDelete)) set('cables', cable.id, 'deletedAt', Date.now()); }}>{T.delete}</button></>}
+              <button onClick={() => session.remove(T.deletedNamed(cable.tag.value), () => setPlain(session.doc, session.ctx, { kind: 'cables', id: cable.id, field: 'deletedAt' }, Date.now()))}>{T.delete}</button></>}
           </div>
           <table className="grid"><thead><tr><th>{T.core}</th><th>{T.coreColor}</th><th>{T.crossSection}</th><th>{T.usage}</th><th /></tr></thead>
             <tbody>{cableCores(index, cable.id).map((core) => <tr key={core.id}>

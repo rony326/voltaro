@@ -33,6 +33,8 @@ const ISSUES: Record<CheckIssue['code'], (i: CheckIssue) => string> = {
 export const issueText = (issue: CheckIssue): string => ISSUES[issue.code](issue);
 
 export const T = {
+  deletedNamed: (name: string) => `«${name}» gelöscht.`, deletedTerminal: (name: string, drawn: boolean) => `Klemme ${name} gelöscht.${drawn ? ' Das Symbol bleibt stehen und wird als nicht zugeordnet gemeldet.' : ''}`,
+  dismiss: 'Hinweis schliessen', macro: 'Makro',
   groupEdit: 'Bearbeiten', groupWiring: 'Verdrahtung', groupReview: 'Abstimmung', groupSetup: 'Vorhaben', groupOutput: 'Ausgabe',
   review: 'Prüfung', comments: 'Kommentare',
   commentAdd: 'Kommentieren', commentDone: 'Erledigt', commentReopen: 'Wieder öffnen', commentShowDone: 'Auch Erledigte zeigen', commentNone: 'Keine offenen Kommentare.',
@@ -78,8 +80,7 @@ export const T = {
   undo: 'Rückgängig', redo: 'Wiederholen', partialUndo: 'Teilweise rückgängig gemacht: Jemand anderes hat den Wert inzwischen geändert.',
   terminals: 'Klemmen', cables: 'Kabel', strip: 'Klemmenleiste', newStrip: 'Neue Leiste', terminal: 'Klemme', assignTerminal: 'Klemme zuordnen', terminalKind: 'Art', level: 'Stock', reserve: 'Reserve',
   addTerminal: 'Klemme anfügen', addReserve: 'Reserveklemme anfügen', insertAfter: 'Darunter einfügen', addLevel: 'Stock hinzufügen', bridgeSelected: 'Brücken', unbridge: 'Brücke lösen', selectTerminal: 'Auswählen', sortByNumber: 'Nach Nummer sortieren', renumberTerminals: 'Klemmen neu nummerieren: Vorschau',
-  externalTarget: 'Externes Ziel', internalTarget: 'Internes Ziel', cable: 'Kabel', core: 'Ader', pageRef: 'Seite.Pfad', terminalPdf: 'PDF Klemmenplan', noStrips: 'Noch keine Klemmenleiste. Platziere eine Klemme in einem Plan oder lege eine Leiste an.',
-  confirmDeleteTerminal: 'Diese Klemme ist gezeichnet. Das Symbol bleibt stehen und wird als nicht zugeordnet gemeldet. Löschen?', sideHint: 'Anschluss 2 ist die externe, Anschluss 1 die interne Seite. Drehen um 180° tauscht oben und unten.',
+  externalTarget: 'Externes Ziel', internalTarget: 'Internes Ziel', cable: 'Kabel', core: 'Ader', pageRef: 'Seite.Pfad', terminalPdf: 'PDF Klemmenplan', noStrips: 'Noch keine Klemmenleiste. Platziere eine Klemme in einem Plan oder lege eine Leiste an.', sideHint: 'Anschluss 2 ist die externe, Anschluss 1 die interne Seite. Drehen um 180° tauscht oben und unten.',
   newCable: 'Neues Kabel', cableTag: 'Kabelbezeichnung', cableType: 'Typ', coreCount: 'Anzahl Adern', addCore: 'Ader anfügen', usage: 'Verwendung', unused: 'frei', noCables: 'Noch kein Kabel.', cableCore: 'Kabelader', noCore: 'keine',
   export: 'Drucken / PDF', projectData: 'Projektdaten', legends: 'Legenden', lists: 'Listen', deviceData: 'Angaben zum Betriebsmittel',
   exportScope: 'Umfang', allCabinets: 'Gesamte Anlage', parts: 'Bestandteile', blackWhite: 'Schwarzweiss', controlMark: 'Kontrollmass 100 mm aufdrucken', createPdf: 'PDF erstellen', printHint: 'Massstabsgetreu drucken: im PDF-Programm «Tatsächliche Grösse» bzw. 100 % wählen.', chooseCabinet: 'Mindestens einen Schrank wählen.',
@@ -115,7 +116,7 @@ export const T = {
   pinned: 'Von Hand gesetzt und fixiert', unlock: 'Fixierung aufheben', automatic: 'Automatischer Vorschlag', conflict: 'Gleichzeitig gesetzt. Welcher Wert gilt?', use: 'Übernehmen',
   changedMeanwhile: (v: string) => `Inzwischen geändert auf «${v}».`, keepMine: 'Meinen Wert setzen', discardMine: 'Verwerfen',
   editing: (name: string) => `${name} bearbeitet dieses Feld gerade.`, overrideReason: 'Begründung', override: 'Doppelte Vergabe übersteuern', overridden: 'übersteuert',
-  type: 'Typ', format: 'Format', orphans: 'Ohne Zuordnung', reattach: 'Wieder einhängen', confirmDelete: 'Objekt samt Inhalt löschen? Das lässt sich rückgängig machen.',
+  type: 'Typ', format: 'Format', orphans: 'Ohne Zuordnung', reattach: 'Wieder einhängen',
   confirmLogout: 'Es gibt noch nicht übertragene Änderungen. Beim Abmelden gehen sie verloren. Trotzdem abmelden?', logoutOnline: 'Abmelden braucht eine Verbindung zum Server.',
   confirmLeave: 'Es gibt noch nicht übertragene Änderungen. Projekt trotzdem verlassen?', networkError: 'Der Server ist nicht erreichbar.', offlineAllowed: 'Lokale Kopie für Offline-Arbeit erlauben',
   minLength: (n: number) => `Mindestens ${n} Zeichen`, role: 'Rolle', add: 'Hinzufügen', more: 'Mehr laden', unknownUser: 'System', new: 'neu', loading: 'Lade …',

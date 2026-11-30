@@ -11,6 +11,7 @@ import { Libraries } from './Libraries';
 import { ProjectData } from './ProjectData';
 import { AllComments } from './Comments';
 import { Review } from './Review';
+import { UndoOffer } from './UndoOffer';
 import { Tables } from './Tables';
 import { Terminals } from './Terminals';
 
@@ -21,6 +22,7 @@ interface Props {
 }
 
 export function Dialogs(props: Props) {
+  const snap = useSyncExternalStore(props.session.subscribe, props.session.getSnapshot);
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => { ref.current?.showModal(); }, []);
   return (
@@ -34,6 +36,8 @@ export function Dialogs(props: Props) {
         : props.name === 'members' ? <Members {...props} /> : props.name === 'settings' ? <Settings session={props.session} />
         : props.name === 'terminals' ? <Terminals session={props.session} selected={props.selected} /> : props.name === 'cables' ? <Cables session={props.session} />
         : props.name === 'tables' ? <Tables session={props.session} /> : props.name === 'renumber' ? <Renumber session={props.session} selected={props.selected} /> : <History project={props.project} />}
+      {/* Im Dialog, weil alles ausserhalb hinter ihm liegt und nicht bedienbar ist. */}
+      <UndoOffer session={props.session} snap={snap} />
     </dialog>
   );
 }

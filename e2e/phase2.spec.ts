@@ -70,6 +70,7 @@ test('Verschieben, T-Abzweig, Drehen, Kopieren, Makro und Löschen', async ({ op
   await expect.poll(async () => (await points()).some((p) => p!.endsWith('15750,12000'))).toBe(true);
   await page.keyboard.press('Control+a');
   await page.keyboard.press('Control+c');
+  await page.getByRole('region', { name: 'Eigenschaften' }).getByText('Makro', { exact: true }).click();
   await page.getByLabel('Name des Makros').fill('Abzweig');
   await page.getByRole('button', { name: 'Als Makro speichern' }).click();
   await page.keyboard.press('Escape');

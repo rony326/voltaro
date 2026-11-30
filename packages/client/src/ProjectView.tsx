@@ -9,6 +9,7 @@ import { PageWorkspace } from './editor/PageWorkspace';
 import { Rejected } from './LocalCopy';
 import { ProjectSession } from './session';
 import { Tree } from './Tree';
+import { UndoOffer } from './UndoOffer';
 
 interface Props { project: ProjectInfo; user: User; onLeave: () => void; onRefresh: () => Promise<void>; onLogout: () => void }
 
@@ -134,6 +135,7 @@ function Workspace({ project, user, session, onLeave, onRefresh, onLogout }: Pro
           </>}
         </main>
       )}
+      {!dialog && <UndoOffer session={session} snap={snap} />}
       {dialog && <Dialogs name={dialog} user={user} selected={selected} session={session} project={project} onClose={() => setDialog(null)} onRefresh={onRefresh}
         onShowComment={(pageId, element) => { if (element) jump(pageId, element); else select(pageId); }} />}
     </div>

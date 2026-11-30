@@ -107,6 +107,16 @@ Vom Auftraggeber am 30.11.2026 bestätigt. [A] Ersetzt die frühere Regel, wonac
 - Ohne gewählte Farbe ist alles schwarz. Bildschirm und PDF gleich; PDF-Export wahlweise schwarzweiss.
 - Die Aderfarbe (Kürzel an der Leitung) bleibt eine eigene Angabe und färbt nichts.
 
+### Anschlussnummern der Kontakte
+
+Vom Auftraggeber am 30.11.2026 bestätigt. [A] Fehler heute: Jeder Kontakt behält die feste Nummer seines Symbols, mehrere Kontakte eines Geräts heissen gleich.
+
+- Wird ein Kontakt einem Gerät zugeordnet, erhält er die kleinste freie **Ordnungsziffer** dieses Geräts (über alle Seiten und alle Kontaktarten). Die **Funktionsziffer** kommt vom Symbol: Öffner 1/2, Schliesser 3/4, Wechsler 1/2/4. Beispiel in dieser Reihenfolge: Öffner 11/12, Öffner 21/22, Schliesser 33/34, Wechsler 41/42/44.
+- Löschen oder Lösen eines Kontakts ändert die anderen nie. Die frei gewordene Ordnungsziffer erhält der nächste neue Kontakt.
+- Von Hand gesetzte Nummern sind fixiert; ihre Ordnungsziffer gilt als belegt. Verschieben ändert nichts.
+- Doppelte Anschlussnummern an einem Gerät meldet die Prüfung. «Anschlüsse neu nummerieren» zählt automatische Nummern in Blattreihenfolge neu, mit Vorschau.
+- Hauptkontakte (1 bis 6) bleiben unverändert.
+
 ### Fortsetzung
 
 - Nachbar ist die nächste bzw. vorherige Seite **desselben Schranks** mit einer Schiene desselben Potenzials; Seiten dazwischen dürfen fehlen. [A]

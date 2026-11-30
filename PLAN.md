@@ -540,7 +540,7 @@ Abweichungen innerhalb der vorgegebenen Reihenfolge [Vorschlag]: Das Format der 
 - Sperre bei Freigabe: Schrankdokument und alle Seiten des Schranks (F-12), serverseitig je Verbindung und je Nachricht. Eine Datenbankregel verbietet Ändern und Löschen freigegebener Revisionen. Das gilt für das Programm; wer Verwaltungsrechte auf der Datenbank hat, kann die Regel entfernen.
 - Struktureinträge (Name, Nummer, Reihenfolge der Seiten, Löschen im Projektbaum) liegen im gemeinsamen Strukturdokument. Die Oberfläche sperrt sie, **der Server kann das nicht erzwingen** (5.5). Die Revision bleibt davon unberührt, der Vergleich zeigt die Abweichung. Abschnitt 6.5 ist damit so umgesetzt wie beschrieben.
 - Offline-Änderungen an einem inzwischen freigegebenen Schrank nimmt der Server nicht an; die Oberfläche meldet es. Sie bleiben auf dem Gerät und **werden eingespielt, wenn dort wieder verbunden wird, nachdem eine neue Revision eröffnet ist**. Eine Sicherung als eigene Kopie (6.6) folgt in Phase 8.
-- Neue Revision eröffnen und Wiederherstellen dürfen Bearbeiter und Admin [Vorschlag, bitte bestätigen].
+- Neue Revision eröffnen und Wiederherstellen dürfen Bearbeiter und Admin (bestätigt am 30.11.2026).
 - Bei der Freigabe schreibt der Server Revisionseintrag, Revisionsindex und Prüfername ins Projekt; sie erscheinen im PDF.
 - Kommentare ohne Antworten und ohne Löschen; erledigen darf, wer kommentieren darf.
 - Vergleich strukturell und grafisch je Seite; angezeigt werden höchstens 2000 Änderungen und 100 Seiten. Verbindungspunkte nur grafisch.
@@ -581,7 +581,7 @@ Abweichungen innerhalb der vorgegebenen Reihenfolge [Vorschlag]: Das Format der 
 - **F-11, F-13, F-14: vorläufig gemäss Vorschlag** umgesetzt («Mach weiter»), noch nicht einzeln bestätigt. Alle drei sind ohne Datenverlust änderbar.
 
 - **F-12 (30.11.2026):** Freigaben sperren die Seiten **und die Betriebsmittel** (Schrankdokument) des Schranks; die Revision selbst ist unveränderlich. Die eigene Arbeit darf man freigeben.
-- **F-17, teilweise (30.11.2026):** OIDC-Anbieter ist **authentik**. Zur Gruppenzuordnung keine Antwort. Umgesetzt ist die strengste Variante: Anmeldung nur für Konten, die ein Admin angelegt hat; keine Rollen aus Gruppen. Offen bleibt, ob Gruppen abgebildet werden sollen.
+- **F-17, teilweise (30.11.2026):** OIDC-Anbieter ist **authentik**. Zur Gruppenzuordnung keine Antwort. Umgesetzt ist die strengste Variante: Anmeldung nur für Konten, die ein Admin angelegt hat; keine Rollen aus Gruppen. Am 30.11.2026 bestätigt: Es bleibt dabei, Gruppen vergeben keine Rollen.
 
 **Vor Phase 1 nötig**
 

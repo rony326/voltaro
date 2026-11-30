@@ -76,7 +76,7 @@ Der Produktname kommt ausschliesslich aus `app.config.json`.
 - Freigegebene Revisionen haben keinen Änderungspfad.
 - Sperren setzt nur der Server (`location_lock`, veröffentlicht im abgeleiteten Dokument). Wer Dokumente serverseitig ändert, prüft die Sperre selbst: `openDirectConnection` umgeht sie.
 - Rechenarbeit an ganzen Projektständen gehört in `review-job.ts` (eigener Thread).
-- OIDC legt keine Konten an und vergibt keine Rollen. Gruppenzuordnung erst nach Freigabe (PLAN F-17).
+- OIDC legt keine Konten an und vergibt keine Rollen. Gruppen vergeben bewusst keine Rollen (PLAN F-17).
 
 **Lizenzen und Normen**
 - Nichts aus der IEC-60617-Datenbank kopieren.

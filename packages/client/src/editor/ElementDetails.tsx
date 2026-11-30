@@ -32,20 +32,24 @@ export function ElementDetails({ session, snap, state, nav }: { session: Project
   const device = placement?.deviceId ? devices.get(placement.deviceId) : undefined;
   const nets = placement || connection ? computeNets(model, symbols) : [];
   const [deviceQuery, setDeviceQuery] = useState('');
+  const deviceOption = (deviceId: Id) => T.deviceOption(snap.project.designation(deviceId), snap.project.devices.get(deviceId)?.data?.purpose?.value);
+  /** Der Verwendungszweck steht beim Kennzeichen, bei Klemmen unter den übrigen Angaben. */
+  const dataFields = DEVICE_DATA.filter((f) => f !== 'purpose' || placement?.terminalId);
+  const dataField = (field: (typeof DEVICE_DATA)[number]) => device && <MvField key={`${device.id}${field}`} session={session} handle={state.deviceHandle(device.id)} peers={state.deviceHandle(device.id).peers} issues={state.issues} readOnly={readOnly} kind="devices" id={device.id} field={field}
+    value={device.data?.[field] ?? EMPTY_MV} />;
   // Höchstens so viele Einträge, wie sich in einer Auswahlliste überblicken lassen; der Rest über die Suche.
   const currentDevice = ids.length === 1 ? model.placements.get(id)?.deviceId : undefined;
   const { project } = snap;
-  const { options: allDevices, truncated } = useMemo(() => {
+  const allDevices = useMemo(() => {
     const found = currentDevice ? [project.devices.get(currentDevice)].filter((d) => d !== undefined) : [];
     const needle = deviceQuery.toLowerCase();
-    let truncated = false;
     if (currentDevice) for (const d of project.devices.values()) {
-      if (d.id === currentDevice || d.deleted || !project.byDevice.has(d.id) || (needle && !project.designation(d.id).toLowerCase().includes(needle))) continue;
-      if (found.length > 100) { truncated = true; break; }
+      if (d.id === currentDevice || d.deleted || !project.byDevice.has(d.id) || (needle && ![project.designation(d.id), d.data?.purpose?.value].some((text) => text?.toLowerCase().includes(needle)))) continue;
+      if (found.length > 100) break;
       found.push(d);
     }
     const label = new Map(found.map((d) => [d.id, project.designation(d.id)]));
-    return { options: found.sort((a, b) => label.get(a.id)!.localeCompare(label.get(b.id)!, 'de-CH', { numeric: true })), truncated };
+    return found.sort((a, b) => label.get(a.id)!.localeCompare(label.get(b.id)!, 'de-CH', { numeric: true }));
     // Betriebsmittel und Struktur bestimmen die Liste; die übrige Auswertung ändert sie nicht.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project.devices, project.index, currentDevice, deviceQuery]);
@@ -79,14 +83,15 @@ export function ElementDetails({ session, snap, state, nav }: { session: Project
       {!placement && actions}
       {placement && <>
         {device && <MvField key={device.id} session={session} handle={state.deviceHandle(device.id)} peers={state.deviceHandle(device.id).peers} issues={state.issues} readOnly={readOnly} kind="devices" id={device.id} field="tag" value={device.tag} label={T.deviceTag} />}
+        {!placement.terminalId && dataField('purpose')}
         {symbol && symbolFunction(symbol) === 'terminal' && <TerminalAssignment session={session} snap={snap} state={state} id={id} />}
         {device && !placement.terminalId && <p className="designation" data-testid="designation">{snap.project.designation(device.id)}</p>}
         {actions}
         {device && !placement.terminalId && <>
-          {(truncated || deviceQuery) && <input type="search" aria-label={T.searchDevice} placeholder={T.searchDevice} value={deviceQuery} onChange={(e) => setDeviceQuery(e.target.value)} />}
+          {!readOnly && <input type="search" aria-label={T.searchDevice} placeholder={T.searchDevice} value={deviceQuery} onChange={(e) => setDeviceQuery(e.target.value)} />}
           <label className="plain">{T.device}<select aria-label={T.device} value={device.id} disabled={readOnly}
             onChange={(e) => { const d = devices.get(e.target.value)!; session.run(() => assign(id, d.id, d.locationId)); }}>
-            {allDevices.map((d) => <option key={d.id} value={d.id}>{snap.project.designation(d.id)}</option>)}
+            {allDevices.map((d) => <option key={d.id} value={d.id}>{deviceOption(d.id)}</option>)}
           </select></label>
           {!readOnly && (snap.project.byDevice.get(device.id)?.length ?? 0) > 1 && <button onClick={detach}>{T.detach}</button>}
           {contactPlan.length > 0 && <details className="contact-renumber"><summary>{T.renumberContacts}</summary>
@@ -97,9 +102,8 @@ export function ElementDetails({ session, snap, state, nav }: { session: Project
           </details>}
         </>}
         {symbol && symbolFunction(symbol) === 'link' && <PotentialSelect session={session} snap={snap} state={state} kind="placements" id={id} value={placement.potentialId ?? null} />}
-        {device && <details className="device-data" open={Boolean(device.data)}><summary>{T.deviceData}</summary>
-          {DEVICE_DATA.map((field) => <MvField key={`${device.id}${field}`} session={session} handle={state.deviceHandle(device.id)} peers={state.deviceHandle(device.id).peers} issues={state.issues} readOnly={readOnly} kind="devices" id={device.id} field={field}
-            value={device.data?.[field] ?? EMPTY_MV} />)}
+        {device && <details className="device-data" open={dataFields.some((f) => device.data?.[f])}><summary>{T.deviceData}</summary>
+          {dataFields.map(dataField)}
         </details>}
         <References session={session} snap={snap} state={state} nav={nav} id={id} />
         {!!symbol?.pins.length && <details className="pin-names"><summary>{T.pinNames}</summary>

@@ -128,6 +128,38 @@ test('zwei Öffner einem Relais zuordnen: fortlaufende Anschlussnummern', async 
   await expect(page.getByText(/Anschlussnummern an .* mehrfach vergeben/)).toHaveCount(0);
 });
 
+test('Verwendungszweck steht beim Kennzeichen, in der Betriebsmittelauswahl und in der Suche', async ({ open }) => {
+  const { admin: { page } } = await twoCabinets(open, []);
+  await openPage(page, 0);
+  await place(page, 'Relaisspule', 60, 100);
+  await place(page, 'Relaisspule', 100, 100);
+  await place(page, 'Schliesser', 140, 100);
+  await click(page, 100, 100);
+  const other = (await page.getByTestId('designation').textContent())!;
+  await canvas(page).focus();
+  await page.keyboard.press('Escape');
+  await click(page, 60, 100);
+  const relay = (await page.getByTestId('designation').textContent())!;
+  // Ohne Aufklappen sichtbar und nur einmal vorhanden.
+  await expect(page.getByLabel('Verwendungszweck', { exact: true })).toBeVisible();
+  await setField(page, 'Verwendungszweck', 'Audio ELA');
+  await expect(page.getByLabel('Verwendungszweck', { exact: true })).toHaveCount(1);
+  await expect(page.locator('details.device-data')).not.toHaveAttribute('open');
+  await canvas(page).focus();
+  await page.keyboard.press('Escape');
+  await click(page, 140, 100);
+  const select = page.getByLabel('Betriebsmittel', { exact: true });
+  const options = select.locator('option');
+  await expect(options.filter({ hasText: relay })).toHaveText(`${relay} · Audio ELA`);
+  await expect(options.filter({ hasText: other })).toHaveText(other);
+  await page.getByLabel('Betriebsmittel suchen').fill('audio');
+  // Das eigene Betriebsmittel bleibt immer wählbar.
+  await expect(options).toHaveCount(2);
+  await expect(options.filter({ hasText: other })).toHaveCount(0);
+  await select.selectOption({ label: `${relay} · Audio ELA` });
+  await expect(page.getByTestId('designation')).toHaveText(relay);
+});
+
 test('gleichzeitig offline gesetzte Verweisziele werden angezeigt und aufgelöst', async ({ open }) => {
   const { admin, members: [editor] } = await twoCabinets(open, ['editor']);
   const a = admin.page, b = editor!.page;

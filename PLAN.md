@@ -539,14 +539,13 @@ Abweichungen innerhalb der vorgegebenen Reihenfolge [Vorschlag]: Das Format der 
 
 - **F-07, Pfade (30.11.2026):** auch A4 mit bis zu 10 Pfaden, konfigurierbar je Projekt und je Schrank. Details in 7.1.
 
-- **F-03 (30.11.2026):** Kennbuchstaben nach IEC 81346-2. Die Ausgabe ist noch offen.
+- **F-03 (30.11.2026):** Kennbuchstaben nach **IEC 81346-2:2019**, je Projekt änderbar. Die Startbelegung der Grundbibliothek ist gegen diese Ausgabe noch nicht geprüft.
 - **F-04, teilweise (30.11.2026):** Zugang zu Normen ist vorhanden. Normtexte, Tabellen und Grafiken kommen trotzdem nicht ins Repo, weil der Zugang kein Recht zur Weitergabe belegt.
 
 **Vor Phase 2 nötig**
 
 | Nr. | Frage | Mein Vorschlag |
 |---|---|---|
-| F-03 | Kennbuchstaben nach IEC 81346-2 sind entschieden. Offen: Ausgabe 2009 oder 2019? | Konfigurierbare Tabelle je Projekt, Ausgabe vermerkt |
 | F-04 | Normenzugang ist vorhanden. Offen: Wer prüft die Symbole fachlich? Gelten Schweizer Vorgaben (NIN)? | Eigene Zeichnungen als `ungeprüft`, Prüfung durch euch |
 | F-07 | Pfade sind entschieden (siehe oben und 7.1). Offen: Raster 2,5 mm? | 2,5 mm |
 | F-08 | Aderfarben und Querschnitte als Vorgabe? Farbkürzel IEC 60757? | Kürzel IEC 60757, Vorgaben je Projekt leer |

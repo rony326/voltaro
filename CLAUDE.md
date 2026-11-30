@@ -17,8 +17,6 @@ Browserbasiertes E-CAD mit Live-Zusammenarbeit. Architektur, Datenmodell, Phasen
 
 ## Befehle
 
-Gelten ab Phase 1, bis dahin existieren sie nicht.
-
 ```bash
 npm ci                  # Abhängigkeiten
 npm run dev             # Client, Server und lokales PostgreSQL
@@ -26,8 +24,8 @@ npm run build
 npm run check           # Typen und Lint
 npm test                # Vitest
 npm run test:e2e        # Playwright
-npm run db:migrate
-npm run rename          # Projektname überall umstellen
+npm run admin -- <E-Mail> "<Name>"   # Admin in der Entwicklungsdatenbank
+npm run rename -- <kennung> "<Name>"  # Projektname überall umstellen
 docker compose up -d
 ```
 

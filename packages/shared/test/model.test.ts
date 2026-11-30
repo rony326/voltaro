@@ -38,6 +38,14 @@ describe('Mehrwertfelder', () => {
     sync(a, b);
     expect(tagOf(a, loc).conflict).toBe(false);
   });
+  it('markiert vorgeschlagene Kennzeichen als automatisch, nicht als fixiert', () => {
+    const { a, plant } = pair();
+    const loc = S.createLocation(a, A, { plantId: plant, tag: '+S2', name: 'Vorschlag' }, 'auto').id;
+    const page = S.createPage(a, A, { locationId: loc, name: 'Vorschlag' }, 'auto').id;
+    const p2 = S.createPlant(a, A, { tag: '=A2', name: 'Vorschlag' }, 'auto').id;
+    const i = S.readIndex(a);
+    expect([i.locations.get(loc)!.tag.mode, i.locations.get(loc)!.name.mode, i.pages.get(page)!.name.mode, i.plants.get(p2)!.tag.mode]).toEqual(['auto', 'auto', 'auto', 'auto']);
+  });
   it('fixiert manuell gesetzte Werte und lässt sich entsperren', () => {
     const { a, loc } = pair();
     const page = S.createPage(a, A, { locationId: loc, name: 'Einspeisung' }).id;

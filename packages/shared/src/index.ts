@@ -8,3 +8,4 @@ export * from './doc-name';
 export * from './roles';
 export * from './project-file';
 export * from './csp';
+export * from './texts';

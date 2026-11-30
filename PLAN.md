@@ -147,14 +147,16 @@ voltaro/
 | HTTP | Fastify 5 | MIT |
 | Datenbank | PostgreSQL 18, `pg`, Kysely (typisiertes SQL, eigene Migrationen) | PostgreSQL-Lizenz, MIT |
 | Validierung | Zod 4 | MIT |
-| Passwörter | `argon2` oder `@node-rs/argon2` (Argon2id) | MIT |
+| Passwörter | `@node-rs/argon2` (Argon2id) | MIT |
 | OIDC | `openid-client` 6 | MIT |
 | PDF | pdfkit | MIT |
 | ZIP | fflate | MIT |
-| PWA | vite-plugin-pwa, y-indexeddb | MIT |
+| PWA | eigener Service Worker, y-indexeddb | MIT |
+| Modell | uuid, fractional-indexing | MIT, CC0-1.0 |
 | Tests | Vitest 5, Playwright 1.65 | MIT, Apache-2.0 |
 
-- TypeScript `strict`. Version 7.0 ist neu. In Phase 1 prüfe ich, ob Lint- und Build-Werkzeuge sie unterstützen, sonst die letzte 6er-Version.
+- TypeScript 6.0 `strict`. Version 7 wird von typescript-eslint noch nicht unterstützt (`<6.1.0`).
+- vite-plugin-pwa wurde verworfen: Bei der Installation erschienen vier mässige Sicherheitsmeldungen, nach dem Entfernen keine mehr. Der eigene Service Worker hat rund 25 Zeilen.
 - npm workspaces, weil npm vorhanden ist und pnpm keinen nötigen Vorteil bringt.
 - Versionen werden über das Lockfile fixiert. `y-indexeddb` hat seit 2023 keine Veröffentlichung mehr. Das Paket ist klein und kann bei Bedarf durch eigenen Code ersetzt werden.
 - Schriften, Icons und Service Worker werden lokal ausgeliefert. Ein Playwright-Test bricht ab, sobald eine Anfrage einen fremden Host trifft.
@@ -466,6 +468,8 @@ Jede Phase endet lauffähig, getestet, committet und mit einem Abnahmeprotokoll 
 Das Beispielprojekt wächst ab Phase 2 mit und dient als Testgrundlage.
 
 Abweichungen innerhalb der vorgegebenen Reihenfolge [Vorschlag]: Das Format der Projektdatei entsteht in Phase 1, weil es Schema und Migrationen früh absichert. Das Änderungsprotokoll wird ab Phase 1 geschrieben, seine Anzeige folgt in Phase 7.
+
+**Phase 1, Stand 30.11.2026: umgesetzt, wartet auf Abnahme.** Compose ist geschrieben, aber nie gestartet (F-11). Bewusst offen: Anzeige abgelehnter Offline-Änderungen hat noch keinen Test und keinen lokalen Export (Phase 8), Typ und Format einer Seite sind noch nicht änderbar (Phase 2).
 
 ### Abnahmekriterien und ihr Nachweis
 

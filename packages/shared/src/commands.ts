@@ -92,16 +92,17 @@ function creating(doc: Y.Doc, ctx: CommandContext, label: string, body: (r: Reco
   return { id, applied };
 }
 
-export function createPlant(doc: Y.Doc, ctx: CommandContext, input: { tag: string; name: string }): CreateResult {
+/** `mode: 'auto'` für vom Programm vorgeschlagene Werte; nur von Hand gesetzte sind fixiert. */
+export function createPlant(doc: Y.Doc, ctx: CommandContext, input: { tag: string; name: string }, mode: MvEntry['mode'] = 'manual'): CreateResult {
   return creating(doc, ctx, 'Anlage anlegen', (r) =>
-    r.create('plants', { order: appendOrder([...readIndex(doc).plants.values()]) }, input, 'manual'));
+    r.create('plants', { order: appendOrder([...readIndex(doc).plants.values()]) }, input, mode));
 }
 
-export function createLocation(doc: Y.Doc, ctx: CommandContext, input: { plantId: Id; tag: string; name: string }): CreateResult {
+export function createLocation(doc: Y.Doc, ctx: CommandContext, input: { plantId: Id; tag: string; name: string }, mode: MvEntry['mode'] = 'manual'): CreateResult {
   const { plantId, ...mv } = input;
   return creating(doc, ctx, 'Schrank anlegen', (r) => {
     const siblings = [...readIndex(doc).locations.values()].filter((l) => l.plantId === plantId);
-    return r.create('locations', { plantId, order: appendOrder(siblings) }, mv, 'manual');
+    return r.create('locations', { plantId, order: appendOrder(siblings) }, mv, mode);
   });
 }
 
@@ -109,6 +110,7 @@ export function createLocation(doc: Y.Doc, ctx: CommandContext, input: { plantId
 export function createPage(
   doc: Y.Doc, ctx: CommandContext,
   input: { locationId: Id; name: string; number?: string; type?: PageType; format?: PageFormat },
+  nameMode: MvEntry['mode'] = 'manual',
 ): CreateResult {
   return creating(doc, ctx, 'Seite anlegen', (r) => {
     const siblings = [...readIndex(doc).pages.values()].filter((p) => p.locationId === input.locationId);
@@ -117,7 +119,7 @@ export function createPage(
     while (used.has(String(next))) next++;
     const id = r.create('pages', {
       locationId: input.locationId, order: appendOrder(siblings), type: input.type ?? 'schematic', format: input.format ?? 'A3L',
-    }, { name: input.name }, 'manual');
+    }, { name: input.name }, nameMode);
     const number: MvArray = new Y.Array();
     number.push([r.entry(input.number ?? String(next), input.number === undefined ? 'auto' : 'manual')]);
     r.entity('pages', id).set('number', number);

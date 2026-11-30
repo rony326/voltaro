@@ -14,7 +14,8 @@
     "build": "npm run build -w packages/client && npm run build -w packages/server",
     "check": "tsc -p tsconfig.json --noEmit && eslint .",
     "test": "vitest run",
-    "test:e2e": "playwright test",
+    "test:e2e": "npm run build && playwright test",
+    "admin": "node scripts/admin.mjs",
     "db:migrate": "npm run migrate -w packages/server",
     "rename": "node scripts/rename.mjs"
   },

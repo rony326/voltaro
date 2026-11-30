@@ -1,0 +1,41 @@
+import type { Role } from './roles';
+import type { PageFormat, PageType, EntityKind } from './index-doc';
+import type { CheckIssue } from './checks';
+
+/** Alle UI-Texte. Schweizer Rechtschreibung. */
+export const ROLE_NAMES: Record<Role, string> = { admin: 'Admin', editor: 'Bearbeiter', reviewer: 'Prüfer', reader: 'Leser' };
+export const PAGE_TYPE_NAMES: Record<PageType, string> = { schematic: 'Stromlaufplan', terminals: 'Klemmenplan', cover: 'Deckblatt', toc: 'Inhaltsverzeichnis', parts: 'Stückliste', cables: 'Kabelliste' };
+export const PAGE_FORMAT_NAMES: Record<PageFormat, string> = { A3L: 'A3 quer', A4P: 'A4 hoch', A4L: 'A4 quer' };
+export const KIND_NAMES: Record<EntityKind, string> = { plants: 'Anlage', locations: 'Schrank', pages: 'Seite' };
+export const FIELD_NAMES: Record<string, string> = { tag: 'Kennzeichen', name: 'Name', number: 'Seitennummer', order: 'Reihenfolge', deletedAt: 'Gelöscht', plantId: 'Anlage', locationId: 'Schrank', type: 'Typ', format: 'Format' };
+
+const ISSUES: Record<CheckIssue['code'], (i: CheckIssue) => string> = {
+  conflict: (i) => `${FIELD_NAMES[i.field ?? ''] ?? i.field}: gleichzeitig gesetzt (${i.values.join(' / ')})`,
+  duplicate: (i) => `${FIELD_NAMES[i.field ?? ''] ?? i.field} ${i.values[0]} ist mehrfach vergeben`,
+  orphan: (i) => `${KIND_NAMES[i.kind]} ohne übergeordnetes Objekt`,
+  invalid: (i) => `${KIND_NAMES[i.kind]} mit ungültigen Daten`,
+  empty: (i) => `${FIELD_NAMES[i.field ?? ''] ?? i.field} fehlt`,
+};
+export const issueText = (issue: CheckIssue): string => ISSUES[issue.code](issue);
+
+export const T = {
+  login: 'Anmelden', logout: 'Abmelden', email: 'E-Mail', password: 'Passwort', projects: 'Projekte', users: 'Konten', members: 'Mitglieder', history: 'Protokoll',
+  newProject: 'Neues Projekt', create: 'Anlegen', cancel: 'Abbrechen', remove: 'Entfernen', save: 'Speichern', back: 'Zurück', rename: 'Umbenennen',
+  importFile: 'Projektdatei einlesen', exportFile: 'Projektdatei exportieren', noProjects: 'Noch keine Projekte. Lege eines an oder lies eine Projektdatei ein.',
+  projectName: 'Projektname', displayName: 'Anzeigename', systemAdmin: 'Systemadministrator', disable: 'Sperren', enable: 'Entsperren', disabled: 'gesperrt',
+  connected: 'Verbunden', connecting: 'Verbinde …', offline: 'Offline – Änderungen werden lokal gespeichert', offlineNoStore: 'Offline – lokale Kopie ist für dieses Projekt abgeschaltet, Änderungen gehen beim Schliessen verloren',
+  pending: (n: number) => `${n} ${n === 1 ? 'Änderung' : 'Änderungen'} ausstehend`,
+  denied: 'Kein Zugriff mehr auf dieses Projekt.', rejected: 'Du hast kein Schreibrecht mehr. Lokale Änderungen wurden vom Server nicht übernommen.', readOnly: 'Nur lesen',
+  undo: 'Rückgängig', redo: 'Wiederholen', partialUndo: 'Teilweise rückgängig gemacht: Jemand anderes hat den Wert inzwischen geändert.',
+  addPlant: 'Anlage', addLocation: 'Schrank', addPage: 'Seite', delete: 'Löschen', up: 'Nach oben', down: 'Nach unten', emptyTree: 'Noch keine Anlage. Lege die erste an.',
+  select: 'Wähle links ein Objekt aus.', tree: 'Projektbaum', properties: 'Eigenschaften', checks: 'Prüfungen', noIssues: 'Keine Hinweise.', online: 'Online',
+  pinned: 'Von Hand gesetzt und fixiert', unlock: 'Fixierung aufheben', automatic: 'Automatischer Vorschlag', conflict: 'Gleichzeitig gesetzt. Welcher Wert gilt?', use: 'Übernehmen',
+  changedMeanwhile: (v: string) => `Inzwischen geändert auf «${v}».`, keepMine: 'Meinen Wert setzen', discardMine: 'Verwerfen',
+  editing: (name: string) => `${name} bearbeitet dieses Feld gerade.`, overrideReason: 'Begründung', override: 'Doppelte Vergabe übersteuern', overridden: 'übersteuert',
+  type: 'Typ', format: 'Format', orphans: 'Ohne Zuordnung', reattach: 'Wieder einhängen', confirmDelete: 'Objekt samt Inhalt löschen? Das lässt sich rückgängig machen.',
+  confirmLogout: 'Es gibt noch nicht übertragene Änderungen. Beim Abmelden gehen sie verloren. Trotzdem abmelden?', logoutOnline: 'Abmelden braucht eine Verbindung zum Server.',
+  confirmLeave: 'Es gibt noch nicht übertragene Änderungen. Projekt trotzdem verlassen?', networkError: 'Der Server ist nicht erreichbar.', offlineAllowed: 'Lokale Kopie für Offline-Arbeit erlauben',
+  minLength: (n: number) => `Mindestens ${n} Zeichen`, role: 'Rolle', add: 'Hinzufügen', more: 'Mehr laden', unknownUser: 'System', new: 'neu', loading: 'Lade …',
+} as const;
+
+export const DEFAULTS = { plantTag: '=A', locationTag: '+S', plantName: 'Neue Anlage', locationName: 'Neuer Schrank', pageName: 'Neue Seite' } as const;

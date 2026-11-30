@@ -25,9 +25,10 @@ export class AuthService {
 
   async createUser(input: { email: string; displayName: string; password: string; isSystemAdmin: boolean }): Promise<string> {
     const id = newId();
+    const { count } = await this.db.selectFrom('users').select((eb) => eb.fn.countAll<string>().as('count')).executeTakeFirstOrThrow();
     await this.db.insertInto('users').values({
       id, email: input.email.trim().toLowerCase(), display_name: input.displayName, password_hash: await this.hashPassword(input.password),
-      is_system_admin: input.isSystemAdmin, color: COLORS[randomBytes(1)[0]! % COLORS.length]!, disabled_at: null, locked_until: null,
+      is_system_admin: input.isSystemAdmin, color: COLORS[Number(count) % COLORS.length]!, disabled_at: null, locked_until: null,
     }).execute();
     return id;
   }

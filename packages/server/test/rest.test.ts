@@ -15,6 +15,13 @@ describe('Anmeldung', () => {
     const sessions = await ctx.db.selectFrom('session').select('id_hash').execute();
     expect(sessions.some((s) => c.cookie.includes(s.id_hash.toString('base64url')))).toBe(false);
   });
+  it('vergibt den ersten Konten unterschiedliche Farben', async () => {
+    const own = await start();
+    for (let i = 0; i < 8; i++) await newUser(own, `f${i}@t.ch`);
+    const rows = await own.db.selectFrom('users').select('color').execute();
+    expect(new Set(rows.map((r) => r.color)).size).toBe(8);
+    await own.stop();
+  });
   it('setzt ein HttpOnly-Cookie mit SameSite', async () => {
     const r = await new Client(ctx).login('hash@t.ch');
     expect(r.headers.get('set-cookie')).toMatch(/HttpOnly.*SameSite=Lax/i);

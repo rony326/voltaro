@@ -1,7 +1,7 @@
 import { Hocuspocus, type Document } from '@hocuspocus/server';
 import * as Y from 'yjs';
-import { can, derivedDocName, EXTRACT_VERSION, extractPage, kindsOf, parseDocName, readMvEntries, readPage } from '@voltaro/shared';
-import type { AuthService, AuthUser } from './auth';
+import { can, derivedDocName, EXTRACT_VERSION, extractPage, indexDocName, kindsOf, parseDocName, readLocks, readMvEntries, readPage, type Id, type Lock } from '@voltaro/shared';
+import type { AuthService, AuthSession, AuthUser } from './auth';
 import type { Db } from './db';
 import { DocStore } from './doc-store';
 
@@ -21,12 +21,22 @@ function writeExtract(derived: Y.Doc, pageId: string, page: Y.Doc): void {
   if (JSON.stringify(pages.get(pageId)) !== JSON.stringify(extract)) pages.set(pageId, extract);
 }
 
+function publishLocks(derived: Y.Doc, locks: Map<Id, Lock>): void {
+  const map = derived.getMap('locks');
+  const present = readLocks(derived);
+  derived.transact(() => {
+    for (const id of [...map.keys()]) if (!locks.has(id)) map.delete(id);
+    for (const [id, lock] of locks) if (present.get(id)?.snapshotId !== lock.snapshotId) map.set(id, lock);
+  });
+}
+
 export class Collab {
   readonly store: DocStore;
   readonly hocuspocus: Hocuspocus<CollabContext>;
   private sweep: NodeJS.Timeout;
   private pending = new Map<string, { timer: NodeJS.Timeout; page: Y.Doc }>();
   private deriving = new Set<Promise<void>>();
+  private locks = new Map<Id, Promise<Map<Id, Lock>>>();
 
   constructor(private readonly db: Db, private readonly auth: AuthService, private readonly log: (message: string, error: unknown) => void, storeDebounce = 2000) {
     this.store = new DocStore(db, log);
@@ -38,15 +48,22 @@ export class Collab {
         const session = context.idHash ? await this.auth.sessionByHash(context.idHash) : null;
         const role = name && session ? await this.auth.role(session.user.id, name.projectId) : null;
         if (!name || !session || !ALLOWED.has(name.type) || !can(role, 'read')) throw new Error('permission-denied');
-        // Abgeleitete Daten schreibt nur der Server.
-        connectionConfig.readOnly = name.type === 'derived' || !can(role, 'edit');
+        // Abgeleitete Daten schreibt nur der Server. Freigegebenes ist für alle nur lesbar.
+        connectionConfig.readOnly = name.type === 'derived' || !can(role, 'edit') || (await this.isLocked(documentName));
         return { user: session.user, idHash: session.idHash };
+      },
+      // Je Nachricht: Eine Sperre kann nach dem Verbinden entstehen oder eine Seite neu in einen gesperrten Schrank kommen.
+      beforeHandleMessage: async ({ documentName, connection }) => {
+        if (!connection.readOnly && (await this.isLocked(documentName))) connection.readOnly = true;
       },
       onLoadDocument: async ({ documentName, document }) => {
         const data = await this.store.load(documentName);
         if (data) Y.applyUpdate(document, data);
         const name = parseDocName(documentName);
-        if (name?.type === 'derived') await this.rebuild(name.projectId, document);
+        if (name?.type === 'derived') {
+          await this.rebuild(name.projectId, document);
+          publishLocks(document, await this.locksOf(name.projectId));
+        }
         return document;
       },
       afterLoadDocument: ({ document, documentName }) => {
@@ -92,6 +109,63 @@ export class Collab {
     await this.store.compact(derivedDocName(projectId), projectId, () => Y.encodeStateAsUpdate(derived));
   }
 
+  /** Sperren eines Projekts, je Schrank. */
+  locksOf(projectId: Id): Promise<Map<Id, Lock>> {
+    let cached = this.locks.get(projectId);
+    if (!cached) {
+      cached = this.db.selectFrom('location_lock').select(['location_id', 'lock']).where('project_id', '=', projectId).execute()
+        .then((rows) => new Map(rows.map((r) => [r.location_id, r.lock as unknown as Lock])));
+      this.locks.set(projectId, cached);
+      cached.catch(() => this.locks.delete(projectId)); // Beim nächsten Zugriff erneut lesen.
+    }
+    return cached;
+  }
+
+  /** Seiten und Schrankdokumente freigegebener Schränke: damals zugehörig oder heute zugeordnet. */
+  async isLocked(documentName: string): Promise<boolean> {
+    const name = parseDocName(documentName);
+    if (!name || (name.type !== 'loc' && name.type !== 'page')) return false;
+    const locks = await this.locksOf(name.projectId);
+    if (locks.size === 0) return false;
+    const short = `${name.type}/${name.entityId}`;
+    if (name.type === 'loc') return locks.has(name.entityId);
+    if ([...locks.values()].some((l) => l.docs.includes(short))) return true;
+    const index = this.hocuspocus.documents.get(indexDocName(name.projectId)) ?? (await this.snapshot(indexDocName(name.projectId)));
+    const page = index.getMap('pages').get(name.entityId);
+    return page instanceof Y.Map && locks.has(page.get('locationId') as Id);
+  }
+
+  /**
+   * Setzt oder entfernt eine Sperre. Betroffene Verbindungen werden sofort auf Lesen gesetzt und getrennt;
+   * sie verbinden sich neu und erhalten die geltenden Rechte.
+   */
+  async setLock(projectId: Id, locationId: Id, lock: Lock | null): Promise<void> {
+    const locks = new Map(await this.locksOf(projectId));
+    const previous = locks.get(locationId);
+    if (lock) locks.set(locationId, lock); else locks.delete(locationId);
+    this.locks.set(projectId, Promise.resolve(locks));
+    const affected: string[] = [];
+    for (const document of this.hocuspocus.documents.values()) {
+      const name = parseDocName(document.name);
+      if (name?.projectId !== projectId || (name.type !== 'loc' && name.type !== 'page')) continue;
+      const short = `${name.type}/${name.entityId}`;
+      if ((lock ?? previous)?.docs.includes(short) || (await this.isLocked(document.name))) affected.push(document.name);
+    }
+    this.disconnect((_c, p, documentName) => p === projectId && affected.includes(documentName));
+    await this.transact(derivedDocName(projectId), null, (derived) => publishLocks(derived, locks));
+  }
+
+  /** Änderung durch den Server; mit Sitzung erscheint sie unter diesem Benutzer im Protokoll. */
+  async transact(documentName: string, session: AuthSession | null, change: (doc: Y.Doc) => void): Promise<void> {
+    const connection = await this.hocuspocus.openDirectConnection(documentName, session ? { user: session.user, idHash: session.idHash } : undefined);
+    try { await connection.transact(change); } finally { await connection.disconnect(); }
+  }
+
+  /** Hinweis an alle, die das Projekt offen haben. */
+  notify(projectId: Id, message: 'comments' | 'review'): void {
+    this.hocuspocus.documents.get(indexDocName(projectId))?.broadcastStateless(message);
+  }
+
   private schedule(docName: string, page: Y.Doc): void {
     const previous = this.pending.get(docName);
     if (previous) clearTimeout(previous.timer);
@@ -107,10 +181,7 @@ export class Collab {
     // Jetzt auswerten: Das Seitendokument kann danach entladen werden.
     const copy = new Y.Doc();
     Y.applyUpdate(copy, Y.encodeStateAsUpdate(entry.page));
-    const task = (async () => {
-      const connection = await this.hocuspocus.openDirectConnection(derivedDocName(name.projectId));
-      try { await connection.transact((derived) => writeExtract(derived, name.entityId, copy)); } finally { await connection.disconnect(); }
-    })().catch((e: unknown) => this.log(`Auswertung von ${docName} fehlgeschlagen`, e));
+    const task = this.transact(derivedDocName(name.projectId), null, (derived) => writeExtract(derived, name.entityId, copy)).catch((e: unknown) => this.log(`Auswertung von ${docName} fehlgeschlagen`, e));
     this.deriving.add(task);
     void task.finally(() => this.deriving.delete(task));
   }
@@ -160,11 +231,11 @@ export class Collab {
   }
 
   /** Trennt Verbindungen; der Client verbindet neu und erhält die aktuellen Rechte oder eine Ablehnung. */
-  disconnect(match: (context: CollabContext, projectId: string | undefined) => boolean): void {
+  disconnect(match: (context: CollabContext, projectId: string | undefined, documentName: string) => boolean): void {
     for (const document of this.hocuspocus.documents.values()) {
       const projectId = parseDocName(document.name)?.projectId;
       for (const connection of document.getConnections()) {
-        if (match(connection.context as CollabContext, projectId)) {
+        if (match(connection.context as CollabContext, projectId, document.name)) {
           connection.readOnly = true; // Bis zur Trennung eintreffende Nachrichten dürfen nichts mehr ändern.
           connection.webSocket.close(4403, 'rights-changed');
         }

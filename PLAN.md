@@ -566,6 +566,9 @@ Abweichungen innerhalb der vorgegebenen Reihenfolge [Vorschlag]: Das Format der 
 - **F-02:** 20 gleichzeitige Benutzer. Mehr Seiten und Schränke als vorgeschlagen: Auslegung auf **50 Schränke und 2000 Seiten** je Projekt. Das sind Auslegungswerte, keine Sperren.
 - **F-11, F-13, F-14: vorläufig gemäss Vorschlag** umgesetzt («Mach weiter»), noch nicht einzeln bestätigt. Alle drei sind ohne Datenverlust änderbar.
 
+- **F-12 (30.11.2026):** Freigaben sperren die Seiten **und die Betriebsmittel** (Schrankdokument) des Schranks; die Revision selbst ist unveränderlich. Die eigene Arbeit darf man freigeben.
+- **F-17, teilweise (30.11.2026):** OIDC-Anbieter ist **authentik**. Zur Gruppenzuordnung keine Antwort. Umgesetzt ist die strengste Variante: Anmeldung nur für Konten, die ein Admin angelegt hat; keine Rollen aus Gruppen. Offen bleibt, ob Gruppen abgebildet werden sollen.
+
 **Vor Phase 1 nötig**
 
 | Nr. | Frage | Mein Vorschlag |

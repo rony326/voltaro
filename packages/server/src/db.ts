@@ -13,6 +13,14 @@ export interface Database {
   change_log: { id: Generated<string>; project_id: string; doc_name: string; user_id: string | null; at: Generated<Date>; entries: Json };
   library: { id: string; project_id: string | null; name: string; source: string; report: ColumnType<unknown, string | null, string | null>; created_at: Generated<Date> };
   library_symbol: { library_id: string; symbol_id: string; version: number; name: string; category: string; data: Json };
+  comment: { id: string; project_id: string; page_id: string; element_id: string | null; body: string; author_id: string; created_at: Generated<Date>; done_by: ColumnType<string | null, string | null | undefined, string | null>; done_at: ColumnType<Date | null, Date | null | undefined, Date | null> };
+  snapshot: {
+    id: string; project_id: string; kind: 'version' | 'revision'; location_id: ColumnType<string | null, string | null | undefined, never>; label: string; note: string; data: Buffer; sha256: string;
+    digest: ColumnType<string | null, string | null | undefined, never>; pdf: ColumnType<Buffer | null, Buffer | null | undefined, Buffer | null>; pdf_sha256: ColumnType<string | null, string | null | undefined, string | null>;
+    status: ColumnType<'submitted' | 'approved' | 'rejected' | null, 'submitted' | null | undefined, 'approved' | 'rejected'>; reason: ColumnType<string | null, string | null | undefined, string | null>;
+    created_by: string; created_at: Generated<Date>; decided_by: ColumnType<string | null, string | null | undefined, string | null>; decided_at: ColumnType<Date | null, Date | null | undefined, Date | null>;
+  };
+  location_lock: { project_id: string; location_id: string; snapshot_id: string; lock: Json };
   audit_log: { id: Generated<string>; at: Generated<Date>; user_id: string | null; action: string; detail: Json };
 }
 export type Db = Kysely<Database>;
@@ -69,6 +77,35 @@ const MIGRATIONS: { id: string; up: string }[] = [
       library_id uuid not null references library on delete cascade, symbol_id text not null, version int not null,
       name text not null, category text not null, data jsonb not null, primary key (library_id, symbol_id));
     create index on library_symbol (library_id, category, name);`,
+  },
+  {
+    id: '003_pruefung',
+    up: `
+    create table comment (
+      id uuid primary key, project_id uuid not null references project on delete cascade, page_id uuid not null, element_id uuid,
+      body text not null, author_id uuid not null references users, created_at timestamptz not null default now(),
+      done_by uuid references users, done_at timestamptz);
+    create index on comment (project_id, created_at);
+    create table snapshot (
+      id uuid primary key, project_id uuid not null references project on delete cascade, kind text not null check (kind in ('version','revision')),
+      location_id uuid, label text not null, note text not null, data bytea not null, sha256 text not null, digest text,
+      pdf bytea, pdf_sha256 text, status text check (status in ('submitted','approved','rejected')), reason text,
+      created_by uuid not null references users, created_at timestamptz not null default now(),
+      decided_by uuid references users, decided_at timestamptz,
+      check ((kind = 'revision') = (location_id is not null and status is not null and digest is not null)));
+    create index on snapshot (project_id, created_at);
+    create unique index on snapshot (project_id, location_id) where status = 'submitted';
+    create unique index on snapshot (project_id, location_id, label) where status = 'approved';
+    create table location_lock (
+      project_id uuid not null references project on delete cascade, location_id uuid not null,
+      snapshot_id uuid not null references snapshot, lock jsonb not null, primary key (project_id, location_id));
+    -- Freigegebene Revisionen haben keinen Änderungspfad, auch nicht an der Datenbankschnittstelle des Programms vorbei.
+    create function snapshot_frozen() returns trigger language plpgsql as 'begin
+      if old.status = ''approved'' then raise exception ''Freigegebene Revisionen sind unveränderlich''; end if;
+      if tg_op = ''DELETE'' then return old; end if;
+      return new;
+    end';
+    create trigger snapshot_frozen before update or delete on snapshot for each row execute function snapshot_frozen();`,
   },
 ];
 

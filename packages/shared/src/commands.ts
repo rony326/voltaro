@@ -5,7 +5,14 @@ import { readMvEntries, resolveMv, writeFlat, writeMv, type MvArray, type MvEntr
 import { isLazyField, isMvField, type EntityKind, type IndexKind, type PageFormat, type PageType } from './entities';
 import { buildTree, byOrder, entityMap, mvSource, readIndex } from './index-doc';
 
-export interface CommandContext { userId: string; now: () => number }
+export interface CommandContext {
+  userId: string; now: () => number;
+  /** Wirft `LockedError`, bevor ein gesperrtes Objekt beschrieben wird. `id` ist bei neuen Objekten leer. */
+  guard?: (doc: Y.Doc, kind: EntityKind | 'setting', id: string | null, plain?: Record<string, unknown>) => void;
+}
+export class LockedError extends Error {
+  constructor() { super('Gesperrt: Der Schrank ist freigegeben.'); }
+}
 
 type Change = { doc: Y.Doc } & (
   | { type: 'create'; kind: EntityKind; id: Id }
@@ -33,6 +40,7 @@ export class Recorder {
   }
 
   create(kind: EntityKind, plain: Record<string, unknown>, mv: Record<string, string | { value: string; mode: MvEntry['mode'] }> = {}, mode: MvEntry['mode'] = 'manual'): Id {
+    this.ctx.guard?.(this.doc, kind, null, plain);
     const id = newId();
     const entity = new Y.Map<unknown>();
     for (const [field, value] of Object.entries(plain)) if (value !== undefined) entity.set(field, value);
@@ -51,6 +59,7 @@ export class Recorder {
   }
 
   plain(kind: EntityKind, id: Id, field: string, after: unknown): void {
+    this.ctx.guard?.(this.doc, kind, id);
     const entity = this.entity(kind, id);
     const before = entity.get(field) ?? null;
     if (same(before, after)) return;
@@ -59,6 +68,7 @@ export class Recorder {
   }
 
   mv(kind: EntityKind, id: Id, field: string, entry: MvEntry): void {
+    this.ctx.guard?.(this.doc, kind, id);
     const entity = this.entity(kind, id);
     const before = readMvEntries(mvSource(entity, kind, field));
     if (isLazyField(kind, field)) writeFlat(entity, field, entry);
@@ -67,6 +77,7 @@ export class Recorder {
   }
 
   setting(key: string, after: unknown): void {
+    this.ctx.guard?.(this.doc, 'setting', key);
     const map = this.doc.getMap('settings');
     const before = map.get(key) ?? null;
     if (same(before, after)) return;
@@ -195,6 +206,10 @@ export function deleteEntity(doc: Y.Doc, ctx: CommandContext, kind: IndexKind, i
     const now = ctx.now();
     const locations = kind === 'plants' ? [...index.locations.values()].filter((l) => l.plantId === id && !l.deleted).map((l) => l.id) : kind === 'locations' ? [id] : [];
     const pages = [...index.pages.values()].filter((p) => locations.includes(p.locationId) && !p.deleted).map((p) => p.id);
+    // Alles prüfen, bevor etwas geschrieben wird.
+    r.ctx.guard?.(doc, kind, id);
+    for (const l of locations) r.ctx.guard?.(doc, 'locations', l);
+    for (const p of pages) r.ctx.guard?.(doc, 'pages', p);
     r.plain(kind, id, 'deletedAt', now);
     for (const l of locations) if (l !== id) r.plain('locations', l, 'deletedAt', now);
     for (const p of pages) r.plain('pages', p, 'deletedAt', now);
@@ -292,6 +307,8 @@ export class CommandHistory {
   }
   get canUndo() { return this.undoStack.length > 0; }
   get canRedo() { return this.redoStack.length > 0; }
+  /** Was der nächste Schritt anfasst, um es vorab zu prüfen. */
+  next(direction: 'undo' | 'redo'): AppliedCommand | undefined { return (direction === 'undo' ? this.undoStack : this.redoStack).at(-1); }
   undo(): UndoResult | null { return this.step(this.undoStack, this.redoStack); }
   redo(): UndoResult | null { return this.step(this.redoStack, this.undoStack); }
 

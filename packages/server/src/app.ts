@@ -6,7 +6,7 @@ import * as Y from 'yjs';
 import { sql } from 'kysely';
 import { z } from 'zod';
 import {
-  APP, can, CSP, DOC_PARTS, libraryFile, libraryFileSchema, symbolSchema, emptyProjectDocs, FILE_LIMITS, indexDocName, initDoc, isId, newId, parseDocName, ProjectFileError, readProjectFile, ROLES, writeProjectFile,
+  APP, can, CSP, DOC_PARTS, libraryFile, libraryFileSchema, symbolSchema, emptyProjectDocs, FILE_LIMITS, indexDocName, initDoc, isId, newId, ProjectFileError, readProjectFile, ROLES, writeProjectFile,
   type Permission, type ProjectDocs, type Role,
 } from '@voltaro/shared';
 import { AuthService, csrfMatches, type AuthSession } from './auth';
@@ -16,12 +16,10 @@ import { LibraryService } from './libraries';
 import { MAX_SHEETS } from './pdf-document';
 import { PdfService } from './pdf-service';
 import { audit, type Db } from './db';
-
-class HttpError extends Error {
-  constructor(readonly status: number, readonly code: string, message: string) { super(message); }
-}
-const forbidden = () => new HttpError(403, 'forbidden', 'Dafür fehlt die Berechtigung.');
-const notFound = () => new HttpError(404, 'not-found', 'Nicht gefunden.');
+import { forbidden, HttpError, notFound } from './errors';
+import { ReviewService } from './review';
+import { reviewRoutes } from './review-routes';
+import { toProjectDocs } from './state';
 
 declare module 'fastify' {
   interface FastifyRequest { auth: AuthSession | null }
@@ -198,15 +196,7 @@ export async function buildApp(config: Config, db: Db, options: { storeDebounce?
   http.get('/api/projects/:id/export', async (req, reply) => {
     const { projectId } = await requireProject(req, 'read');
     const project = await db.selectFrom('project').select('name').where('id', '=', projectId).executeTakeFirstOrThrow();
-    const docs = emptyProjectDocs(new Y.Doc());
-    for (const [docName, data] of await collab.snapshotProject(projectId)) {
-      const name = parseDocName(docName);
-      if (!name || name.type === 'derived') continue;
-      const doc = name.type === 'index' ? docs.index : new Y.Doc();
-      Y.applyUpdate(doc, data);
-      if (name.type === 'loc') docs.locations.set(name.entityId, doc);
-      if (name.type === 'page') docs.pages.set(name.entityId, doc);
-    }
+    const docs = toProjectDocs(await collab.snapshotProject(projectId));
     const bytes = writeProjectFile(docs, project.name, new Date());
     return reply.type('application/zip').header('content-disposition', attachment(project.name, APP.fileExtension)).send(Buffer.from(bytes));
   });
@@ -274,6 +264,8 @@ export async function buildApp(config: Config, db: Db, options: { storeDebounce?
     collab.disconnect((c, p) => p === projectId && c.user.id === userId);
     return { ok: true };
   });
+
+  reviewRoutes(http, { db, collab, review: new ReviewService(db, collab, pdf), requireProject, attachment });
 
   // -------------------------------------------------------------- Bibliotheken
   /** Globale Bibliotheken ändern nur Systemadministratoren, Projektbibliotheken wer das Projekt bearbeiten darf. */

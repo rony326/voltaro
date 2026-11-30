@@ -13,6 +13,7 @@ import { AuthService, csrfMatches, type AuthSession } from './auth';
 import { Collab } from './collab';
 import type { Config } from './config';
 import { LibraryService } from './libraries';
+import { oidcRoutes } from './oidc';
 import { MAX_SHEETS } from './pdf-document';
 import { PdfService } from './pdf-service';
 import { audit, type Db } from './db';
@@ -116,7 +117,7 @@ export async function buildApp(config: Config, db: Db, options: { storeDebounce?
 
   http.get('/api/users', async (req) => {
     requireSystemAdmin(req);
-    return db.selectFrom('users').select(['id', 'email', 'display_name as displayName', 'is_system_admin as isSystemAdmin', 'disabled_at as disabledAt']).orderBy('email').execute();
+    return db.selectFrom('users').select(['id', 'email', 'display_name as displayName', 'is_system_admin as isSystemAdmin', 'disabled_at as disabledAt']).select((eb) => eb('oidc_subject', 'is not', null).as('oidcLinked')).orderBy('email').execute();
   });
   http.post('/api/users', async (req, reply) => {
     requireSystemAdmin(req);
@@ -130,7 +131,7 @@ export async function buildApp(config: Config, db: Db, options: { storeDebounce?
   http.patch('/api/users/:id', async (req) => {
     requireSystemAdmin(req);
     const { id } = z.object({ id: z.uuid() }).parse(req.params);
-    const body = z.object({ disabled: z.boolean().optional(), password: password.optional() }).parse(req.body);
+    const body = z.object({ disabled: z.boolean().optional(), password: password.optional(), oidcUnlink: z.boolean().optional() }).parse(req.body);
     if (id === user(req).id) throw new HttpError(409, 'self', 'Das eigene Konto lässt sich hier nicht ändern.');
     const found = await db.selectFrom('users').select('id').where('id', '=', id).executeTakeFirst();
     if (!found) throw notFound();
@@ -140,7 +141,12 @@ export async function buildApp(config: Config, db: Db, options: { storeDebounce?
       if (body.disabled) await db.deleteFrom('session').where('user_id', '=', id).execute();
       await audit(db, user(req).id, body.disabled ? 'user.disabled' : 'user.enabled', { id });
     }
-    if (body.password || body.disabled) collab.disconnect((c) => c.user.id === id);
+    if (body.oidcUnlink) {
+      await db.updateTable('users').set({ oidc_issuer: null, oidc_subject: null }).where('id', '=', id).execute();
+      await db.deleteFrom('session').where('user_id', '=', id).execute();
+      await audit(db, user(req).id, 'oidc.unlinked', { id });
+    }
+    if (body.password || body.disabled || body.oidcUnlink) collab.disconnect((c) => c.user.id === id);
     return { ok: true };
   });
 
@@ -265,6 +271,7 @@ export async function buildApp(config: Config, db: Db, options: { storeDebounce?
     return { ok: true };
   });
 
+  oidcRoutes(http, config, db, auth, (reply, token) => { void setCookie(reply, token); });
   reviewRoutes(http, { db, collab, review: new ReviewService(db, collab, pdf), requireProject, attachment });
 
   // -------------------------------------------------------------- Bibliotheken

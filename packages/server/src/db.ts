@@ -4,7 +4,7 @@ import type { Role } from '@voltaro/shared';
 
 type Json = ColumnType<unknown, string, string>;
 export interface Database {
-  users: { id: string; email: string; display_name: string; password_hash: string; is_system_admin: boolean; color: string; disabled_at: Date | null; failed_logins: Generated<number>; locked_until: Date | null; created_at: Generated<Date> };
+  users: { id: string; email: string; display_name: string; password_hash: string; is_system_admin: boolean; color: string; disabled_at: Date | null; failed_logins: Generated<number>; locked_until: Date | null; created_at: Generated<Date>; oidc_issuer: ColumnType<string | null, string | null | undefined, string | null>; oidc_subject: ColumnType<string | null, string | null | undefined, string | null> };
   session: { id_hash: Buffer; user_id: string; csrf: string; created_at: Generated<Date>; expires_at: Date };
   project: { id: string; name: string; offline_allowed: Generated<boolean>; created_by: string; created_at: Generated<Date>; deleted_at: Date | null };
   project_member: { project_id: string; user_id: string; role: Role };
@@ -106,6 +106,13 @@ const MIGRATIONS: { id: string; up: string }[] = [
       return new;
     end';
     create trigger snapshot_frozen before update or delete on snapshot for each row execute function snapshot_frozen();`,
+  },
+  {
+    id: '004_oidc',
+    up: `
+    alter table users add column oidc_issuer text, add column oidc_subject text,
+      add check ((oidc_issuer is null) = (oidc_subject is null));
+    create unique index on users (oidc_issuer, oidc_subject);`,
   },
 ];
 

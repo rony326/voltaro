@@ -3,6 +3,8 @@ import * as Y from 'yjs';
 import * as S from '@voltaro/shared';
 import { pause, project, start, until, type Client, type Ctx } from './helpers';
 
+interface Rev { label: string; status: string }
+interface Change { userName: string | null; entries: { kind: string }[] }
 let ctx: Ctx;
 beforeAll(async () => { ctx = await start(); });
 afterAll(() => ctx.stop());
@@ -96,7 +98,7 @@ describe('Freigabe', () => {
     const own = await p.submit(p.admin);
     expect((await p.admin.req('POST', `${p.url}/revisions/${own.json.id}/approve`)).status).toBe(200);
     const list = (await reader.req('GET', `${p.url}/review`)).json;
-    expect(list.revisions.map((r: any) => [r.label, r.status]).sort()).toEqual([['A', 'approved'], ['A', 'rejected']]);
+    expect((list.revisions as Rev[]).map((r) => [r.label, r.status]).sort()).toEqual([['A', 'approved'], ['A', 'rejected']]);
     expect(list.locks).toEqual([{ locationId: p.s1.id, snapshotId: own.json.id, label: 'A' }]);
     expect((await p.submit(editor, p.s1.id, 'B')).status).toBe(409);
   });
@@ -255,7 +257,7 @@ describe('Vergleich und Wiederherstellen', () => {
     await until(async () => tag(await p.server(`p/${p.id}/loc/${p.s2.id}`), p.s2.deviceId) === '-F8' && texts(await p.server(`p/${p.id}/page/${p.s1.pageId}`)).length === 2);
     const compare = await reader.req('GET', `${p.url}/compare?from=${version}&to=current&location=${p.s1.id}`);
     expect(compare.status).toBe(200);
-    expect(compare.json.changes.map((c: any) => [c.kind, c.change]).sort()).toEqual([['devices', 'changed'], ['texts', 'added']]);
+    expect((compare.json as { changes: S.Difference[] }).changes.map((c) => [c.kind, c.change]).sort()).toEqual([['devices', 'changed'], ['texts', 'added']]);
     expect(compare.json.pages).toHaveLength(1);
     expect((await (await project(ctx)).admin.req('GET', `${p.url}/compare?from=${version}&to=current`)).status).toBe(404);
 
@@ -272,7 +274,7 @@ describe('Vergleich und Wiederherstellen', () => {
     // Vorher entsteht ein Versionsstand, und die Änderung steht im Protokoll mit dem Benutzer.
     const versions = (await editor.req('GET', `${p.url}/review`)).json.versions;
     expect(versions[0].label).toContain('Vor Wiederherstellung');
-    await until(async () => (await editor.req('GET', `${p.url}/changes`)).json.some((r: any) => r.userName?.startsWith('editor') && r.entries.some((e: any) => e.kind === 'texts')));
+    await until(async () => ((await editor.req('GET', `${p.url}/changes`)).json as Change[]).some((r) => r.userName?.startsWith('editor') && r.entries.some((e) => e.kind === 'texts')));
     await until(() => tag(p.s1.loc.doc, p.s1.deviceId) === '-F1');
   });
 });

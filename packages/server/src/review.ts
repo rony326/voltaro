@@ -187,7 +187,7 @@ export class ReviewService {
     });
   }
 
-  async compare(projectId: Id, from: Id, to: Id | 'current', location: Id | undefined): Promise<CompareResult> {
+  async compare(projectId: Id, from: Id, to: string, location: Id | undefined): Promise<CompareResult> {
     if (this.comparing >= 2) throw new HttpError(429, 'busy', 'Es laufen bereits Vergleiche. Bitte kurz warten.');
     this.comparing++;
     try {

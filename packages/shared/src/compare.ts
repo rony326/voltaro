@@ -6,10 +6,10 @@ import { entityMap, mvSource, readIndex, type ProjectIndex } from './index-doc';
 import { resolveMv } from './mv';
 import { pathCount, readDevices, readPage, type PageModel } from './page';
 import type { ProjectDocs } from './project-file';
-import { extractPage, resolveProject, type Project, type ProjectDevice } from './refs';
+import { extractPage, resolveProject, type Project, type ProjectDevice, type ProjectTerminal } from './refs';
 import { pageShapes } from './scene';
 import { readSymbols, type Shape, type SymbolDef } from './symbols';
-import { readTerminals, type ProjectTerminal } from './terminals';
+import { readTerminals } from './terminals';
 
 export interface ProjectState { indexDoc: Y.Doc; index: ProjectIndex; project: Project; symbols: Map<string, SymbolDef>; pages: Map<Id, PageModel> }
 

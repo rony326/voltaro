@@ -114,7 +114,7 @@ export class Collab {
     let cached = this.locks.get(projectId);
     if (!cached) {
       cached = this.db.selectFrom('location_lock').select(['location_id', 'lock']).where('project_id', '=', projectId).execute()
-        .then((rows) => new Map(rows.map((r) => [r.location_id, r.lock as unknown as Lock])));
+        .then((rows) => new Map(rows.map((r) => [r.location_id, r.lock as Lock])));
       this.locks.set(projectId, cached);
       cached.catch(() => this.locks.delete(projectId)); // Beim nächsten Zugriff erneut lesen.
     }

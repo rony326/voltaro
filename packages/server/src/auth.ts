@@ -49,12 +49,17 @@ export class AuthService {
       return null;
     }
     await this.db.updateTable('users').set({ failed_logins: 0, locked_until: null }).where('id', '=', user.id).execute();
+    const token = await this.startSession(user.id);
+    return { token, session: (await this.session(token))! };
+  }
+
+  /** Neue Sitzung für ein bereits geprüftes Konto; liefert das Merkmal für das Cookie. */
+  async startSession(userId: string): Promise<string> {
     const token = randomBytes(32).toString('base64url');
     const csrf = randomBytes(24).toString('base64url');
-    const idHash = sha256(token);
-    await this.db.insertInto('session').values({ id_hash: idHash, user_id: user.id, csrf, expires_at: new Date(Date.now() + this.config.SESSION_TTL_HOURS * 3_600_000) }).execute();
-    await audit(this.db, user.id, 'login');
-    return { token, session: { csrf, idHash, user: { id: user.id, email: user.email, displayName: user.display_name, color: user.color, isSystemAdmin: user.is_system_admin } } };
+    await this.db.insertInto('session').values({ id_hash: sha256(token), user_id: userId, csrf, expires_at: new Date(Date.now() + this.config.SESSION_TTL_HOURS * 3_600_000) }).execute();
+    await audit(this.db, userId, 'login');
+    return token;
   }
 
   session(token: string | undefined): Promise<AuthSession | null> {

@@ -43,7 +43,22 @@ export const readRevisions = (doc: Y.Doc, locationId?: Id | null): Revision[] =>
     .sort((a, b) => a.index.localeCompare(b.index, 'de-CH', { numeric: true }) || (a.id < b.id ? -1 : 1));
 
 export const LEGEND_FORMATS = ['A4P', 'A4L', 'A3L'] as const;
-const legendSchema = z.object({ name: z.string().min(1).max(100), categories: z.array(z.string().max(60)).max(50), format: z.enum(LEGEND_FORMATS), pageRef: z.boolean(), deletedAt });
+
+/** Wählbare Spalten einer Legende. */
+export const LEGEND_FIELDS = ['tag', 'label', 'type', 'purpose', 'manufacturer', 'article', 'busAddress', 'busLine', 'symbol', 'pageRef'] as const;
+export type LegendField = (typeof LEGEND_FIELDS)[number];
+export const LEGEND_FIELD_NAMES: Record<LegendField, string> = {
+  tag: 'Kennzeichen', label: 'Beschriftung', type: 'Typ', purpose: 'Verwendungszweck', manufacturer: 'Hersteller', article: 'Artikelnummer',
+  busAddress: 'Physikalische Adresse', busLine: 'Linie', symbol: 'Bezeichnung', pageRef: 'Seite.Pfad',
+};
+const LEGEND_WIDTHS: Record<LegendField, number> = { tag: 14, label: 20, type: 24, purpose: 42, manufacturer: 16, article: 16, busAddress: 14, busLine: 10, symbol: 24, pageRef: 12 };
+const columnSchema = z.object({ field: z.enum(LEGEND_FIELDS), label: z.string().max(60), width: z.number().int().min(1).max(100) });
+export type LegendColumn = z.infer<typeof columnSchema>;
+export const legendColumn = (field: LegendField): LegendColumn => ({ field, label: LEGEND_FIELD_NAMES[field], width: LEGEND_WIDTHS[field] });
+/** Eigene Spalten, sonst die Standardauswahl. */
+export const legendColumns = (legend: { columns?: LegendColumn[] | undefined; pageRef: boolean }): LegendColumn[] =>
+  legend.columns?.length ? legend.columns : (['tag', 'label', 'type', 'purpose', ...(legend.pageRef ? (['pageRef'] as const) : [])] as LegendField[]).map(legendColumn);
+const legendSchema = z.object({ name: z.string().min(1).max(100), categories: z.array(z.string().max(60)).max(50), format: z.enum(LEGEND_FORMATS), pageRef: z.boolean(), columns: z.array(columnSchema).min(1).max(12).optional(), deletedAt });
 export type Legend = z.infer<typeof legendSchema> & { id: Id };
 export const DEFAULT_LEGEND: Legend = { id: 'sicherungen', name: 'Sicherungslegende', categories: ['Schutzorgane'], format: 'A4P', pageRef: false };
 /** Ohne eigene Definition gilt die Sicherungslegende; auch sie lässt sich ändern oder löschen. */

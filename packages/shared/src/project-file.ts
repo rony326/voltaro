@@ -28,6 +28,8 @@ export const MIGRATIONS: Record<number, Migration> = {
   3: (files) => files,
   // Version 5 ergänzt Betriebsmitteldaten, Projektfelder, Logo, Schriftfeld, Revisionen und Legenden.
   4: (files) => files,
+  // Version 6 ergänzt Busadresse und Linie sowie wählbare Legendenspalten.
+  5: (files) => files,
 };
 
 export class ProjectFileError extends Error {}

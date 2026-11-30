@@ -62,6 +62,8 @@ Der Produktname kommt ausschliesslich aus `app.config.json`.
 - Ändert sich der Aufbau der Seitenauszüge, `EXTRACT_VERSION` erhöhen.
 - Klemmenplan nur aus `shared/src/terminal-plan.ts`. Dokumentation, Listen und Legenden nur aus `shared/src/documentation.ts`; Tabellenblätter über `paginateTable`.
 - Bilder aus Benutzerdaten nur nach `parseLogo`.
+- Die Funktion eines Symbols steckt in seiner Kennung (`keyFunction`); neue Funktionen auch im Seitenauszug berücksichtigen.
+- Herstellersymbole bleiben `unverified`, bis eine Anschlussbelegung gegen ein Datenblatt geprüft ist. Loxone-Seiten weisen automatisierte Abrufe ab; nicht umgehen.
 - Neue Objektarten in `shared/src/entities.ts` eintragen. Bildschirm und PDF zeichnen aus `scene.ts`.
 - Änderungen nur über Befehle aus `shared`. Undo ist der geprüfte Umkehrbefehl, kein `Y.UndoManager`.
 - Schemaänderung = neue Version, Migration und Testdatei der alten Version.

@@ -18,7 +18,7 @@ export function arcPath({ c, r, from, to }: Extract<Shape, { t: 'arc' }>): strin
   return `M ${at(from)} A ${r} ${r} 0 ${sweep > 180 ? 1 : 0} 1 ${at(to)}`;
 }
 
-function transformShape(s: Shape, p: Placement): Shape {
+function transformShape(s: Shape, p: Placement, along = false): Shape {
   const at = (q: Pt): Pt => { const [x, y] = transform(q, p.rot, p.mirror); return [x + p.pos[0], y + p.pos[1]]; };
   if (s.t === 'line') return { ...s, pts: s.pts.map(at) };
   if (s.t === 'circle') return { ...s, c: at(s.c) };
@@ -27,17 +27,24 @@ function transformShape(s: Shape, p: Placement): Shape {
     const [from, to] = p.mirror ? [flip(s.to), flip(s.from)] : [s.from, s.to];
     return { ...s, c: at(s.c), from: from + p.rot, to: to + p.rot };
   }
-  return { ...s, at: at(s.at), anchor: p.mirror && s.anchor !== 'middle' ? (s.anchor === 'start' ? 'end' : 'start') : s.anchor }; // Text bleibt aufrecht.
+  const swap = s.anchor === 'start' ? 'end' : 'start';
+  if (!along) return { ...s, at: at(s.at), anchor: p.mirror && s.anchor !== 'middle' ? swap : s.anchor }; // Text bleibt aufrecht.
+  // Beschriftungen eines Gerätekastens drehen mit, bleiben aber von links oder unten lesbar.
+  const { vertical, ...rest } = s;
+  const [dx, dy] = transform(vertical ? [0, -1] : [1, 0], p.rot, p.mirror);
+  const turned = dx === 0;
+  const reversed = turned ? dy > 0 : dx < 0;
+  return { ...rest, ...(turned ? { vertical: true } : {}), at: at(s.at), anchor: reversed && s.anchor !== 'middle' ? swap : s.anchor };
 }
 
 /** Symbol samt Anschlussbezeichnungen und Kennzeichen. */
 export function placementShapes(p: Placement, symbol: SymbolDef | undefined, tag: string): Shape[] {
   const s = symbol ?? UNKNOWN_SYMBOL;
-  const shapes = s.geometry.map((g) => transformShape(g, p));
+  const shapes = s.geometry.map((g) => transformShape(g, p, s.pinLabels === 'none'));
   for (const pin of s.pins) {
     const name = p.pinNames?.[pin.id]?.value ?? pin.name;
     // Klemmen zeigen ihre Nummer im Kennzeichen; die Anschlüsse 1 und 2 nur, wenn sie benannt sind.
-    if (!name || ((!s.letter || p.terminalId) && !p.pinNames?.[pin.id])) continue;
+    if (!name || ((!s.letter || p.terminalId || s.pinLabels === 'none') && !p.pinNames?.[pin.id])) continue;
     const inward = { up: [0, 180], down: [0, -40], left: [100, -40], right: [-100, -40] }[pin.dir];
     shapes.push(transformShape({ t: 'text', at: [pin.x + 50 + inward[0]!, pin.y + inward[1]!], text: name, size: 180, anchor: 'start' }, p));
   }

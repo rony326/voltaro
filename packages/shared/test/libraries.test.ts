@@ -1,0 +1,132 @@
+import { describe, expect, it } from 'vitest';
+import fs from 'node:fs';
+import * as Y from 'yjs';
+import * as S from '../src';
+
+const ctx: S.CommandContext = { userId: 'anna', now: () => 1 };
+const onGrid = (s: S.SymbolDef) => s.pins.every((p) => p.x % S.GRID === 0 && p.y % S.GRID === 0);
+
+describe('Legendenspalten', () => {
+  it('nimmt eigene Spalten in gewählter Reihenfolge mit Titel und Breite', () => {
+    const index = new Y.Doc(), loc = new Y.Doc(), page = new Y.Doc();
+    S.initDoc(index);
+    const plant = S.createPlant(index, ctx, { tag: '=A', name: '' }).id;
+    const locationId = S.createLocation(index, ctx, { plantId: plant, tag: '+S', name: '' }).id;
+    const pageId = S.createPage(index, ctx, { locationId, name: '' }).id;
+    const f = S.insertFragment({ indexDoc: index, locationDoc: loc, pageDoc: page, locationId, pageId }, ctx, S.symbolFragment(S.LIBRARY[0]!), [5000, 5000]).ids[0]!;
+    const deviceId = S.readPage(page).placements.get(f)!.deviceId!;
+    S.setValue(loc, ctx, { kind: 'devices', id: deviceId, field: 'purpose' }, 'Licht');
+    S.setValue(loc, ctx, { kind: 'devices', id: deviceId, field: 'busAddress' }, '1.1.5');
+    S.setSetting(index, ctx, 'legend:x', { name: 'L', categories: ['Schutzorgane'], format: 'A4P', pageRef: false, columns: [
+      { field: 'purpose', label: 'Raum', width: 60 }, { field: 'tag', label: 'Nr.', width: 20 }, { field: 'busAddress', label: 'Adresse', width: 20 }] });
+    const project = S.resolveProject({ indexDoc: index, index: S.readIndex(index), symbols: S.readSymbols(index), devices: new Map([...S.readDevices(loc)].map(([id, d]) => [id, { ...d, locationId }])), extracts: new Map([[pageId, S.extractPage(S.readPage(page))]]) });
+    const table = S.legendTable({ projectName: '', indexDoc: index, project, symbols: S.readSymbols(index), pages: new Map() }, locationId, S.readLegends(index).find((l) => l.id === 'x')!);
+    expect(table.columns).toEqual([{ label: 'Raum', width: 60 }, { label: 'Nr.', width: 20 }, { label: 'Adresse', width: 20 }]);
+    expect(table.rows[0]!.cells).toEqual(['Licht', '-1F1', '1.1.5']);
+    expect(table.devices).toEqual([deviceId]);
+    expect(S.legendColumns(S.DEFAULT_LEGEND).map((c) => c.field)).toEqual(['tag', 'label', 'type', 'purpose']);
+  });
+});
+
+describe('Gerätekasten und Herstellerbibliotheken', () => {
+  it('erzeugt gültige Symbole mit eindeutigen Anschlüssen im Raster', () => {
+    const box = S.deviceBox({ id: 'box:x', name: 'Ein sehr langer Gerätename', category: 'K', letter: 'K', top: ['L', 'N', 'N'], bottom: Array.from({ length: 30 }, (_, i) => `Ausgang ${i}`), left: ['A'], right: ['B', 'C'] });
+    expect(S.symbolSchema.safeParse(box).error).toBeUndefined();
+    expect(onGrid(box)).toBe(true);
+    expect(new Set(box.pins.map((p) => p.id)).size).toBe(36);
+    expect(new Set(box.pins.map((p) => `${p.x},${p.y}`)).size).toBe(36);
+    expect(box.pins.filter((p) => p.name === 'N')).toHaveLength(2);
+  });
+  it('liefert nur ungeprüfte, gültige Herstellersymbole ohne Doppelte', () => {
+    const all = [...S.KNX_LIBRARY, ...S.LOXONE_LIBRARY];
+    expect(new Set(all.map((s) => s.id)).size).toBe(all.length);
+    for (const s of all) {
+      expect(S.symbolSchema.safeParse(s).error, s.id).toBeUndefined();
+      expect([s.review, onGrid(s), /geprüft/.test(s.source)], s.id).toEqual(['unverified', true, true]);
+    }
+    expect(S.KNX_LIBRARY.map((s) => s.name)).toEqual(['KNX Spannungsversorgung']);
+    expect(S.LOXONE_LIBRARY.find((s) => s.id === 'loxone:relay-extension')!.pins.filter((p) => p.name.startsWith('Q'))).toHaveLength(14);
+    expect(S.LOXONE_LIBRARY.length).toBeGreaterThan(40);
+  });
+  it('dreht senkrechte Anschlussnamen mit', () => {
+    const box = S.deviceBox({ id: 'box:y', name: 'G', category: 'K', letter: 'K', top: ['L1'], left: ['A'] });
+    const at = (rot: S.Rot) => S.placementShapes({ id: 'p', pos: [0, 0], rot, mirror: false, symbol: 'x', deviceId: null, locationId: null }, box, '').flatMap((s) => (s.t === 'text' && s.text !== 'G' ? [[s.text, s.vertical ?? false]] : []));
+    expect(at(0)).toEqual([['L1', true], ['A', false]]);
+    expect(at(90)).toEqual([['L1', false], ['A', true]]);
+  });
+});
+
+// Selbst geschrieben; stammt nicht aus der QElectroTech-Sammlung.
+const element = (description: string, link = 'simple') => `<?xml version="1.0"?>
+<definition type="element" width="20" height="60" hotspot_x="10" hotspot_y="30" version="0.9" link_type="${link}">
+  <names><name lang="fr">Essai</name><name lang="de">Prüfling &amp; Co</name></names>
+  <informations>Autorin: T. Test</informations>
+  <description>${description}</description>
+</definition>`;
+const BODY = `<line x1="0" y1="-30" x2="0" y2="-10" style="line-style:normal;filling:none" end1="none" end2="none"/>
+<rect x="-10" y="-10" width="20" height="20" style="line-style:dashed"/><circle x="-5" y="-5" diameter="10" style="filling:black"/>
+<ellipse x="-8" y="-4" width="16" height="8"/><arc x="-10" y="10" width="20" height="20" start="0" angle="180"/>
+<polygon x1="0" y1="10" x2="5" y2="15" x3="0" y3="20" closed="false"/><text x="12" y="0" text="K" font="Sans,9"/>
+<dynamic_text x="-30" y="-5"><text>_</text><info_name>label</info_name></dynamic_text>
+<terminal x="0" y="30" orientation="s" name="A2"/><terminal x="1" y="-30" orientation="n" name="A1"/>`;
+
+describe('QElectroTech-Import', () => {
+  it('übersetzt Formen, Anschlüsse, Namen und Herkunft in unser Format', () => {
+    const { symbol, warnings } = S.importElmt(element(BODY, 'master'), '10_electric/relays/test.elmt', 'Elektro / Relais');
+    expect(symbol).toMatchObject({ name: 'Prüfling & Co', category: 'Elektro / Relais', letter: 'K', license: 'CC-BY-3.0', author: 'Autorin: T. Test', review: 'unverified', source: 'QElectroTech: 10_electric/relays/test.elmt' });
+    expect(S.symbolFunction(symbol)).toBe('coil');
+    expect(symbol.pins.map((p) => [p.id, p.x, p.y, p.dir])).toEqual([['A1', 0, -750, 'up'], ['A2', 0, 750, 'down']]);
+    expect(warnings).toContain('Anschlüsse wurden aufs Raster verschoben');
+    expect(symbol.geometry.map((s) => s.t)).toEqual(['line', 'line', 'circle', 'line', 'line', 'line', 'text']);
+    const arc = symbol.geometry[4] as Extract<S.Shape, { t: 'line' }>;
+    // Halbkreis gegen den Uhrzeigersinn ab rechts: läuft oben durch.
+    expect([arc.pts[0], arc.pts.at(-1), Math.min(...arc.pts.map((p) => p[1]))]).toEqual([[250, 500], [-250, 500], 250]);
+    expect(symbol.tagAt!.at[0]).toBe(-750);
+    expect(S.importElmt(element(BODY, 'master'), '10_electric/relays/test.elmt', 'x').symbol.id).toBe(symbol.id);
+  });
+  it('erkennt Klemmen und Abbruchstellen, wenn die Anschlüsse passen', () => {
+    const terminal = S.importElmt(element(BODY, 'terminal'), 'a/t.elmt', '').symbol;
+    expect([S.symbolFunction(terminal), terminal.pins.map((p) => p.id)]).toEqual(['terminal', ['1', '2']]);
+    const odd = S.importElmt(element(BODY, 'next_report'), 'a/r.elmt', '');
+    expect([S.symbolFunction(odd.symbol), odd.warnings.some((w) => w.includes('Anschlusszahl'))]).toEqual(['other', true]);
+  });
+  it('lehnt Gefährliches und Defektes mit verständlichem Grund ab', () => {
+    const cases: [string, RegExp][] = [
+      ['kein xml <<<', /XML|QElectroTech/], ['<svg/>', /Kein QElectroTech/], [element(''), /Keine Zeichnung/],
+      [`<!DOCTYPE d [<!ENTITY x SYSTEM "file:///etc/passwd">]>${element(BODY)}`, /Entitäten/], [element('<line x1="abc" y1="0" x2="0" y2="0"/>'), /Zahl/],
+      [element('<line x1="1e99" y1="0" x2="0" y2="0"/>'), /Zahl/], [element(BODY + '<terminal x="0" y="0"/>'), /Richtung/],
+      [element('<line x1="0" y1="0" x2="1" y2="1"/>'.repeat(600)), /Formen/], ['<a>'.repeat(100) + '</a>'.repeat(100), /verschachtelt|XML/], [' '.repeat(S.ELEMENT_LIMIT + 1), /gross/],
+    ];
+    for (const [source, reason] of cases) expect(() => S.importElmt(source, 'p.elmt', ''), source.slice(0, 60)).toThrow(reason);
+  });
+});
+
+describe('SVG-Import', () => {
+  it('übernimmt nur Geometrie und meldet, was fehlt', () => {
+    const { shapes, skipped } = S.importSvg(`<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"><script>alert(2)</script><g><line x1="0" y1="0" x2="10" y2="0"/>
+      <rect x="0" y="0" width="10" height="10"/><circle cx="5" cy="5" r="2"/><path d="M0 0 L10 10 h-5 v-5 Z C 1 1 2 2 3 3"/><text x="1" y="1">&lt;b&gt;</text></g>
+      <image href="https://boese.test/x.png"/><foreignObject><div/></foreignObject><a href="javascript:alert(3)"><line x1="0" y1="0" x2="1" y2="1"/></a></svg>`);
+    expect(skipped.sort()).toEqual(['Element a', 'Element foreignObject', 'Element image', 'Element script']);
+    expect(JSON.stringify(shapes)).not.toMatch(/alert|http|javascript/);
+    expect(shapes.filter((s) => s.t === 'text')).toEqual([expect.objectContaining({ text: '<b>' })]);
+    for (const s of shapes) expect(S.shapeSchema.safeParse(s).error).toBeUndefined();
+  });
+  it('meldet leere und unlesbare Dateien', () => {
+    expect(() => S.importSvg('<svg/>')).toThrow(/keine/);
+    expect(() => S.importSvg('{}')).toThrow(S.ImportError);
+    expect(() => S.importSvg('<svg><rect x="NaN" width="1" height="1"/></svg>')).toThrow(/Zahl/);
+  });
+});
+
+describe('Bibliotheksdatei und Projektdatei Version 6', () => {
+  it('nennt Urheber und prüft den Inhalt', () => {
+    const q = S.importElmt(element(BODY), 'a.elmt', '').symbol;
+    const file = S.libraryFile('Meine', [q, S.LIBRARY[0]!]);
+    expect(file.attributions).toEqual(['Autorin: T. Test (CC-BY-3.0)']);
+    expect(S.libraryFileSchema.safeParse(JSON.parse(JSON.stringify(file))).success).toBe(true);
+    expect(S.libraryFileSchema.safeParse({ ...file, symbols: [{ ...q, geometry: [{ t: 'script' }] }] }).success).toBe(false);
+  });
+  it('liest eine Datei der Version 5', () => {
+    expect(S.readProjectFile(new Uint8Array(fs.readFileSync(new URL('./fixtures/v5.voltaro', import.meta.url)))).docs.pages.size).toBe(3);
+  });
+});

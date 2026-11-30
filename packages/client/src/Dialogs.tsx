@@ -1,26 +1,28 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FIELD_NAMES, KIND_NAMES, ROLE_NAMES, ROLES, T, type EntityKind, type Role } from '@voltaro/shared';
-import { api, errorText, type ChangeEntry, type ChangeRow, type Member, type ProjectInfo } from './api';
+import { api, errorText, type ChangeEntry, type ChangeRow, type Member, type ProjectInfo, type User } from './api';
 import type { ProjectSession } from './session';
 import { Renumber } from './Renumber';
 import { Settings } from './Settings';
 import { Cables } from './Cables';
 import { ExportDialog } from './ExportDialog';
 import { Legends, Lists } from './Lists';
+import { Libraries } from './Libraries';
 import { ProjectData } from './ProjectData';
 import { Tables } from './Tables';
 import { Terminals } from './Terminals';
 
-export type DialogName = 'members' | 'history' | 'settings' | 'tables' | 'renumber' | 'terminals' | 'cables' | 'export' | 'data' | 'legends' | 'lists';
-interface Props { selected: string | null; name: DialogName; project: ProjectInfo; session: ProjectSession; onClose: () => void; onRefresh: () => Promise<void> }
+export type DialogName = 'members' | 'history' | 'settings' | 'tables' | 'renumber' | 'terminals' | 'cables' | 'export' | 'data' | 'legends' | 'lists' | 'libraries';
+interface Props { user: User; selected: string | null; name: DialogName; project: ProjectInfo; session: ProjectSession; onClose: () => void; onRefresh: () => Promise<void> }
 
 export function Dialogs(props: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => { ref.current?.showModal(); }, []);
   return (
-    <dialog ref={ref} onClose={props.onClose} className={['tables', 'terminals', 'cables', 'data', 'legends', 'lists'].includes(props.name) ? 'wide' : ''}>
+    <dialog ref={ref} onClose={props.onClose} className={['tables', 'terminals', 'cables', 'data', 'legends', 'lists', 'libraries'].includes(props.name) ? 'wide' : ''}>
       <h2>{T[props.name]} <button onClick={() => ref.current?.close()}>{T.back}</button></h2>
-      {props.name === 'export' ? <ExportDialog session={props.session} selected={props.selected} /> : props.name === 'data' ? <ProjectData session={props.session} />
+      {props.name === 'libraries' ? <Libraries project={props.project} session={props.session} user={props.user} />
+        : props.name === 'export' ? <ExportDialog session={props.session} selected={props.selected} /> : props.name === 'data' ? <ProjectData session={props.session} />
         : props.name === 'legends' ? <Legends session={props.session} selected={props.selected} /> : props.name === 'lists' ? <Lists session={props.session} selected={props.selected} />
         : props.name === 'members' ? <Members {...props} /> : props.name === 'settings' ? <Settings session={props.session} />
         : props.name === 'terminals' ? <Terminals session={props.session} selected={props.selected} /> : props.name === 'cables' ? <Cables session={props.session} />

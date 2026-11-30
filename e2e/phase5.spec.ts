@@ -53,7 +53,7 @@ test('Sicherungslegende: Angaben erfassen, bei allen sichtbar, als PDF', async (
   await dialog.getByRole('button', { name: 'Neue Legende' }).click();
   await dialog.getByLabel('Schütze und Relais').check();
   await dialog.getByLabel('Schutzorgane').uncheck();
-  await dialog.getByLabel('Spalte Seite.Pfad').check();
+  await dialog.getByLabel('Spalte hinzufügen').selectOption('pageRef');
   await expect(dialog.getByRole('table', { name: 'Schützlegende' })).toContainText('-1Q5');
   await expect(dialog.getByRole('table', { name: 'Schützlegende' })).toContainText('1.5');
   const r = reader!.page;

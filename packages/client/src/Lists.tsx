@@ -1,7 +1,7 @@
 import { useState, useSyncExternalStore } from 'react';
 import {
-  asLines, cableList, LEGEND_FORMATS, legendTable, LIBRARY, newEntryKey, PAGE_FORMAT_NAMES, partsList, readLegends, readSymbols, setSetting, setValue, T, tableCsv,
-  type DeviceData, type DocContext, type Legend, type ListTable,
+  asLines, cableList, DEVICE_DATA, LEGEND_FIELD_NAMES, LEGEND_FIELDS, LEGEND_FORMATS, legendColumn, legendColumns, legendTable, LIBRARY, newEntryKey, PAGE_FORMAT_NAMES, partsList, readLegends, readSymbols, setSetting, setValue, T, tableCsv,
+  type DeviceData, type DocContext, type Legend, type LegendColumn, type LegendField, type ListTable,
 } from '@voltaro/shared';
 import type { ProjectSession } from './session';
 import { ValueInput } from './ValueInput';
@@ -68,17 +68,17 @@ export function Legends({ session, selected }: { session: ProjectSession; select
     setName('');
   };
   const table = cabinet && legend ? legendTable(context, cabinet.id, legend) : null;
-  /** Betriebsmittel in der Reihenfolge der Tabelle, damit die Angaben direkt darin bearbeitet werden. */
-  const byTag = new Map([...snap.project.devices.values()].filter((d) => d.locationId === cabinet?.id && !d.deleted && snap.project.byDevice.has(d.id)).map((d) => [d.tag.value, d]));
-  const edit = (tag: string, field: DeviceData, label: string) => {
-    const device = byTag.get(tag);
+  const columns = legend ? legendColumns(legend) : [];
+  const setColumns = (next: LegendColumn[]) => change({ columns: next });
+  const unused = LEGEND_FIELDS.filter((f) => !columns.some((c) => c.field === f));
+  const edit = (deviceId: string, tag: string, field: DeviceData, label: string) => {
+    const device = snap.project.devices.get(deviceId);
     if (!device || !cabinet) return null;
     const value = device.data?.[field];
     return <><ValueInput label={`${label} ${tag}`} value={value?.value ?? ''} readOnly={readOnly} conflict={value?.conflict ?? false}
       onSave={(v) => session.run(() => setValue(session.open('loc', cabinet.id).doc, session.ctx, { kind: 'devices', id: device.id, field }, v))} />
       {value?.conflict && value.candidates.map((c) => <button key={c.id} onClick={() => session.run(() => setValue(session.open('loc', cabinet.id).doc, session.ctx, { kind: 'devices', id: device.id, field }, c.v))}>{T.use}: {c.v}</button>)}</>;
   };
-  const fields: (DeviceData | null)[] = [null, 'label', 'type', 'purpose', null];
 
   return (
     <>
@@ -91,7 +91,6 @@ export function Legends({ session, selected }: { session: ProjectSession; select
         <div className="row">
           <ValueInput key={legend.id} label={`${T.legendName} ändern`} value={legend.name} readOnly={readOnly} onSave={(v) => { if (v) change({ name: v.slice(0, 100) }); }} />
           <select aria-label={T.format} value={legend.format} onChange={(e) => change({ format: e.target.value as Legend['format'] })}>{LEGEND_FORMATS.map((f) => <option key={f} value={f}>{PAGE_FORMAT_NAMES[f]}</option>)}</select>
-          <label className="check"><input type="checkbox" checked={legend.pageRef} onChange={(e) => change({ pageRef: e.target.checked })} /> {T.showPageRef}</label>
           <button type="button" onClick={() => {
             if (!confirm(T.confirmDelete)) return;
             const { id, ...value } = legend;
@@ -99,13 +98,31 @@ export function Legends({ session, selected }: { session: ProjectSession; select
             setChosen(null);
           }}>{T.delete}</button>
         </div>
+        <table className="grid columns-editor" aria-label={T.columns}><thead><tr><th>{T.columnField}</th><th>{T.columnTitle}</th><th>{T.columnShare}</th><th /></tr></thead>
+          <tbody>{columns.map((c, i) => {
+            const patch = (value: Partial<LegendColumn>) => setColumns(columns.map((x, k) => (k === i ? { ...x, ...value } : x)));
+            const swap = (j: number) => setColumns(columns.map((x, k) => (k === i ? columns[j]! : k === j ? c : x)));
+            return <tr key={c.field}><td>{LEGEND_FIELD_NAMES[c.field]}</td>
+              <td><ValueInput label={`${T.columnTitle} ${LEGEND_FIELD_NAMES[c.field]}`} value={c.label} readOnly={readOnly} onSave={(v) => patch({ label: v.slice(0, 60) })} /></td>
+              <td><ValueInput label={`${T.columnShare} ${LEGEND_FIELD_NAMES[c.field]}`} value={String(c.width)} readOnly={readOnly} onSave={(v) => { const n = Math.round(Number(v)); if (n >= 1 && n <= 100) patch({ width: n }); }} /></td>
+              <td>{!readOnly && <><button type="button" aria-label={`${T.up} ${LEGEND_FIELD_NAMES[c.field]}`} disabled={i === 0} onClick={() => swap(i - 1)}>↑</button>
+                <button type="button" aria-label={`${T.down} ${LEGEND_FIELD_NAMES[c.field]}`} disabled={i === columns.length - 1} onClick={() => swap(i + 1)}>↓</button>
+                <button type="button" aria-label={`${T.remove} ${LEGEND_FIELD_NAMES[c.field]}`} disabled={columns.length === 1} onClick={() => setColumns(columns.filter((_x, k) => k !== i))}>×</button></>}</td></tr>;
+          })}</tbody></table>
+        {!readOnly && unused.length > 0 && <label className="plain">{T.addColumn}<select aria-label={T.addColumn} value="" onChange={(e) => { if (e.target.value) setColumns([...columns, legendColumn(e.target.value as LegendField)]); }}>
+          <option value="">–</option>{unused.map((f) => <option key={f} value={f}>{LEGEND_FIELD_NAMES[f]}</option>)}</select></label>}
       </fieldset>}
       {legend && cabinet && <div className="actions">
         <a className="button" href={`/api/projects/${session.project.id}/pdf?location=${cabinet.id}&legend=${legend.id}`} download>{T.legendPdf}</a>
         {table && <button onClick={() => download(`${session.project.name}-${legend.name}-${cabinet.name}`, table)}>{T.csvExport}</button>}
       </div>}
       {table && (table.rows.length === 0 ? <p className="muted">{T.noRows}</p> : <table className="grid" aria-label={legend!.name}><thead><tr>{table.columns.map((c) => <th key={c.label}>{c.label}</th>)}</tr></thead>
-        <tbody>{table.rows.slice(0, SHOWN).map((r) => <tr key={r.cells[0]}>{r.cells.map((c, k) => <td key={k}>{fields[k] ? edit(r.cells[0]!, fields[k], table.columns[k]!.label) : c}</td>)}</tr>)}</tbody></table>)}
+        <tbody>{table.rows.slice(0, SHOWN).map((r, row) => <tr key={table.devices[row]}>{r.cells.map((c, k) => {
+          const field = columns[k]!.field;
+          const editable = (DEVICE_DATA as readonly string[]).includes(field);
+          const tag = snap.project.devices.get(table.devices[row]!)?.tag.value ?? '';
+          return <td key={field}>{editable ? edit(table.devices[row]!, tag, field as DeviceData, LEGEND_FIELD_NAMES[field]) : c}</td>;
+        })}</tr>)}</tbody></table>)}
     </>
   );
 }

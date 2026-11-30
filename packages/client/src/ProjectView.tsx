@@ -88,6 +88,7 @@ function Workspace({ project, user, session, onLeave, onRefresh, onLogout }: Pro
         <button disabled={!snap.canRedo} onClick={() => session.step('redo', T.partialUndo)}>{T.redo}</button>
         <button onClick={() => setDialog('history')}>{T.history}</button>
         <button onClick={() => setDialog('data')}>{T.projectData}</button>
+        <button onClick={() => setDialog('libraries')}>{T.libraries}</button>
         <button onClick={() => setDialog('legends')}>{T.legends}</button>
         <button onClick={() => setDialog('lists')}>{T.lists}</button>
         <button onClick={() => setDialog('terminals')}>{T.terminals}</button>
@@ -114,7 +115,7 @@ function Workspace({ project, user, session, onLeave, onRefresh, onLogout }: Pro
           </>}
         </main>
       )}
-      {dialog && <Dialogs name={dialog} selected={selected} session={session} project={project} onClose={() => setDialog(null)} onRefresh={onRefresh} />}
+      {dialog && <Dialogs name={dialog} user={user} selected={selected} session={session} project={project} onClose={() => setDialog(null)} onRefresh={onRefresh} />}
     </div>
   );
 }

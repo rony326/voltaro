@@ -154,6 +154,7 @@ voltaro/
 | Schrift | Liberation Sans, Lizenztext in `packages/shared/fonts` | SIL OFL 1.1 |
 | Tests PDF | pdfjs-dist (nur Entwicklung) | Apache-2.0 |
 | Modell | uuid, fractional-indexing | MIT, CC0-1.0 |
+| XML-Import | fast-xml-parser (Entitäten abgeschaltet) | MIT |
 | Tests | Vitest 5, Playwright 1.65 | MIT, Apache-2.0 |
 
 - TypeScript 6.0 `strict`. Version 7 wird von typescript-eslint noch nicht unterstützt (`<6.1.0`).
@@ -525,6 +526,15 @@ Abweichungen innerhalb der vorgegebenen Reihenfolge [Vorschlag]: Das Format der 
 - PDF-Erzeugung vollständig im Worker, höchstens 4000 Blätter. Gemessen (künstlich, 40 Symbole je Seite): 500 Seiten 8 s, 2000 Seiten 39 s bei rund 2 GB Arbeitsspeicher. Für sehr grosse Gesamtexporte braucht der Server entsprechend Speicher.
 - Offen: grafischer Vorlageneditor, Beschriftungsstreifen in Gerätemassen für Verteiler, Gesamt-Stückliste über alle Schränke mit Mengensummen.
 
+**Phase 6, Stand 30.11.2026: umgesetzt, wartet auf Abnahme.** Einschränkungen und Abweichungen:
+
+- **QElectroTech-Importer nur mit selbst geschriebenen Dateien erprobt.** Er entstand nach Kenntnis des Formats. Ob die echte Sammlung vollständig und richtig dargestellt wird, zeigt erst der Importbericht und eine Sichtprüfung beim Auftraggeber. Quelle: `qelectrotech/qelectrotech-elements`, festgehaltener Stand `661f5e9` (`QET_URL` änderbar).
+- Importiert wird in eine globale Bibliothek in PostgreSQL. Bibliotheken liegen dort und **nicht** als Yjs-Dokumente (`lib/{id}` aus Plan 5.2): Die Sammlung wäre zu gross. Serverbibliotheken sind daher nur online durchsuchbar; platzierte Symbole liegen im Projekt und funktionieren offline.
+- Kennbuchstaben importierter Symbole werden aus Pfad und Name geraten, sonst `U`. Elliptische Bögen werden zu Linienzügen, Textdrehungen und Linienenden fehlen.
+- **Loxone ist weder vollständig noch geprüft.** Die Herstellerseiten weisen automatisierte Abrufe ab (HTTP 403). Die Geräteliste stammt aus Websuchen; Anschlussnamen sind überwiegend Platzhalter. Alle Symbole sind `unverified`. Zur Prüfung nötig: Datenblätter oder Geräteliste vom Auftraggeber.
+- Symboleditor: Zeichnen, SVG-Import, Anschlüsse, Gerätekasten. Kein Verschieben oder Verformen einzelner Formen; man entfernt und zeichnet neu.
+- Offen: Bibliotheken je Makro und Vorlage über Projekte hinweg.
+
 ### Abnahmekriterien und ihr Nachweis
 
 | Kriterium | Nachweis | Phase |
@@ -577,6 +587,9 @@ Abweichungen innerhalb der vorgegebenen Reihenfolge [Vorschlag]: Das Format der 
 - **Querverweise (30.11.2026):** `4.3` innerhalb des Schranks, `+S2/4.3` in einen anderen Schrank. Gehört die Zielseite zu einer anderen Anlage, wird deren Kennzeichen vorangestellt (`=A2+S2/4.3`) [Vorschlag].
 - **F-04, teilweise (30.11.2026):** Zugang zu Normen ist vorhanden. Normtexte, Tabellen und Grafiken kommen trotzdem nicht ins Repo, weil der Zugang kein Recht zur Weitergabe belegt.
 
+- **F-05 (30.11.2026):** QElectroTech-Symbole werden **beim Setup automatisch** aus dem offiziellen Repo geladen. Im Voltaro-Repo und in den Images liegt nichts davon. Die Klausel zum maschinellen Lernen ist rechtlich noch nicht eingeschätzt.
+- **F-06 (30.11.2026):** Loxone: alle aktuellen Geräte gewünscht. KNX: vorerst nur die Spannungsversorgung, weitere nach Bedarf. Namen nur beschreibend, ohne Logos.
+
 **Vor Phase 2 nötig**
 
 | Nr. | Frage | Mein Vorschlag |
@@ -593,8 +606,6 @@ Abweichungen innerhalb der vorgegebenen Reihenfolge [Vorschlag]: Das Format der 
 | F-12 | Genügt bei Freigaben die Regel aus 6.5 (Revision unveränderlich, Seiten gesperrt, Abweichung angezeigt)? Oder sollen auch Betriebsmittel des Schranks im Projekt gesperrt sein? Darf man die eigene Arbeit freigeben? | 7 |
 | F-15 | Schriftfeld: Gibt es eine Hausvorlage oder ein Logo? | 5 |
 | F-16 | Brauchen freigegebene PDF eine digitale Signatur oder PDF/A? Nicht im Auftrag, beeinflusst aber die PDF-Technik. | 5 |
-| F-05 | QElectroTech: **(a)** nur Importer, Benutzer laden Symbole selbst, nichts im Repo, oder **(b)** Auswahl mitliefern, mit Namensnennung? Empfehlung: (a). Die Frage der KI-Klausel bitte rechtlich einschätzen. | 6 |
-| F-06 | KNX und Loxone: Namen beschreibend verwenden ist geplant. Soll ich vor der Auslieferung auf eine schriftliche Bestätigung der Hersteller warten? Welche Loxone-Geräte zuerst? | 6 |
 | F-10 | Welcher Reverse Proxy, welche Domain, läuft die App unter einem Unterpfad? | 1 (Doku), spätestens 8 |
 | F-17 | Welcher OIDC-Anbieter, sollen Gruppen auf Rollen abgebildet werden? | 7 |
 

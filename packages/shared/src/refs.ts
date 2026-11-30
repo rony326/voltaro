@@ -7,7 +7,7 @@ import { transform, type Pt } from './geometry';
 import type { Id } from './ids';
 import { schemeFor, suggestTag } from './naming';
 import { endpointKey, pathAt, pathCount, type Connection, type Device, type Endpoint, type PageModel } from './page';
-import { symbolFunction, type Shape, type SymbolDef } from './symbols';
+import { keyFunction, symbolFunction, type Shape, type SymbolDef } from './symbols';
 import type { Terminal } from './terminals';
 import { symbolLetter } from './fragment';
 
@@ -87,10 +87,11 @@ export function extractPage(model: PageModel): PageExtract {
   const net = (key: string) => { const root = find(key); let n = nets.get(root); if (!n) nets.set(root, (n = [[], []])); return n; };
   for (const c of valid) if (c.potentialId) net(endpointKey(c.a))[1].push([c.potentialId, c.id, 1]);
   for (const [i, e] of list.entries()) {
-    const linking = e.symbol.startsWith('basis:abbruch@') || e.symbol.startsWith('basis:klemme@');
+    const role = keyFunction(e.symbol);
+    const linking = role === 'link' || role === 'terminal';
     if (!linking && !e.potentialId) continue;
     // Beide Anschlüsse einer Klemme sind elektrisch verbunden.
-    const pins = e.symbol.startsWith('basis:klemme@') ? ['1', '2'] : ['1'];
+    const pins = role === 'terminal' ? ['1', '2'] : ['1'];
     const first = endpointKey({ placement: e.id, pin: pins[0]! });
     const entry = net(first);
     if (linking) entry[0].push(i);

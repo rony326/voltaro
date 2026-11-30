@@ -14,6 +14,9 @@ const schema = z.object({
   ARGON2_MEMORY_KIB: z.coerce.number().int().min(8192).default(65536),
   ARGON2_TIME_COST: z.coerce.number().int().min(1).default(3),
   LOGIN_MAX_PER_IP: z.coerce.number().int().default(30),
+  /** Lädt beim ersten Start die QElectroTech-Symbole aus dem offiziellen Repo. */
+  QET_AUTO_IMPORT: bool.default(false),
+  QET_URL: z.url().default('https://codeload.github.com/qelectrotech/qelectrotech-elements/tar.gz/661f5e9ce5caa76277cafd3ebf0e0320fc4af229'),
   LOG_LEVEL: z.string().default('info'),
 });
 export type Config = z.infer<typeof schema>;

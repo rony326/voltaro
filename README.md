@@ -1,6 +1,6 @@
 # Voltaro
 
-Elektroplanung im Browser mit Live-Zusammenarbeit. Stand: **Phase 5** (Stromlaufplan-Editor mit Live-Zusammenarbeit, Querverweise, Klemmenpläne, Kabel, vollständige Dokumentation als PDF, Legenden). Konzept und Phasen: [PLAN.md](PLAN.md).
+Elektroplanung im Browser mit Live-Zusammenarbeit. Stand: **Phase 6** (Stromlaufplan-Editor mit Live-Zusammenarbeit, Querverweise, Klemmen und Kabel, Dokumentation als PDF, Legenden, Symbolbibliotheken). Konzept und Phasen: [PLAN.md](PLAN.md).
 
 Proprietär, alle Rechte vorbehalten.
 
@@ -50,6 +50,20 @@ Verbinden: Anschluss oder Leitung anklicken, optional Zwischenpunkte setzen, Zie
 - **Legenden:** Schrank und Legende wählen, Angaben direkt in der Tabelle ergänzen, als PDF oder CSV ausgeben.
 - **Projektdaten:** Felder für Deckblatt und Schriftfeld, Logo, Revisionen, Schriftfeldvorlage.
 - **Drucken / PDF:** Schränke und Bestandteile wählen. Massstabsgetreu mit «Tatsächliche Grösse» (100 %) drucken; zur Kontrolle das 100-mm-Mass zuschalten.
+
+## Symbole und Bibliotheken
+
+- Eingebaut: Grundbibliothek, KNX (Spannungsversorgung), Loxone. **Alle Darstellungen und Anschlüsse sind ungeprüft**, bei Loxone sind die Anschlussnamen überwiegend Platzhalter.
+- **QElectroTech:** Mit `QET_AUTO_IMPORT=true` in `.env` lädt der erste Start die Sammlung von github.com. Von Hand oder aktualisieren:
+
+  ```bash
+  docker compose exec server node dist/cli.js import-qet                       # aus dem Netz
+  docker compose exec -T server node dist/cli.js import-qet /tmp/elements.tar.gz  # aus einer Datei im Container
+  ```
+
+  Fehlerhafte Dateien stehen unter «Bibliotheken → Importbericht». Lizenz CC BY 3.0: Wer die Sammlung ausserhalb von Plänen weitergibt (auch als Bibliotheksexport), nennt die Urheber; der Export enthält die Angaben. Die Nutzung für maschinelles Lernen ist untersagt.
+- **Eigene Bibliotheken:** unter «Bibliotheken» anlegen, im Symboleditor zeichnen oder SVG einlesen, als Datei weitergeben.
+- **Gerätekasten:** in der Symbolpalette, für beliebige Geräte mit frei benannten Anschlüssen.
 
 ## Betrieb
 

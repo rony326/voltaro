@@ -158,3 +158,27 @@ test('Tabelle: Suchen und Ersetzen mit Vorschau, CSV-Rundlauf, Leser nur lesend'
   await expect(reader!.page.getByRole('dialog').getByRole('button', { name: 'CSV einlesen' })).toHaveCount(0);
   await expect(reader!.page.getByRole('button', { name: 'Neu nummerieren' })).toHaveCount(0);
 });
+
+test('Status wird «Verbunden», auch wenn das Strukturdokument als letztes lokal geladen ist', async ({ open }) => {
+  const { id, admin: { page } } = await team(open, []);
+  await addCabinet(page);
+  await expect(page.getByTestId('status')).toHaveText('Verbunden');
+  // Die Verbindung steht dann schon durch andere Dokumente, bevor das Strukturdokument angehängt wird.
+  await page.addInitScript(() => {
+    const original = indexedDB.open.bind(indexedDB);
+    IDBFactory.prototype.open = function (name: string, version?: number) {
+      if (!name.endsWith('/index')) return original(name, version);
+      const proxy = {} as Record<string, unknown>;
+      setTimeout(() => {
+        const request = original(name, version);
+        for (const handler of ['onsuccess', 'onerror', 'onblocked', 'onupgradeneeded'])
+          (request as unknown as Record<string, unknown>)[handler] = (event: Event) => { proxy.result = request.result; (proxy[handler] as ((e: Event) => void) | undefined)?.(event); };
+      }, 1500);
+      return proxy as unknown as IDBOpenDBRequest;
+    };
+  });
+  await page.goto(`/#/projekt/${id}`);
+  await page.reload();
+  await expect(tree(page).getByText('+S1')).toBeVisible();
+  await expect(page.getByTestId('status')).toHaveText('Verbunden');
+});

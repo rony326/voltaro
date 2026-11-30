@@ -42,12 +42,11 @@ export class DocHandle extends Store {
   private scheduled = false;
   private peerCache: Peer[] = [];
 
-  constructor(name: string, socket: HocuspocusProviderWebsocket, localName: string | null, hooks: { changed: () => void; synced?: () => void; denied?: () => void; status?: (s: WebSocketStatus) => void; peers?: () => void }) {
+  constructor(name: string, socket: HocuspocusProviderWebsocket, localName: string | null, hooks: { changed: () => void; synced?: () => void; denied?: () => void; peers?: () => void }) {
     super();
     this.local = localName ? new IndexeddbPersistence(localName, this.doc) : null;
     this.provider = new HocuspocusProvider({
       websocketProvider: socket, name, document: this.doc, token: 'session',
-      onStatus: ({ status }) => hooks.status?.(status),
       onSynced: () => { this.ready = true; hooks.synced?.(); this.bump(); hooks.changed(); },
       onUnsyncedChanges: () => hooks.changed(),
       onAuthenticationFailed: () => hooks.denied?.(),
@@ -132,11 +131,10 @@ export class ProjectSession extends Store {
     this.history = new CommandHistory(this.ctx);
     this.cleared = project.offlineAllowed ? Promise.resolve() : clearLocalProject(user.id, project.id);
     this.socket = new HocuspocusProviderWebsocket({ url: `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`, minDelay: 500, delay: 1000, maxDelay: 10_000 });
+    // Der Zustand gilt für die gemeinsame Verbindung. Ein Dokument, das erst später angehängt wird,
+    // erfährt vergangene Wechsel nicht; deshalb wird die Verbindung selbst beobachtet.
+    this.socket.on('status', ({ status }: { status: WebSocketStatus }) => this.setStatus(status));
     this.main = this.create(indexDocName(project.id), {
-      status: (status) => {
-        this.status = status === WebSocketStatus.Connected ? 'connected' : status === WebSocketStatus.Connecting && this.status !== 'offline' ? 'connecting' : 'offline';
-        this.refresh();
-      },
       synced: () => { this.denied = false; this.onReconnect(); },
       denied: () => { this.denied = true; this.onReconnect(); this.refresh(); },
       peers: () => this.refresh(),
@@ -147,7 +145,12 @@ export class ProjectSession extends Store {
     this.snapshot = this.compute();
   }
 
-  private create(name: string, hooks: { synced?: () => void; denied?: () => void; status?: (s: WebSocketStatus) => void; peers?: () => void } = {}): DocHandle {
+  private setStatus(status: WebSocketStatus): void {
+    this.status = status === WebSocketStatus.Connected ? 'connected' : status === WebSocketStatus.Connecting && this.status !== 'offline' ? 'connecting' : 'offline';
+    this.refresh();
+  }
+
+  private create(name: string, hooks: { synced?: () => void; denied?: () => void; peers?: () => void } = {}): DocHandle {
     if (!this.project.offlineAllowed) void this.cleared.then(() => clearLocalDoc(this.user.id, name));
     const handle = new DocHandle(name, this.socket, this.project.offlineAllowed ? localDocName(this.user.id, name) : null, { ...hooks, changed: () => this.refresh() });
     this.docs.set(name, handle);

@@ -6,12 +6,13 @@ import * as Y from 'yjs';
 import { sql } from 'kysely';
 import { z } from 'zod';
 import {
-  APP, can, CSP, DOC_PARTS, emptyProjectDocs, FILE_LIMITS, indexDocName, initDoc, isId, newId, parseDocName, ProjectFileError, readProjectFile, ROLES, writeProjectFile,
+  APP, can, CSP, DOC_PARTS, libraryFile, libraryFileSchema, symbolSchema, emptyProjectDocs, FILE_LIMITS, indexDocName, initDoc, isId, newId, parseDocName, ProjectFileError, readProjectFile, ROLES, writeProjectFile,
   type Permission, type ProjectDocs, type Role,
 } from '@voltaro/shared';
 import { AuthService, csrfMatches, type AuthSession } from './auth';
 import { Collab } from './collab';
 import type { Config } from './config';
+import { LibraryService } from './libraries';
 import { MAX_SHEETS } from './pdf-document';
 import { PdfService } from './pdf-service';
 import { audit, type Db } from './db';
@@ -33,6 +34,7 @@ export async function buildApp(config: Config, db: Db, options: { storeDebounce?
   const auth = new AuthService(db, config);
   const collab = new Collab(db, auth, (message, err) => http.log.error({ err }, message), options.storeDebounce);
   const pdf = new PdfService(collab);
+  const libraries = new LibraryService(db);
   const cookieName = `${APP.id}_session`;
   const password = z.string().min(config.PASSWORD_MIN_LENGTH).max(200);
 
@@ -270,6 +272,72 @@ export async function buildApp(config: Config, db: Db, options: { storeDebounce?
     await changeMembers(projectId, async (tx) => { await tx.deleteFrom('project_member').where('project_id', '=', projectId).where('user_id', '=', userId).execute(); });
     await audit(db, user(req).id, 'member.removed', { projectId, userId });
     collab.disconnect((c, p) => p === projectId && c.user.id === userId);
+    return { ok: true };
+  });
+
+  // -------------------------------------------------------------- Bibliotheken
+  /** Globale Bibliotheken ändern nur Systemadministratoren, Projektbibliotheken wer das Projekt bearbeiten darf. */
+  async function requireProjectRight(req: FastifyRequest, projectId: string | null, permission: 'read' | 'edit'): Promise<void> {
+    if (!projectId) { if (permission === 'edit') requireSystemAdmin(req); else user(req); return; }
+    const role = await auth.role(user(req).id, projectId);
+    if (!role) throw notFound();
+    if (!can(role, permission)) throw forbidden();
+  }
+  async function requireLibrary(req: FastifyRequest, permission: 'read' | 'edit') {
+    const { id } = z.object({ id: z.uuid() }).parse(req.params);
+    const library = await libraries.find(id);
+    if (!library) throw notFound();
+    await requireProjectRight(req, library.project_id, permission);
+    return library;
+  }
+  const projectQuery = z.object({ project: z.uuid().optional() }).strict();
+  const libraryName = z.string().trim().min(1).max(100);
+  const LIBRARY_BYTES = 50 * 1024 * 1024;
+
+  http.get('/api/libraries', async (req) => {
+    const { project = null } = projectQuery.parse(req.query);
+    await requireProjectRight(req, project, 'read');
+    return libraries.list(project);
+  });
+  http.post('/api/libraries', async (req, reply) => {
+    const body = z.object({ name: libraryName, project: z.uuid().optional() }).parse(req.body);
+    await requireProjectRight(req, body.project ?? null, 'edit');
+    return reply.code(201).send({ id: await libraries.create({ name: body.name, projectId: body.project ?? null, source: 'eigen' }) });
+  });
+  http.post('/api/libraries/import', { bodyLimit: LIBRARY_BYTES }, async (req, reply) => {
+    const { project = null } = projectQuery.parse(req.query);
+    await requireProjectRight(req, project, 'edit');
+    const file = libraryFileSchema.safeParse(req.body);
+    if (!file.success) throw new HttpError(422, 'library-file', 'Die Datei ist keine gültige Bibliothek.');
+    return reply.code(201).send({ id: await libraries.create({ name: file.data.name, projectId: project, source: 'Datei', symbols: file.data.symbols }) });
+  });
+  http.delete('/api/libraries/:id', async (req) => {
+    const library = await requireLibrary(req, 'edit');
+    await libraries.remove(library.id);
+    await audit(db, user(req).id, 'library.deleted', { id: library.id, name: library.name });
+    return { ok: true };
+  });
+  http.get('/api/libraries/:id/symbols', async (req) => {
+    const library = await requireLibrary(req, 'read');
+    const query = z.object({ q: z.string().max(200).optional(), category: z.string().max(200).optional(), offset: z.coerce.number().int().min(0).max(1_000_000).default(0) }).parse(req.query);
+    return libraries.search(library.id, query);
+  });
+  http.get('/api/libraries/:id/categories', async (req) => libraries.categories((await requireLibrary(req, 'read')).id));
+  http.get('/api/libraries/:id/report', async (req) => ({ report: (await requireLibrary(req, 'read')).report }));
+  http.get('/api/libraries/:id/export', async (req, reply) => {
+    const library = await requireLibrary(req, 'read');
+    return reply.header('content-disposition', attachment(library.name, 'json')).send(libraryFile(library.name, await libraries.all(library.id)));
+  });
+  http.put('/api/libraries/:id/symbols', async (req) => {
+    const library = await requireLibrary(req, 'edit');
+    const symbol = symbolSchema.safeParse(req.body);
+    if (!symbol.success) throw new HttpError(422, 'symbol', 'Das Symbol ist unvollständig oder ungültig.');
+    return { version: await libraries.save(library.id, symbol.data) };
+  });
+  http.delete('/api/libraries/:id/symbols', async (req) => {
+    const library = await requireLibrary(req, 'edit');
+    const { symbol } = z.object({ symbol: z.string().max(100) }).parse(req.query);
+    await libraries.removeSymbol(library.id, symbol);
     return { ok: true };
   });
 

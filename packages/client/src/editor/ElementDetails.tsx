@@ -79,7 +79,7 @@ export function ElementDetails({ session, snap, state, nav }: { session: Project
           </select></label>
           {!readOnly && (snap.project.byDevice.get(device.id)?.length ?? 0) > 1 && <button onClick={detach}>{T.detach}</button>}
         </>}
-        {!symbol?.letter && symbol?.id === 'basis:abbruch' && <PotentialSelect session={session} snap={snap} state={state} kind="placements" id={id} value={placement.potentialId ?? null} />}
+        {symbol && symbolFunction(symbol) === 'link' && <PotentialSelect session={session} snap={snap} state={state} kind="placements" id={id} value={placement.potentialId ?? null} />}
         {device && <details className="device-data" open={Boolean(device.data)}><summary>{T.deviceData}</summary>
           {DEVICE_DATA.map((field) => <MvField key={`${device.id}${field}`} session={session} handle={state.deviceHandle(device.id)} peers={state.deviceHandle(device.id).peers} issues={state.issues} readOnly={readOnly} kind="devices" id={device.id} field={field}
             value={device.data?.[field] ?? EMPTY_MV} />)}

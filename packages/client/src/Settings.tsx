@@ -1,5 +1,5 @@
 import { useState, useSyncExternalStore } from 'react';
-import { LIBRARY, MAX_PATHS, PAGE_FORMAT_NAMES, PAGE_FORMATS, PAGE_PATH, pathCount, setSetting, symbolLetter, T, validFormat } from '@voltaro/shared';
+import { LIBRARY, MAX_PATHS, PAGE_FORMAT_NAMES, PAGE_FORMATS, PAGE_PATH, pathCount, setSetting, readSymbols, symbolLetter, T, validFormat } from '@voltaro/shared';
 import { NumberingFields } from './NumberingFields';
 import type { ProjectSession } from './session';
 
@@ -22,7 +22,7 @@ export function Settings({ session }: { session: ProjectSession }) {
         fallback={PAGE_PATH.format} onFormat={(v) => { if (!v || validFormat(v)) set('numberFormat', v || null); }} onStart={(v) => set('numberStart', v)} />
       <h3>{T.letters}</h3>
       <p className="muted">{T.lettersHint}</p>
-      <table className="letters"><tbody>{LIBRARY.filter((s) => s.letter).map((s) => (
+      <table className="letters"><tbody>{[...new Map([...LIBRARY, ...readSymbols(session.doc).values()].map((s) => [s.id, s])).values()].filter((s) => s.letter).map((s) => (
         <tr key={s.id}><td>{s.name}</td><td><input aria-label={`${T.letters} ${s.name}`} key={symbolLetter(session.doc, s)} defaultValue={symbolLetter(session.doc, s)} maxLength={3} readOnly={snap.readOnly}
           onBlur={(e) => { const v = e.target.value.trim().toUpperCase(); if (v !== symbolLetter(session.doc, s)) set(`letter:${s.id}`, v && v !== s.letter ? v : null); }} /></td></tr>))}
       </tbody></table>

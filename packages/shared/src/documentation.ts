@@ -4,7 +4,7 @@ import { buildTree, byOrder, type LocationNode, type PlantNode } from './index-d
 import type { Id } from './ids';
 import { fitImage, textWidth, wrapText, type Image } from './layout';
 import { FRAME, pathCount, SHEETS, type PageModel } from './page';
-import { FIELD_LABELS, fieldValues, readLegends, readLogo, readRevisions, TITLE_HEIGHT, titleTemplate, type Legend, type Logo } from './project-data';
+import { FIELD_LABELS, fieldValues, legendColumns, readLegends, readLogo, readRevisions, TITLE_HEIGHT, titleTemplate, type Legend, type Logo } from './project-data';
 import type { Project, ProjectDevice } from './refs';
 import { pageShapes, sheetImages, sheetShapes, type TitleInfo } from './scene';
 import type { Shape, SymbolDef } from './symbols';
@@ -62,7 +62,11 @@ function drawTable(columns: Column[], widths: number[], chunk: ReturnType<typeof
   let x = left;
   const starts = widths.map((w) => { const s = x; x += w; return s; });
   const top = FRAME.top + 700;
-  columns.forEach((c, i) => shapes.push({ t: 'text', at: [starts[i]! + PAD, top - 220], text: wrapText(c.label, widths[i]! - 2 * PAD, 280, 1)[0] ?? '', size: 280, anchor: 'start' }));
+  // Überschriften stehen bis zu zweizeilig über der Kopflinie.
+  columns.forEach((c, i) => {
+    const lines = wrapText(c.label, widths[i]! - 2 * PAD, 260, 2);
+    lines.forEach((line, n) => shapes.push({ t: 'text', at: [starts[i]! + PAD, top - 180 - (lines.length - 1 - n) * 320], text: line, size: 260, anchor: 'start' }));
+  });
   shapes.push({ t: 'line', w: 50, pts: [[left, top], [right, top]] });
   let y = top;
   for (const { row, lines, height } of chunk) {
@@ -103,11 +107,13 @@ export function partsList(context: DocContext, locationId: Id): ListTable {
   };
 }
 
-export function legendTable(context: DocContext, locationId: Id, legend: Legend): ListTable {
+export function legendTable(context: DocContext, locationId: Id, legend: Legend): ListTable & { devices: Id[] } {
   const chosen = cabinetDevices(context, locationId).filter((d) => d.symbol && legend.categories.includes(d.symbol.category));
+  const columns = legendColumns(legend);
   return {
-    columns: [{ label: 'Kennzeichen', width: 14 }, { label: 'Beschriftung', width: 20 }, { label: 'Typ', width: 24 }, { label: 'Verwendungszweck', width: 42 }, ...(legend.pageRef ? [{ label: 'Seite.Pfad', width: 12 }] : [])],
-    rows: chosen.map(({ device, ref }) => ({ cells: [device.tag.value, data(device, 'label'), data(device, 'type'), data(device, 'purpose'), ...(legend.pageRef ? [ref] : [])] })),
+    columns: columns.map((c) => ({ label: c.label, width: c.width })),
+    devices: chosen.map((d) => d.device.id),
+    rows: chosen.map(({ device, symbol, ref }) => ({ cells: columns.map(({ field }) => (field === 'tag' ? device.tag.value : field === 'symbol' ? (symbol?.name ?? '') : field === 'pageRef' ? ref : data(device, field))) })),
   };
 }
 

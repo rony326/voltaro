@@ -26,6 +26,7 @@ services:
       TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-2}
       SESSION_TTL_HOURS: ${SESSION_TTL_HOURS:-168}
       PASSWORD_MIN_LENGTH: ${PASSWORD_MIN_LENGTH:-12}
+      QET_AUTO_IMPORT: ${QET_AUTO_IMPORT:-false}
     read_only: true
     tmpfs: [/tmp]
     cap_drop: [ALL]

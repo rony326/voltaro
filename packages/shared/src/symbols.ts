@@ -21,7 +21,9 @@ export const symbolSchema = z.object({
   id: z.string().regex(/^[a-z0-9-]+:[a-z0-9-]+$/).max(100),
   version: z.number().int().min(1),
   name: z.string().min(1).max(100),
-  category: z.string().min(1).max(60),
+  category: z.string().min(1).max(200),
+  /** `none`: Anschlussnamen stehen schon in der Zeichnung. */
+  pinLabels: z.enum(['auto', 'none']).optional(),
   /** Vorgeschlagener Kennbuchstabe, leer = Symbol ohne Betriebsmittel (z. B. Erdung). */
   letter: z.string().max(3),
   geometry: z.array(shapeSchema).max(500),
@@ -39,7 +41,16 @@ const FUNCTIONS: Record<string, SymbolFunction> = {
   'basis:schuetz-spule': 'coil', 'basis:relais-spule': 'coil', 'basis:hauptkontakte-3p': 'contact', 'basis:schliesser': 'contact', 'basis:oeffner': 'contact',
   'basis:wechsler': 'contact', 'basis:abbruch': 'link', 'basis:klemme': 'terminal',
 };
-export const symbolFunction = (symbol: SymbolDef | undefined): SymbolFunction => (symbol && FUNCTIONS[symbol.id]) || 'other';
+/**
+ * Funktion eines Symbols allein aus seinem Schlüssel: eigene Symbole tragen sie im Bibliotheksteil
+ * (`qet-terminal:…`). So kennt sie auch die Auswertung, die nur das Seitendokument sieht.
+ */
+export function keyFunction(key: string): SymbolFunction {
+  const id = key.split('@')[0]!;
+  const suffix = /-(coil|contact|link|terminal):/.exec(id)?.[1] as SymbolFunction | undefined;
+  return FUNCTIONS[id] ?? suffix ?? 'other';
+}
+export const symbolFunction = (symbol: SymbolDef | undefined): SymbolFunction => (symbol ? keyFunction(symbol.id) : 'other');
 
 export const symbolKey = (s: { id: string; version: number }) => `${s.id}@${s.version}`;
 

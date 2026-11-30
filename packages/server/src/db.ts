@@ -11,6 +11,8 @@ export interface Database {
   doc_state: { doc_name: string; project_id: string; data: Buffer; updated_at: Generated<Date> };
   doc_update: { id: Generated<string>; doc_name: string; project_id: string; data: Buffer; user_id: string | null; created_at: Generated<Date> };
   change_log: { id: Generated<string>; project_id: string; doc_name: string; user_id: string | null; at: Generated<Date>; entries: Json };
+  library: { id: string; project_id: string | null; name: string; source: string; report: ColumnType<unknown, string | null, string | null>; created_at: Generated<Date> };
+  library_symbol: { library_id: string; symbol_id: string; version: number; name: string; category: string; data: Json };
   audit_log: { id: Generated<string>; at: Generated<Date>; user_id: string | null; action: string; detail: Json };
 }
 export type Db = Kysely<Database>;
@@ -55,6 +57,18 @@ const MIGRATIONS: { id: string; up: string }[] = [
     create index on change_log (project_id, id);
     create table audit_log (
       id bigserial primary key, at timestamptz not null default now(), user_id uuid references users, action text not null, detail jsonb not null);`,
+  },
+  {
+    id: '002_bibliotheken',
+    up: `
+    create table library (
+      id uuid primary key, project_id uuid references project on delete cascade, name text not null, source text not null,
+      report jsonb, created_at timestamptz not null default now());
+    create index on library (project_id);
+    create table library_symbol (
+      library_id uuid not null references library on delete cascade, symbol_id text not null, version int not null,
+      name text not null, category text not null, data jsonb not null, primary key (library_id, symbol_id));
+    create index on library_symbol (library_id, category, name);`,
   },
 ];
 

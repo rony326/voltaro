@@ -1,10 +1,11 @@
-/** Schienen und Abgriffe. Die Höhe eines Abgriffs gehört der Schiene; `readPage` setzt sie ein. */
+/** Schienen, Abgriffe und Schienensätze. Die Höhe eines Abgriffs gehört der Schiene; `readPage` setzt sie ein. */
 import type * as Y from 'yjs';
-import { run, type AppliedCommand, type CommandContext, type CreateResult } from './commands';
-import { GRID, KINDS } from './entities';
+import { appendOrder, combine, createPotential, run, type AppliedCommand, type CommandContext, type CreateResult } from './commands';
+import { GRID, KINDS, type PageFormat } from './entities';
 import type { Pt } from './geometry';
-import type { Id } from './ids';
-import { readPage, type Rail } from './page';
+import { newId, type Id } from './ids';
+import { byOrder, readIndex, type ProjectIndex, type RailEntry } from './index-doc';
+import { drawingArea, readPage, type Rail } from './page';
 
 function checked(rail: Omit<Rail, 'id'>): Omit<Rail, 'id'> {
   const onGrid = [rail.y, rail.x1, rail.x2].every((v) => Number.isInteger(v) && v % GRID === 0);
@@ -46,4 +47,86 @@ export function createJunction(doc: Y.Doc, ctx: CommandContext, pos: Pt, railId?
   let id = '';
   const applied = run(doc, ctx, 'Verbindungspunkt einfügen', (r) => { id = r.create('junctions', { pos: rail ? [pos[0], rail.y] : pos, railId }); });
   return { id, applied };
+}
+
+export interface RailSet { id: string; name: string; entries: RailEntry[]; builtIn: boolean }
+/** Senkrechter Abstand der Schienen eines Satzes. */
+export const RAIL_PITCH = 750;
+/** Seitlicher Abstand zum Rand der Zeichenfläche, damit der Verweistext neben dem Pfeil Platz hat. */
+const RAIL_INSET = 1500;
+
+const entry = (name: string): RailEntry => ({
+  name, style: name === 'N' ? 'dash' : name === 'PE' ? 'dashdot' : 'solid', tap: name.startsWith('LoxLink') ? 'loop' : 'dot',
+});
+
+const BUILT_IN: [name: string, potentials: string[]][] = [
+  ['3L+N', ['L1', 'L2', 'L3', 'N']],
+  ['3L+N+PE', ['L1', 'L2', 'L3', 'N', 'PE']],
+  ['L+N+PE', ['L', 'N', 'PE']],
+  ['24V/0V', ['24V DC', '0V']],
+  ['KNX', ['KNX +', 'KNX -']],
+  ['LoxLink', ['LoxLink +', 'LoxLink -']],
+  ['Tree', ['Tree WH', 'Tree GN']],
+  ['DALI', ['DA+', 'DA-']],
+];
+
+/** Eingebaute und eigene Sätze. Die Einträge sind Kopien und dürfen vor dem Platzieren geändert werden. */
+export function railSets(index: ProjectIndex): RailSet[] {
+  return [
+    ...BUILT_IN.map(([name, potentials]) => ({ id: `basis:${name}`, name, entries: potentials.map(entry), builtIn: true })),
+    ...[...index.railSets.values()].filter((s) => !s.deleted).sort(byOrder)
+      .map((s) => ({ id: s.id, name: s.name.value, entries: s.entries.map(({ name, style, tap }) => ({ name, style, tap })), builtIn: false })),
+  ];
+}
+
+function checkedEntries(entries: RailEntry[]): RailEntry[] {
+  const parsed = KINDS.railSets.plain.shape.entries.safeParse(entries.map((e) => ({ ...e, name: e.name.trim() })));
+  if (!parsed.success || parsed.data.some((e) => !e.name)) throw new Error('Ungültiger Schienensatz: 1 bis 10 Schienen mit Namen.');
+  return parsed.data;
+}
+
+export function createRailSet(indexDoc: Y.Doc, ctx: CommandContext, name: string, entries: RailEntry[]): CreateResult {
+  const checkedName = name.trim(), list = checkedEntries(entries);
+  if (!checkedName) throw new Error('Ungültiger Schienensatz: Der Name fehlt.');
+  let id = '';
+  const applied = run(indexDoc, ctx, 'Schienensatz anlegen', (r) => {
+    id = r.create('railSets', { order: appendOrder([...readIndex(indexDoc).railSets.values()]), entries: list }, { name: checkedName });
+  });
+  return { id, applied };
+}
+
+/** Legt die Schienen untereinander ab `y` an. Gleichnamige lebende Potenziale werden verwendet, fehlende angelegt. */
+export function placeRailSet(
+  t: { indexDoc: Y.Doc; pageDoc: Y.Doc; format: PageFormat }, ctx: CommandContext, entries: RailEntry[], y: number,
+): { applied: AppliedCommand; ids: Id[] } {
+  const area = drawingArea(t.format);
+  const snap = (v: number) => Math.round(v / GRID) * GRID;
+  const x1 = snap(area.x + RAIL_INSET), x2 = snap(area.right - RAIL_INSET);
+  // Alles prüfen, bevor etwas geschrieben wird: Potenziale und Schienen liegen in verschiedenen Dokumenten.
+  const list = checkedEntries(entries);
+  list.forEach((_, i) => checked({ potentialId: newId(), y: y + i * RAIL_PITCH, x1, x2 }));
+  ctx.guard?.(t.pageDoc, 'rails', null);
+  const commands: AppliedCommand[] = [];
+  const ids = list.map(({ name, style, tap }, i) => {
+    let potentialId = [...readIndex(t.indexDoc).potentials.values()].sort(byOrder).find((p) => !p.deleted && p.name.value === name)?.id;
+    if (!potentialId) {
+      const created = createPotential(t.indexDoc, ctx, name, { style, tap });
+      commands.push(created.applied);
+      potentialId = created.id;
+    }
+    const rail = createRail(t.pageDoc, ctx, { potentialId, y: y + i * RAIL_PITCH, x1, x2 });
+    commands.push(rail.applied);
+    return rail.id;
+  });
+  return { applied: combine('Schienensatz einfügen', ...commands), ids };
+}
+
+/** Übernimmt die lebenden Schienen einer Seite als eigenständige Kopien. */
+export function copyRails(from: Y.Doc, to: Y.Doc, ctx: CommandContext): { applied: AppliedCommand; ids: Id[] } {
+  const rails = [...readPage(from).rails.values()].sort((a, b) => a.y - b.y || a.x1 - b.x1);
+  let ids: Id[] = [];
+  const applied = run(to, ctx, 'Schienen übernehmen', (r) => {
+    ids = rails.map(({ potentialId, y, x1, x2 }) => r.create('rails', { potentialId, y, x1, x2 }));
+  });
+  return { applied, ids };
 }

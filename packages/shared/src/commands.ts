@@ -2,7 +2,7 @@ import * as Y from 'yjs';
 import { generateKeyBetween } from 'fractional-indexing';
 import { newId, type Id } from './ids';
 import { readMvEntries, resolveMv, writeFlat, writeMv, type MvArray, type MvEntry } from './mv';
-import { isLazyField, isMvField, type EntityKind, type IndexKind, type PageFormat, type PageType } from './entities';
+import { isLazyField, isMvField, type EntityKind, type IndexKind, type LineStyle, type PageFormat, type PageType, type TapStyle } from './entities';
 import { buildTree, byOrder, entityMap, mvSource, readIndex } from './index-doc';
 
 export interface CommandContext {
@@ -107,7 +107,7 @@ export function run(doc: Y.Doc, ctx: CommandContext, label: string, body: (r: Re
 /** Fasst Befehle über mehrere Dokumente zu einem Undo-Schritt zusammen. */
 export const combine = (label: string, ...commands: AppliedCommand[]): AppliedCommand => ({ label, changes: commands.flatMap((c) => c.changes) });
 
-function appendOrder(siblings: { order: string; id: Id }[]): string {
+export function appendOrder(siblings: { order: string; id: Id }[]): string {
   const last = [...siblings].sort(byOrder).at(-1);
   try {
     return generateKeyBetween(last?.order ?? null, null);
@@ -138,8 +138,9 @@ export function createLocation(doc: Y.Doc, ctx: CommandContext, input: { plantId
   });
 }
 
-export function createPotential(doc: Y.Doc, ctx: CommandContext, name: string): CreateResult {
-  return creating(doc, ctx, 'Potenzial anlegen', (r) => r.create('potentials', { order: appendOrder([...readIndex(doc).potentials.values()]) }, { name }));
+export function createPotential(doc: Y.Doc, ctx: CommandContext, name: string, look: { style?: LineStyle; tap?: TapStyle } = {}): CreateResult {
+  return creating(doc, ctx, 'Potenzial anlegen', (r) =>
+    r.create('potentials', { order: appendOrder([...readIndex(doc).potentials.values()]), style: look.style, tap: look.tap }, { name }));
 }
 
 /** Neues Betriebsmittel im Schrankdokument, mit vorgeschlagenem Kennzeichen. */

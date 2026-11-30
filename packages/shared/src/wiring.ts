@@ -3,7 +3,7 @@ import { combine, run, undoCommand, type AppliedCommand, type CommandContext, ty
 import { nearestOnPolyline, simplify, snap, eq, type Pt } from './geometry';
 import type { Id } from './ids';
 import { readIndex } from './index-doc';
-import { autoPotential, endPotential } from './multipole';
+import { autoPotential, endPotentials, endRole, poleRole } from './multipole';
 import { connectionRoute, endpointKey, readPage, type Connection, type Endpoint, type PageModel } from './page';
 import { shiftedRails } from './rails';
 import type { SymbolDef } from './symbols';
@@ -82,14 +82,22 @@ export function connect(
   let potential: { id: Id; applied: AppliedCommand } | null = null;
   if (link) {
     const index = readIndex(link.indexDoc);
-    const ends = [from, to].map((t) => endPotential(model, symbols, index, link.terminals, t));
-    const roles = ends.map((e) => e.role);
-    // Bringt ein Ende schon ein Potenzial mit (Schiene oder Netz), gilt es über das Netz; gespeichert wird dann nichts,
-    // sonst entstünde selbsttätig ein Widerspruch oder ein veralteter Wert.
-    if (!ends.some((e) => e.potentialId) && roles.some((role) => role !== 'phase')) {
-      // Erst die Seite prüfen: Das Potenzial liegt im Strukturdokument und darf nicht allein stehen bleiben.
-      ctx.guard?.(doc, 'connections', null);
-      potential = autoPotential(link.indexDoc, ctx, roles);
+    const roles = [from, to].map((t) => endRole(model, symbols, index, link.terminals, t));
+    const n = roles.includes('n'), pe = roles.includes('pe');
+    if (n !== pe) {
+      const ends = [from, to].map((t) => endPotentials(model, symbols, t));
+      const present = new Set(ends.flatMap((e) => [...e.potentials]));
+      if (present.size === 0) {
+        // Erst die Seite prüfen: Das Potenzial liegt im Strukturdokument und darf nicht allein stehen bleiben.
+        ctx.guard?.(doc, 'connections', null);
+        potential = autoPotential(link.indexDoc, ctx, roles);
+      } else if (present.size === 1 && !ends.some((e) => e.inherited)) {
+        // Nur über einen Anschluss erreichbar: Das Netz gibt es der neuen Leitung nicht, also passendes N/PE speichern.
+        const id = [...present][0]!;
+        const name = index.potentials.get(id)?.name.value;
+        if (name !== undefined && poleRole(name) === (n ? 'n' : 'pe')) potential = { id, applied: { label: 'Verbinden', changes: [] } };
+      }
+      // Sonst gilt, was das Netz mitbringt, oder der Widerspruch bleibt sichtbar; selbsttätig wird nichts gesetzt.
     }
   }
   const created = potential?.applied.changes.length ? potential.applied : null;

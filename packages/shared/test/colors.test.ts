@@ -128,6 +128,59 @@ describe('N und PE beim Zeichnen', () => {
     expect(list.every((c) => S.wireStyles(model, t.index().potentials).get(c.id) === 'dash')).toBe(true);
   });
 
+  it('Verbindungspunkt an einem L1-Stich an einen N-Anschluss: kein N', () => {
+    const t = setup(['L1']);
+    const fi = t.page.place('fi-4p', 100, 100);
+    const made = t.wire(t.rail('L1', 20000), { type: 'free', point: [20000, 6000] })!;
+    const j = (made.end as { junction: string }).junction;
+    t.wire({ type: 'junction', id: j }, t.pin(fi, 'N'));
+    expect([...t.page.model().connections.values()].map((c) => c.potentialId)).toEqual([null, null]);
+    expect(t.live('N')).toHaveLength(0);
+  });
+
+  it('Klemme an L1, von ihr an einen N-Anschluss: kein N', () => {
+    const t = setup(['L1']);
+    const k = t.page.place('klemme', 150, 100), fi = t.page.place('fi-4p', 200, 50);
+    t.wire(t.rail('L1', 15000), t.pin(k, '1'));
+    t.wire(t.pin(k, '2'), t.pin(fi, 'N'));
+    expect([...t.page.model().connections.values()].map((c) => c.potentialId)).toEqual([null, null]);
+    expect(t.live('N')).toHaveLength(0);
+  });
+
+  it('Potenzialsymbol am Anschluss zählt: kein N', () => {
+    const t = setup();
+    const l1 = S.createPotential(t.p.index, A, 'L1').id;
+    const k = t.page.place('klemme', 150, 100), fi = t.page.place('fi-4p', 200, 50);
+    S.setPlain(t.page.doc, A, { kind: 'placements', id: k, field: 'potentialId' }, l1);
+    t.wire(t.pin(k, '1'), t.pin(fi, 'N'));
+    expect(only(t.page.model().connections).potentialId).toBeNull();
+    expect(t.live('N')).toHaveLength(0);
+  });
+
+  it('zweite Leitung ab einem schon mit N verdrahteten N-Anschluss bleibt gestrichelt', () => {
+    const t = setup();
+    const fi = t.page.place('fi-4p', 100, 50), k = t.page.place('klemme', 150, 100), k2 = t.page.place('klemme', 200, 100);
+    t.wire(t.pin(fi, 'N2'), t.pin(k, '1'));
+    const n = t.live('N')[0]!;
+    t.wire(t.pin(fi, 'N2'), t.pin(k2, '1'));
+    const model = t.page.model();
+    expect([...model.connections.values()].map((c) => c.potentialId)).toEqual([n.id, n.id]);
+    expect([...S.wireStyles(model, t.index().potentials).values()]).toEqual(['dash', 'dash']);
+    expect(t.live('N')).toHaveLength(1);
+  });
+
+  it('Leitungsziel am Anschlussende: Potenzial gespeichert, Linienart bleibt', () => {
+    const t = setup();
+    const fi = t.page.place('fi-4p', 100, 50), k = t.page.place('klemme', 150, 100), k2 = t.page.place('klemme', 200, 100);
+    t.wire(t.pin(fi, 'N2'), t.pin(k, '1'));
+    const first = only(t.page.model().connections);
+    const end = S.connectionRoute(t.page.model(), t.symbols(), first)!.at(-1)!;
+    t.wire({ type: 'wire', connection: first.id, point: end }, t.pin(k2, '1'));
+    const model = t.page.model();
+    expect([...model.connections.values()].map((c) => c.potentialId)).toEqual([first.potentialId, first.potentialId]);
+    expect([...S.wireStyles(model, t.index().potentials).values()]).toEqual(['dash', 'dash']);
+  });
+
   it('mehrpolig ab Schienen: nichts gespeichert, Linienart aus dem Netz', () => {
     const t = setup(['L1', 'L2', 'L3', 'N']);
     S.setPlain(t.p.index, A, { kind: 'potentials', id: t.page.model().rails.get(t.ids.N!)!.potentialId, field: 'style' }, 'dash');

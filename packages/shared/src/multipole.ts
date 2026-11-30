@@ -2,11 +2,11 @@
 import type * as Y from 'yjs';
 import { combine, createPotential, undoCommand, type AppliedCommand, type CommandContext } from './commands';
 import { GRID } from './entities';
-import { route, simplify, snap, type Dir, type Pt } from './geometry';
+import { eq, nearestOnPolyline, route, simplify, snap, type Dir, type Pt } from './geometry';
 import type { Id } from './ids';
 import { byOrder, readIndex, type ProjectIndex } from './index-doc';
-import { netPotentials, resolveEndpoint, type PageModel } from './page';
-import type { SymbolDef } from './symbols';
+import { connectionRoute, endpointKey, netPotentials, resolveEndpoint, type Endpoint, type PageModel } from './page';
+import { keyFunction, type SymbolDef } from './symbols';
 import type { Terminal } from './terminals';
 import { connect, type WireLink, type WireTarget } from './wiring';
 
@@ -97,16 +97,76 @@ function candidates(model: PageModel, symbols: Map<string, SymbolDef>, index: Pr
 
 const plain = ({ target, at, role }: Candidate): Pole => ({ target, at, role });
 
+/** Rolle eines Leitungsendes wie beim mehrpoligen Verbinden. */
+export function endRole(model: PageModel, symbols: Map<string, SymbolDef>, index: ProjectIndex, terminals: Map<Id, Terminal>, target: WireTarget): PoleRole {
+  return candidates(model, symbols, index, terminals, target)[0]?.role ?? 'phase';
+}
+
+/** Einfache Vereinigung über Schlüssel. */
+function groups() {
+  const parent = new Map<string, string>();
+  const find = (k: string): string => { let root = k; while (parent.has(root)) root = parent.get(root)!; if (root !== k) parent.set(k, root); return root; };
+  return { find, union: (a: string, b: string) => { const [x, y] = [find(a), find(b)]; if (x !== y) parent.set(x, y); } };
+}
+
 /**
- * Rolle eines Leitungsendes wie beim mehrpoligen Verbinden, dazu das Potenzial, das Schiene oder Netz schon mitbringen.
+ * Potenziale, die an einem Leitungsende auf dieser Seite schon anliegen, verbunden wie im Seitenauszug (Verbindungspunkte,
+ * gemeinsame Anschlüsse, beide Anschlüsse einer Klemme, Abgriffe, Potenziale an Leitungen und Symbolen; auch mehrere).
+ * `inherited`: Die neue Leitung hängt an einem Verbindungspunkt, dessen Netz nach `netPotentials` schon ein Potenzial trägt.
  */
-export function endPotential(
-  model: PageModel, symbols: Map<string, SymbolDef>, index: ProjectIndex, terminals: Map<Id, Terminal>, target: WireTarget,
-): { role: PoleRole; potentialId: Id | null } {
-  const role = candidates(model, symbols, index, terminals, target)[0]?.role ?? 'phase';
+export function endPotentials(model: PageModel, symbols: Map<string, SymbolDef>, target: WireTarget): { potentials: Set<Id>; inherited: boolean } {
   const t = normalized(model, target);
-  const potentialId = t.type === 'rail' ? model.rails.get(t.rail)?.potentialId : t.type === 'wire' ? netPotentials(model).get(t.connection) : undefined;
-  return { role, potentialId: potentialId ?? null };
+  let end: Endpoint | null = null;
+  const extra = new Set<Id>();
+  if (t.type === 'pin') end = { placement: t.placement, pin: t.pin };
+  else if (t.type === 'junction') end = { junction: t.id };
+  else if (t.type === 'rail') {
+    const rail = model.rails.get(t.rail);
+    if (rail) extra.add(rail.potentialId);
+    const tap = [...model.junctions.values()].find((j) => j.railId === t.rail && j.pos[0] === t.x);
+    if (tap) end = { junction: tap.id };
+  } else if (t.type === 'wire') {
+    const c = model.connections.get(t.connection);
+    const path = c && connectionRoute(model, symbols, c);
+    const hit = path && nearestOnPolyline(path, t.point);
+    // Wie beim Teilen: am Ende der Leitung gilt deren Endpunkt, sonst entsteht ein Verbindungspunkt in ihrem Netz.
+    if (c && path && hit) end = eq(hit.point, path[0]!) ? c.a : eq(hit.point, path.at(-1)!) ? c.b : { junction: `split:${c.id}` };
+  }
+  const valid = [...model.connections.values()].filter((c) => resolveEndpoint(model, symbols, c.a) && resolveEndpoint(model, symbols, c.b));
+  // Wie im Seitenauszug.
+  const wide = groups();
+  const marks: [string, Id][] = [];
+  for (const c of valid) {
+    wide.union(endpointKey(c.a), endpointKey(c.b));
+    if (c.potentialId) marks.push([endpointKey(c.a), c.potentialId]);
+  }
+  for (const j of model.junctions.values()) { const rail = j.railId ? model.rails.get(j.railId) : undefined; if (rail) marks.push([endpointKey({ junction: j.id }), rail.potentialId]); }
+  for (const p of model.placements.values()) {
+    const terminal = keyFunction(p.symbol) === 'terminal';
+    if (terminal) wide.union(endpointKey({ placement: p.id, pin: '1' }), endpointKey({ placement: p.id, pin: '2' }));
+    if (p.potentialId) marks.push([endpointKey({ placement: p.id, pin: '1' }), p.potentialId]);
+  }
+  // Nach `netPotentials`: nur über Verbindungspunkte bis zum nächsten Gerät.
+  const narrow = groups();
+  const narrowMarks: [string, Id][] = [];
+  for (const c of model.connections.values()) {
+    for (const e of [c.a, c.b]) if ('junction' in e) narrow.union(`c:${c.id}`, `j:${e.junction}`);
+    if (c.potentialId) narrowMarks.push([`c:${c.id}`, c.potentialId]);
+  }
+  for (const j of model.junctions.values()) { const rail = j.railId ? model.rails.get(j.railId) : undefined; if (rail) narrowMarks.push([`j:${j.id}`, rail.potentialId]); }
+  let key: string | null = null, narrowKey: string | null = null;
+  if (end && 'junction' in end && end.junction.startsWith('split:')) {
+    const c = model.connections.get(end.junction.slice(6))!;
+    key = endpointKey(c.a);
+    narrowKey = `c:${c.id}`;
+  } else if (end) {
+    key = endpointKey(end);
+    narrowKey = 'junction' in end ? `j:${end.junction}` : null;
+  }
+  const reach = (g: ReturnType<typeof groups>, list: [string, Id][], k: string | null) => (k ? list.filter(([m]) => g.find(m) === g.find(k)).map(([, id]) => id) : []);
+  const potentials = new Set([...extra, ...reach(wide, marks, key), ...reach(narrow, narrowMarks, narrowKey)]);
+  const inherited = extra.size > 0 || reach(narrow, narrowMarks, narrowKey).length > 0;
+  return { potentials, inherited };
 }
 
 /**

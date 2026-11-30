@@ -21,7 +21,7 @@ Busse (LoxLink, Loxone Tree, KNX usw.), dazu die vertikale Beschriftung am linke
 ## Nicht-Ziele
 
 - Senkrechte Schienen; Schienen ausserhalb von Stromlaufplänen.
-- Potenziale, die selbsttätig durch Sicherungen oder Geräte weiterlaufen.
+- Potenziale, die selbsttätig durch Sicherungen oder Geräte weiterlaufen (ausser der N/PE-Regel beim Zeichnen).
 - Verweise mit Zeile (`13.1A`). A–F dienen nur der Orientierung. [A]
 - Automatisches Ersetzen bestehender Abbruchstellen.
 - Klemmenblöcke, Loxone-Symbole, WAGO und Netzwerk: eigene Entwürfe, in dieser Reihenfolge.
@@ -90,6 +90,22 @@ Vom Auftraggeber am 30.11.2026 gewünscht: **alle** Beschriftungen einzeln versc
 - Nicht enthalten: Leitungsbeschriftungen (Adernummer, Farbe) und Beschriftungen der Schienen. [V]
 
 Gespeichert an der Darstellung als flache Felder `label:<Schlüssel>` = `[dx, dy]` gegenüber der Vorgabelage, damit gleichzeitiges Verschieben zweier Texte nichts verliert. Teil von Dateiformat 7; der Seitenauszug bleibt unberührt.
+
+### Zeichenhilfen
+
+Vom Auftraggeber am 30.11.2026 bestätigt. [A]
+
+- **Fadenkreuz:** Beim Verbinden, Platzieren und Verschieben laufen zwei dünne Linien durch den Mauszeiger über das ganze Blatt, gerastet auf 2,5 mm. Nicht im PDF.
+- **Leitungen auseinanderziehen:** Ein Teilstück wird quer zu seiner Richtung gezogen. Die Enden bleiben angeschlossen, die Ecken passen sich an. «Verlauf zurücksetzen» stellt die selbsttätige Führung wieder her.
+
+### N, PE und Farben
+
+Vom Auftraggeber am 30.11.2026 bestätigt. [A] Ersetzt die frühere Regel, wonach hinter Geräten das Potenzial immer von Hand gesetzt wird.
+
+- Beginnt oder endet eine neue Leitung an N oder PE (Schiene, Anschluss oder Klemme), erhält sie dieses Potenzial selbsttätig; damit gilt die Linienart auch hinter Geräten.
+- Jedes Potenzial hat wahlweise eine Farbe. Schiene und Leitungen übernehmen sie, einzelne Leitungen lassen sich abweichend färben.
+- Ohne gewählte Farbe ist alles schwarz. Bildschirm und PDF gleich; PDF-Export wahlweise schwarzweiss.
+- Die Aderfarbe (Kürzel an der Leitung) bleibt eine eigene Angabe und färbt nichts.
 
 ### Fortsetzung
 

@@ -358,6 +358,7 @@ Entwurf: `docs/superpowers/specs/2026-11-30-schienen-design.md`. Weg «Schiene a
 - Potenziale erhalten Linien- und Abgriffart, dazu Schienensätze je Projekt. Rein ergänzend, Dateiformat Version 7.
 - Mehrpolige Leitung: 1 bis 5 Pole in einem Zug, als einzelne Verbindungen gespeichert.
 - Alle Beschriftungen einer Darstellung (Kennzeichen, Anschlüsse, Querverweise, Kontaktspiegel) sind einzeln verschiebbar (Auftraggeber, 30.11.2026).
+- Fadenkreuz, ziehbare Leitungsteilstücke, selbsttätiges N/PE beim Zeichnen und Farben je Potenzial (Auftraggeber, 30.11.2026).
 - Zeilen A–F im Heftrand, Anzahl je Projekt und Schrank. Verweise `13.1` oder `13/1` je Projekt.
 
 Danach, je mit eigenem Entwurf: Klemmenblöcke, Loxone-Darstellung, WAGO und Netzwerk.

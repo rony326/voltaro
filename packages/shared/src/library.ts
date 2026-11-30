@@ -33,8 +33,6 @@ const polePins = (names: [string, string][]) => names.flatMap(([a, b], i) => [to
 const breaker = (x: number): Shape[] => [...makeContact(x), L(x - 0.8, -3.3, x + 0.8, -1.7), L(x + 0.8, -3.3, x - 0.8, -1.7), R(x - 2.2, 3.2, 1.4, 2)];
 const link = (n: number, y = 0.3) => (n > 1 ? [D(-1.2, y, (n - 1) * 7.5 - 1.2, y)] : []);
 const three: [string, string][] = [['1', '2'], ['3', '4'], ['5', '6']];
-/** Handantrieb links vom ersten Pol. */
-const handle = [D(-6, 0.3, -1.2, 0.3), L(-6, -1.7, -6, 2.3)];
 /** Thermisches Element eines Pols. */
 const thermal = (x: number, y: number): Shape => L(x, y, x, y + 1, x + 2, y + 1, x + 2, y + 3.5, x, y + 3.5, x, y + 4.5);
 const coil = () => [L(0, -7.5, 0, -2.5), R(-4, -2.5, 8, 5), L(0, 2.5, 0, 7.5)];

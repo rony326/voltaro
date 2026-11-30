@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 import WebSocket from 'ws';
 import * as S from '@voltaro/shared';
@@ -86,6 +86,50 @@ describe('Rechte am WebSocket', () => {
     const newer = p.admin.open(p.id, new Y.Doc(), S.indexDocName(p.id), ORIGIN, `schema:${S.SCHEMA_VERSION + 1}`);
     await until(() => newer.state.synced);
     newer.close();
+  });
+  it('verliert im Projektstand kein Dokument, das während des Festhaltens geschlossen wird', async () => {
+    const p = await project(ctx);
+    const index = p.admin.open(p.id);
+    await until(() => index.state.synced);
+    // Ein gespeichertes, nicht geöffnetes Dokument sorgt dafür, dass der Stand aus der Datenbank lesen muss.
+    const other = p.admin.open(p.id, new Y.Doc(), `p/${p.id}/page/${S.newId()}`);
+    await until(() => other.state.synced);
+    S.createText(other.doc, cmd('a'), [0, 0], 'andere Seite');
+    await until(async () => S.readPage(await ctx.app.collab.snapshot(other.provider.configuration.name)).texts.size === 1);
+    other.close();
+    await until(() => !ctx.app.collab.hocuspocus.documents.has(other.provider.configuration.name));
+
+    for (const change of [false, true]) {
+      // Schrankdokumente sortieren vor Seiten: Dieses wird geprüft, bevor aus der Datenbank gelesen wird.
+      const name = `p/${p.id}/loc/${S.newId()}`;
+      const page = p.admin.open(p.id, new Y.Doc(), name);
+      await until(() => page.state.synced);
+      S.createDevice(page.doc, cmd('a'), 'vorher');
+      await until(async () => S.readDevices(await ctx.app.collab.snapshot(name)).size === 1);
+      if (change) { page.close(); await until(() => !ctx.app.collab.hocuspocus.documents.has(name)); }
+      const store = ctx.app.collab.store;
+      const load = store.load.bind(store);
+      let done = false;
+      const spy = vi.spyOn(store, 'load').mockImplementation(async (docName) => {
+        const data = await load(docName);
+        if (done) return data;
+        done = true;
+        // Während gelesen wird: geöffnete Seite schliessen, oder eine schon gelesene ändern und wieder schliessen.
+        const again = change ? p.admin.open(p.id, new Y.Doc(), name) : page;
+        if (change) { await until(() => again.state.synced); S.createDevice(again.doc, cmd('a'), 'nachher'); await until(() => again.provider.unsyncedChanges === 0); }
+        again.close();
+        await until(() => !ctx.app.collab.hocuspocus.documents.has(name));
+        return data;
+      });
+      const snapshot = await ctx.app.collab.snapshotProject(p.id);
+      spy.mockRestore();
+      expect(done).toBe(true);
+      const state = new Y.Doc();
+      expect(snapshot.has(name), 'Dokument fehlt im Stand').toBe(true);
+      Y.applyUpdate(state, snapshot.get(name)!);
+      expect([...S.readDevices(state).values()].map((x) => x.tag.value).sort()).toEqual(change ? ['nachher', 'vorher'] : ['vorher']);
+    }
+    index.close();
   });
   it('trennt beim Abmelden', async () => {
     const p = await project(ctx);

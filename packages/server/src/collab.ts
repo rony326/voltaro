@@ -264,17 +264,26 @@ export class Collab {
    */
   async snapshotProject(projectId: string, wanted?: (docName: string) => boolean): Promise<Map<string, Uint8Array>> {
     const stored = await this.db.selectFrom('doc_state').select('doc_name').where('project_id', '=', projectId)
-      .union(this.db.selectFrom('doc_update').select('doc_name').where('project_id', '=', projectId)).execute();
+      .union(this.db.selectFrom('doc_update').select('doc_name').where('project_id', '=', projectId)).orderBy('doc_name').execute();
     const names = new Set(stored.map((r) => r.doc_name));
     const live = this.hocuspocus.documents;
     for (const name of live.keys()) if (parseDocName(name)?.projectId === projectId) names.add(name);
     const selected = [...names].filter((n) => wanted?.(n) ?? true);
-    const loaded = new Map<string, Uint8Array>();
-    for (const name of selected) if (!live.has(name)) { const data = await this.store.load(name); if (data) loaded.set(name, data); }
+    // Während des Lesens schliessen und öffnen sich Dokumente. Gelesen wird, bis jedes nicht geöffnete in seinem
+    // heutigen Stand vorliegt; erst dann folgt ohne Unterbrechung das Zusammensetzen.
+    const loaded = new Map<string, { data: Uint8Array | null; version: number }>();
+    for (;;) {
+      const outdated = selected.filter((n) => !live.has(n) && loaded.get(n)?.version !== this.store.version(n));
+      if (outdated.length === 0) break;
+      for (const name of outdated) {
+        const version = this.store.version(name);
+        loaded.set(name, { data: await this.store.load(name), version });
+      }
+    }
     const result = new Map<string, Uint8Array>();
     for (const name of selected) {
       const document = live.get(name);
-      const data = document ? Y.encodeStateAsUpdate(document) : loaded.get(name);
+      const data = document ? Y.encodeStateAsUpdate(document) : loaded.get(name)?.data;
       if (data) result.set(name, data);
     }
     return result;

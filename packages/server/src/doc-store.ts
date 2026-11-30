@@ -7,6 +7,7 @@ import type { Db } from './db';
 export class DocStore {
   private queues = new Map<string, Promise<void>>();
   private lastId = new Map<string, string>();
+  private versions = new Map<string, number>();
   failures = 0;
   constructor(private readonly db: Db, private readonly log: (message: string, error: unknown) => void) {}
 
@@ -20,7 +21,11 @@ export class DocStore {
     });
   }
 
+  /** Zählt die Änderungen eines Dokuments seit dem Start; steigt sofort, nicht erst nach dem Speichern. */
+  version(docName: string): number { return this.versions.get(docName) ?? 0; }
+
   append(docName: string, projectId: string, data: Uint8Array, userId: string | null): Promise<void> {
+    this.versions.set(docName, this.version(docName) + 1);
     return this.enqueue(docName, async () => {
       const row = await this.db.insertInto('doc_update').values({ doc_name: docName, project_id: projectId, data: Buffer.from(data), user_id: userId })
         .returning('id').executeTakeFirstOrThrow();

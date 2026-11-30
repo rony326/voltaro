@@ -1,6 +1,6 @@
 # Voltaro
 
-Elektroplanung im Browser mit Live-Zusammenarbeit. Stand: **Phase 4** (Stromlaufplan-Editor mit Live-Zusammenarbeit, Querverweise, Prüfungen, Klemmenpläne, Kabel, PDF). Konzept und Phasen: [PLAN.md](PLAN.md).
+Elektroplanung im Browser mit Live-Zusammenarbeit. Stand: **Phase 5** (Stromlaufplan-Editor mit Live-Zusammenarbeit, Querverweise, Klemmenpläne, Kabel, vollständige Dokumentation als PDF, Legenden). Konzept und Phasen: [PLAN.md](PLAN.md).
 
 Proprietär, alle Rechte vorbehalten.
 
@@ -43,6 +43,13 @@ Verbinden: Anschluss oder Leitung anklicken, optional Zwischenpunkte setzen, Zie
 - **Anschluss 2 (unten) ist extern, Anschluss 1 intern.** Drehen um 180° tauscht oben und unten.
 - «Klemmen» öffnet den Editor mit Klemmenplan: Reihenfolge, Nummern, PE/N, Stockwerke, Brücken, Reserve, PDF.
 - «Kabel» verwaltet Kabel und Adern; belegt werden Adern in den Eigenschaften einer Verbindung.
+
+## Dokumentation und Drucken
+
+- **Angaben je Betriebsmittel:** Symbol wählen, «Angaben zum Betriebsmittel» öffnen. Massenweise unter «Legenden», «Tabellen» oder per CSV.
+- **Legenden:** Schrank und Legende wählen, Angaben direkt in der Tabelle ergänzen, als PDF oder CSV ausgeben.
+- **Projektdaten:** Felder für Deckblatt und Schriftfeld, Logo, Revisionen, Schriftfeldvorlage.
+- **Drucken / PDF:** Schränke und Bestandteile wählen. Massstabsgetreu mit «Tatsächliche Grösse» (100 %) drucken; zur Kontrolle das 100-mm-Mass zuschalten.
 
 ## Betrieb
 

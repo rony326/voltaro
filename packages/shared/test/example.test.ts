@@ -17,6 +17,10 @@ it('das Beispielprojekt ist lesbar und ohne Hinweise', () => {
   const notes = [...project.annotations.values()].flat().map((a) => a.shape.text);
   expect(notes.some((n) => n.startsWith('→ +S1/'))).toBe(true);
   expect(notes.some((n) => n.startsWith('→ +S2/'))).toBe(true);
+  const models = new Map([...docs.pages].map(([id, d]) => [id, S.readPage(d)]));
+  const sheets = S.buildDocumentation({ projectName: 'B', indexDoc: docs.index, project, symbols, pages: models });
+  expect(new Set(sheets.map((s) => s.part))).toEqual(new Set(S.DOC_PARTS));
+  expect(S.legendTable({ projectName: 'B', indexDoc: docs.index, project, symbols, pages: models }, [...docs.locations.keys()][0]!, S.DEFAULT_LEGEND).rows).toHaveLength(2);
   const [strip] = project.strips();
   const rows = S.terminalPlan(project, strip!.id);
   expect([rows.length, rows.filter((r) => r.reserve).length, rows[0]!.external.cable]).toEqual([4, 2, '-W1']);

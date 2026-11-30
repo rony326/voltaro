@@ -1,10 +1,10 @@
 import type * as Y from 'yjs';
 import { z } from 'zod';
 import { combine, run, type AppliedCommand, type CommandContext } from './commands';
-import { point, rotation } from './entities';
+import { DEVICE_DATA, point, rotation } from './entities';
 import { add, snapPoint, type Pt } from './geometry';
 import { newId, type Id } from './ids';
-import { readDevices, type Endpoint, type PageModel } from './page';
+import { readDevices, type Device, type Endpoint, type PageModel } from './page';
 import { namingFor, RUNNING, suggestTag, takenTags } from './naming';
 import { freezeSymbol, readSymbols, symbolFunction, symbolKey, symbolSchema, type SymbolDef } from './symbols';
 import { createTerminal, readTerminals } from './terminals';
@@ -13,6 +13,8 @@ import { createTerminal, readTerminals } from './terminals';
 const ref = z.string().max(60);
 const fragmentEnd = z.union([z.object({ placement: ref, pin: z.string().max(40) }), z.object({ junction: ref })]);
 export const fragmentSchema = z.object({
+  /** Angaben je Betriebsmittel des Ausschnitts. */
+  data: z.record(z.string(), z.record(z.string(), z.string().max(200))).optional(),
   symbols: z.array(symbolSchema).max(200),
   placements: z.array(z.object({ ref, pos: point, rot: rotation, mirror: z.boolean(), symbol: z.string().max(120), device: ref.optional(), potential: z.uuid().optional(), pins: z.record(z.string().max(40), z.string().max(200)).optional() })).max(2000),
   junctions: z.array(z.object({ ref, pos: point })).max(2000),
@@ -22,7 +24,7 @@ export const fragmentSchema = z.object({
 export type Fragment = z.infer<typeof fragmentSchema>;
 
 /** Relativ zur linken oberen Ecke. Verbindungen kommen mit, wenn beide Enden zum Ausschnitt gehören. */
-export function extractFragment(model: PageModel, symbols: Map<string, SymbolDef>, selection: Iterable<Id>): Fragment {
+export function extractFragment(model: PageModel, symbols: Map<string, SymbolDef>, selection: Iterable<Id>, deviceMap?: Map<Id, Device>): Fragment {
   const chosen = new Set(selection);
   const placements = [...model.placements.values()].filter((p) => chosen.has(p.id));
   const included = new Set<Id>([...placements.map((p) => p.id), ...[...model.junctions.keys()].filter((id) => chosen.has(id))]);
@@ -43,7 +45,13 @@ export function extractFragment(model: PageModel, symbols: Map<string, SymbolDef
   const origin = snapPoint([Math.min(...all.map((p) => p[0]), Infinity), Math.min(...all.map((p) => p[1]), Infinity)]);
   const rel = ([x, y]: Pt): Pt => [x - origin[0], y - origin[1]];
   const used = new Set(placements.map((p) => p.symbol));
+  const data = Object.fromEntries(placements.flatMap((p) => {
+    const device = p.deviceId ? deviceMap?.get(p.deviceId) : undefined;
+    const entries = Object.entries(device?.data ?? {}).map(([f, v]) => [f, v.value]);
+    return entries.length ? [[p.deviceId!, Object.fromEntries(entries) as Record<string, string>]] : [];
+  }));
   return {
+    ...(Object.keys(data).length ? { data } : {}),
     symbols: [...used].flatMap((k) => symbols.get(k) ?? []),
     placements: placements.map((p) => ({ ref: p.id, pos: rel(p.pos), rot: p.rot, mirror: p.mirror, symbol: p.symbol, ...(p.deviceId ? { device: p.deviceId } : {}), ...(p.potentialId ? { potential: p.potentialId } : {}),
       ...(p.pinNames && Object.keys(p.pinNames).length ? { pins: Object.fromEntries(Object.entries(p.pinNames).map(([k, v]) => [k, v.value])) } : {}),
@@ -88,7 +96,8 @@ export function insertFragment(target: InsertTarget, ctx: CommandContext, input:
     for (const [key, { letter, x }] of deviceRefs) {
       const taken = takenTags(readDevices(target.locationDoc).values());
       const tag = naming ? suggestTag(naming.scheme, { letter, page: naming.page, path: naming.pathAt(x) }, taken) : suggestTag(RUNNING, { letter, page: '', path: 0 }, taken);
-      devices.set(key, r.create('devices', {}, { tag }, 'auto'));
+      const data = Object.entries(fragment.data?.[key] ?? {}).filter(([f, v]) => (DEVICE_DATA as readonly string[]).includes(f) && v);
+      devices.set(key, r.create('devices', {}, { tag: { value: tag, mode: 'auto' }, ...Object.fromEntries(data.map(([f, v]) => [f, { value: v, mode: 'manual' as const }])) }));
     }
   });
   // Klemmen kommen als neue Klemmen in die gewählte oder zuletzt angelegte Leiste des Schranks.

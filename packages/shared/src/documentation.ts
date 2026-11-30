@@ -1,0 +1,271 @@
+import type * as Y from 'yjs';
+import type { DeviceData, PageFormat } from './entities';
+import { buildTree, byOrder, type LocationNode, type PlantNode } from './index-doc';
+import type { Id } from './ids';
+import { fitImage, textWidth, wrapText, type Image } from './layout';
+import { FRAME, pathCount, SHEETS, type PageModel } from './page';
+import { FIELD_LABELS, fieldValues, readLegends, readLogo, readRevisions, TITLE_HEIGHT, titleTemplate, type Legend, type Logo } from './project-data';
+import type { Project, ProjectDevice } from './refs';
+import { pageShapes, sheetImages, sheetShapes, type TitleInfo } from './scene';
+import type { Shape, SymbolDef } from './symbols';
+import { terminalPlan, terminalPlanSheets } from './terminal-plan';
+
+export const DOC_PARTS = ['cover', 'toc', 'revisions', 'schematics', 'terminals', 'legends', 'parts', 'cables'] as const;
+export type DocPart = (typeof DOC_PARTS)[number];
+export const PART_NAMES: Record<DocPart, string> = {
+  cover: 'Deckblatt', toc: 'Inhaltsverzeichnis', revisions: 'Revisionstabelle', schematics: 'Stromlaufpläne', terminals: 'Klemmenpläne', legends: 'Legenden', parts: 'Stückliste', cables: 'Kabelliste',
+};
+
+export interface DocContext {
+  projectName: string; indexDoc: Y.Doc; project: Project; symbols: Map<string, SymbolDef>;
+  /** Inhalte der Stromlaufpläne; nur nötig für die Seiten, die gezeichnet werden. */
+  pages: Map<Id, PageModel>;
+}
+
+export interface SheetDrawing { shapes: Shape[]; images: Image[] }
+export interface Sheet {
+  part: DocPart; format: PageFormat; section: string; name: string;
+  /** Seitennummer des Anwenders bzw. Kurzzeichen des erzeugten Blatts. */
+  number: string; pageId?: Id;
+  /** Zeichnet das Blatt, mit der Lage in der Dokumentation. */
+  draw: () => SheetDrawing;
+}
+
+const natural = (a: string, b: string) => a.localeCompare(b, 'de-CH', { numeric: true });
+
+// ---------------------------------------------------------------- Tabellenblätter
+export interface Column { label: string; width: number }
+export interface TableRow { cells: string[]; to?: string }
+const TEXT = 250, LINE = 340, PAD = 130;
+
+/** Verteilt Zeilen mit Umbruch auf Blätter. Die Spaltenbreiten werden auf die Blattbreite gestreckt. */
+export function paginateTable(format: PageFormat, columns: Column[], rows: TableRow[]): { widths: number[]; pages: { row: TableRow; lines: string[][]; height: number }[][] } {
+  const span = SHEETS[format].width - FRAME.left - FRAME.right;
+  const total = columns.reduce((s, c) => s + c.width, 0);
+  const widths = columns.map((c) => Math.floor((span * c.width) / total));
+  const available = SHEETS[format].height - FRAME.top - FRAME.bottom - TITLE_HEIGHT - 700;
+  const pages: ReturnType<typeof paginateTable>['pages'] = [[]];
+  let used = 0;
+  for (const row of rows) {
+    const lines = row.cells.map((cell, i) => wrapText(cell, widths[i]! - 2 * PAD, TEXT));
+    const height = Math.max(1, ...lines.map((l) => l.length)) * LINE + PAD;
+    if (used + height > available && pages.at(-1)!.length) { pages.push([]); used = 0; }
+    pages.at(-1)!.push({ row, lines, height });
+    used += height;
+  }
+  return { widths, pages };
+}
+
+function drawTable(columns: Column[], widths: number[], chunk: ReturnType<typeof paginateTable>['pages'][number]): Shape[] {
+  const shapes: Shape[] = [];
+  const left = FRAME.left, right = left + widths.reduce((a, b) => a + b, 0);
+  let x = left;
+  const starts = widths.map((w) => { const s = x; x += w; return s; });
+  const top = FRAME.top + 700;
+  columns.forEach((c, i) => shapes.push({ t: 'text', at: [starts[i]! + PAD, top - 220], text: wrapText(c.label, widths[i]! - 2 * PAD, 280, 1)[0] ?? '', size: 280, anchor: 'start' }));
+  shapes.push({ t: 'line', w: 50, pts: [[left, top], [right, top]] });
+  let y = top;
+  for (const { row, lines, height } of chunk) {
+    lines.forEach((cell, i) => cell.forEach((line, n) => shapes.push({ t: 'text', at: [starts[i]! + PAD, y + 300 + n * LINE], text: line, size: TEXT, anchor: 'start', ...(row.to ? { to: row.to } : {}) })));
+    y += height;
+    shapes.push({ t: 'line', w: 15, pts: [[left, y], [right, y]] });
+  }
+  for (const s of starts.slice(1)) shapes.push({ t: 'line', w: 15, pts: [[s, FRAME.top], [s, y]] });
+  return shapes;
+}
+
+// ---------------------------------------------------------------- Listen
+interface CabinetRef { plant: PlantNode; location: LocationNode }
+
+/** Gezeichnete Betriebsmittel eines Schranks, nach Kennzeichen sortiert, mit Hauptdarstellung. */
+function cabinetDevices(context: DocContext, locationId: Id) {
+  const result: { device: ProjectDevice; symbol: SymbolDef | undefined; ref: string }[] = [];
+  for (const [deviceId, list] of context.project.byDevice) {
+    const device = context.project.devices.get(deviceId);
+    if (!device || device.deleted || device.locationId !== locationId) continue;
+    const main = list[0]!;
+    result.push({ device, symbol: main.symbol, ref: `${context.project.index.pages.get(main.pageId)!.number.value}.${main.path}` });
+  }
+  return result.sort((a, b) => natural(a.device.tag.value, b.device.tag.value));
+}
+const data = (d: ProjectDevice, f: DeviceData) => d.data?.[f]?.value ?? '';
+
+export interface ListTable { columns: Column[]; rows: TableRow[] }
+export const asLines = (table: ListTable): string[][] => [table.columns.map((c) => c.label), ...table.rows.map((r) => r.cells)];
+
+export function partsList(context: DocContext, locationId: Id): ListTable {
+  return {
+    columns: [{ label: 'Kennzeichen', width: 12 }, { label: 'Bezeichnung', width: 18 }, { label: 'Menge', width: 6 }, { label: 'Typ', width: 18 }, { label: 'Hersteller', width: 12 }, { label: 'Artikelnummer', width: 12 }, { label: 'Verwendungszweck', width: 22 }],
+    rows: cabinetDevices(context, locationId).map(({ device, symbol }) => {
+      const terminals = context.project.strip(device.id).length;
+      return { cells: [device.tag.value, terminals ? 'Klemmenleiste' : (symbol?.name ?? ''), String(terminals || 1), data(device, 'type'), data(device, 'manufacturer'), data(device, 'article'), data(device, 'purpose')] };
+    }),
+  };
+}
+
+export function legendTable(context: DocContext, locationId: Id, legend: Legend): ListTable {
+  const chosen = cabinetDevices(context, locationId).filter((d) => d.symbol && legend.categories.includes(d.symbol.category));
+  return {
+    columns: [{ label: 'Kennzeichen', width: 14 }, { label: 'Beschriftung', width: 20 }, { label: 'Typ', width: 24 }, { label: 'Verwendungszweck', width: 42 }, ...(legend.pageRef ? [{ label: 'Seite.Pfad', width: 12 }] : [])],
+    rows: chosen.map(({ device, ref }) => ({ cells: [device.tag.value, data(device, 'label'), data(device, 'type'), data(device, 'purpose'), ...(legend.pageRef ? [ref] : [])] })),
+  };
+}
+
+export function cableList(context: DocContext, locationId: Id): ListTable {
+  const { project } = context;
+  const rows: TableRow[] = [];
+  const cables = [...project.index.cables.values()].filter((c) => !c.deleted).sort((a, b) => natural(a.tag.value, b.tag.value));
+  for (const cable of cables) {
+    const cores = [...project.index.cores.values()].filter((c) => c.cableId === cable.id && !c.deleted).sort(byOrder);
+    // Das Kabel gehört in die Liste jedes Schranks, in dem eine seiner Adern aufgelegt ist, dann vollständig.
+    if (!cores.some((c) => project.coreUse(c.id).some((u) => u.locationId === locationId))) continue;
+    for (const core of cores) {
+      const ends = project.coreEnds(core.id);
+      const name = (e: (typeof ends)[number]) => `${project.index.locations.get(e.locationId)?.tag.value ?? ''}${e.name}`;
+      const here = ends.filter((e) => e.locationId === locationId).map(name), there = ends.filter((e) => e.locationId !== locationId).map(name);
+      const pages = [...new Set(project.coreUse(core.id).map((u) => `${u.locationId === locationId ? '' : `${project.index.locations.get(u.locationId)?.tag.value ?? ''}/`}${project.index.pages.get(u.pageId)?.number.value ?? '?'}`))];
+      rows.push({ cells: [cable.tag.value, cable.type, core.name.value, core.color, core.crossSection, here.join(', '), there.join(', '), pages.join(', ') || 'frei'] });
+    }
+  }
+  return {
+    columns: [{ label: 'Kabel', width: 9 }, { label: 'Typ', width: 15 }, { label: 'Ader', width: 6 }, { label: 'Farbe', width: 6 }, { label: 'mm²', width: 6 }, { label: 'Anschluss hier', width: 22 }, { label: 'Anschluss Gegenseite', width: 24 }, { label: 'Seite', width: 12 }],
+    rows,
+  };
+}
+
+// ---------------------------------------------------------------- Zusammenstellung
+export interface DocOptions {
+  /** Ohne Angabe: alle Schränke samt Gesamtdeckblatt. */
+  locations?: Id[]; parts?: DocPart[];
+  /** Nur diese Stromlaufplanseiten. */
+  pages?: Id[];
+  /** Nur diese Klemmenleiste. */
+  strip?: Id;
+  /** Nur diese Legende. */
+  legend?: string;
+}
+
+interface Pending { part: DocPart; format: PageFormat; name: string; number: string; pageId?: Id; paths?: number; body: (title: TitleInfo) => SheetDrawing }
+
+function framed(format: PageFormat, title: TitleInfo, body: Shape[], images: Image[] = [], paths = 0): SheetDrawing {
+  return { shapes: [...sheetShapes(format, paths, title), ...body], images: [...sheetImages(format, title), ...images] };
+}
+
+function tableSheets(part: DocPart, format: PageFormat, name: string, short: string, table: ListTable): Pending[] {
+  const { widths, pages } = paginateTable(format, table.columns, table.rows);
+  return pages.map((chunk, i) => ({
+    part, format, name: pages.length > 1 ? `${name} (${i + 1}/${pages.length})` : name, number: `${short}${i + 1}`,
+    body: (title) => framed(format, title, drawTable(table.columns, widths, chunk)),
+  }));
+}
+
+function cover(projectName: string, heading: string, subtitle: string, fields: Record<string, string>, logo: Logo | null): Pending {
+  const labels = FIELD_LABELS as Record<string, string>;
+  return {
+    part: 'cover', format: 'A3L', name: 'Deckblatt', number: 'D1',
+    body: (title) => {
+      const shapes: Shape[] = [];
+      const line = (x: number, y: number, text: string, size: number) => wrapText(text, 36000 - (x - 4000), size, 2).forEach((l, i) => shapes.push({ t: 'text', at: [x, y + i * size * 1.2], text: l, size, anchor: 'start' }));
+      line(4000, 9000, projectName, 1200);
+      line(4000, 12000, heading, 800);
+      line(4000, 13500, subtitle, 500);
+      Object.entries(fields).forEach(([key, value], i) => {
+        const column = Math.floor(i / 10), y = 17000 + (i % 10) * 850;
+        const x = 4000 + column * 18000;
+        shapes.push({ t: 'text', at: [x, y], text: labels[key] ?? key, size: 350, anchor: 'start' });
+        shapes.push({ t: 'text', at: [x + Math.max(5000, textWidth(labels[key] ?? key, 350) + 400), y], text: wrapText(value, 11000, 400, 1)[0] ?? '', size: 400, anchor: 'start' });
+      });
+      return framed('A3L', title, shapes, logo ? [fitImage(logo, 4000, 2500, 12000, 4500)] : []);
+    },
+  };
+}
+
+/** Stellt die Dokumentation zusammen: je Schrank vollständig und mit eigener Blattfolge. */
+export function buildDocumentation(context: DocContext, options: DocOptions = {}): Sheet[] {
+  const { indexDoc, project, projectName } = context;
+  const logo = readLogo(indexDoc);
+  const template = titleTemplate(indexDoc);
+  const narrowed = Boolean(options.pages || options.strip || options.legend);
+  const parts = new Set<DocPart>(options.pages ? ['schematics'] : options.strip ? ['terminals'] : options.legend ? ['legends'] : (options.parts ?? DOC_PARTS));
+  const cabinets: CabinetRef[] = buildTree(project.index).plants.flatMap((plant) => plant.locations.map((location) => ({ plant, location })))
+    .filter((c) => !options.locations || options.locations.includes(c.location.id));
+  if (cabinets.length === 0) return [];
+  const result: Sheet[] = [];
+  const titleFor = (cabinet: CabinetRef | null, p: Pending, sheet: string): TitleInfo => ({
+    project: projectName, plant: cabinet?.plant.tag.value ?? '', location: cabinet?.location.tag.value ?? '', pageNumber: p.number, pageName: p.name, sheet, docType: PART_NAMES[p.part],
+    fields: fieldValues(indexDoc, cabinet?.location.id), template, logo,
+  });
+  const section = (c: CabinetRef | null) => (c ? `${c.plant.tag.value}${c.location.tag.value} ${c.location.name.value}` : 'Gesamtanlage');
+  const emit = (cabinet: CabinetRef | null, list: Pending[]) => list.forEach((p, i) => {
+    const title = titleFor(cabinet, p, `${i + 1} / ${list.length}`);
+    result.push({ part: p.part, format: p.format, section: section(cabinet), name: p.name, number: p.number, ...(p.pageId ? { pageId: p.pageId } : {}), draw: () => p.body(title) });
+  });
+
+  const documents = cabinets.map((cabinet) => {
+    const { location } = cabinet;
+    const before: Pending[] = [], content: Pending[] = [];
+    if (parts.has('cover')) before.push(cover(projectName, `${cabinet.plant.tag.value}${location.tag.value} ${location.name.value}`, cabinet.plant.name.value, fieldValues(indexDoc, location.id), logo));
+    if (parts.has('revisions')) {
+      const revisions = readRevisions(indexDoc, location.id);
+      if (revisions.length) content.push(...tableSheets('revisions', 'A3L', PART_NAMES.revisions, 'R', {
+        columns: [{ label: 'Index', width: 8 }, { label: 'Datum', width: 12 }, { label: 'Änderung', width: 62 }, { label: 'Name', width: 18 }],
+        rows: revisions.map((r) => ({ cells: [r.index, r.date, r.text, r.by] })),
+      }));
+    }
+    if (parts.has('schematics')) for (const page of location.pages) {
+      if (page.type !== 'schematic' || (options.pages && !options.pages.includes(page.id))) continue;
+      const paths = pathCount(indexDoc, location, page.format);
+      content.push({
+        part: 'schematics', format: page.format, name: page.name.value, number: page.number.value, pageId: page.id,
+        body: (title) => {
+          const model = context.pages.get(page.id) ?? { placements: new Map(), junctions: new Map(), connections: new Map(), texts: new Map(), invalid: [] };
+          return {
+            shapes: pageShapes({ model, symbols: context.symbols, devices: project.devices, format: page.format, paths, title, annotations: project.annotations, potentials: project.index.potentials, terminals: project.terminals, cables: project.index }),
+            images: sheetImages(page.format, title),
+          };
+        },
+      });
+    }
+    if (parts.has('terminals')) for (const strip of project.strips().filter((d) => d.locationId === location.id && (!options.strip || d.id === options.strip)).sort((a, b) => natural(a.tag.value, b.tag.value))) {
+      const sheets = terminalPlanSheets(terminalPlan(project, strip.id), { project: projectName, plant: cabinet.plant.tag.value, location: location.tag.value }, strip.tag.value);
+      sheets.forEach((s, i) => content.push({
+        part: 'terminals', format: 'A3L', name: s.name, number: `${strip.tag.value}/${i + 1}`,
+        // Tabelle ohne den vorläufigen Rahmen des Klemmenplans; Rahmen und Schriftfeld kommen von hier.
+        body: (title) => framed('A3L', title, s.body),
+      }));
+    }
+    if (parts.has('legends')) for (const [i, legend] of readLegends(indexDoc).entries()) {
+      if (options.legend && legend.id !== options.legend) continue;
+      const table = legendTable(context, location.id, legend);
+      if (table.rows.length) content.push(...tableSheets('legends', legend.format, legend.name, `G${i + 1}.`, table));
+    }
+    if (parts.has('parts')) { const table = partsList(context, location.id); if (table.rows.length) content.push(...tableSheets('parts', 'A3L', PART_NAMES.parts, 'S', table)); }
+    if (parts.has('cables')) { const table = cableList(context, location.id); if (table.rows.length) content.push(...tableSheets('cables', 'A3L', PART_NAMES.cables, 'K', table)); }
+    return { cabinet, before, content };
+  });
+
+  const toc = (list: { section: string; sheet: Pending; position: string; key?: string }[], withCabinet: boolean): Pending[] => tableSheets('toc', 'A3L', PART_NAMES.toc, 'I', {
+    columns: [...(withCabinet ? [{ label: 'Schrank', width: 24 }] : []), { label: 'Folge', width: 8 }, { label: 'Seite', width: 10 }, { label: 'Titel', width: 44 }, { label: 'Art', width: 22 }],
+    rows: list.map((e) => ({ cells: [...(withCabinet ? [e.section] : []), e.position, e.sheet.number, e.sheet.name, PART_NAMES[e.sheet.part]], ...(e.sheet.pageId ? { to: e.sheet.pageId } : {}) })),
+  });
+
+  const assembled = documents.map(({ cabinet, before, content }) => {
+    let index: Pending[] = [];
+    if (parts.has('toc') && content.length) {
+      // Das Verzeichnis zählt sich selbst mit: erst die Anzahl seiner Blätter bestimmen.
+      const rows = (offset: number) => content.map((sheet, i) => ({ section: '', sheet, position: String(offset + i + 1) }));
+      const count = toc(rows(0), false).length;
+      index = toc(rows(before.length + count), false);
+    }
+    return { cabinet, sheets: [...before, ...index, ...content] };
+  });
+
+  // Gesamtdeckblatt und Gesamtverzeichnis, wenn die ganze Anlage ausgegeben wird.
+  if (!options.locations && !narrowed && (parts.has('cover') || parts.has('toc'))) {
+    const head: Pending[] = parts.has('cover') ? [cover(projectName, 'Gesamtanlage', buildTree(project.index).plants.map((p) => `${p.tag.value} ${p.name.value}`).join(', '), fieldValues(indexDoc), logo)] : [];
+    if (parts.has('toc')) head.push(...toc(assembled.flatMap((d) => d.sheets.map((sheet, i) => ({ section: section(d.cabinet), sheet, position: String(i + 1) }))), true));
+    emit(null, head);
+  }
+  for (const { cabinet, sheets } of assembled) emit(cabinet, sheets);
+  return result;
+}

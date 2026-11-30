@@ -1,0 +1,230 @@
+import { describe, expect, it } from 'vitest';
+import fs from 'node:fs';
+import * as Y from 'yjs';
+import * as S from '../src';
+
+let clock = 1000;
+const ctx = (userId: string): S.CommandContext => ({ userId, now: () => ++clock });
+const A = ctx('anna'), B = ctx('beat');
+const sync = (a: Y.Doc, b: Y.Doc) => { Y.applyUpdate(b, Y.encodeStateAsUpdate(a)); Y.applyUpdate(a, Y.encodeStateAsUpdate(b)); };
+const lib = (id: string) => S.LIBRARY.find((s) => s.id === `basis:${id}`)!;
+const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+
+function plant() {
+  const index = new Y.Doc();
+  S.initDoc(index);
+  const plantId = S.createPlant(index, A, { tag: '=A1', name: 'Halle' }).id;
+  const cabinet = (tag: string) => ({ id: S.createLocation(index, A, { plantId, tag, name: `Schrank ${tag}` }).id, doc: new Y.Doc() });
+  const s1 = cabinet('+S1'), s2 = cabinet('+S2');
+  const pages = new Map<string, Y.Doc>();
+  const page = (cab: typeof s1, number: string, name = `Seite ${number}`) => {
+    const pageId = S.createPage(index, A, { locationId: cab.id, name, number }).id;
+    const doc = new Y.Doc();
+    pages.set(pageId, doc);
+    const target = { indexDoc: index, locationDoc: cab.doc, pageDoc: doc, locationId: cab.id, pageId };
+    const place = (symbol: string, x: number, y: number) => S.insertFragment(target, A, S.symbolFragment(lib(symbol)), [x * 100, y * 100]).ids[0]!;
+    const device = (id: string) => S.readPage(doc).placements.get(id)!.deviceId!;
+    const set = (id: string, field: S.DeviceData, value: string) => S.setValue(cab.doc, A, { kind: 'devices', id: device(id), field }, value);
+    return { id: pageId, doc, place, device, set, target };
+  };
+  const context = (): S.DocContext => {
+    const symbols = S.readSymbols(index);
+    const both = [s1, s2];
+    const models = new Map([...pages].map(([id, d]) => [id, S.readPage(d)]));
+    const project = S.resolveProject({
+      indexDoc: index, index: S.readIndex(index), symbols,
+      devices: new Map(both.flatMap((c) => [...S.readDevices(c.doc)].map(([id, d]) => [id, { ...d, locationId: c.id }] as const))),
+      terminals: new Map(both.flatMap((c) => [...S.readTerminals(c.doc)].map(([id, t]) => [id, { ...t, locationId: c.id }] as const))),
+      extracts: new Map([...models].map(([id, m]) => [id, S.extractPage(m)])),
+    });
+    return { projectName: 'Förderanlage', indexDoc: index, project, symbols, pages: models };
+  };
+  const setting = (key: string, value: unknown) => S.setSetting(index, A, key, value);
+  return { index, s1, s2, page, context, setting };
+}
+const texts = (sheet: S.Sheet) => sheet.draw().shapes.flatMap((s) => (s.t === 'text' ? [s.text] : []));
+
+describe('Betriebsmitteldaten', () => {
+  it('verlieren bei gleichzeitigem erstem Setzen nichts und werden beim Kopieren übernommen', () => {
+    const p = plant();
+    const a = p.page(p.s1, '1');
+    const f = a.place('ls-1p', 60, 60);
+    const other = new Y.Doc();
+    sync(p.s1.doc, other);
+    a.set(f, 'purpose', 'Licht');
+    S.setValue(other, B, { kind: 'devices', id: a.device(f), field: 'purpose' }, 'Steckdosen');
+    sync(p.s1.doc, other);
+    const purpose = S.readDevices(p.s1.doc).get(a.device(f))!.data!.purpose!;
+    expect(purpose.candidates.map((c) => c.v).sort()).toEqual(['Licht', 'Steckdosen']);
+    S.setValue(p.s1.doc, A, { kind: 'devices', id: a.device(f), field: 'purpose' }, 'Licht');
+    a.set(f, 'type', 'C16');
+    const fragment = S.extractFragment(S.readPage(a.doc), S.readSymbols(p.index), [f], S.readDevices(p.s1.doc));
+    const copy = S.insertFragment(a.target, A, fragment, [20000, 6000]).ids[0]!;
+    const data = S.readDevices(p.s1.doc).get(a.device(copy))!.data!;
+    expect([data.type!.value, data.purpose!.value]).toEqual(['C16', 'Licht']);
+  });
+});
+
+describe('Projektdaten', () => {
+  it('nimmt Felder je Schrank vor denen des Projekts, samt eigenen Feldern', () => {
+    const p = plant();
+    p.setting('field:customer', 'Muster AG');
+    p.setting('field:creator', 'AM');
+    p.setting(S.fieldSettingKey('creator', p.s2.id), 'BK');
+    p.setting('custom:1', { label: 'Standort' });
+    p.setting('field:custom-1', 'Werk 2');
+    expect(S.fieldValues(p.index, p.s1.id)).toMatchObject({ customer: 'Muster AG', creator: 'AM', Standort: 'Werk 2' });
+    expect(S.fieldValues(p.index, p.s2.id).creator).toBe('BK');
+  });
+  it('nimmt nur gültige Logos und Vorlagen', () => {
+    const ok = { data: PNG, gray: PNG, width: 100, height: 50 };
+    expect(S.parseLogo(ok)).not.toBeNull();
+    for (const bad of [null, { ...ok, data: 'data:image/svg+xml;base64,PHN2Zz4=' }, { ...ok, data: 'data:image/png;base64,AAAA' }, { ...ok, data: PNG + 'A'.repeat(S.LOGO_MAX_CHARS) }, { ...ok, width: 0 }, { ...ok, data: 'https://x/y.png' }])
+      expect(S.parseLogo(bad)).toBeNull();
+    expect(S.titleSchema.safeParse(S.DEFAULT_TITLE).success).toBe(true);
+    const p = plant();
+    p.setting('titleBlock', [{ x: 900, w: 500, y: 0, h: 100, label: '', value: '', size: 200 }]);
+    expect(S.titleTemplate(p.index)).toBe(S.DEFAULT_TITLE);
+    p.setting('titleBlock', [{ x: 0, w: 1000, y: 0, h: 2000, label: 'Nur', value: '{customer} | {unbekannt}', size: 300 }]);
+    p.setting('field:customer', 'Muster AG');
+    const block = S.titleBlock('A3L', S.titleTemplate(p.index), S.fieldValues(p.index), null);
+    expect(block.shapes.flatMap((s) => (s.t === 'text' ? [s.text] : []))).toEqual(['Nur', 'Muster AG |']);
+  });
+  it('bricht um, ohne die Breite zu überschreiten', () => {
+    const lines = S.wrapText(`Steckdosen Büro ${'x'.repeat(80)} Ende`, 4000, 250, 5);
+    expect(lines.length).toBeGreaterThan(2);
+    for (const l of lines) expect(S.textWidth(l, 250)).toBeLessThanOrEqual(4000);
+    expect(S.wrapText('a '.repeat(500), 1000, 250, 3).at(-1)).toContain('…');
+  });
+});
+
+describe('Legenden und Listen', () => {
+  const filled = () => {
+    const p = plant();
+    const a = p.page(p.s1, '1'), c = p.page(p.s2, '1');
+    const f10 = a.place('ls-1p', 60, 60), f2 = a.place('fi-4p', 100, 60), q = a.place('schuetz-spule', 160, 60), other = c.place('ls-1p', 60, 60);
+    a.set(f10, 'purpose', 'Steckdosen Büro'); a.set(f10, 'type', 'LS C16'); a.set(f10, 'label', 'Sicherung 10');
+    S.setValue(p.s1.doc, A, { kind: 'devices', id: a.device(f10), field: 'tag' }, '-F10');
+    S.setValue(p.s1.doc, A, { kind: 'devices', id: a.device(f2), field: 'tag' }, '-F2');
+    c.set(other, 'purpose', 'FREMD');
+    return { p, a, q };
+  };
+  it('listet in der Sicherungslegende nur Schutzorgane des Schranks, natürlich sortiert', () => {
+    const { p } = filled();
+    const [legend] = S.readLegends(p.index);
+    const table = S.legendTable(p.context(), p.s1.id, legend!);
+    expect(table.columns.map((c) => c.label)).toEqual(['Kennzeichen', 'Beschriftung', 'Typ', 'Verwendungszweck']);
+    expect(table.rows.map((r) => r.cells)).toEqual([['-F2', '', '', ''], ['-F10', 'Sicherung 10', 'LS C16', 'Steckdosen Büro']]);
+  });
+  it('erlaubt eigene Legenden und das Ändern oder Löschen der vorgegebenen', () => {
+    const { p } = filled();
+    p.setting('legend:x', { name: 'Schütze', categories: ['Schütze und Relais'], format: 'A4L', pageRef: true });
+    expect(S.readLegends(p.index).map((l) => l.name)).toEqual(['Sicherungslegende', 'Schütze']);
+    expect(S.legendTable(p.context(), p.s1.id, S.readLegends(p.index)[1]!).rows[0]!.cells.at(-1)).toBe('1.4');
+    p.setting('legend:sicherungen', { ...S.DEFAULT_LEGEND, deletedAt: 1 });
+    expect(S.readLegends(p.index).map((l) => l.name)).toEqual(['Schütze']);
+  });
+  it('führt Stückliste und Kabelliste', () => {
+    const { p, a, q } = filled();
+    const t = a.place('klemme', 60, 150);
+    const stripId = a.device(t);
+    S.createTerminal(p.s1.doc, A, { stripId });
+    expect(S.partsList(p.context(), p.s1.id).rows.map((r) => r.cells.slice(0, 3))).toContainEqual([S.readDevices(p.s1.doc).get(stripId)!.tag.value, 'Klemmenleiste', '2']);
+    S.connect(a.doc, A, S.readSymbols(p.index), { type: 'pin', placement: q, pin: 'A2' }, { type: 'pin', placement: t, pin: '2' });
+    expect(S.cableList(p.context(), p.s1.id).rows).toEqual([]);
+    const cable = S.createCable(p.index, A, { type: 'NYM', cores: 2, crossSection: '1.5' }).id;
+    const [core] = S.cableCores(S.readIndex(p.index), cable);
+    S.setPlain(a.doc, A, { kind: 'connections', id: [...S.readPage(a.doc).connections.keys()][0]!, field: 'coreId' }, core!.id);
+    const rows = S.cableList(p.context(), p.s1.id).rows;
+    expect(rows.map((r) => [r.cells[0], r.cells[2], r.cells[7]])).toEqual([['-W1', '1', '1'], ['-W1', '2', 'frei']]);
+    expect(rows[0]!.cells[5]).toContain('A2');
+    expect(S.cableList(p.context(), p.s2.id).rows).toEqual([]);
+    expect(S.tableCsv(S.asLines(S.cableList(p.context(), p.s1.id)))).toContain("'-W1;NYM;1");
+  });
+});
+
+describe('Zusammenstellung', () => {
+  const full = () => {
+    const p = plant();
+    const a = p.page(p.s1, '1', 'Einspeisung'), b = p.page(p.s1, '2', 'Steuerung'), c = p.page(p.s2, '1', 'Feld');
+    const x = a.place('abbruch', 60, 60), y = c.place('abbruch', 60, 60);
+    const f = b.place('ls-1p', 60, 60);
+    b.set(f, 'purpose', 'Licht');
+    b.place('klemme', 100, 100);
+    S.setValue(a.doc, A, { kind: 'placements', id: x, field: 'ref' }, S.linkValue(c.id, y));
+    p.setting('rev:1', { location: null, index: 'A', date: '30.11.2026', text: 'Erstausgabe', by: 'AM' });
+    p.setting('rev:2', { location: p.s2.id, index: 'B', date: '1.12.2026', text: 'NURS2', by: 'BK' });
+    return { p, a, b, c };
+  };
+  it('ordnet je Schrank Deckblatt, Verzeichnis, Revisionen, Pläne, Klemmenplan, Legende, Listen mit eigener Blattfolge', () => {
+    const { p } = full();
+    const sheets = S.buildDocumentation(p.context(), { locations: [p.s1.id] });
+    expect(sheets.map((s) => s.part)).toEqual(['cover', 'toc', 'revisions', 'schematics', 'schematics', 'terminals', 'legends', 'parts']);
+    expect(new Set(sheets.map((s) => s.section))).toEqual(new Set(['=A1+S1 Schrank +S1']));
+    expect(texts(sheets[0]!)).toEqual(expect.arrayContaining(['Förderanlage', '1 / 8']));
+    expect(texts(sheets[3]!)).toEqual(expect.arrayContaining(['Blatt 1', '4 / 8']));
+    // Das Verzeichnis nennt die Blattfolge, auf der jedes Blatt steht.
+    const toc = texts(sheets[1]!);
+    const at = toc.indexOf('Einspeisung');
+    expect(toc.slice(at - 2, at)).toEqual(['4', '1']);
+    expect(sheets.flatMap(texts)).not.toContain('NURS2');
+    // Der Verweis in den anderen Schrank ist auch allein verständlich.
+    expect(texts(sheets[3]!).some((t) => t.startsWith('→ +S2/1.'))).toBe(true);
+  });
+  it('stellt der ganzen Anlage Gesamtdeckblatt und Gesamtverzeichnis voran und zählt je Schrank neu', () => {
+    const { p } = full();
+    const sheets = S.buildDocumentation(p.context());
+    expect(sheets.slice(0, 2).map((s) => [s.part, s.section])).toEqual([['cover', 'Gesamtanlage'], ['toc', 'Gesamtanlage']]);
+    const second = sheets.find((s) => s.section.includes('+S2'))!;
+    expect(texts(second).some((t) => /^1 \/ \d+$/.test(t))).toBe(true);
+    expect(texts(sheets[1]!)).toEqual(expect.arrayContaining(['=A1+S1 Schrank +S1', '=A1+S2 Schrank +S2']));
+  });
+  it('gibt einzelne Seiten, Leisten, Legenden und ausgewählte Bestandteile aus', () => {
+    const { p, a } = full();
+    const context = p.context();
+    const parts = (o: S.DocOptions) => S.buildDocumentation(context, o).map((s) => s.part);
+    expect(parts({ pages: [a.id] })).toEqual(['schematics']);
+    expect(parts({ strip: context.project.strips()[0]!.id })).toEqual(['terminals']);
+    expect(parts({ legend: 'sicherungen' })).toEqual(['legends']);
+    expect(parts({ locations: [p.s1.id], parts: ['schematics', 'parts'] })).toEqual(['schematics', 'schematics', 'parts']);
+    expect(parts({ locations: [S.newId()] })).toEqual([]);
+  });
+  it('gibt für einen leeren Schrank nur das Deckblatt aus', () => {
+    const p = plant();
+    expect(S.buildDocumentation(p.context(), { locations: [p.s1.id] }).map((s) => s.part)).toEqual(['cover']);
+  });
+  it('verteilt lange Listen auf Blätter, ohne Zeilen zu verlieren oder überzulaufen', () => {
+    const rows = Array.from({ length: 300 }, (_, i) => ({ cells: [`-F${i}`, 'Sehr langer Verwendungszweck '.repeat(i % 7)] }));
+    const result = S.paginateTable('A4P', [{ label: 'a', width: 1 }, { label: 'b', width: 2 }], rows);
+    expect(result.pages.length).toBeGreaterThan(5);
+    expect(result.pages.flat()).toHaveLength(300);
+    for (const page of result.pages) expect(page.reduce((s, r) => s + r.height, 0)).toBeLessThan(29700 - 4700);
+  });
+});
+
+describe('Projektdatei Version 5', () => {
+  it('liest eine Datei der Version 4', () => {
+    expect(S.readProjectFile(new Uint8Array(fs.readFileSync(new URL('./fixtures/v4.voltaro', import.meta.url)))).docs.pages.size).toBe(3);
+  });
+});
+
+describe('Darstellung', () => {
+  it('nennt in der Kabelliste das Ziel hinter einer Abbruchstelle, nicht die Abbruchstelle', () => {
+    const p = plant();
+    const a = p.page(p.s1, '1'), c = p.page(p.s2, '1');
+    const t = a.place('klemme', 60, 60), out = a.place('abbruch', 60, 100), back = c.place('abbruch', 60, 60), lamp = c.place('meldeleuchte', 60, 100);
+    S.connect(a.doc, A, S.readSymbols(p.index), { type: 'pin', placement: t, pin: '2' }, { type: 'pin', placement: out, pin: '1' });
+    S.connect(c.doc, A, S.readSymbols(p.index), { type: 'pin', placement: back, pin: '1' }, { type: 'pin', placement: lamp, pin: 'X1' });
+    S.setValue(a.doc, A, { kind: 'placements', id: out, field: 'ref' }, S.linkValue(c.id, back));
+    const cable = S.createCable(p.index, A, { type: '', cores: 1 }).id;
+    S.setPlain(a.doc, A, { kind: 'connections', id: [...S.readPage(a.doc).connections.keys()][0]!, field: 'coreId' }, S.cableCores(S.readIndex(p.index), cable)[0]!.id);
+    const [row] = S.cableList(p.context(), p.s1.id).rows;
+    expect(row!.cells[5]).toMatch(/^\+S1-.*X.*:1$/);
+    expect(row!.cells[6]).toMatch(/^\+S2-.*:X1$/);
+    expect(row!.cells.join()).not.toContain('Abbruchstelle');
+  });
+  it('verkleinert kurze Werte im schmalen Schriftfeld, statt sie umzubrechen', () => {
+    const block = S.titleBlock('A4P', S.DEFAULT_TITLE, { page: 'G12.3', project: 'P' }, null);
+    expect(block.shapes.flatMap((s) => (s.t === 'text' ? [s.text] : []))).toContain('Blatt G12.3');
+  });
+});

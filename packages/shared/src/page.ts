@@ -1,5 +1,5 @@
 import type * as Y from 'yjs';
-import { GRID, type EntityKind, type PageFormat } from './entities';
+import { DEVICE_DATA, GRID, type DeviceData, type EntityKind, type PageFormat } from './entities';
 import { entityMap, readEntities, type InvalidEntity, type Location } from './index-doc';
 import { route, transform, transformDir, add, type Dir, type Pt, type Rot } from './geometry';
 import type { Id } from './ids';
@@ -7,7 +7,7 @@ import { flatEntries, resolveMv, type MvValue } from './mv';
 import type { SymbolDef } from './symbols';
 
 export type Endpoint = { placement: Id; pin: string } | { junction: Id };
-export interface Device { id: Id; tag: MvValue; deleted: boolean }
+export interface Device { id: Id; tag: MvValue; deleted: boolean; data?: Partial<Record<DeviceData, MvValue>> }
 export interface Placement {
   id: Id; pos: Pt; rot: Rot; mirror: boolean; symbol: string; deviceId: Id | null; locationId: Id | null;
   potentialId?: Id | null;
@@ -25,7 +25,10 @@ export interface PageModel {
 }
 
 export function readDevices(doc: Y.Doc): Map<Id, Device> {
-  return new Map(readEntities(doc, 'devices', []).map((e) => [e.id, { id: e.id, tag: e.mv('tag'), deleted: e.plain.deletedAt != null }]));
+  return new Map(readEntities(doc, 'devices', []).map((e) => {
+    const data = Object.fromEntries(DEVICE_DATA.flatMap((f) => { const v = e.mv(f); return v.candidates.length ? [[f, v]] : []; }));
+    return [e.id, { id: e.id, tag: e.mv('tag'), deleted: e.plain.deletedAt != null, ...(Object.keys(data).length ? { data } : {}) }];
+  }));
 }
 
 /** Nur lebende Objekte. */

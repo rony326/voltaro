@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  symbolFunction, placementTag, coreLabel, add, branchPoints, connect, connectionRoute, connectionShapes, createText, drawingArea, extractFragment, GRID, insertFragment, junctionDegrees, moveElements, nearestOnPolyline,
+  symbolFunction, placementTag, coreLabel, sheetImages, add, branchPoints, connect, connectionRoute, connectionShapes, createText, drawingArea, extractFragment, GRID, insertFragment, junctionDegrees, moveElements, nearestOnPolyline,
   orientElements, placementShapes, removeElements, resolveEndpoint, route, SHEETS, sheetShapes, snap as toGrid, snapPoint, T, transform, UNKNOWN_SYMBOL,
   type Fragment, type Id, type PageModel, type Pt, type Rot, type Shape, type TitleInfo, type WireTarget,
 } from '@voltaro/shared';
@@ -218,7 +218,7 @@ export function Canvas({ session, snap, state, title, nav }: Props) {
       const ids = [...selection];
       const done = () => e.preventDefault();
       if (key === 'escape') { done(); if (nav.picking) nav.cancelPick(); else if (wire) setWire(null); else if (tool.name !== 'select') setTool({ name: 'select' }); else select([]); }
-      else if (command && key === 'c' && ids.length) { done(); clipboard = extractFragment(model, symbols, ids); }
+      else if (command && key === 'c' && ids.length) { done(); clipboard = extractFragment(model, symbols, ids, devices); }
       else if (command && key === 'v' && clipboard && !snap.readOnly) { done(); setRotation(0); setTool({ name: 'place', fragment: clipboard, label: T.paste }); }
       else if (command && key === 'a') { done(); select([...model.placements.keys(), ...model.connections.keys(), ...model.junctions.keys(), ...model.texts.keys()]); }
       else if (command || e.altKey) return;
@@ -247,6 +247,7 @@ export function Canvas({ session, snap, state, title, nav }: Props) {
 
   const sheet = SHEETS[page.format];
   const frame = useMemo(() => sheetShapes(page.format, state.paths, title), [page.format, state.paths, title]);
+  const images = useMemo(() => sheetImages(page.format, title), [page.format, title]);
   const marks = new Map<Id, string>();
   for (const peer of peers) for (const id of peer.selected ?? []) marks.set(id, peer.color);
   const degrees = junctionDegrees(shown);
@@ -274,7 +275,7 @@ export function Canvas({ session, snap, state, title, nav }: Props) {
         <defs><pattern id="grid" width={GRID} height={GRID} patternUnits="userSpaceOnUse"><circle cx="0" cy="0" r="18" className="grid-dot" /></pattern></defs>
         <rect className="paper" width={sheet.width} height={sheet.height} />
         <rect x={area.x} y={area.y} width={area.right - area.x} height={area.bottom - area.y} fill="url(#grid)" stroke="none" />
-        <g className="frame"><Shapes shapes={frame} /></g>
+        <g className="frame"><Shapes shapes={frame} />{images.map((m, i) => <image key={i} x={m.x} y={m.y} width={m.w} height={m.h} href={m.data} preserveAspectRatio="none" />)}</g>
         {[...shown.connections.values()].map((c) => {
           const path = connectionRoute(shown, symbols, c);
           return path && <Element key={c.id} id={c.id} kind="connection" shapes={connectionShapes(c, path, (c.potentialId && snap.index.potentials.get(c.potentialId)?.name.value) || '', coreLabel(c.coreId, snap.index))} selected={selection.has(c.id)} peer={marks.get(c.id)} hit={path} box={null} />;

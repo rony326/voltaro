@@ -152,6 +152,8 @@ export interface Project {
   /** Bezeichnung eines Anschlusses: `-X1:3`, `-K1:A1`. */
   endName: (at: Located, pin: string) => string;
   coreUse: (coreId: Id) => CoreUse[];
+  /** Anschlüsse, an denen eine Ader aufgelegt ist. */
+  coreEnds: (coreId: Id) => { name: string; locationId: Id; pageId: Id }[];
   /** Alle Symbole der lebenden Seiten; `values()` in Blattreihenfolge. */
   placements: Lookup<Located>;
   /** Darstellungen je Betriebsmittel, die Hauptdarstellung zuerst. */
@@ -411,6 +413,24 @@ export class ProjectResolver {
       return [...new Set(parts)].join(' ');
     };
 
+    /** Abbruchstellen sind keine Anschlüsse: Statt ihrer zählt, was dahinter angeschlossen ist. */
+    const coreEnds = (coreId: Id) => {
+      const ends = new Map<string, { name: string; locationId: Id; pageId: Id }>();
+      const add = (name: string, at: Located) => ends.set(`${at.locationId} ${name}`, { name, locationId: at.locationId, pageId: at.pageId });
+      for (const pageId of new Set((coreUses().get(coreId) ?? []).map((u) => u.pageId))) for (const l of pages.get(pageId)!.list) for (const pin of l.symbol?.pins ?? []) {
+        if (!wiresAt(l, pin.id).some((w) => w.core === coreId)) continue;
+        if (fn(l) !== 'link') { add(endName(l, pin.id), l); continue; }
+        const ref = parseRef(l.placement.r ?? '');
+        const linked = ref.type === 'link' ? where.get(ref.placementId) : undefined;
+        for (const other of new Set([...(linked ? [linked] : []), ...(incoming(l.placement.id) ?? [])])) {
+          const behind = (other.symbol?.pins ?? []).flatMap((p) => wiresAt(other, p.id));
+          for (const w of behind) if (w.far) add(endName(w.far, w.farPin), w.far);
+          if (!behind.some((w) => w.far)) add(`→ ${refText(l.pageId, other)}`, other);
+        }
+        if (ref.type === 'text') add(`→ ${ref.text} (ungeprüft)`, l);
+      }
+      return [...ends.values()];
+    };
     const annotationCache = new Map<Id, Annotation[] | undefined>();
     const annotationsOf = (l: Located): Annotation[] => {
       const list: Annotation[] = [];
@@ -418,14 +438,14 @@ export class ProjectResolver {
         const [dx, dy] = options.rotate ? transform(offset, l.placement.rot as 0, l.placement.mirror) : offset;
         // Mehrere Zeilen desselben Ankers stehen untereinander.
         const row = list.filter((a) => a.shape.anchor === (options.anchor ?? 'start')).length;
-        list.push({ kind, ...(options.jump ? { jump: options.jump } : {}), shape: { t: 'text', at: [l.placement.x + dx, l.placement.y + dy + row * 300], text, size: 220, anchor: options.anchor ?? 'start' } });
+        list.push({ kind, ...(options.jump ? { jump: options.jump } : {}), shape: { t: 'text', at: [l.placement.x + dx, l.placement.y + dy + row * 300], text, size: 220, anchor: options.anchor ?? 'start', ...(options.jump ? { to: options.jump.pageId } : {}) } });
       };
       /** Beschriftung einer Abbruchstelle: zeigt der Pfeil nach oben oder unten, läuft sie in einer Spalte mit. */
       const annotateLink = (text: string, kind: Annotation['kind'], jump?: Annotation['jump']) => {
         if (l.placement.rot === 90 || l.placement.rot === 270) { annotate([250, -250], text, kind, { rotate: true, ...(jump ? { jump } : {}) }); return; }
         const up = l.placement.rot === 0;
         const used = list.reduce((sum, a) => sum + (a.shape.vertical ? a.shape.text.length * 125 + 200 : 0), 0);
-        list.push({ kind, ...(jump ? { jump } : {}), shape: { t: 'text', at: [l.placement.x + 80, l.placement.y + (up ? -1 : 1) * (450 + used)], text, size: 220, anchor: up ? 'start' : 'end', vertical: true } });
+        list.push({ kind, ...(jump ? { jump } : {}), shape: { t: 'text', at: [l.placement.x + 80, l.placement.y + (up ? -1 : 1) * (450 + used)], text, size: 220, anchor: up ? 'start' : 'end', vertical: true, ...(jump ? { to: jump.pageId } : {}) } });
       };
       const jumpTo = (t: Located) => ({ pageId: t.pageId, placementId: t.placement.id });
       const ref = parseRef(l.placement.r ?? '');
@@ -561,6 +581,7 @@ export class ProjectResolver {
 
     return {
       index, devices, terminals, wiresAt, endName, coreUse: (id) => coreUses().get(id) ?? [],
+      coreEnds,
       strip: (id) => stripCache().get(id) ?? [], strips: () => [...stripCache().keys()].flatMap((id) => { const d = devices.get(id); return d && !d.deleted ? [d] : []; }),
       placements, byDevice, incoming: { get: incoming }, annotations, refText, designation,
       links: () => ordered.flatMap((id) => pages.get(id)!.links),

@@ -1,4 +1,4 @@
 import { parentPort, workerData } from 'node:worker_threads';
-import { renderPdf, type PdfInput } from './pdf-render';
+import { createDocumentPdf, type DocumentInput } from './pdf-document';
 
-void renderPdf(workerData as PdfInput).then((result) => parentPort!.postMessage(result));
+void createDocumentPdf(workerData as DocumentInput).then((result) => parentPort!.postMessage(result));

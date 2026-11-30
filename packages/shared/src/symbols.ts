@@ -9,7 +9,7 @@ export const shapeSchema = z.discriminatedUnion('t', [
   z.object({ t: z.literal('line'), pts: z.array(point).min(2).max(500), closed: z.boolean().optional(), fill: z.boolean().optional(), w: size.or(z.number().int().min(10).max(49)).optional(), dash: z.boolean().optional() }),
   z.object({ t: z.literal('circle'), c: point, r: z.number().int().min(1).max(100_000), fill: z.boolean().optional() }),
   z.object({ t: z.literal('arc'), c: point, r: z.number().int().min(1).max(100_000), from: z.number(), to: z.number() }),
-  z.object({ t: z.literal('text'), at: point, text: z.string().max(200), size, anchor, vertical: z.boolean().optional() }),
+  z.object({ t: z.literal('text'), at: point, text: z.string().max(200), size, anchor, vertical: z.boolean().optional(), /* Sprungziel im PDF */ to: z.string().max(80).optional() }),
 ]);
 export type Shape = z.infer<typeof shapeSchema>;
 

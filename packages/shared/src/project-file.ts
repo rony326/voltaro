@@ -26,6 +26,8 @@ export const MIGRATIONS: Record<number, Migration> = {
   2: (files) => files,
   // Version 4 ergänzt Klemmen, Kabel und Adern. Klemmensymbole ohne Zuordnung meldet die Prüfung.
   3: (files) => files,
+  // Version 5 ergänzt Betriebsmitteldaten, Projektfelder, Logo, Schriftfeld, Revisionen und Legenden.
+  4: (files) => files,
 };
 
 export class ProjectFileError extends Error {}

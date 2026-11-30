@@ -66,7 +66,7 @@ describe('Schrank- und Seitendokumente', () => {
 describe('PDF', () => {
   it('ist massgenau, durchsuchbar, mit eingebetteter Schrift und Lesezeichen', async () => {
     const d = await drawn();
-    const res = await d.p.admin.req('GET', `/api/projects/${d.p.id}/pdf`);
+    const res = await d.p.admin.req('GET', `/api/projects/${d.p.id}/pdf?location=${d.location}&parts=schematics`);
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toBe('application/pdf');
     const pdf = await getDocument({ data: new Uint8Array(res.buffer), verbosity: 0 }).promise;
@@ -91,7 +91,8 @@ describe('PDF', () => {
     const d = await drawn();
     const pages = async (query: string) => (await getDocument({ data: new Uint8Array((await d.p.admin.req('GET', `/api/projects/${d.p.id}/pdf?${query}`)).buffer), verbosity: 0 }).promise).numPages;
     expect(await pages(`page=${d.second}`)).toBe(1);
-    expect(await pages(`location=${d.location}`)).toBe(2);
+    expect(await pages(`location=${d.location}&parts=schematics`)).toBe(2);
+    expect(await pages(`pages=${d.page},${d.second}`)).toBe(2);
     expect((await d.p.admin.req('GET', `/api/projects/${d.p.id}/pdf?page=${S.newId()}`)).status).toBe(404);
     expect((await d.p.admin.req('GET', `/api/projects/${d.p.id}/pdf?page=../x`)).status).toBe(400);
     d.close();
@@ -171,7 +172,7 @@ describe('Klemmenplan im PDF', () => {
       const pdf = await getDocument({ data: new Uint8Array(res.buffer), verbosity: 0 }).promise;
       return Promise.all(Array.from({ length: pdf.numPages }, async (_, i) => (await (await pdf.getPage(i + 1)).getTextContent()).items.map((x) => ('str' in x ? x.str : '')).join('|')));
     };
-    const all = await texts(`location=${d.location}`);
+    const all = await texts(`location=${d.location}&parts=schematics,terminals`);
     expect(all).toHaveLength(3);
     expect(all[2]).toContain('Externes Ziel');
     const one = await texts(`strip=${strip}`);
@@ -180,5 +181,86 @@ describe('Klemmenplan im PDF', () => {
     expect(await texts(`page=${d.page}`)).toHaveLength(1);
     expect((await d.p.admin.req('GET', `/api/projects/${d.p.id}/pdf?strip=${S.newId()}`)).status).toBe(404);
     [index, loc, sheet].forEach((s) => s.close()); d.close();
+  });
+});
+
+describe('Vollständige Dokumentation', () => {
+  const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  async function documented() {
+    const d = await drawn();
+    const index = d.p.admin.open(d.p.id);
+    const first = d.p.admin.open(d.p.id, new Y.Doc(), `p/${d.p.id}/page/${d.page}`);
+    const second = d.p.admin.open(d.p.id, new Y.Doc(), `p/${d.p.id}/page/${d.second}`);
+    const loc = d.p.admin.open(d.p.id, new Y.Doc(), `p/${d.p.id}/loc/${d.location}`);
+    await until(() => [index, first, second, loc].every((s) => s.state.synced) && S.readPage(first.doc).placements.size === 1);
+    const symbol = S.LIBRARY.find((s) => s.id === 'basis:abbruch')!;
+    const place = (doc: Y.Doc, pageId: string) => S.insertFragment({ indexDoc: index.doc, locationDoc: loc.doc, pageDoc: doc, locationId: d.location, pageId }, cmd, S.symbolFragment(symbol), [9000, 9000]).ids[0]!;
+    const a = place(first.doc, d.page), b = place(second.doc, d.second);
+    S.setValue(first.doc, cmd, { kind: 'placements', id: a, field: 'ref' }, S.linkValue(d.second, b));
+    S.setSetting(index.doc, cmd, 'logo', { data: PNG, gray: PNG, width: 1, height: 1 });
+    S.setSetting(index.doc, cmd, 'field:customer', 'Muster AG');
+    const device = [...S.readDevices(loc.doc).keys()][0]!;
+    S.setValue(loc.doc, cmd, { kind: 'devices', id: device, field: 'purpose' }, 'Steckdosen Werkstatt');
+    await until(async () => S.readDevices(await ctx.app.collab.snapshot(`p/${d.p.id}/loc/${d.location}`)).get(device)?.data?.purpose !== undefined);
+    await until(async () => S.readPage(await ctx.app.collab.snapshot(`p/${d.p.id}/page/${d.second}`)).placements.size === 1);
+    await until(async () => S.readPage(await ctx.app.collab.snapshot(`p/${d.p.id}/page/${d.page}`)).placements.get(a)?.ref?.value !== '');
+    await until(async () => (await ctx.app.collab.snapshot(S.indexDocName(d.p.id))).getMap('settings').has('field:customer'));
+    const get = async (query: string) => {
+      const res = await d.p.admin.req('GET', `/api/projects/${d.p.id}/pdf?${query}`);
+      expect(res.status, res.buffer.toString().slice(0, 200)).toBe(200);
+      const pdf = await getDocument({ data: new Uint8Array(res.buffer), verbosity: 0 }).promise;
+      const pages = await Promise.all(Array.from({ length: pdf.numPages }, async (_, i) => {
+        const page = await pdf.getPage(i + 1);
+        return { text: (await page.getTextContent()).items.map((x) => ('str' in x ? x.str : '')).join('|'), links: await page.getAnnotations() };
+      }));
+      return { pdf, pages, raw: res.buffer.toString('latin1') };
+    };
+    return { d, get, close: () => { [index, first, second, loc].forEach((s) => s.close()); d.close(); } };
+  }
+  it('enthält Deckblatt, Verzeichnis, Pläne, Legende und Stückliste mit Logo und anklickbaren Verweisen', async () => {
+    const x = await documented();
+    const { pdf, pages, raw } = await x.get(`location=${x.d.location}`);
+    const joined = pages.map((p) => p.text);
+    expect(joined[0]).toContain('Muster AG');
+    expect(joined[1]).toContain('Inhaltsverzeichnis');
+    expect(joined.some((t) => t.includes('Sicherungslegende') && t.includes('Steckdosen Werkstatt'))).toBe(true);
+    expect(joined.at(-1)).toContain('Stückliste');
+    expect(raw).toContain('/Subtype /Image');
+    // Verzeichnis und Querverweis führen zur richtigen Seite.
+    const target = async (dest: unknown) => pdf.getPageIndex((await pdf.getDestination(dest as string))![0] as never);
+    const plan = joined.findIndex((t) => t.includes('Einspeisung') && t.includes('→ 2.'));
+    expect(pages[1]!.links.length).toBeGreaterThan(0);
+    const targets = await Promise.all(pages[plan]!.links.map((l) => target(l.dest)));
+    expect(targets).toContain(plan + 1);
+    expect(await Promise.all(pages[1]!.links.map((l) => target(l.dest)))).toEqual(expect.arrayContaining([plan, plan + 1]));
+    x.close();
+  });
+  it('lässt Verweise auf nicht exportierte Seiten Text bleiben', async () => {
+    const x = await documented();
+    const { pages } = await x.get(`page=${x.d.page}`);
+    expect(pages[0]!.text).toMatch(/→ 2\.\d/);
+    expect(pages[0]!.links).toEqual([]);
+    x.close();
+  });
+  it('exportiert Legende allein, druckt ein Kontrollmass und weist unbekannte Angaben ab', async () => {
+    const x = await documented();
+    const legend = await x.get(`location=${x.d.location}&legend=sicherungen&controlMark=1&blackWhite=1`);
+    expect(legend.pages).toHaveLength(1);
+    expect(legend.pages[0]!.text).toContain('Kontrollmass 100 mm');
+    expect(legend.pdf.numPages).toBe(1);
+    expect((await legend.pdf.getPage(1)).view.slice(2).map((v) => Math.round((v / 72) * 25.4))).toEqual([210, 297]);
+    for (const bad of ['parts=alles', 'unbekannt=1', 'legend=../x', 'locations=', 'blackWhite=ja'])
+      expect((await x.d.p.admin.req('GET', `/api/projects/${x.d.p.id}/pdf?${bad}`)).status, bad).toBe(400);
+    x.close();
+  });
+  it('erzeugt auch mit beschädigtem Logo ein PDF', async () => {
+    const x = await documented();
+    const index = x.d.p.admin.open(x.d.p.id);
+    await until(() => index.state.synced);
+    const broken = 'data:image/png;base64,iVBORw0KGgoAAAA=';
+    S.setSetting(index.doc, cmd, 'logo', { data: broken, gray: broken, width: 10, height: 10 });
+    await until(async () => (S.readLogo(await ctx.app.collab.snapshot(S.indexDocName(x.d.p.id)))?.width) === 10);
+    expect((await x.get(`location=${x.d.location}`)).pages.length).toBeGreaterThan(3);
+    index.close(); x.close();
   });
 });

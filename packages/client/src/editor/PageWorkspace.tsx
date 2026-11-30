@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react';
-import { issueText, T, type CheckIssue, type Page } from '@voltaro/shared';
+import { fieldValues, issueText, readLogo, T, titleTemplate, type CheckIssue, type Page } from '@voltaro/shared';
 import { Checks } from '../Checks';
 import { Details } from '../Details';
 import type { ProjectSession, Snapshot } from '../session';
@@ -18,9 +18,14 @@ export function PageWorkspace({ session, snap, page, nav, onIssue, focus, onFocu
   const state = usePage(session, snap, page);
   const location = snap.index.locations.get(page.locationId);
   const plant = location && snap.index.plants.get(location.plantId);
-  const titleValues = [session.project.name, plant?.tag.value ?? '', location?.tag.value ?? '', page.number.value, page.name.value] as const;
-  const [project, plantTag, locationTag, pageNumber, pageName] = titleValues;
-  const title = useMemo(() => ({ project, plant: plantTag, location: locationTag, pageNumber, pageName }), [project, plantTag, locationTag, pageNumber, pageName]);
+  const [project, plantTag, locationTag, pageNumber, pageName] = [session.project.name, plant?.tag.value ?? '', location?.tag.value ?? '', page.number.value, page.name.value];
+  // Felder, Vorlage und Logo stehen im Strukturdokument.
+  const revision = session.main.revision;
+  const title = useMemo(() => ({
+    project, plant: plantTag, location: locationTag, pageNumber, pageName,
+    fields: fieldValues(session.doc, page.locationId), template: titleTemplate(session.doc), logo: readLogo(session.doc),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [session, project, plantTag, locationTag, pageNumber, pageName, page.locationId, revision]);
   const tools: [Tool['name'], string, Tool][] = [['select', T.toolSelect, { name: 'select' }], ['wire', T.toolWire, { name: 'wire' }], ['text', T.toolText, { name: 'text' }]];
   const { ready, select } = state;
   useEffect(() => {

@@ -113,5 +113,19 @@ const field = cabinet('+S2', 'Feldverteiler');
   };
   assign(terminal, '2', 0);
 }
+// Angaben für Deckblatt, Schriftfeld, Legende und Stückliste.
+for (const [key, value] of Object.entries({ customer: 'Muster Förderbau AG', projectNumber: '2026-117', creator: 'A. Muster', checker: 'B. Beispiel', date: '30.11.2026', revision: 'A' }))
+  S.setSetting(index, ctx, S.fieldSettingKey(key), value);
+S.setSetting(index, ctx, 'rev:erstausgabe', { location: null, index: 'A', date: '30.11.2026', text: 'Erstausgabe zur Prüfung', by: 'AM' });
+const PURPOSE: Record<string, [string, string, string]> = {
+  'basis:ls-3p': ['F1 Förderband', 'LS C16 3-polig', 'Motorabgang Förderband, Hauptstromkreis'],
+  'basis:ls-1p': ['F2 Steuerung', 'LS B6 1-polig', 'Steuerspannung Hauptschrank'],
+};
+const symbols = S.readSymbols(index);
+for (const page of docs.pages.values()) for (const p of S.readPage(page).placements.values()) {
+  const data = PURPOSE[symbols.get(p.symbol)!.id];
+  if (!data || !p.deviceId || !p.locationId) continue;
+  (['label', 'type', 'purpose'] as const).forEach((field, i) => S.setValue(docs.locations.get(p.locationId!)!, ctx, { kind: 'devices', id: p.deviceId!, field }, data[i]!));
+}
 fs.writeFileSync('examples/beispiel.voltaro', S.writeProjectFile(docs, 'Beispiel Förderanlage', new Date(Date.UTC(2026, 10, 30))));
 console.log('examples/beispiel.voltaro geschrieben');

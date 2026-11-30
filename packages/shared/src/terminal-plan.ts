@@ -67,11 +67,12 @@ const clip = (text: string, width: number, size: number) => {
 };
 
 /** Blätter des Klemmenplans (A3 quer), in Anlehnung an DIN EN 61082-1, fachlich ungeprüft. */
-export function terminalPlanSheets(rows: TerminalRow[], title: Omit<TitleInfo, 'pageNumber' | 'pageName'>, strip: string): { name: string; shapes: Shape[] }[] {
+export function terminalPlanSheets(rows: TerminalRow[], title: Omit<TitleInfo, 'pageNumber' | 'pageName'>, strip: string): { name: string; shapes: Shape[]; body: Shape[] }[] {
   const count = Math.max(1, Math.ceil(rows.length / ROWS_PER_SHEET));
   return Array.from({ length: count }, (_, page) => {
     const name = `Klemmenplan ${strip}${count > 1 ? ` (${page + 1}/${count})` : ''}`;
-    const shapes = sheetShapes('A3L', 0, { ...title, pageName: name, pageNumber: `${strip}/${page + 1}` });
+    const frame = sheetShapes('A3L', 0, { ...title, pageName: name, pageNumber: `${strip}/${page + 1}`, docType: 'Klemmenplan' });
+    const shapes: Shape[] = [];
     const top = 2400;
     let x = 2000;
     const columns = COLUMNS.map(([label, width]) => { const c = { label, x, width }; x += width; return c; });
@@ -103,6 +104,6 @@ export function terminalPlanSheets(rows: TerminalRow[], title: Omit<TitleInfo, '
       if (next > i) shapes.push({ t: 'line', w: 50, pts: [[bridgeX, centre], [bridgeX, top + next * ROW + ROW / 2]] });
     });
     for (const c of columns.slice(1)) shapes.push({ t: 'line', w: 15, pts: [[c.x, top - 600], [c.x, top + chunk.length * ROW]] });
-    return { name, shapes };
+    return { name, shapes: [...frame, ...shapes], body: shapes };
   });
 }

@@ -6,12 +6,13 @@ import * as Y from 'yjs';
 import { sql } from 'kysely';
 import { z } from 'zod';
 import {
-  APP, can, CSP, emptyProjectDocs, FILE_LIMITS, indexDocName, initDoc, isId, newId, parseDocName, ProjectFileError, readProjectFile, ROLES, writeProjectFile,
+  APP, can, CSP, DOC_PARTS, emptyProjectDocs, FILE_LIMITS, indexDocName, initDoc, isId, newId, parseDocName, ProjectFileError, readProjectFile, ROLES, writeProjectFile,
   type Permission, type ProjectDocs, type Role,
 } from '@voltaro/shared';
 import { AuthService, csrfMatches, type AuthSession } from './auth';
 import { Collab } from './collab';
 import type { Config } from './config';
+import { MAX_SHEETS } from './pdf-document';
 import { PdfService } from './pdf-service';
 import { audit, type Db } from './db';
 
@@ -209,11 +210,22 @@ export async function buildApp(config: Config, db: Db, options: { storeDebounce?
   });
   http.get('/api/projects/:id/pdf', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req, reply) => {
     const { projectId } = await requireProject(req, 'read');
-    const query = z.object({ page: z.uuid().optional(), location: z.uuid().optional(), strip: z.uuid().optional() }).parse(req.query);
+    const list = z.string().max(8000).transform((v) => v.split(','));
+    const ids = list.pipe(z.array(z.uuid()).min(1).max(200));
+    const flag = z.literal('1').transform(() => true);
+    const query = z.object({
+      page: z.uuid().optional(), pages: ids.optional(), location: z.uuid().optional(), locations: ids.optional(), strip: z.uuid().optional(),
+      legend: z.string().regex(/^[0-9a-z-]{1,64}$/).optional(), parts: list.pipe(z.array(z.enum(DOC_PARTS)).min(1)).optional(), blackWhite: flag.optional(), controlMark: flag.optional(),
+    }).strict().parse(req.query);
+    const pages = query.page ? [query.page] : query.pages;
+    const locations = query.location ? [query.location] : query.locations;
     const project = await db.selectFrom('project').select('name').where('id', '=', projectId).executeTakeFirstOrThrow();
-    const result = await pdf.export(projectId, project.name, query);
+    const result = await pdf.export(projectId, project.name, {
+      ...(pages ? { pages } : {}), ...(locations ? { locations } : {}), ...(query.strip ? { strip: query.strip } : {}), ...(query.legend ? { legend: query.legend } : {}),
+      ...(query.parts ? { parts: query.parts } : {}), ...(query.blackWhite ? { blackWhite: true } : {}), ...(query.controlMark ? { controlMark: true } : {}),
+    });
     if (result === 'empty') throw new HttpError(404, 'no-pages', 'Es gibt keine Seite zum Exportieren.');
-    if (result === 'too-large') throw new HttpError(413, 'too-many-pages', `Höchstens ${PdfService.MAX_PAGES} Seiten je Export. Bitte einen Schrank wählen.`);
+    if (result === 'too-large') throw new HttpError(413, 'too-many-pages', `Höchstens ${MAX_SHEETS} Blätter je Export. Bitte weniger Schränke wählen.`);
     if (result === 'busy') throw new HttpError(429, 'busy', 'Es laufen bereits Exporte. Bitte kurz warten.');
     return reply.type('application/pdf').header('content-disposition', attachment(project.name, 'pdf')).send(result);
   });

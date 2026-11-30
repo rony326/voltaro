@@ -1,13 +1,13 @@
 import PDFDocument from 'pdfkit';
-import { arcPath, LINE_WIDTH, SHEETS, type PageFormat, type Shape } from '@voltaro/shared';
+import { arcPath, LINE_WIDTH, SHEETS, type Image, type PageFormat, type Shape } from '@voltaro/shared';
 
-export interface PdfPage { format: PageFormat; bookmark: string; section: string; shapes: Shape[] }
-export interface PdfInput { title: string; fontPath: string; pages: PdfPage[] }
+export interface PdfPage { format: PageFormat; bookmark: string; section: string; pageId?: string; shapes: Shape[]; images: Image[] }
+export interface PdfInput { title: string; fontPath: string; pages: Iterable<PdfPage>; destinations: ReadonlySet<string> }
 
 /** 1/100 mm in PDF-Punkte. */
 const UNIT = 72 / 2540;
 
-export function renderPdf({ title, fontPath, pages }: PdfInput): Promise<Buffer> {
+export function renderPdf({ title, fontPath, pages, destinations }: PdfInput): Promise<Buffer> {
   // `font` verhindert, dass pdfkit eine nicht eingebettete Standardschrift lädt.
   const doc = new PDFDocument({ autoFirstPage: false, font: fontPath, margin: 0, info: { Title: title }, displayTitle: true, lang: 'de-CH' });
   const chunks: Buffer[] = [];
@@ -17,23 +17,31 @@ export function renderPdf({ title, fontPath, pages }: PdfInput): Promise<Buffer>
     doc.on('error', reject);
   });
   const sections = new Map<string, PDFKit.PDFOutline>();
+  const images = new Map<string, PDFKit.Mixins.ImageSrc | null>();
   for (const page of pages) {
     const { width, height } = SHEETS[page.format];
     doc.addPage({ size: [width * UNIT, height * UNIT], margin: 0 });
+    if (page.pageId) doc.addNamedDestination(page.pageId);
     let section = sections.get(page.section);
     if (!section) sections.set(page.section, (section = doc.outline.addItem(page.section)));
     section.addItem(page.bookmark);
     doc.save().scale(UNIT);
     doc.strokeColor('black').fillColor('black').lineCap('round').lineJoin('round');
+    /** Klickflächen in Blattkoordinaten; sie werden ohne Skalierung eingetragen. */
+    const links: { x: number; y: number; w: number; h: number; to: string }[] = [];
     for (const s of page.shapes) {
       if (s.t === 'text') {
         doc.fontSize(s.size);
         const w = doc.widthOfString(s.text);
-        const x = s.at[0] - (s.anchor === 'middle' ? w / 2 : s.anchor === 'end' ? w : 0);
-        // Die y-Angabe ist wie in SVG die Grundlinie.
+        const offset = s.anchor === 'middle' ? w / 2 : s.anchor === 'end' ? w : 0;
         if (s.vertical) doc.save().rotate(-90, { origin: s.at });
-        doc.text(s.text, x, s.at[1], { lineBreak: false, baseline: 'alphabetic' });
+        // Die y-Angabe ist wie in SVG die Grundlinie.
+        doc.text(s.text, s.at[0] - offset, s.at[1], { lineBreak: false, baseline: 'alphabetic' });
         if (s.vertical) doc.restore();
+        if (s.to && destinations.has(s.to)) {
+          const [x, y] = s.at;
+          links.push(s.vertical ? { x: x - s.size, y: y + offset - w, w: s.size * 1.25, h: w, to: s.to } : { x: x - offset, y: y - s.size, w, h: s.size * 1.25, to: s.to });
+        }
       } else if (s.t === 'circle') {
         doc.lineWidth(LINE_WIDTH).circle(s.c[0], s.c[1], s.r);
         if (s.fill) doc.fillAndStroke(); else doc.stroke();
@@ -49,7 +57,17 @@ export function renderPdf({ title, fontPath, pages }: PdfInput): Promise<Buffer>
         if (s.dash) doc.undash();
       }
     }
+    for (const image of page.images) {
+      let source = images.get(image.data);
+      if (source === undefined) {
+        // Ein beschädigtes Logo darf den Export nicht verhindern.
+        try { source = (doc as unknown as { openImage: (d: string) => PDFKit.Mixins.ImageSrc }).openImage(image.data); } catch { source = null; }
+        images.set(image.data, source);
+      }
+      if (source) doc.image(source, image.x, image.y, { width: image.w, height: image.h });
+    }
     doc.restore();
+    for (const l of links) doc.goTo(l.x * UNIT, l.y * UNIT, l.w * UNIT, l.h * UNIT, l.to);
   }
   doc.end();
   return done;

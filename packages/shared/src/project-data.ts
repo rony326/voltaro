@@ -1,0 +1,94 @@
+import type * as Y from 'yjs';
+import { z } from 'zod';
+import { newId, type Id } from './ids';
+
+/** Angaben für Deckblatt und Schriftfeld, Logo, Vorlage, Revisionen und Legenden. Liegt in den Projekteinstellungen. */
+export const FIELDS = ['customer', 'projectNumber', 'creator', 'checker', 'date', 'revision'] as const;
+export const FIELD_LABELS: Record<(typeof FIELDS)[number], string> = { customer: 'Kunde', projectNumber: 'Projektnummer', creator: 'Ersteller', checker: 'Prüfer', date: 'Datum', revision: 'Revision' };
+
+const settings = (doc: Y.Doc) => doc.getMap('settings');
+const fieldKey = (name: string, locationId?: Id | null) => (locationId ? `loc:${locationId}:field:${name}` : `field:${name}`);
+
+export const fieldSettingKey = fieldKey;
+export function readField(doc: Y.Doc, name: string, locationId?: Id | null): string {
+  const value: unknown = settings(doc).get(fieldKey(name, locationId));
+  return typeof value === 'string' ? value.slice(0, 200) : '';
+}
+
+export interface CustomField { id: Id; label: string }
+const entries = <T>(doc: Y.Doc, prefix: string, schema: z.ZodType<T>): (T & { id: Id })[] =>
+  [...settings(doc)].flatMap(([key, raw]) => {
+    if (!key.startsWith(prefix)) return [];
+    const parsed = schema.safeParse(raw);
+    return parsed.success && (parsed.data as { deletedAt?: unknown }).deletedAt == null ? [{ ...parsed.data, id: key.slice(prefix.length) }] : [];
+  }).sort((a, b) => (a.id < b.id ? -1 : 1));
+
+const deletedAt = z.number().nullish();
+const customSchema = z.object({ label: z.string().min(1).max(60), deletedAt });
+export const readCustomFields = (doc: Y.Doc): CustomField[] => entries(doc, 'custom:', customSchema);
+
+/** Feldwerte eines Schranks: eigene Angabe, sonst die des Projekts. */
+export function fieldValues(doc: Y.Doc, locationId?: Id | null): Record<string, string> {
+  const result: Record<string, string> = {};
+  for (const [key, name] of [...FIELDS.map((f) => [f, f] as const), ...readCustomFields(doc).map((c) => [`custom-${c.id}`, c.label] as const)])
+    result[name] = (locationId ? readField(doc, key, locationId) : '') || readField(doc, key);
+  return result;
+}
+
+const revisionSchema = z.object({ location: z.string().nullable(), index: z.string().max(20), date: z.string().max(30), text: z.string().max(500), by: z.string().max(100), deletedAt });
+export type Revision = z.infer<typeof revisionSchema> & { id: Id };
+/** Einträge eines Schranks samt den projektweiten. Ohne Schrank alle projektweiten. */
+export const readRevisions = (doc: Y.Doc, locationId?: Id | null): Revision[] =>
+  entries(doc, 'rev:', revisionSchema).filter((r) => r.location === null || r.location === locationId)
+    .sort((a, b) => a.index.localeCompare(b.index, 'de-CH', { numeric: true }) || (a.id < b.id ? -1 : 1));
+
+export const LEGEND_FORMATS = ['A4P', 'A4L', 'A3L'] as const;
+const legendSchema = z.object({ name: z.string().min(1).max(100), categories: z.array(z.string().max(60)).max(50), format: z.enum(LEGEND_FORMATS), pageRef: z.boolean(), deletedAt });
+export type Legend = z.infer<typeof legendSchema> & { id: Id };
+export const DEFAULT_LEGEND: Legend = { id: 'sicherungen', name: 'Sicherungslegende', categories: ['Schutzorgane'], format: 'A4P', pageRef: false };
+/** Ohne eigene Definition gilt die Sicherungslegende; auch sie lässt sich ändern oder löschen. */
+export function readLegends(doc: Y.Doc): Legend[] {
+  const own = entries(doc, 'legend:', legendSchema);
+  return settings(doc).has(`legend:${DEFAULT_LEGEND.id}`) ? own : [DEFAULT_LEGEND, ...own];
+}
+
+/** Schriftfeld: Zellen mit Lage in Promille der Breite und 1/100 mm der Höhe (20 mm). */
+export const TITLE_HEIGHT = 2000;
+const cellSchema = z.object({
+  x: z.number().int().min(0).max(999), w: z.number().int().min(1).max(1000), y: z.number().int().min(0).max(TITLE_HEIGHT - 1), h: z.number().int().min(1).max(TITLE_HEIGHT),
+  label: z.string().max(60), value: z.string().max(200), size: z.number().int().min(150).max(1000),
+}).refine((c) => c.x + c.w <= 1000 && c.y + c.h <= TITLE_HEIGHT);
+export const titleSchema = z.array(cellSchema).min(1).max(60);
+export type TitleCell = z.infer<typeof cellSchema>;
+
+const cell = (x: number, w: number, y: number, h: number, label: string, value: string, size = 250): TitleCell => ({ x, w, y, h, label, value, size });
+/** Eigene Vorlage in Anlehnung an DIN EN ISO 7200, fachlich ungeprüft. */
+export const DEFAULT_TITLE: TitleCell[] = [
+  cell(0, 130, 0, 2000, '', '{logo}'),
+  cell(130, 220, 0, 1000, 'Projekt', '{project}', 300), cell(130, 220, 1000, 1000, 'Kunde', '{customer}'),
+  cell(350, 250, 0, 1000, 'Kennzeichen', '{plant}{location}', 350), cell(350, 250, 1000, 1000, 'Titel', '{pageName}', 280),
+  cell(600, 110, 0, 1000, 'Projektnummer', '{projectNumber}'), cell(600, 110, 1000, 1000, 'Dokumentart', '{docType}'),
+  cell(710, 100, 0, 700, 'Erstellt', '{creator}', 220), cell(710, 100, 700, 700, 'Geprüft', '{checker}', 220), cell(710, 100, 1400, 600, 'Datum', '{date}', 220),
+  cell(810, 60, 0, 2000, 'Revision', '{revision}', 350), cell(870, 130, 0, 1300, '', 'Blatt {page}', 450), cell(870, 130, 1300, 700, 'Folge', '{sheet}', 220),
+];
+export function titleTemplate(doc: Y.Doc): TitleCell[] {
+  const parsed = titleSchema.safeParse(settings(doc).get('titleBlock'));
+  return parsed.success ? parsed.data : DEFAULT_TITLE;
+}
+
+export const LOGO_MAX_CHARS = 300_000;
+const dataUrl = z.string().max(LOGO_MAX_CHARS).regex(/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+=*$/);
+const logoSchema = z.object({ data: dataUrl, gray: dataUrl, width: z.number().int().min(1).max(4000), height: z.number().int().min(1).max(4000) });
+export type Logo = z.infer<typeof logoSchema>;
+const signature = (url: string) => {
+  const [head, body] = url.split(',') as [string, string];
+  // Die ersten Bytes müssen zum angegebenen Typ passen.
+  return head.includes('png') ? body.startsWith('iVBORw0KGgo') : body.startsWith('/9j/');
+};
+export function parseLogo(raw: unknown): Logo | null {
+  const parsed = logoSchema.safeParse(raw);
+  return parsed.success && signature(parsed.data.data) && signature(parsed.data.gray) ? parsed.data : null;
+}
+export const readLogo = (doc: Y.Doc): Logo | null => parseLogo(settings(doc).get('logo'));
+
+export const newEntryKey = (prefix: 'custom' | 'rev' | 'legend') => `${prefix}:${newId()}`;

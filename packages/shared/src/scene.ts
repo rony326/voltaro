@@ -3,6 +3,8 @@ import type { PageFormat } from './entities';
 import { branchPoints, connectionRoute, FRAME, SHEETS, UNKNOWN_SYMBOL, type Connection, type Device, type PageModel, type Placement } from './page';
 import type { Id } from './ids';
 import type { Cable, Core, Potential } from './index-doc';
+import { titleBlock, type Image } from './layout';
+import { DEFAULT_TITLE, type Logo, type TitleCell } from './project-data';
 import type { Terminal } from './terminals';
 import type { Shape, SymbolDef } from './symbols';
 
@@ -76,32 +78,37 @@ export function placementTag(p: Placement, devices: Map<Id, Device>, terminals?:
   return `${tag}:${terminal && !terminal.deleted ? terminal.number.value : '?'}`;
 }
 
-export interface TitleInfo { project: string; plant: string; location: string; pageNumber: string; pageName: string }
+export interface TitleInfo {
+  project: string; plant: string; location: string; pageNumber: string; pageName: string;
+  /** Projektfelder, Blattfolge, Dokumentart und Vorlage; ohne Angabe gilt die Standardvorlage. */
+  fields?: Record<string, string>; sheet?: string; docType?: string; template?: TitleCell[]; logo?: Logo | null;
+}
 
-/** Blattrahmen, Pfadraster und vorläufiges Schriftfeld (die Vorlage folgt in Phase 5). */
+export const titleValues = (t: TitleInfo): Record<string, string> => ({
+  ...t.fields, project: t.project, plant: t.plant, location: t.location, page: t.pageNumber, pageName: t.pageName, sheet: t.sheet ?? '', docType: t.docType ?? 'Stromlaufplan',
+});
+
+/** Blattrahmen, Pfadraster und Schriftfeld. */
 export function sheetShapes(format: PageFormat, paths: number, title: TitleInfo): Shape[] {
   const { width, height } = SHEETS[format];
   const [x1, y1, x2, y2] = [FRAME.left, FRAME.top, width - FRAME.right, height - FRAME.bottom];
   const header = y1 + FRAME.pathHeader, block = y2 - FRAME.titleBlock;
-  const text = (x: number, y: number, t: string, size = 300, anchor: 'start' | 'middle' = 'start'): Shape => ({ t: 'text', at: [x, y], text: t, size, anchor });
   const shapes: Shape[] = [
     { t: 'line', closed: true, w: 50, pts: [[x1, y1], [x2, y1], [x2, y2], [x1, y2]] },
-    { t: 'line', w: 25, pts: [[x1, header], [x2, header]] },
     { t: 'line', w: 50, pts: [[x1, block], [x2, block]] },
   ];
+  if (paths > 0) shapes.push({ t: 'line', w: 25, pts: [[x1, header], [x2, header]] });
   for (let i = 0; i < paths; i++) {
     const left = Math.round(x1 + ((x2 - x1) * i) / paths), right = Math.round(x1 + ((x2 - x1) * (i + 1)) / paths);
     if (i > 0) shapes.push({ t: 'line', w: 25, pts: [[left, y1], [left, header]] });
-    shapes.push(text(Math.round((left + right) / 2), header - 130, String(i + 1), 300, 'middle'));
+    shapes.push({ t: 'text', at: [Math.round((left + right) / 2), header - 130], text: String(i + 1), size: 300, anchor: 'middle' });
   }
-  const col = Math.round((x2 - x1) / 3);
-  shapes.push(
-    { t: 'line', w: 25, pts: [[x1 + col, block], [x1 + col, y2]] }, { t: 'line', w: 25, pts: [[x1 + 2 * col, block], [x1 + 2 * col, y2]] },
-    text(x1 + 200, block + 700, title.project, 350), text(x1 + col + 200, block + 700, `${title.plant}${title.location}`, 400),
-    text(x1 + col + 200, block + 1500, title.pageName, 300), text(x1 + 2 * col + 200, block + 1200, `Blatt ${title.pageNumber}`, 500),
-  );
+  shapes.push(...titleBlock(format, title.template ?? DEFAULT_TITLE, titleValues(title), title.logo ?? null).shapes);
   return shapes;
 }
+
+/** Bilder eines Blatts (das Logo im Schriftfeld). */
+export const sheetImages = (format: PageFormat, title: TitleInfo): Image[] => titleBlock(format, title.template ?? DEFAULT_TITLE, titleValues(title), title.logo ?? null).images;
 
 export interface PageContent {
   model: PageModel; symbols: Map<string, SymbolDef>; devices: Map<Id, Device>; format: PageFormat; paths: number; title: TitleInfo;

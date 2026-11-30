@@ -60,7 +60,8 @@ Der Produktname kommt ausschliesslich aus `app.config.json`.
 - Mehrwertfelder, die erst nach dem Anlegen entstehen, immer flach speichern (`isLazyField`), nie als nachträgliches Y.Array.
 - Verweise, Kontaktspiegel und projektweite Prüfungen nur in `shared/src/refs.ts`. Die Auswertung ist schrittweise: Was je Seite berechnet wird, gehört in `build`, Projektweites darf nicht über alle Elemente laufen. Leistung messen mit `scripts/make-large.ts`.
 - Ändert sich der Aufbau der Seitenauszüge, `EXTRACT_VERSION` erhöhen.
-- Klemmenplan nur aus `shared/src/terminal-plan.ts`.
+- Klemmenplan nur aus `shared/src/terminal-plan.ts`. Dokumentation, Listen und Legenden nur aus `shared/src/documentation.ts`; Tabellenblätter über `paginateTable`.
+- Bilder aus Benutzerdaten nur nach `parseLogo`.
 - Neue Objektarten in `shared/src/entities.ts` eintragen. Bildschirm und PDF zeichnen aus `scene.ts`.
 - Änderungen nur über Befehle aus `shared`. Undo ist der geprüfte Umkehrbefehl, kein `Y.UndoManager`.
 - Schemaänderung = neue Version, Migration und Testdatei der alten Version.

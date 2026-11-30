@@ -1,0 +1,120 @@
+import fs from 'node:fs';
+import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { addCabinet, expect, setField, team, test, tree } from './helpers';
+import { canvas, click, openPage, place } from './editor';
+
+type Open = Parameters<typeof team>[0];
+async function sheet(open: Open, roles: string[]) {
+  const t = await team(open, roles);
+  await addCabinet(t.admin.page);
+  const row = tree(t.admin.page).locator('.node.locations').first();
+  await row.hover();
+  await row.getByRole('button', { name: '+ Seite' }).click();
+  await expect(canvas(t.admin.page)).toBeVisible();
+  for (const m of t.members) await openPage(m.page);
+  return t;
+}
+async function pdfTexts(page: Parameters<typeof canvas>[0], trigger: () => Promise<void>) {
+  const [download] = await Promise.all([page.waitForEvent('download'), trigger()]);
+  const pdf = await getDocument({ data: new Uint8Array(fs.readFileSync(await download.path())), verbosity: 0 }).promise;
+  return Promise.all(Array.from({ length: pdf.numPages }, async (_, i) => (await (await pdf.getPage(i + 1)).getTextContent()).items.map((x) => ('str' in x ? x.str : '')).join('|')));
+}
+/** Erzeugt im Browser ein farbiges PNG als Logo. */
+const logoPng = async (page: Parameters<typeof canvas>[0]) => Buffer.from((await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 1600; c.height = 500; const g = c.getContext('2d')!; g.fillStyle = '#c00'; g.fillRect(0, 0, 1600, 500); g.fillStyle = '#fff'; g.font = '200px sans-serif'; g.fillText('LOGO', 400, 330); return c.toDataURL('image/png'); })).split(',')[1]!, 'base64');
+
+test('Sicherungslegende: Angaben erfassen, bei allen sichtbar, als PDF', async ({ open }) => {
+  const { admin, members: [editor, reader] } = await sheet(open, ['editor', 'reader']);
+  const a = admin.page, b = editor!.page;
+  await place(a, 'Leitungsschutzschalter 1', 100, 60);
+  await place(a, 'FI/LS', 140, 60);
+  await place(a, 'Schützspule', 200, 60);
+  await click(a, 100, 60);
+  await a.getByText('Angaben zum Betriebsmittel').click();
+  await setField(a, 'Verwendungszweck', 'Steckdosen Büro');
+  await setField(a, 'Typ', 'LS C16');
+
+  await b.getByRole('button', { name: 'Legenden' }).click();
+  const dialog = b.getByRole('dialog');
+  const table = dialog.getByRole('table', { name: 'Sicherungslegende' });
+  await expect(table.getByRole('row')).toHaveCount(3);
+  await expect(table.getByLabel('Verwendungszweck -1F3')).toHaveValue('Steckdosen Büro');
+  await table.getByLabel('Verwendungszweck -1F4').fill('Aussenbeleuchtung mit sehr langer Beschreibung für den Umbruch im Ausdruck');
+  await table.getByLabel('Verwendungszweck -1F4').press('Enter');
+  await table.getByLabel('Beschriftung -1F4').fill('F2 Garten');
+  await table.getByLabel('Beschriftung -1F4').press('Enter');
+  const pages = await pdfTexts(b, () => dialog.getByRole('link', { name: 'PDF der Legende' }).click());
+  expect(pages).toHaveLength(1);
+  for (const part of ['Sicherungslegende', '-1F3', 'LS C16', 'Steckdosen Büro', 'F2 Garten', 'Umbruch']) expect(pages[0]).toContain(part);
+  expect(pages[0]).not.toContain('-1Q5');
+  const [csv] = await Promise.all([b.waitForEvent('download'), dialog.getByRole('button', { name: 'CSV exportieren' }).click()]);
+  expect(fs.readFileSync(await csv.path(), 'utf8')).toContain("'-1F4;F2 Garten");
+  // Eigene Legende für Schütze mit Seitenangabe.
+  await dialog.getByLabel('Name der Legende', { exact: true }).fill('Schützlegende');
+  await dialog.getByRole('button', { name: 'Neue Legende' }).click();
+  await dialog.getByLabel('Schütze und Relais').check();
+  await dialog.getByLabel('Schutzorgane').uncheck();
+  await dialog.getByLabel('Spalte Seite.Pfad').check();
+  await expect(dialog.getByRole('table', { name: 'Schützlegende' })).toContainText('-1Q5');
+  await expect(dialog.getByRole('table', { name: 'Schützlegende' })).toContainText('1.5');
+  const r = reader!.page;
+  await r.getByRole('button', { name: 'Legenden' }).click();
+  await expect(r.getByRole('dialog').getByLabel('Verwendungszweck -1F3')).toHaveJSProperty('readOnly', true);
+  await expect(r.getByRole('dialog').getByRole('button', { name: 'Neue Legende' })).toHaveCount(0);
+});
+
+test('Projektdaten, Logo, Schriftfeld, Revision und vollständige Schrankdokumentation', async ({ open }) => {
+  const { admin: { page } } = await sheet(open, []);
+  await place(page, 'Sicherung', 100, 60);
+  await page.getByRole('button', { name: 'Projektdaten' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Kunde', { exact: true }).fill('Muster AG');
+  await dialog.getByLabel('Kunde', { exact: true }).press('Enter');
+  await dialog.getByLabel('Neues Feld').fill('Standort');
+  await dialog.getByRole('button', { name: 'Hinzufügen' }).click();
+  await dialog.getByLabel('Standort', { exact: true }).fill('Werk 2');
+  await dialog.getByLabel('Standort', { exact: true }).press('Enter');
+  await dialog.locator('input[type=file]').setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: await logoPng(page) });
+  await expect(dialog.getByRole('img', { name: 'Logo' })).toBeVisible();
+  await dialog.locator('input[type=file]').setInputFiles({ name: 'x.png', mimeType: 'image/png', buffer: Buffer.from('kein Bild') });
+  await expect(dialog.getByRole('alert')).toContainText('konnte nicht verwendet werden');
+  await dialog.getByLabel('Index', { exact: true }).fill('A');
+  await dialog.getByLabel('Änderung', { exact: true }).fill('Erstausgabe');
+  await dialog.getByRole('button', { name: 'Revision eintragen' }).click();
+  await dialog.getByText('Schriftfeld', { exact: true }).click();
+  await dialog.getByLabel('Beschriftung 2', { exact: true }).fill('Anlagenprojekt');
+  await dialog.getByLabel('Beschriftung 2', { exact: true }).press('Enter');
+  await dialog.getByRole('button', { name: 'Zurück', exact: true }).click();
+  await expect(canvas(page).locator('.frame image')).toHaveCount(1);
+  await expect(canvas(page).locator('.frame')).toContainText('Anlagenprojekt');
+  await expect(canvas(page).locator('.frame')).toContainText('Muster AG');
+
+  await page.getByRole('button', { name: 'Drucken / PDF' }).click();
+  await dialog.getByLabel('Ausgewählte Schränke').check();
+  const pages = await pdfTexts(page, () => dialog.getByRole('link', { name: 'PDF erstellen' }).click());
+  // Deckblatt, Verzeichnis, Revisionen, Stromlaufplan, Sicherungslegende, Stückliste.
+  expect(pages).toHaveLength(6);
+  expect(pages[3]).toContain('-1F3');
+  expect(pages[4]).toContain('Sicherungslegende');
+  expect(pages[0]).toContain('Werk 2');
+  expect(pages[1]).toContain('Inhaltsverzeichnis');
+  expect(pages[2]).toContain('Erstausgabe');
+  expect(pages.at(-1)).toContain('Stückliste');
+  for (const t of pages) expect(t).toContain('Muster AG');
+  await dialog.getByLabel('Stückliste').uncheck();
+  await dialog.getByLabel('Gesamte Anlage').check();
+  const all = await pdfTexts(page, () => dialog.getByRole('link', { name: 'PDF erstellen' }).click());
+  expect(all[0]).toContain('Gesamtanlage');
+  expect(all.some((t) => t.includes('Stückliste|') && t.includes('Menge'))).toBe(false);
+});
+
+test('Listen zeigen Stückliste und Kabelliste mit CSV', async ({ open }) => {
+  const { admin: { page } } = await sheet(open, []);
+  await place(page, 'Sicherung', 100, 60);
+  await page.getByRole('button', { name: 'Listen' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('table', { name: 'Stückliste' })).toContainText('-1F3');
+  const [csv] = await Promise.all([page.waitForEvent('download'), dialog.getByRole('button', { name: 'CSV exportieren' }).click()]);
+  expect(fs.readFileSync(await csv.path(), 'utf8')).toContain("Kennzeichen;Bezeichnung;Menge");
+  await dialog.getByLabel('Tabelle').selectOption('cables');
+  await expect(dialog.getByRole('table', { name: 'Kabelliste' })).toBeVisible();
+});

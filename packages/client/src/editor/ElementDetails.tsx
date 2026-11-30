@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import {
   combine, computeNets, CORE_COLORS, createDevice, extractFragment, KIND_NAMES, namingFor, orientElements, pathAt, removeElements, saveMacro, setPlain, suggestTag, symbolLetter, T, takenTags,
-  EMPTY_MV, symbolFunction, type Connection, type EntityKind, type Id,
+  EMPTY_MV, DEVICE_DATA, symbolFunction, type Connection, type EntityKind, type Id,
 } from '@voltaro/shared';
 import { MvField } from '../MvField';
 import type { ProjectSession, Snapshot } from '../session';
@@ -80,6 +80,10 @@ export function ElementDetails({ session, snap, state, nav }: { session: Project
           {!readOnly && (snap.project.byDevice.get(device.id)?.length ?? 0) > 1 && <button onClick={detach}>{T.detach}</button>}
         </>}
         {!symbol?.letter && symbol?.id === 'basis:abbruch' && <PotentialSelect session={session} snap={snap} state={state} kind="placements" id={id} value={placement.potentialId ?? null} />}
+        {device && <details className="device-data" open={Boolean(device.data)}><summary>{T.deviceData}</summary>
+          {DEVICE_DATA.map((field) => <MvField key={`${device.id}${field}`} session={session} handle={state.deviceHandle(device.id)} peers={state.deviceHandle(device.id).peers} issues={state.issues} readOnly={readOnly} kind="devices" id={device.id} field={field}
+            value={device.data?.[field] ?? EMPTY_MV} />)}
+        </details>}
         <References session={session} snap={snap} state={state} nav={nav} id={id} />
         {!!symbol?.pins.length && <details className="pin-names"><summary>{T.pinNames}</summary>
           {symbol.pins.map((p) => <MvField key={p.id} session={session} handle={handle} peers={peers} issues={state.issues} readOnly={readOnly} kind="placements" id={id} field={`pin:${p.id}`}
@@ -106,7 +110,7 @@ export function ElementDetails({ session, snap, state, nav }: { session: Project
         </>}
         <button onClick={() => session.run(() => removeElements(handle.doc, session.ctx, ids))}>{T.delete}</button>
       </div>}
-      {!readOnly && ids.some((s) => model.placements.has(s)) && <form className="row" onSubmit={(e) => { e.preventDefault(); saveMacro(session.doc, name.trim(), extractFragment(model, symbols, ids)); setName(''); }}>
+      {!readOnly && ids.some((s) => model.placements.has(s)) && <form className="row" onSubmit={(e) => { e.preventDefault(); saveMacro(session.doc, name.trim(), extractFragment(model, symbols, ids, devices)); setName(''); }}>
         <input aria-label={T.macroName} placeholder={T.macroName} required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
         <button>{T.saveMacro}</button>
       </form>}

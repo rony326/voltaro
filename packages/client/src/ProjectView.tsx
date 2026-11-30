@@ -87,13 +87,16 @@ function Workspace({ project, user, session, onLeave, onRefresh, onLogout }: Pro
         <button disabled={!snap.canUndo} onClick={() => session.step('undo', T.partialUndo)}>{T.undo}</button>
         <button disabled={!snap.canRedo} onClick={() => session.step('redo', T.partialUndo)}>{T.redo}</button>
         <button onClick={() => setDialog('history')}>{T.history}</button>
+        <button onClick={() => setDialog('data')}>{T.projectData}</button>
+        <button onClick={() => setDialog('legends')}>{T.legends}</button>
+        <button onClick={() => setDialog('lists')}>{T.lists}</button>
         <button onClick={() => setDialog('terminals')}>{T.terminals}</button>
         <button onClick={() => setDialog('cables')}>{T.cables}</button>
         <button onClick={() => setDialog('tables')}>{T.tables}</button>
         {!snap.readOnly && <button onClick={() => setDialog('renumber')}>{T.renumber}</button>}
         <button onClick={() => setDialog('settings')}>{T.settings}</button>
         {can(project.role, 'manage') && <button onClick={() => setDialog('members')}>{T.members}</button>}
-        <a className="button" href={`/api/projects/${project.id}/pdf`} download>{T.pdfAll}</a>
+        <button onClick={() => setDialog('export')}>{T.export}</button>
         <a className="button" href={`/api/projects/${project.id}/export`} download>{T.exportFile}</a>
         <span className="peers" aria-label={T.online}>{peers.map((p) => <span key={p.id} className="avatar" title={p.name} style={{ background: p.color }}>{p.name.slice(0, 2).toUpperCase()}</span>)}
           <span className="avatar own" title={user.displayName} style={{ background: user.color }}>{user.displayName.slice(0, 2).toUpperCase()}</span></span>

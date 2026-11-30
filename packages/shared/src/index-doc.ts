@@ -3,7 +3,7 @@ import { isLazyField, KINDS, ENTITY_KINDS, mvFields, plainFields, type EntityKin
 import { isId, type Id } from './ids';
 import { flatEntries, resolveMv, type MvValue } from './mv';
 
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 export interface Plant { kind: 'plants'; id: Id; tag: MvValue; name: MvValue; order: string; deleted: boolean }
 export interface Location {

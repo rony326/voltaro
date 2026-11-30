@@ -1,5 +1,5 @@
 import { buildTree, byOrder } from './index-doc';
-import type { EntityKind } from './entities';
+import { DEVICE_DATA, type EntityKind } from './entities';
 import type { Id } from './ids';
 import { sortedPotentials, type Project } from './refs';
 
@@ -27,7 +27,9 @@ export function tableRows(project: Project): Row[] {
     const d = project.devices.get(deviceId);
     if (!d || d.deleted) continue;
     const main = list[0]!;
-    add('devices', d.id, 'tag', d.tag, `${project.designation(d.id)} · ${main.symbol?.name ?? ''} · ${project.index.pages.get(main.pageId)!.number.value}.${main.path}`, d.locationId);
+    const context = `${project.designation(d.id)} · ${main.symbol?.name ?? ''} · ${project.index.pages.get(main.pageId)!.number.value}.${main.path}`;
+    add('devices', d.id, 'tag', d.tag, context, d.locationId);
+    for (const field of DEVICE_DATA) add('devices', d.id, field, d.data?.[field] ?? { value: '', mode: 'auto', conflict: false }, context, d.locationId);
   }
   for (const p of sortedPotentials(project.index)) add('potentials', p.id, 'name', p.name, '');
   for (const strip of project.strips()) for (const t of project.strip(strip.id)) add('terminals', t.id, 'number', t.number, project.designation(strip.id), t.locationId);
@@ -46,8 +48,10 @@ const cell = (value: string, protect: boolean) => {
 };
 const HEADER = ['ID', 'Art', 'Feld', 'Wert', 'Kontext'];
 
-export function toCsv(rows: Row[], protect = true): string {
-  const lines = [HEADER, ...rows.map((r) => [r.id, r.kind, r.field, r.value, r.context])];
+export const toCsv = (rows: Row[], protect = true): string => tableCsv([HEADER, ...rows.map((r) => [r.id, r.kind, r.field, r.value, r.context])], protect);
+
+/** Beliebige Tabelle als CSV, die erste Zeile ist die Kopfzeile. */
+export function tableCsv(lines: string[][], protect = true): string {
   return '﻿' + lines.map((line) => line.map((c) => cell(c, protect)).join(';')).join('\r\n') + '\r\n';
 }
 

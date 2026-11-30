@@ -516,6 +516,15 @@ Abweichungen innerhalb der vorgegebenen Reihenfolge [Vorschlag]: Das Format der 
 - Klemmensymbole aus Plänen vor Phase 4 haben keine Klemme und werden gemeldet; Zuordnung über die Eigenschaften.
 - Offen: Kabelliste (Phase 5), Seitentyp «Klemmenplan» im Projektbaum wird nicht verwendet.
 
+**Phase 5, Stand 30.11.2026: umgesetzt, wartet auf Abnahme.** Antworten dazu (F-15, F-16): keine Hausvorlage, Logo austauschbar, normales PDF ohne PDF/A und Signatur. Neu auf Wunsch: **Legenden** (Betriebsmittel mit Kennzeichen, Beschriftung, Typ, Verwendungszweck).
+
+- Betriebsmittel tragen Beschriftung, Typ, Verwendungszweck, Hersteller und Artikelnummer (Dateiformat Version 5). Legenden wählen nach Betriebsmittelgruppe; vorgegeben ist die Sicherungslegende (Schutzorgane, A4 hoch).
+- Schriftfeld: eigene Vorlage in Anlehnung an DIN EN ISO 7200, fachlich ungeprüft, 20 mm hoch, Zellen über Zahlenwerte anpassbar (kein grafischer Editor).
+- Logo, Projektfelder, Vorlage, Revisionen und Legenden liegen in den Projekteinstellungen (Logo als Bild im Dokument, höchstens rund 220 KB), **nicht** als Datei in PostgreSQL. So sind sie offline verfügbar und Teil der Projektdatei. Gleichzeitige Änderungen derselben Einstellung: letzter Stand gilt.
+- Jede Schrankdokumentation: Deckblatt, Verzeichnis, Revisionen, Stromlaufpläne, Klemmenpläne, Legenden, Stück- und Kabelliste, mit eigener Blattfolge. Die Seitennummern der Stromlaufpläne bleiben.
+- PDF-Erzeugung vollständig im Worker, höchstens 4000 Blätter. Gemessen (künstlich, 40 Symbole je Seite): 500 Seiten 8 s, 2000 Seiten 39 s bei rund 2 GB Arbeitsspeicher. Für sehr grosse Gesamtexporte braucht der Server entsprechend Speicher.
+- Offen: grafischer Vorlageneditor, Beschriftungsstreifen in Gerätemassen für Verteiler, Gesamt-Stückliste über alle Schränke mit Mengensummen.
+
 ### Abnahmekriterien und ihr Nachweis
 
 | Kriterium | Nachweis | Phase |

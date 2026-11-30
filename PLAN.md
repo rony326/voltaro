@@ -1,0 +1,541 @@
+# Voltaro – Umsetzungsplan
+
+Stand: 30.11.2026 · Status: **freigegeben am 30.11.2026**, mit grösserer Auslegung (F-02). Daraus folgt die Aufteilung je Schrank in Abschnitt 5.
+
+Kennzeichnung in diesem Dokument:
+
+- **[Vorgabe]** stammt aus dem Auftrag.
+- **[Vorschlag]** ist ein technischer Entscheid, der mit der Freigabe des Plans gilt.
+- **[F-nn]** ist eine offene Frage aus [Abschnitt 13](#13-offene-fragen). Norm-, Lizenz- und Sicherheitsfragen werden nicht still entschieden.
+
+---
+
+## 1. Zusammenfassung
+
+Voltaro ist ein browserbasiertes E-CAD für Stromlaufpläne, Klemmenpläne und Anlagendokumentation. Mehrere Personen bearbeiten gleichzeitig, auch nach einer Offline-Phase. Eine Anlage umfasst mehrere Schaltschränke, die sich gegenseitig referenzieren und trotzdem einzeln vollständig dokumentierbar sind.
+
+Die tragenden Entscheide:
+
+| Thema | Entscheid | Abschnitt |
+|---|---|---|
+| Zeichenfläche | SVG mit React, Pan/Zoom während der Geste per CSS-Transform | 4 |
+| Dokumentaufteilung | Strukturdokument, ein Dokument je Schrank, ein Dokument je Seite | 5 |
+| Abgeleitete Daten | Querverweise, Klemmenplan und Prüfungen werden berechnet, nie doppelt gespeichert | 5.3 |
+| Konflikte | Mehrwertfelder für Kennzeichen, Klemmen und Referenzen | 6.1 |
+| Undo/Redo | Eigene Umkehrbefehle statt `Y.UndoManager` | 6.2 |
+| Kommentare, Freigaben, Protokoll | PostgreSQL über REST, nicht im CRDT | 6.4 |
+| PDF | Direkt aus dem Szenenmodell mit pdfkit, ohne Browser im Server | 8 |
+| Freigegebene Revision | Unveränderlicher Schnappschuss mit Prüfsumme | 6.5 |
+
+---
+
+## 2. Geprüft mit Prototypen
+
+Die Werte stammen aus Wegwerf-Prototypen, die nicht ins Repo kommen. Umgebung: 4 Kerne, 7 GB RAM, Node 22.23, Chromium headless mit Software-Rendering (ohne GPU). Es sind Einzelmessungen. Sie reichen für Architekturentscheide, ersetzen aber keine Leistungstests im Produkt.
+
+### 2.1 SVG-Leistung
+
+Je Symbol rund 10 SVG-Knoten inklusive 3 Texten, dazu Verbindungen. Pro Wert 60 Schritte.
+
+| Messung | 500 Symbole (4981 Knoten) | 1000 Symbole (9961 Knoten) |
+|---|---|---|
+| Erstaufbau bis erstes Bild | 129 ms | 242 ms |
+| 1 Symbol ziehen, React memoisiert: JS / Bildzeit (Median) | 1,7 / 16,7 ms | 2,7 / 16,7 ms |
+| 50 Symbole ziehen: JS / Bildzeit | 2,7 / 16,7 ms | 4,1 / 16,7 ms |
+| 1 Symbol ziehen, **ohne** Memoisierung: JS | 7,5 ms | 15,8 ms |
+| Pan durch Ändern von `viewBox`: Bildzeit | **33,3 ms** | **66,7 ms** |
+| Pan per CSS-Transform: Bildzeit | 16,7 ms | 16,7 ms |
+| Zoom per CSS-Transform: Bildzeit | 16,7 ms | 16,7 ms |
+
+Folgerung: SVG reicht für 500 Symbole bei 60 Bildern pro Sekunde, sofern Elemente memoisiert sind und Pan/Zoom nicht bei jedem Schritt die `viewBox` ändert.
+
+### 2.2 Yjs-Dokumentgrössen
+
+Synthetisch: 120 Seiten zu 300 Elementen, je Seite 600 Verschiebungen.
+
+| Variante | Grösse | Laden |
+|---|---|---|
+| Alles in einem Dokument | 8,5 MB | 801 ms |
+| Ein Seitendokument | 67 KB | 43 ms |
+| Projektdokument mit 6000 Betriebsmitteln und 15 000 Verbindungen | 2,9 MB | 294 ms |
+
+Nachmessung für die grössere Auslegung (F-02: 50 Schränke, 2000 Seiten, 30 000 Betriebsmittel, 40 000 Klemmen, Kennzeichen als Mehrwertfelder, Median aus 5 Ladevorgängen):
+
+| Variante | Grösse | Laden |
+|---|---|---|
+| Alles Projektweite in einem Dokument | 10,8 MB | 1018 ms |
+| Nur Struktur (2000 Seiten) | 0,44 MB | 32 ms |
+| Durchschnittlicher Schrank (600 Betriebsmittel, 800 Klemmen) | 0,19 MB | 11 ms |
+| Grosser Schrank (3000 Betriebsmittel, 4000 Klemmen) | 1,0 MB | 75 ms |
+
+### 2.3 Hocuspocus 4.9 (Rechte, mehrere Dokumente, Wiederverbindung)
+
+- Eine Verbindung mit `readOnly` sieht Änderungen, ihre Schreibversuche werden serverseitig verworfen. Im Quelltext betrifft das Sync-Schritt 2 und Updates.
+- Ein abgelehntes Token erhält keine Daten.
+- Mehrere Dokumente laufen über einen WebSocket.
+- Offline- und Online-Änderungen wurden nach der Wiederverbindung in beide Richtungen zusammengeführt.
+- Awareness (Präsenz) ist davon getrennt und braucht eine eigene Prüfung über `beforeHandleAwareness`, sonst könnte jemand eine fremde Identität vorgeben.
+
+### 2.4 Konflikt- und Undo-Verhalten in Yjs
+
+| Test | Ergebnis |
+|---|---|
+| Zwei setzen gleichzeitig dasselbe Feld in einer `Y.Map` | Ein Wert gewinnt, der andere ist **still verloren** |
+| Dasselbe mit Mehrwertfeld | Beide Werte bleiben, beide Seiten konvergieren, Auflösung funktioniert |
+| `Y.UndoManager` auf `Y.Map` nach fremder Änderung | Fremder Wert bleibt erhalten |
+| `Y.UndoManager` auf Mehrwertfeld nach fremder Änderung | Alter Wert taucht wieder auf, **Scheinkonflikt** |
+
+Normale Map-Felder erfüllen damit die Vorgabe «nicht still überschreiben» nicht, und der Standard-UndoManager passt nicht zu Mehrwertfeldern. Beides ist in Abschnitt 6 berücksichtigt.
+
+### 2.5 PDF-Wege
+
+30 Seiten A3 zu 500 Symbolen, Text, Lesezeichen, ein interner Link je Seite.
+
+| | pdfkit 0.21 | Chromium `page.pdf` (getaggt) |
+|---|---|---|
+| Dauer | 1,1 s | 9,7 s (inkl. Browserstart) |
+| Dateigrösse | 160 KB | 10,5 MB |
+| Seitenmass (Soll 420 × 297 mm) | 420,00 × 297,00 | 420,20 × 297,01 |
+| Text durchsuchbar, interne Links, Lesezeichen | ja | ja |
+
+---
+
+## 3. Architektur
+
+```
+Browser (PWA)                               Server (Node)                  PostgreSQL
+┌───────────────────────────┐   HTTPS   ┌──────────────────────────┐    ┌──────────────┐
+│ React-UI, SVG-Editor      │◄─────────►│ REST (Fastify)           │◄──►│ Konten, Rechte│
+│ Yjs-Dokumente             │ WebSocket │ Hocuspocus               │    │ Yjs-Zustände  │
+│ IndexedDB (lokale Kopie)  │◄─────────►│ Auswertung, Prüfungen    │    │ Kommentare    │
+│ Auswertung (gleicher Code)│           │ PDF-Worker (pdfkit)      │    │ Protokoll     │
+└───────────────────────────┘           └──────────────────────────┘    │ Revisionen    │
+              └────────── packages/shared ─────────┘                    │ Dateien (Blob)│
+                 Modell, Validierung, Netzliste,                        └──────────────┘
+                 Auswertung, Szenenmodell
+```
+
+### 3.1 Repo-Struktur
+
+```
+voltaro/
+  package.json            npm workspaces
+  app.config.json         Produktname, Paketpräfix, Anzeigename (zentral)
+  packages/
+    shared/               Modell, Schemas, Migrationen, Befehle, Netzliste,
+                          Auswertung, Nummerierung, Szenenmodell, Texte
+    client/               React, Vite, PWA
+    server/               Fastify, Hocuspocus, Persistenz, PDF
+  libraries/              Symbolbibliotheken (eigene, mit Quelle und Lizenz)
+  examples/               Beispielprojekt
+  e2e/                    Playwright
+  deploy/                 Dockerfiles, Compose, Backup/Restore
+  docs/
+```
+
+`shared` hat keine Abhängigkeit zu DOM oder Node und läuft daher unverändert in Browser und Server.
+
+**Projektname:** `app.config.json` ist die einzige Quelle für Anzeigename, Titel, Dateiendung, Cookie- und Datenbanknamen. Ein Skript `npm run rename` schreibt Paket- und Containernamen um, die technisch nicht zur Laufzeit lesbar sind. Ein Test sucht nach fest verdrahteten Vorkommen.
+
+### 3.2 Eingesetzte Pakete [Vorschlag]
+
+| Zweck | Paket | Lizenz |
+|---|---|---|
+| UI | React 19, Vite 8 | MIT |
+| CRDT | Yjs 13.6 (Version 14 ist Vorabversion, wird nicht genutzt) | MIT |
+| Sync-Server | Hocuspocus 4.9 | MIT |
+| HTTP | Fastify 5 | MIT |
+| Datenbank | PostgreSQL 18, `pg`, Kysely (typisiertes SQL, eigene Migrationen) | PostgreSQL-Lizenz, MIT |
+| Validierung | Zod 4 | MIT |
+| Passwörter | `argon2` oder `@node-rs/argon2` (Argon2id) | MIT |
+| OIDC | `openid-client` 6 | MIT |
+| PDF | pdfkit | MIT |
+| ZIP | fflate | MIT |
+| PWA | vite-plugin-pwa, y-indexeddb | MIT |
+| Tests | Vitest 5, Playwright 1.65 | MIT, Apache-2.0 |
+
+- TypeScript `strict`. Version 7.0 ist neu. In Phase 1 prüfe ich, ob Lint- und Build-Werkzeuge sie unterstützen, sonst die letzte 6er-Version.
+- npm workspaces, weil npm vorhanden ist und pnpm keinen nötigen Vorteil bringt.
+- Versionen werden über das Lockfile fixiert. `y-indexeddb` hat seit 2023 keine Veröffentlichung mehr. Das Paket ist klein und kann bei Bedarf durch eigenen Code ersetzt werden.
+- Schriften, Icons und Service Worker werden lokal ausgeliefert. Ein Playwright-Test bricht ab, sobald eine Anfrage einen fremden Host trifft.
+
+---
+
+## 4. Zeichenfläche
+
+### 4.1 Varianten
+
+| | SVG (React) | Canvas 2D | WebGL |
+|---|---|---|---|
+| Vektor bis ins PDF | direkt gleiches Modell | eigener Pfad | eigener Pfad |
+| Treffererkennung, Textauswahl, Barrierefreiheit | vom Browser | selbst bauen | selbst bauen |
+| Tests mit Playwright | Elemente adressierbar | nur Pixel | nur Pixel |
+| 500 Symbole | 60 Bilder/s (gemessen) | unkritisch | unkritisch |
+| Grenze | ab etwa 2000 Symbolen spürbar (Ziehen 30 Bilder/s) | höher | höher |
+
+**Entscheid [Vorschlag]: SVG.** Es erfüllt die Vorgabe mit messbarer Reserve. Sollte eine Seite deutlich über 1000 Symbole wachsen, blenden wir Elemente ausserhalb des sichtbaren Bereichs aus.
+
+### 4.2 Regeln für die Umsetzung
+
+- Jedes Element ist eine memoisierte Komponente und abonniert nur die eigenen Daten.
+- Pan und Zoom laufen während der Geste über CSS-Transform. Erst am Ende wird die `viewBox` gesetzt.
+- Während des Ziehens liegt die Vorschau nur lokal vor. Ins Dokument geschrieben wird beim Loslassen. Die Zwischenposition geht als Präsenz an die anderen.
+- Koordinaten sind ganze Zahlen in 1/100 mm. Damit gibt es keine Rundungsdrift zwischen Bildschirm, Sync und PDF.
+- **Leistungsbudget im Test:** 500 Symbole, Ziehen JS-Median ≤ 8 ms, Erstaufbau ≤ 500 ms in der CI.
+
+### 4.3 Szenenmodell
+
+`shared` übersetzt eine Seite in eine Liste einfacher Formen (Linie, Pfad, Kreis, Text, Bild, Verweisfläche) in Millimetern. Der Client zeichnet daraus SVG, der Server daraus PDF. Bildschirm und PDF haben somit eine Quelle. Textbreiten kommen in beiden Fällen aus denselben mitgelieferten Schriftmetriken [F-09].
+
+---
+
+## 5. Dokumentaufteilung und Konsistenz
+
+### 5.1 Varianten
+
+| | A: ein Dokument | B: Projektdokument + Seiten | C: Struktur + Schrank + Seiten |
+|---|---|---|---|
+| Projektweiter Teil bei F-02-Grösse | über 10,8 MB | 10,8 MB, 1 s | 0,44 MB, 32 ms |
+| Transaktion über Seiten | atomar | nicht atomar | nicht atomar |
+| Präsenz je Seite | gemischt | natürlich | natürlich |
+| Sperre je Schrankdoku am WebSocket | nein | nur Seiten | Seiten **und** Betriebsmittel |
+
+**Entscheid: C.** B war der ursprüngliche Vorschlag, trägt aber die grössere Auslegung nicht. Schrankübergreifende Verweise funktionieren über IDs und das abgeleitete Dokument. Den Preis (keine Atomarität über Dokumentgrenzen) fangen die Regeln in 5.4 ab.
+
+### 5.2 Wem gehört welche Information
+
+Jede Information steht an genau **einer** Stelle.
+
+| Dokument | Inhalt |
+|---|---|
+| `p/{projekt}/index` | Anlagen, Orte/Schränke, Seitenliste und Reihenfolge, Potenziale, Kabel (da schrankübergreifend), Nummerierungsschemas, Projektfelder, verwendete Symbole (eingefrorene Kopien) |
+| `p/{projekt}/loc/{ort}` | Betriebsmittel samt Kennzeichen und Artikeldaten, Klemmenleisten, Klemmen, Referenzen mit Quelle in diesem Schrank |
+| `p/{projekt}/page/{seite}` | Darstellungen, Verbindungen mit Geometrie, Endpunkten und Aderdaten, Abbruchstellen, Texte, Formen |
+| `p/{projekt}/derived/{ort}` | Seitenauszüge, nur vom Server geschrieben |
+| `lib/{bibliothek}` | Symbole, Makros, Vorlagen |
+| PostgreSQL (kein CRDT) | Projektname, Konten, Rollen, Kommentare, Freigaben, Revisionen, Änderungsprotokoll, Dateien |
+
+Wechselt ein Betriebsmittel den Schrank, zieht der Datensatz unter gleicher ID um. Der alte Eintrag bleibt als weich gelöscht mit `movedTo` stehen. Das Projekt friert verwendete Symbole ein, Aktualisieren ist ein bewusster Schritt mit Vorschau.
+
+### 5.3 Abgeleitete Daten
+
+Kontaktspiegel, Verweistexte (Seite.Pfad), Klemmenplan, Belegung, Stückliste, Inhaltsverzeichnis und Prüfungen sind reine Funktionen über Projekt- und Seitendokumente.
+
+- Jede Seite ergibt einen kompakten **Seitenauszug** (Darstellungen mit Pfad, Verbindungsenden, Abbruchstellen).
+- Der Server berechnet die Auszüge und veröffentlicht sie in einem Dokument, das für alle Clients schreibgeschützt ist (`p/{projekt}/derived/{ort}`). So kennt ein Client die Verweise, ohne alle Seiten geöffnet zu haben.
+- Der Client berechnet für seine geladenen Seiten denselben Auszug selbst und überlagert den Serverstand. Offline stimmen Verweise damit für alle lokal vorhandenen Seiten.
+- Offline-Verfügbarkeit: Beim Öffnen eines Projekts werden Projektdokument und zuletzt genutzte Seiten gespeichert. «Projekt offline verfügbar machen» lädt alle Seiten.
+
+Umbenennen eines Schranks oder BMK ändert nur ein Feld in einem Dokument. Alle Verweise lösen über die ID auf und sind sofort aktuell.
+
+### 5.4 Konsistenz über Dokumentgrenzen
+
+1. Referenzen zeigen immer auf stabile IDs (UUIDv7), nie auf Kennzeichen.
+2. Befehle über mehrere Dokumente sind wiederholbar und schreiben in fester Folge: Struktur, Schrank, Seite.
+3. Löschen ist weich (`deletedAt`, `deletedBy`). Zeigt eine Seite auf ein gelöschtes Betriebsmittel, erscheint ein Prüfhinweis mit «Wiederherstellen» oder «Entfernen». Nichts verschwindet still.
+4. Verwaiste Einträge (Betriebsmittel ohne Darstellung, Darstellung ohne Betriebsmittel) sind erlaubte Zustände mit Prüfhinweis.
+5. Verschieben eines Elements auf eine andere Seite behält die ID. Trifft die Kopie vor der Löschung ein, zeigt die Prüfung «doppelt vorhanden», bis beide Teile da sind.
+6. Endgültig entfernt wird nur durch eine bewusste Aufräumaktion, nachdem ein Versionsstand gesichert ist.
+
+### 5.5 Validierung auf dem Server
+
+Yjs-Updates sind binär und lassen sich vor dem Anwenden nur aufwendig inhaltlich prüfen. Daher zweistufig:
+
+- **Zugriff, vor dem Anwenden:** Projektrolle, Dokumentname, Sperre, Grösse und Rate.
+- **Inhalt, nach dem Anwenden:** Zod-Schemas prüfen geänderte Teile. Ungültiges wird nicht gerendert und nicht exportiert, sondern als Fehler gemeldet und protokolliert. Das Schema akzeptiert unbekannte Felder und bewahrt sie.
+
+---
+
+## 6. Zusammenarbeit
+
+### 6.1 Konfliktbehandlung
+
+Drei Arten werden unterschieden:
+
+| Art | Beispiel | Verhalten |
+|---|---|---|
+| Gleiches Feld gleichzeitig | Zwei benennen dasselbe Schütz um | Mehrwertfeld: beide Werte bleiben, Marke im Plan, Auswahl im Konfliktfenster |
+| Gleicher Wert an zwei Objekten | Zwei vergeben `-K5` | Beide bleiben, Prüfung meldet Duplikat, Übersteuern nur mit Begründung |
+| Gleiche Ressource | Zwei belegen Klemme `-X1:4` | Beide Verbindungen bleiben, Belegung über Kapazität wird gemeldet |
+
+Mehrwertfelder gelten für Kennzeichen, Klemmennummern, Anschlussbezeichnungen, Ader- und Potenzialnamen, Kabelbezeichnungen, Seitennummern und Referenzziele. Jeder Eintrag trägt Wert, Benutzer, Zeit, Modus (`auto`, `manuell`) und optional die Begründung. Bis zur Auflösung zeigen alle Clients deterministisch denselben Wert mit Konfliktmarke. Für Lage und Drehung genügt «letzter gewinnt».
+
+Die Benutzerangabe im Dokument dient nur der Anzeige. Verbindlich ist das serverseitige Protokoll (6.4).
+
+### 6.2 Undo/Redo je Benutzer
+
+Jede Bearbeitung ist ein Befehl mit Vorher- und Nachher-Werten. Undo schreibt den Vorher-Wert nur zurück, **wenn das Feld noch den eigenen Nachher-Wert enthält**. Andernfalls bleibt die fremde Änderung stehen, und die UI meldet «teilweise rückgängig gemacht».
+
+Das löst den gemessenen Scheinkonflikt (2.4) und ergibt einen einzigen Stapel über Projekt- und Seitendokumente. Der Stapel gilt für die laufende Sitzung. Löschen lässt sich dank weichem Löschen ebenso umkehren.
+
+### 6.3 Präsenz und Soft-Lock
+
+- Präsenz liegt am Seitendokument (Cursor, Auswahl, gerade bearbeitetes Element) und am Projektdokument (wer ist auf welcher Seite).
+- Der Server setzt Benutzer-ID, Name und Farbe selbst und verwirft abweichende Angaben.
+- Der Soft-Lock ist ein Hinweis, keine Sperre. Er verfällt mit der Präsenz.
+
+### 6.4 Kommentare und Änderungsprotokoll
+
+- **Kommentare** liegen in PostgreSQL und laufen über REST. Grund: Prüfer dürfen kommentieren, aber nichts bearbeiten. Im CRDT hätte ein Prüfer Schreibrecht auf das ganze Kommentardokument und könnte fremde Beiträge ändern. Neue Kommentare kommen per WebSocket-Nachricht an. Offline verfasste warten in einer Ausgangsliste.
+- **Änderungsprotokoll:** Der Server erkennt je Update die geänderten Objekte und speichert sie mit dem angemeldeten Benutzer der Verbindung. Offline-Änderungen erhalten die Eingangszeit als massgebliche Zeit und die Clientzeit als Zusatz.
+
+### 6.5 Versionsstände, Revisionen, Freigabe
+
+| Begriff | Bedeutung |
+|---|---|
+| Versionsstand | Benannter Schnappschuss des Projekts, jederzeit |
+| Revision | Offizieller Stand einer Schrankdoku mit Index und Änderungstext |
+| Freigabe | Prüfer gibt eine Revision frei, danach unveränderlich |
+
+- Gespeichert wird der vollständige Zustand samt SHA-256, dazu bei Freigabe das PDF. Serverseitig gibt es keinen Änderungspfad.
+- Nach der Freigabe sind die Seiten und das Schrankdokument am WebSocket schreibgeschützt, bis jemand eine neue Revision eröffnet.
+- Das Strukturdokument bleibt beschreibbar, weil andere Schränke darauf arbeiten. Ändert dort jemand etwas, das den freigegebenen Schrank betrifft, erscheint «weicht von Revision B ab». Die freigegebene Revision selbst ändert sich nie [F-12].
+- Wiederherstellen schreibt den alten Stand als **neue Änderung**. Parallele Arbeit und Historie bleiben erhalten.
+- Vergleich: strukturell (Betriebsmittel, Verbindungen, Klemmen) und grafisch je Seite.
+
+### 6.6 Offline und Schema-Versionen
+
+- Yjs-Zustand liegt in IndexedDB. Als gesichert gilt eine Änderung erst mit Serverbestätigung. Die UI zeigt «n Änderungen ausstehend».
+- Der Server schreibt jedes Update in ein Anhänge-Protokoll und verdichtet periodisch. So geht bei einem Absturz kein Zeitfenster verloren.
+- Schemaänderungen sind wenn möglich rein ergänzend. Bei einer brechenden Änderung migriert der Server das Dokument, und alte Clients erhalten «Bitte neu laden». Kommt ein Client mit Offline-Änderungen im alten Schema zurück, werden diese nicht eingespielt, sondern als eigene Projektkopie gesichert und zum Abgleich angeboten.
+- Zugriff entzogen während offline: Die ausstehenden Änderungen werden serverseitig abgelehnt, der Client bietet einen lokalen Export an [F-14].
+
+---
+
+## 7. Datenmodell
+
+```
+Projekt
+├─ Anlage (=)                     id, kennzeichen*, name
+│   └─ Ort/Schrank (+)            id, kennzeichen*, name, nummerierungsschema, deckblattfelder
+│       └─ Seite                  id, nummer*, name*, typ, format, vorlage, reihenfolge
+├─ Betriebsmittel                 id, ortId, kennzeichen*, elternId, artikel, funktionen[]
+│   └─ Funktion                   id, art (Spule, Schliesser …), anschlüsse[] (bezeichnung*)
+├─ Potenzial                      id, name*, art (L, N, PE, 24V …)
+├─ Klemmenleiste                  id, ortId, kennzeichen*
+│   └─ Klemme                     id, nummer*, stockwerke[], art, brücken[], reserve
+├─ Kabel                          id, kennzeichen*, typ, von/bis-Ort
+│   └─ Ader                       id, bezeichnung*, farbe, querschnitt
+└─ Referenz                       id, art, quelle, ziel | freitext, status, modus
+
+Seite (eigenes Dokument)
+├─ Darstellung                    id, betriebsmittelId, funktionId, symbolId, x, y, drehung, spiegelung
+├─ Verbindung                     id, endpunkt A/B, stützpunkte, potenzialId, ader (nummer*, farbe, querschnitt), kabelAderId
+├─ Verbindungspunkt, Abbruchstelle, Text, Form, Bild
+```
+
+`*` = Mehrwertfeld mit Modus `auto` oder `manuell`. Manuell gesetzte Werte sind fixiert, sichtbar markiert und von der Neunummerierung ausgenommen. Entsperren ist möglich.
+
+- **Netzliste:** Verbindungen hängen an Anschlüssen (Darstellung + Anschluss-ID) oder Verbindungspunkten, nicht an Koordinaten. Netze entstehen durch Zusammenfassen verbundener Endpunkte über Seiten und Abbruchstellen hinweg. Beim Verschieben werden nur Stützpunkte neu gelegt.
+- **Widersprüche im Netz** (zwei benannte Potenziale verbunden) werden gemeldet, nicht still zusammengelegt.
+- **Referenzen:** `status` ist `verknüpft`, `offen`, `ungeprüft` (Freitext) oder `konflikt`.
+- **Validierung:** Zod-Schemas sind die Quelle, TypeScript-Typen werden daraus abgeleitet.
+
+### Projektdatei
+
+ZIP mit `manifest.json` (Formatversion, Prüfsummen), `project.json`, `pages/*.json`, `symbols/`, `assets/` und optional Versionsständen. Import prüft Grösse, Anzahl, Pfade und Schema vor dem Schreiben. Ältere Versionen durchlaufen Migrationen, jede mit Testdatei. Konten und Rollen sind nicht enthalten.
+
+---
+
+## 8. PDF und Druck
+
+**Entscheid [Vorschlag]: pdfkit im Server-Worker.** Massgenau, klein, rund 9-mal schneller im Versuch, und das Server-Image braucht keinen Browser. Nachteil: Formen und Text müssen über das Szenenmodell laufen. Das ist ohnehin vorgesehen.
+
+Ablauf:
+
+1. Der Server kodiert alle betroffenen Dokumente in einem Zug: geladene aus dem Speicher, übrige in einer Datenbanktransaktion. Ergebnis ist ein unveränderlicher Stand mit Zeit und Prüfsumme.
+2. Auswertung und Prüfungen laufen auf diesem Stand. Offene Fehler erscheinen vor dem Export.
+3. Ein Worker-Thread erzeugt das PDF. Lange Exporte laufen als Auftrag mit Fortschritt.
+
+- Querverweise sind interne Links, wenn das Ziel im Export enthalten ist, sonst Text.
+- Verweise in andere Schränke stehen ausgeschrieben, z. B. `=A1+S2/4.3 -X1:5 (Ader 3 BN)`.
+- Jede Schrankdoku hat eine eigene Seitennummerierung.
+- S/W wird beim Rendern gesetzt, Linienarten ersetzen Farbunterscheidung.
+- Drucken heisst: PDF öffnen und mit 100 % drucken. Ein Kontrollmass am Blattrand ist zuschaltbar.
+- PDF-Export braucht den Server. Offline steht er nicht zur Verfügung.
+
+Tests lesen das PDF mit pdf.js zurück: Seitenmass, Text, Schriften, Lesezeichen, Linkziele, keine Rasterbilder ausser Logos.
+
+---
+
+## 9. Symbole
+
+### 9.1 Format
+
+Eine JSON-Datei je Symbol: `id`, `version`, `name`, `kategorie`, `kennbuchstabe`, `geometrie` (Formen in 1/100 mm), `anschlüsse` (ID, Bezeichnung, Lage, Richtung, Pflicht), `textfelder`, `quelle`, `lizenz`, `urheber`, `prüfstatus`.
+
+SVG wird beim Import in eigene Formen umgewandelt und nie roh eingebettet. Skripte, externe Verweise und Fremdobjekte können so gar nicht ins Dokument gelangen.
+
+### 9.2 IEC 60617
+
+Die Datenbank ist kostenpflichtig und lizenziert. Voltaro übernimmt daraus nichts. Ich habe keinen Zugang dazu und würde die Grundbibliothek selbst zeichnen, nach allgemein gebräuchlicher Darstellung und mit `prüfstatus: ungeprüft`. Eine Normkonformität wird nicht behauptet, bis du oder eine Fachperson geprüft hat [F-04].
+
+### 9.3 QElectroTech: Lizenz gelesen
+
+Quelle: `ELEMENTS.LICENSE` im Quellspiegel von QElectroTech (Abruf 30.11.2026) sowie CC BY 3.0, Abschnitt 4. Keine Rechtsberatung.
+
+| Fall | Bedingung |
+|---|---|
+| Nutzen, ändern und in Schaltpläne einbauen | Ohne Bedingung, unabhängig von der Lizenz des Plans |
+| Sammlung ganz oder teilweise **ausserhalb eines Plans** weitergeben (Repo, Bibliothek, Docker-Image, Bibliotheksexport) | CC BY 3.0 |
+| Als Beispieldaten zum Erstellen von Modellen für maschinelles Lernen verwenden | **Nicht erlaubt** |
+| Gewährleistung | Keine |
+
+CC BY 3.0 verlangt bei Weitergabe im Kern: Lizenztext oder Link beilegen, Urheber und Titel nennen, Änderungen kennzeichnen, Hinweise erhalten, keine zusätzlichen Einschränkungen oder technischen Schutzmassnahmen, keine Unterlizenzierung, keine vorgetäuschte Unterstützung durch die Urheber. Die Lizenz verlangt nicht, Voltaro selbst unter CC BY zu stellen.
+
+Folgen:
+
+- Der Importer hält Urheber, Quelle, Lizenz und «geändert: ja» je Symbol fest. Bibliotheksexporte enthalten automatisch eine Namensnennung.
+- **Projektdateien** enthalten eingefrorene Symbole. Ob das noch «im Plan» ist, ist unklar. Die Angaben reisen deshalb vorsichtshalber mit.
+- **KI-Klausel:** Importieren ist kein Modelltraining. Ich kann aber nicht zusichern, wie Sitzungsinhalte später verwendet werden. Ich entwickle den Importer daher mit selbst geschriebenen `.elmt`-Dateien und lese die Sammlung nicht ein. Bisher habe ich nur die Lizenzdatei abgerufen.
+
+Entscheid nötig: [F-05].
+
+### 9.4 KNX und Loxone
+
+- Neutrale Gerätekästen ohne Logos. «KNX» und «Loxone» erscheinen nur als beschreibende Namen [F-06].
+- Anschlussbelegungen ausschliesslich aus offiziellen Datenblättern, je Symbol mit Dokument, Ausgabe und Abrufdatum. Alles andere `ungeprüft`, mit sichtbarer Marke im Editor.
+- Die Nutzungsbedingungen von Loxone konnte ich nicht lesen (Abruf mit HTTP 403). Übernommen würden nur technische Fakten (Klemmenbezeichnungen), keine Grafiken oder Texte.
+
+---
+
+## 10. Sicherheit
+
+| Bereich | Massnahme |
+|---|---|
+| Anmeldung | Argon2id, Parameter in der Konfiguration, Ratenbegrenzung je Konto und IP, keine Rückmeldung, ob ein Konto existiert |
+| Sitzung | Serverseitig, Cookie `HttpOnly`, `Secure`, `SameSite=Lax`, nur Hash der Sitzungs-ID in der DB, CSRF-Schutz für schreibende Anfragen |
+| WebSocket | Sitzungs-Cookie beim Verbindungsaufbau, Prüfung des `Origin`, Rolle je Dokument, Standard ist «verweigert» |
+| Rollenänderung | Wirkt sofort: betroffene Verbindungen werden getrennt oder auf Lesen gesetzt |
+| Rollen | Admin, Bearbeiter, Prüfer (kommentieren und freigeben), Leser. Prüfer und Leser sind auf allen Yjs-Dokumenten schreibgeschützt |
+| Erster Admin | Einmaliger Befehl auf dem Server, keine Standardpasswörter |
+| Registrierung | Geschlossen, Konten legt ein Admin an [F-13] |
+| Browser | Strikte CSP (nur eigene Herkunft, keine Inline-Skripte), keine rohen SVG- oder HTML-Inhalte |
+| Import | Grenzen für ZIP, XML ohne externe Entitäten, Bilder nur PNG/JPEG nach Prüfung der Signatur |
+| CSV | Zellen, die mit `=`, `+`, `-` oder `@` beginnen: siehe unten |
+| Protokoll | Anmeldungen, Rollenwechsel, Freigaben. Keine Passwörter, keine Tokens |
+
+**CSV-Besonderheit:** Kennzeichen nach 81346 beginnen mit genau den Zeichen, die Tabellenkalkulationen als Formel ausführen. Standard ist daher ein Export mit Schutzzeichen (`'`), das der eigene Import wieder entfernt. Ein Rohexport ist wählbar, mit Hinweis.
+
+Umfang ab Phase 1: Anmeldung, Rollenprüfung auf REST und WebSocket, Nachweistest «Leser kann nichts ändern», auch mit manipuliertem Client.
+
+---
+
+## 11. Betrieb und Tests
+
+### Deployment
+
+- Compose mit `app` (statische Dateien hinter dem mitgelieferten Webserver oder vom Server ausgeliefert), `server`, `postgres`. Multi-Stage, ohne Root-Rechte, Healthchecks.
+- TLS endet am vorgelagerten Reverse Proxy. Doku mit Beispielen für nginx, Traefik und Caddy [F-10].
+- Eine Server-Instanz [Vorschlag]. Mehrere Instanzen bräuchten Redis und sind nicht vorgesehen.
+- `backup.sh`: `pg_dump` plus Prüfsumme. `restore.sh`: in eine leere Datenbank, mit Prüfung. Ein Test spielt die Sicherung zurück.
+
+### Tests
+
+| Ebene | Inhalt |
+|---|---|
+| Vitest `shared` | Netzliste, Nummerierung, Verweise, Migrationen, Befehle mit Undo |
+| Vitest, eigenschaftsbasiert | Zufällige parallele Änderungen auf mehreren Kopien: alle konvergieren, keine fixierten Werte verändert |
+| Vitest `server` | REST und WebSocket gegen echtes PostgreSQL, Rollenmatrix vollständig |
+| Playwright | UI, zwei bis vier Browser gleichzeitig, Offline und Wiederverbindung, PDF |
+| Leistung | Budgets aus 4.2 |
+
+### Entwicklungsumgebung: Einschränkungen
+
+- **Docker fehlt hier.** Ich kann Compose und Images schreiben, aber nicht starten [F-11].
+- PostgreSQL läuft über `embedded-postgres` ohne Root (Start und Stopp getestet). Das Paket trägt Beta-Versionsnummern und ist nur Entwicklungsabhängigkeit.
+- Chromium braucht Systembibliotheken, die lokal unter `~/.cache/pw-libs` bereitliegen. Das funktioniert.
+
+---
+
+## 12. Phasen
+
+Jede Phase endet lauffähig, getestet, committet und mit einem Abnahmeprotokoll (was geht, was bewusst fehlt, Testergebnis). Danach Stopp.
+
+| Phase | Ergebnis | Abnahme durch |
+|---|---|---|
+| **1 Grundgerüst** | Monorepo, Modell und Schemas, Server mit Persistenz, lokale Konten, Rollenprüfung, Projektbaum live in zwei Browsern, Docker-Dateien | Baum in zwei Browsern bearbeiten; Leser-Nachweistest |
+| **2 Editor** | Symbolformat, Grundbibliothek, Platzieren, Verdrahten, Makros, Präsenz, Undo je Benutzer, PDF-Durchstich | Motorstarter gemeinsam zeichnen; PDF massgenau |
+| **3 Bezeichnungen und Referenzen** | Nummerierung, Fixieren, manuelle und freie Referenzen, Kontaktspiegel, Prüfungen, Konfliktfenster, Tabellenansicht, CSV | Umbenennen aktualisiert alles; Offline-Konflikt wird sichtbar |
+| **4 Klemmen und Kabel** | Klemmeneditor in beide Richtungen, Klemmenplan, Brücken, Stockwerke, Kabel | Umnummerieren wirkt in Plan und Klemmenplan |
+| **5 Auswertungen und PDF** | Deckblatt, Inhaltsverzeichnis, Listen, Schriftfeld, vollständiger Export | Einzelner Schrank als eigenständiges PDF |
+| **6 Bibliotheken** | `.elmt`-Importer mit Bericht, Symboleditor, Gerätekästen, KNX, Loxone | Nur nach Antwort auf F-05 und F-06 |
+| **7 Prüfung und Freigabe** | Volle Rollen, Freigaben, Kommentare, Revisionen, Vergleich, OIDC | Freigegebene Revision nachweislich unveränderlich |
+| **8 Härtung** | Offline-Härtung, Backup/Restore, Doku, Beispielprojekt final | Alle Abnahmekriterien |
+
+Das Beispielprojekt wächst ab Phase 2 mit und dient als Testgrundlage.
+
+Abweichungen innerhalb der vorgegebenen Reihenfolge [Vorschlag]: Das Format der Projektdatei entsteht in Phase 1, weil es Schema und Migrationen früh absichert. Das Änderungsprotokoll wird ab Phase 1 geschrieben, seine Anzeige folgt in Phase 7.
+
+### Abnahmekriterien und ihr Nachweis
+
+| Kriterium | Nachweis | Phase |
+|---|---|---|
+| Beispielprojekt, 2 Schränke, KNX und Loxone | `examples/`, Import im Test | 2–6 |
+| Zwei Browser ohne Datenverlust, auch nach Offline | Playwright und Zufallstest | 1, 2, 8 |
+| Leser kann nichts ändern | Test mit manipuliertem WebSocket-Client | 1, 7 |
+| Manuelle Werte überleben Neunummerierung, Sync, Export/Import | Eigenschaftsbasierter Test | 3 |
+| Schrank-PDF allein verständlich | PDF-Test und deine Sichtprüfung | 5 |
+| Umbenennen aktualisiert alles | Test über alle Auswertungen | 3–5 |
+
+### Risiken
+
+| Risiko | Umgang |
+|---|---|
+| Orthogonales Verdrahten mit stabilen Verbindungen ist aufwendig | Früh in Phase 2, zuerst einfache Regeln, kein Autorouter |
+| Fehlende Atomarität zwischen Dokumenten | Regeln 5.4, Zufallstests mit verzögerten Teilupdates |
+| Kosten der Auswertung bei grossen Projekten | Seitenauszüge, nur geänderte Seiten neu berechnen |
+| Alte Clients mit Offline-Daten | 6.6, ergänzende Schemaänderungen bevorzugt |
+| Normkonformität nicht von mir prüfbar | Fachprüfung, Status `ungeprüft` |
+
+---
+
+## 13. Offene Fragen
+
+**Beantwortet am 30.11.2026**
+
+- **F-01:** vorläufig proprietär, alle Rechte vorbehalten.
+- **F-02:** 20 gleichzeitige Benutzer. Mehr Seiten und Schränke als vorgeschlagen: Auslegung auf **50 Schränke und 2000 Seiten** je Projekt. Das sind Auslegungswerte, keine Sperren.
+- **F-11, F-13, F-14: vorläufig gemäss Vorschlag** umgesetzt («Mach weiter»), noch nicht einzeln bestätigt. Alle drei sind ohne Datenverlust änderbar.
+
+**Vor Phase 1 nötig**
+
+| Nr. | Frage | Mein Vorschlag |
+|---|---|---|
+| F-01 | Unter welcher Lizenz steht Voltaro (proprietär, Open Source)? Wird es weitergegeben oder nur intern genutzt? | Vorläufig proprietär, «alle Rechte vorbehalten» |
+| F-02 | Grössenordnung: gleichzeitige Benutzer, Seiten und Schränke je Projekt? | Auslegung auf 20 Benutzer, 300 Seiten, 10 Schränke je Projekt |
+| F-11 | Docker fehlt hier. Wo soll ich Compose prüfen: Docker hier bereitstellen, Test durch dich oder eine CI? | Test durch dich mit Prüfskript am Ende von Phase 1 |
+| F-13 | Konten nur durch Admins? Mindestlänge für Passwörter, zweiter Faktor für lokale Konten? | Nur Admins, mindestens 12 Zeichen, kein zweiter Faktor (über OIDC möglich) |
+| F-14 | Lokale Kopien in IndexedDB sind unverschlüsselt. Nach Rechteentzug bleibt auf dem Gerät, was dort schon liegt. Akzeptabel? | Ja, Daten beim Abmelden löschen, Offline-Nutzung je Projekt abschaltbar |
+
+**Vor Phase 2 nötig**
+
+| Nr. | Frage | Mein Vorschlag |
+|---|---|---|
+| F-03 | Welche Kennbuchstaben: IEC 81346-2 Ausgabe 2009, Ausgabe 2019 oder eure Hausregeln? Die Ausgaben unterscheiden sich. | Konfigurierbare Tabelle, Startwerte von dir |
+| F-04 | Habt ihr Zugang zu IEC 60617, 61082-1, 81346 und ISO 7200? Wer prüft die Symbole fachlich? Gelten zusätzlich Schweizer Vorgaben (NIN)? | Eigene Zeichnungen als `ungeprüft`, Prüfung durch euch |
+| F-07 | Raster und Blatteinteilung: 2,5 mm? Wie viele Pfade auf A3 quer und A4? A4 hoch oder quer? | 2,5 mm, A3 quer 10 Pfade, A4 hoch und quer mit 6, je Vorlage einstellbar |
+| F-08 | Aderfarben und Querschnitte als Vorgabe? Farbkürzel IEC 60757? | Kürzel IEC 60757, Vorgaben je Projekt leer |
+| F-09 | Welche Schrift darf eingebettet werden? | Liberation Sans (SIL OFL 1.1) |
+
+**Später nötig**
+
+| Nr. | Frage | Vor Phase |
+|---|---|---|
+| F-12 | Genügt bei Freigaben die Regel aus 6.5 (Revision unveränderlich, Seiten gesperrt, Abweichung angezeigt)? Oder sollen auch Betriebsmittel des Schranks im Projekt gesperrt sein? Darf man die eigene Arbeit freigeben? | 7 |
+| F-15 | Schriftfeld: Gibt es eine Hausvorlage oder ein Logo? | 5 |
+| F-16 | Brauchen freigegebene PDF eine digitale Signatur oder PDF/A? Nicht im Auftrag, beeinflusst aber die PDF-Technik. | 5 |
+| F-05 | QElectroTech: **(a)** nur Importer, Benutzer laden Symbole selbst, nichts im Repo, oder **(b)** Auswahl mitliefern, mit Namensnennung? Empfehlung: (a). Die Frage der KI-Klausel bitte rechtlich einschätzen. | 6 |
+| F-06 | KNX und Loxone: Namen beschreibend verwenden ist geplant. Soll ich vor der Auslieferung auf eine schriftliche Bestätigung der Hersteller warten? Welche Loxone-Geräte zuerst? | 6 |
+| F-10 | Welcher Reverse Proxy, welche Domain, läuft die App unter einem Unterpfad? | 1 (Doku), spätestens 8 |
+| F-17 | Welcher OIDC-Anbieter, sollen Gruppen auf Rollen abgebildet werden? | 7 |
+
+---
+
+## Quellen
+
+- QElectroTech [ELEMENTS.LICENSE](https://raw.githubusercontent.com/qelectrotech/qelectrotech-source-mirror/master/ELEMENTS.LICENSE) und [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/legalcode)
+- [IEC 60617 Datenbank](https://std.iec.ch/iec60617) (Abonnement)
+- [KNX: Logo auf nicht registrierten Produkten](https://support.knx.org/hc/en-us/articles/4692536334866-Use-of-KNX-logo-on-unregistered-products), [KNX: Logo in Publikationen](https://support.knx.org/hc/en-us/articles/4741645555730-Use-of-KNX-logo-on-publications)
+- [Hocuspocus Hooks](https://tiptap.dev/docs/hocuspocus/server/hooks), [Authentifizierung](https://tiptap.dev/docs/hocuspocus/guides/authentication)
+- [Loxone-Datenblatt Tree Extension 100218](https://pim.loxone.com/datasheet/100218-tree-extension) als Beispiel eines offiziellen Datenblatts

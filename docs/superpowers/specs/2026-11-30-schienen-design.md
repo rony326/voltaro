@@ -78,6 +78,19 @@ Vom Auftraggeber am 30.11.2026 bestätigt. [A] Verworfen: selbsttätiges Verbind
 - An Ecken laufen die Leitungen gestaffelt, ohne sich zu überdecken.
 - Es entstehen einzelne Verbindungen mit eigener Nummer, Farbe und Kabelader, in einem Befehl (ein Rückgängig-Schritt).
 
+### Verschiebbare Beschriftungen
+
+Vom Auftraggeber am 30.11.2026 gewünscht: **alle** Beschriftungen einzeln verschiebbar, weil sie vor allem bei QElectroTech-Symbolen auf der Zeichnung liegen. [A]
+
+- Betrifft Kennzeichen, Anschlussbezeichnungen, Querverweise (samt Potenzialname an Abbruchstellen) und jede Zeile des Kontaktspiegels. [A]
+- Ziehen mit der Maus, unabhängig vom Symbol. Ein Klick ohne Ziehen springt bei Verweisen weiterhin zum Ziel. [V]
+- Die Verschiebung gilt je Darstellung und je Text, wandert mit dem Symbol mit und bleibt beim Drehen in Blattrichtung gleich. [V]
+- «Beschriftungen zurücksetzen» in den Eigenschaften. Schrittweite 0,5 mm. [V]
+- Bildschirm und PDF zeigen dasselbe. Kopieren und Makros nehmen die Verschiebungen mit. [V]
+- Nicht enthalten: Leitungsbeschriftungen (Adernummer, Farbe) und Beschriftungen der Schienen. [V]
+
+Gespeichert an der Darstellung als flache Felder `label:<Schlüssel>` = `[dx, dy]` gegenüber der Vorgabelage, damit gleichzeitiges Verschieben zweier Texte nichts verliert. Teil von Dateiformat 7; der Seitenauszug bleibt unberührt.
+
 ### Fortsetzung
 
 - Nachbar ist die nächste bzw. vorherige Seite **desselben Schranks** mit einer Schiene desselben Potenzials; Seiten dazwischen dürfen fehlen. [A]

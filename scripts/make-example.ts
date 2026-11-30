@@ -9,7 +9,7 @@ const index = new Y.Doc();
 S.initDoc(index);
 const docs = S.emptyProjectDocs(index);
 const plant = S.createPlant(index, ctx, { tag: '=A1', name: 'Förderanlage' }).id;
-const [l1, l2, l3, n24, p24] = ['L1', 'L2', 'L3', '0V', '+24V'].map((name) => S.createPotential(index, ctx, name).id) as [string, string, string, string, string];
+const [l1, l2, l3, neutral, p24] = ['L1', 'L2', 'L3', 'N', '+24V'].map((name) => S.createPotential(index, ctx, name).id) as [string, string, string, string, string];
 type Stub = { pageId: string; id: string; doc: Y.Doc };
 const stubs: Record<string, Stub> = {};
 /** Verknüpft zwei Abbruchstellen in beide Richtungen lesbar: Quelle zeigt auf Ziel. */
@@ -51,7 +51,12 @@ function sheet(location: { id: string; doc: Y.Doc }, name: string) {
     S.setPlain(pageDoc, ctx, { kind: 'placements', id: link, field: 'potentialId' }, potential);
     return { pageId, id: link, doc: pageDoc };
   };
-  return { place, wire, text, share, stub, pageDoc, pageId };
+  /** Herstellergerät als Gerätekasten. */
+  const part = (id: string, x: number, y: number) => {
+    const symbol = [...S.KNX_LIBRARY, ...S.LOXONE_LIBRARY].find((s) => s.id === id)!;
+    return S.insertFragment(target, ctx, S.symbolFragment(symbol), [x * 100, y * 100]).ids[0]!;
+  };
+  return { place, part, wire, text, share, stub, pageDoc, pageId };
 }
 
 const main = cabinet('+S1', 'Hauptschrank');
@@ -88,6 +93,15 @@ const main = cabinet('+S1', 'Hauptschrank');
   p.text(60, 25, 'Selbsthaltung mit Betriebsmeldung');
   link(p.stub(f, '1', 80, 35, l1), stubs.l1);
 }
+{
+  const p = sheet(main, 'Gebäudeautomation');
+  const knx = p.part('knx:spannungsversorgung', 100, 110), relays = p.part('loxone:relay-extension', 270, 110);
+  p.text(60, 35, 'KNX und Loxone, Anschlüsse ungeprüft');
+  // Speisung vom Hauptschalter über Abbruchstellen.
+  p.stub(knx, 'L', 85, 55, l1);
+  p.stub(knx, 'N', 90, 55, neutral);
+  p.stub(relays, '24V', 230, 55, p24);
+}
 const field = cabinet('+S2', 'Feldverteiler');
 {
   const p = sheet(field, 'Sensorik');
@@ -97,7 +111,7 @@ const field = cabinet('+S2', 'Feldverteiler');
   p.wire([sensor, 'BK'], [terminal, '1']);
   // Speisung aus dem Hauptschrank und Signal zurück: schrankübergreifende Verweise.
   p.stub(supply, 'L', 77.5, 60, l1);
-  p.stub(supply, 'N', 82.5, 60, n24);
+  p.stub(supply, 'N', 82.5, 60, neutral);
   link(p.stub(terminal, '2', 155, 195, p24), { pageId: stubs.signal.pageId, id: stubs.signal.id, doc: stubs.signal.doc });
   p.text(60, 35, 'Versorgung und Näherungsschalter');
   // Zweite Klemme als Brücke zum 0-V-Potenzial, dazu zwei Reserveklemmen.

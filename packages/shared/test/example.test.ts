@@ -5,7 +5,7 @@ import * as S from '../src';
 it('das Beispielprojekt ist lesbar und ohne Hinweise', () => {
   const { docs } = S.readProjectFile(new Uint8Array(fs.readFileSync('examples/beispiel.voltaro')));
   expect(S.checkIndex(S.readIndex(docs.index))).toEqual([]);
-  expect([docs.locations.size, docs.pages.size]).toEqual([2, 3]);
+  expect([docs.locations.size, docs.pages.size]).toEqual([2, 4]);
   const symbols = S.readSymbols(docs.index);
   const devices = new Map([...docs.locations].flatMap(([locationId, d]) => [...S.readDevices(d)].map(([id, device]) => [id, { ...device, locationId }] as const)));
   for (const page of docs.pages.values()) expect(S.checkPage(S.readPage(page), symbols, devices)).toEqual([]);

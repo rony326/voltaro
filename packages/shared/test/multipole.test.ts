@@ -1,0 +1,201 @@
+import { describe, expect, it } from 'vitest';
+import * as S from '../src';
+import { A, plant } from './plant';
+
+type Page = ReturnType<ReturnType<typeof plant>['page']>;
+
+function setup(rails: string[] = ['L1', 'L2', 'L3', 'N']) {
+  const p = plant(), page = p.page(p.s1, '1');
+  const ids = Object.fromEntries(rails.map((name, i) => [name, p.rail(page, name, 3000 + i * 750)]));
+  const symbols = () => S.readSymbols(p.index);
+  const index = () => S.readIndex(p.index);
+  const name = (pole: S.Pole) => {
+    const t = pole.target;
+    if (t.type === 'pin') return t.pin;
+    if (t.type === 'rail') return index().potentials.get(page.model().rails.get(t.rail)!.potentialId)!.name.value;
+    return t.type;
+  };
+  const plan = (from: S.WireTarget, to: S.WireTarget, count: number, via: S.Pt[] = []) =>
+    S.planPoles(page.model(), symbols(), index(), from, to, count, via);
+  const names = (pl: S.PolePlan) => pl.pairs.map(({ from, to }) => `${name(from)}>${name(to)}`);
+  const rail = (n: string, x: number): S.WireTarget => ({ type: 'rail', rail: ids[n]!, x });
+  const pin = (placement: string, id: string): S.WireTarget => ({ type: 'pin', placement, pin: id });
+  return { p, page, symbols, index, plan, names, name, rail, pin };
+}
+
+/** Zwei Wege überdecken sich, wenn zwei Teilstücke auf derselben Geraden ein Stück gemeinsam haben. */
+function overlaps(routes: S.Pt[][]): string[] {
+  const segs = routes.map((r) => r.slice(1).map((b, k) => [r[k]!, b] as const));
+  const found: string[] = [];
+  for (let i = 0; i < segs.length; i++)
+    for (let j = i + 1; j < segs.length; j++)
+      for (const [a1, b1] of segs[i]!)
+        for (const [a2, b2] of segs[j]!) {
+          const shared = (axis: 0 | 1) => {
+            const o = 1 - axis;
+            if (a1[o] !== b1[o] || a2[o] !== b2[o] || a1[o] !== a2[o]) return false;
+            const lo = Math.max(Math.min(a1[axis], b1[axis]), Math.min(a2[axis], b2[axis]));
+            const hi = Math.min(Math.max(a1[axis], b1[axis]), Math.max(a2[axis], b2[axis]));
+            return hi > lo;
+          };
+          if (shared(0) || shared(1)) found.push(`${i}/${j}: ${JSON.stringify([a1, b1])} ${JSON.stringify([a2, b2])}`);
+        }
+  return found;
+}
+
+const routesOf = (page: Page, symbols: Map<string, S.SymbolDef>) => {
+  const model = page.model();
+  return [...model.connections.values()].map((c) => S.connectionRoute(model, symbols, c)!);
+};
+
+describe('Mehrpolige Leitung', () => {
+  it('verbindet 4 Pole von den Schienen an den FI', () => {
+    const t = setup();
+    const fi = t.page.place('fi-4p', 100, 100);
+    const plan = t.plan(t.rail('L1', 10000), t.pin(fi, '1'), 4);
+    expect(t.names(plan)).toEqual(['L1>1', 'L2>3', 'L3>5', 'N>N']);
+    expect(plan.missing).toEqual([]);
+    expect(plan.pairs.map((p) => p.from.role)).toEqual(['phase', 'phase', 'phase', 'n']);
+  });
+
+  it('2-poliger FI/LS ab L2 verbindet L2 und N', () => {
+    const t = setup();
+    const fils = t.page.place('fils-2p', 100, 100);
+    expect(t.names(t.plan(t.rail('L2', 10000), t.pin(fils, '1'), 2))).toEqual(['L2>1', 'N>N']);
+    expect(t.names(t.plan(t.pin(fils, '1'), t.rail('L2', 10000), 2))).toEqual(['1>L2', 'N>N']);
+  });
+
+  it('verbindet 3 Pole vom Leitungsschutz an die Hauptkontakte', () => {
+    const t = setup([]);
+    const ls = t.page.place('ls-3p', 100, 50), k = t.page.place('hauptkontakte-3p', 100, 100);
+    const plan = t.plan(t.pin(ls, '2'), t.pin(k, '1'), 3);
+    expect(t.names(plan)).toEqual(['2>1', '4>3', '6>5']);
+  });
+
+  it('5 Pole ohne PE am Ziel: 4 Paare, ein fehlender Pol', () => {
+    const t = setup(['L1', 'L2', 'L3', 'N', 'PE']);
+    const fi = t.page.place('fi-4p', 100, 100);
+    const plan = t.plan(t.rail('L1', 10000), t.pin(fi, '1'), 5);
+    expect(plan.pairs).toHaveLength(4);
+    expect(plan.missing.length).toBe(1);
+    expect(t.name(plan.missing[0]!)).toBe('PE');
+    expect(plan.missing[0]!.role).toBe('pe');
+  });
+
+  it('gedrehtes Gerät: Reihenfolge nach Lage', () => {
+    const t = setup();
+    const fi = t.page.place('fi-4p', 100, 100);
+    S.orientElements(t.page.doc, A, [fi], 'rotate');
+    S.orientElements(t.page.doc, A, [fi], 'rotate');
+    const plan = t.plan(t.rail('L1', 10000), t.pin(fi, '6'), 4);
+    expect(t.names(plan)).toEqual(['L1>6', 'L2>4', 'L3>2', 'N>N2']);
+    expect(S.poles(t.page.model(), t.symbols(), t.index(), t.pin(fi, '6'), 4).map(t.name)).toEqual(['6', '4', '2', 'N2']);
+  });
+
+  it('Klemmen derselben Leiste auf gleicher Höhe nach x', () => {
+    const t = setup();
+    const ks = [130, 100, 115, 145].map((x) => t.page.place('klemme', x, 100));
+    t.page.place('klemme', 160, 120);
+    const list = S.poles(t.page.model(), t.symbols(), t.index(), t.pin(ks[1]!, '1'), 5);
+    expect(list.map((pole) => (pole.target as { placement: string }).placement)).toEqual([ks[1], ks[2], ks[0], ks[3]]);
+  });
+
+  it('Rolle aus Anschluss- oder Potenzialname', () => {
+    const t = setup(['L1', 'PE', 'N1', 'Nord']);
+    const roles = S.poles(t.page.model(), t.symbols(), t.index(), t.rail('L1', 10000), 4).map((pole) => pole.role);
+    expect(roles).toEqual(['phase', 'pe', 'n', 'phase']);
+  });
+
+  it('gestaffelte Ecken ohne gemeinsame Teilstücke für 2 bis 5 Pole', () => {
+    for (let n = 2; n <= 5; n++) {
+      const scenarios: [string, (t: ReturnType<typeof setup>) => void][] = [
+        ['Schienen über Ecke an Klemmen', (t) => {
+          const ks = Array.from({ length: 5 }, (_, i) => t.page.place('klemme', 200 + i * 7.5, 140));
+          S.connectPoles(t.page.doc, A, t.symbols(), t.plan(t.rail('P1', 5000), t.pin(ks[0]!, '1'), n, [[5000, 12000]]));
+        }],
+        ['Schienen ohne Ecke an Klemmen', (t) => {
+          const ks = Array.from({ length: 5 }, (_, i) => t.page.place('klemme', 200 + i * 7.5, 140));
+          S.connectPoles(t.page.doc, A, t.symbols(), t.plan(t.rail('P1', 5000), t.pin(ks[0]!, '1'), n));
+        }],
+        ['Klemmen zu Klemmen versetzt', (t) => {
+          const a = Array.from({ length: 5 }, (_, i) => t.page.place('klemme', 50 + i * 7.5, 80));
+          const b = Array.from({ length: 5 }, (_, i) => t.page.place('klemme', 200 + i * 7.5, 160));
+          S.connectPoles(t.page.doc, A, t.symbols(), t.plan(t.pin(a[0]!, '2'), t.pin(b[0]!, '1'), n));
+        }],
+        ['Klemmen zu Klemmen gleich gerichtet', (t) => {
+          const a = Array.from({ length: 5 }, (_, i) => t.page.place('klemme', 50 + i * 7.5, 120));
+          const b = Array.from({ length: 5 }, (_, i) => t.page.place('klemme', 200 + i * 7.5, 140));
+          S.connectPoles(t.page.doc, A, t.symbols(), t.plan(t.pin(a[0]!, '1'), t.pin(b[0]!, '1'), n));
+        }],
+        ['Klemmen zu Klemmen über vier Ecken', (t) => {
+          const a = Array.from({ length: 5 }, (_, i) => t.page.place('klemme', 50 + i * 7.5, 80));
+          const b = Array.from({ length: 5 }, (_, i) => t.page.place('klemme', 300 + i * 7.5, 160));
+          S.connectPoles(t.page.doc, A, t.symbols(), t.plan(t.pin(a[0]!, '2'), t.pin(b[0]!, '1'), n, [[5000, 10000], [25000, 10000], [25000, 12000]]));
+        }],
+      ];
+      for (const [label, build] of scenarios) {
+        // Nur Phasen, damit Klemmen ohne N und PE alle Pole erhalten.
+        const t = setup(['P1', 'P2', 'P3', 'P4', 'P5']);
+        build(t);
+        const routes = routesOf(t.page, t.symbols());
+        expect(routes, `${label}, ${n} Pole`).toHaveLength(n);
+        expect(overlaps(routes), `${label}, ${n} Pole`).toEqual([]);
+        for (const r of routes) for (const pt of r) expect(pt.every((v) => Number.isInteger(v) && v % 250 === 0), `${label}: ${JSON.stringify(r)}`).toBe(true);
+      }
+    }
+  });
+
+  it('Z-förmige Führung kreuzt nicht', () => {
+    const t = setup([]);
+    const a = Array.from({ length: 4 }, (_, i) => t.page.place('klemme', 50 + i * 7.5, 80));
+    const b = Array.from({ length: 4 }, (_, i) => t.page.place('klemme', 200 + i * 7.5, 160));
+    const plan = t.plan(t.pin(a[0]!, '2'), t.pin(b[0]!, '1'), 4);
+    // Waagrechte Teilstücke liegen gestaffelt: der äussere Pol oben.
+    const ys = plan.pairs.map((pair) => pair.via.map((v) => v[1]));
+    expect(new Set(ys.map((y) => y.join())).size).toBe(4);
+    const xs = plan.pairs.map((pair) => pair.to.at[0]);
+    expect(xs).toEqual([...xs].sort((p, q) => p - q));
+  });
+
+  it('U-Form: jeder Pol läuft zuerst vom Anschluss weg', () => {
+    const t = setup([]);
+    const a = Array.from({ length: 4 }, (_, i) => t.page.place('klemme', 50 + i * 7.5, 120));
+    const b = Array.from({ length: 4 }, (_, i) => t.page.place('klemme', 200 + i * 7.5, 140));
+    S.connectPoles(t.page.doc, A, t.symbols(), t.plan(t.pin(a[0]!, '1'), t.pin(b[0]!, '1'), 4));
+    const routes = routesOf(t.page, t.symbols());
+    expect(routes).toHaveLength(4);
+    for (const r of routes) {
+      expect(r[1]![1] - r[0]![1]).toBeLessThanOrEqual(-500);
+      expect(r.at(-2)![1] - r.at(-1)![1]).toBeLessThanOrEqual(-500);
+    }
+    expect(overlaps(routes)).toEqual([]);
+  });
+
+  it('Schienen ohne Ecke: Abgriffe sitzen über den Anschlüssen', () => {
+    const t = setup();
+    const fi = t.page.place('fi-4p', 100, 100);
+    const plan = t.plan(t.rail('L1', 5000), t.pin(fi, '1'), 4);
+    expect(plan.pairs.map((p) => p.from.at[0])).toEqual([10000, 10750, 11500, 12250]);
+    expect(plan.pairs.every((p) => p.via.length === 0)).toBe(true);
+  });
+
+  it('connectPoles ist ein Rückgängig-Schritt', () => {
+    const t = setup();
+    const fi = t.page.place('fi-4p', 100, 100);
+    const applied = S.connectPoles(t.page.doc, A, t.symbols(), t.plan(t.rail('L1', 10000), t.pin(fi, '1'), 4))!;
+    expect(applied).not.toBeNull();
+    expect(t.page.model().connections.size).toBe(4);
+    expect(t.page.model().junctions.size).toBe(4);
+    S.undoCommand(A, applied);
+    expect(t.page.model().connections.size).toBe(0);
+    expect(t.page.model().junctions.size).toBe(0);
+    expect(S.connectPoles(t.page.doc, A, t.symbols(), { pairs: [], missing: [] })).toBeNull();
+  });
+
+  it('defaultPoles', () => {
+    const t = setup();
+    const ls = t.page.place('ls-3p', 100, 50), k = t.page.place('klemme', 50, 50), fi = t.page.place('fi-4p', 150, 50), sp = t.page.place('schuetz-spule', 200, 50);
+    const d = (target: S.WireTarget) => S.defaultPoles(t.page.model(), t.symbols(), target);
+    expect([d(t.pin(ls, '1')), d(t.pin(k, '1')), d(t.pin(fi, '2')), d(t.pin(sp, 'A1')), d(t.rail('L1', 10000))]).toEqual([3, 1, 4, 1, 1]);
+  });
+});

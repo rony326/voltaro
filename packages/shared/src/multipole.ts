@@ -1,0 +1,227 @@
+/** Mehrpolige Leitung: mehrere Pole in einem Zug verbinden, gestaffelt und ohne Überdeckung. */
+import type * as Y from 'yjs';
+import { combine, undoCommand, type AppliedCommand, type CommandContext } from './commands';
+import { GRID } from './entities';
+import { route, simplify, snap, type Dir, type Pt } from './geometry';
+import type { ProjectIndex } from './index-doc';
+import { netPotentials, resolveEndpoint, type PageModel } from './page';
+import type { SymbolDef } from './symbols';
+import { connect, type WireTarget } from './wiring';
+
+export type PoleRole = 'n' | 'pe' | 'phase';
+export interface Pole { target: WireTarget; at: Pt; role: PoleRole }
+export interface PolePair { from: Pole; to: Pole; via: Pt[] }
+export interface PolePlan { pairs: PolePair[]; missing: Pole[] }
+
+const MAX_POLES = 5;
+
+/** `N` bzw. `PE` als ganzes Wort oder gefolgt von einer Ziffer, Gross/Klein egal. */
+export function poleRole(...names: (string | undefined)[]): PoleRole {
+  const starts = (prefix: string) => names.some((n) => n !== undefined && new RegExp(`^${prefix}(?![\\p{L}_])`, 'iu').test(n.trim()));
+  return starts('PE') ? 'pe' : starts('N') ? 'n' : 'phase';
+}
+
+/** Polzahl des angeklickten Ziels: gleich viele Anschlüsse oben und unten (2 bis 5), sonst 1. */
+export function defaultPoles(model: PageModel, symbols: Map<string, SymbolDef>, t: WireTarget): number {
+  if (t.type !== 'pin') return 1;
+  const p = model.placements.get(t.placement);
+  const s = p && symbols.get(p.symbol);
+  if (!s || s.pinLabels === 'none') return 1;
+  const up = s.pins.filter((pin) => pin.dir === 'up').length, down = s.pins.filter((pin) => pin.dir === 'down').length;
+  return up === down && up >= 2 && up <= MAX_POLES ? up : 1;
+}
+
+interface Candidate extends Pole { dir: Dir | null }
+
+/** Junction auf einer Schiene gilt als Schienenabgriff. */
+function normalized(model: PageModel, t: WireTarget): WireTarget {
+  if (t.type === 'junction') {
+    const j = model.junctions.get(t.id);
+    if (j?.railId && model.rails.has(j.railId)) return { type: 'rail', rail: j.railId, x: j.pos[0] };
+  }
+  return t.type === 'rail' ? { ...t, x: snap(t.x) } : t;
+}
+
+/** Alle Pole ab dem angeklickten in Reihenfolge, danach N und PE, die davor liegen. */
+function candidates(model: PageModel, symbols: Map<string, SymbolDef>, index: ProjectIndex, target: WireTarget): Candidate[] {
+  const t = normalized(model, target);
+  const potentialName = (id: string | null | undefined) => (id ? index.potentials.get(id)?.name.value : undefined);
+  const ordered = (list: Candidate[], start: number) => (start < 0 ? [] : [...list.slice(start), ...list.slice(0, start).filter((c) => c.role !== 'phase')]);
+  switch (t.type) {
+    case 'rail': {
+      const clicked = model.rails.get(t.rail);
+      if (!clicked) return [];
+      const rails = [...model.rails.values()].filter((r) => r.x1 <= t.x && t.x <= r.x2).sort((a, b) => a.y - b.y || (a.id < b.id ? -1 : 1));
+      const list = rails.map((r): Candidate => ({ target: { type: 'rail', rail: r.id, x: t.x }, at: [t.x, r.y], role: poleRole(potentialName(r.potentialId)), dir: null }));
+      return ordered(list, rails.findIndex((r) => r.id === t.rail));
+    }
+    case 'pin': {
+      const p = model.placements.get(t.placement);
+      const at = p && resolveEndpoint(model, symbols, { placement: t.placement, pin: t.pin });
+      if (!p || !at) return [];
+      const pinName = (placementId: string, pinId: string) => {
+        const q = model.placements.get(placementId)!;
+        return q.pinNames?.[pinId]?.value || symbols.get(q.symbol)?.pins.find((x) => x.id === pinId)?.name;
+      };
+      const make = (placement: string, pin: string): Candidate | null => {
+        const e = resolveEndpoint(model, symbols, { placement, pin });
+        if (!e || e.dir !== at.dir) return null;
+        const role = poleRole(pinName(placement, pin), potentialName(model.placements.get(placement)!.potentialId));
+        return { target: { type: 'pin', placement, pin }, at: e.pos, role, dir: e.dir };
+      };
+      const list: Candidate[] = p.terminalId && p.deviceId
+        // Klemmen derselben Leiste auf gleicher Höhe.
+        ? [...model.placements.values()].filter((q) => q.terminalId && q.deviceId === p.deviceId).flatMap((q) => make(q.id, t.pin) ?? []).filter((c) => c.at[1] === at.pos[1])
+        : (symbols.get(p.symbol)?.pins ?? []).flatMap((pin) => make(t.placement, pin.id) ?? []);
+      const [main, cross] = at.dir === 'left' || at.dir === 'right' ? [1, 0] as const : [0, 1] as const;
+      list.sort((a, b) => a.at[main] - b.at[main] || a.at[cross] - b.at[cross]);
+      return ordered(list, list.findIndex((c) => c.target.type === 'pin' && c.target.placement === t.placement && c.target.pin === t.pin));
+    }
+    case 'junction': {
+      const j = model.junctions.get(t.id);
+      return j ? [{ target: t, at: j.pos, role: 'phase', dir: null }] : [];
+    }
+    case 'wire': {
+      if (!model.connections.has(t.connection)) return [];
+      return [{ target: t, at: t.point, role: poleRole(potentialName(netPotentials(model).get(t.connection))), dir: null }];
+    }
+    case 'free': return [{ target: t, at: t.point, role: 'phase', dir: null }];
+  }
+}
+
+const plain = ({ target, at, role }: Candidate): Pole => ({ target, at, role });
+
+/** Die ersten `count` Pole ab dem angeklickten. */
+export function poles(model: PageModel, symbols: Map<string, SymbolDef>, index: ProjectIndex, t: WireTarget, count: number): Pole[] {
+  return candidates(model, symbols, index, t).slice(0, Math.max(1, count)).map(plain);
+}
+
+type Vec = [number, number];
+const unit = (a: Pt, b: Pt): Vec => [Math.sign(b[0] - a[0]), Math.sign(b[1] - a[1])];
+/** Quer zur Laufrichtung, im Blatt (y nach unten) rechts der Laufrichtung. */
+const normal = ([x, y]: Vec): Vec => [-y, x];
+const dot = (a: Vec, b: Vec) => a[0] * b[0] + a[1] * b[1];
+const sub = (a: Pt, b: Pt): Vec => [a[0] - b[0], a[1] - b[1]];
+
+/** Entfernt Punkte, an denen der Weg auf derselben Geraden umkehrt oder geradeaus läuft. */
+function cleaned(points: Pt[]): Pt[] {
+  let pts = simplify(points);
+  for (let changed = true; changed; ) {
+    changed = false;
+    for (let i = 1; i + 1 < pts.length; i++) {
+      const [a, b, c] = [pts[i - 1]!, pts[i]!, pts[i + 1]!];
+      if ((a[0] === b[0] && b[0] === c[0]) || (a[1] === b[1] && b[1] === c[1])) { pts = simplify([...pts.slice(0, i), ...pts.slice(i + 1)]); changed = true; break; }
+    }
+  }
+  return pts;
+}
+
+/** Wählt die Paare aus den Polen beider Seiten. N und PE gehen immer an N und PE. */
+function pairUp(a: Candidate[], b: Candidate[], count: number): { pairs: [Candidate, Candidate][]; missing: Candidate[] } {
+  const k = Math.max(1, Math.min(MAX_POLES, Math.floor(count)));
+  if (!a.length || !b.length) return { pairs: [], missing: [...a.slice(0, k), ...b.slice(0, k)] };
+  if (k === 1) return { pairs: [[a[0]!, b[0]!]], missing: [] };
+  const sel = [a.slice(0, k), b.slice(0, k)];
+  const all = [a, b];
+  for (const role of ['n', 'pe'] as const)
+    for (const [mine, other] of [[0, 1], [1, 0]] as const) {
+      if (!sel[mine]!.some((c) => c.role === role) || sel[other]!.some((c) => c.role === role)) continue;
+      const extra = all[other]!.slice(k).find((c) => c.role === role);
+      const drop = sel[other]!.findLastIndex((c, i) => i > 0 && c.role === 'phase');
+      if (!extra || drop < 0) continue;
+      sel[other]!.splice(drop, 1);
+      sel[other]!.push(extra);
+    }
+  const pairs: [Candidate, Candidate][] = [];
+  const used = new Set<Candidate>();
+  for (const role of ['phase', 'n', 'pe'] as const) {
+    const [x, y] = sel.map((s) => s.filter((c) => c.role === role));
+    for (let i = 0; i < Math.min(x!.length, y!.length); i++) { pairs.push([x![i]!, y![i]!]); used.add(x![i]!).add(y![i]!); }
+  }
+  // Reihenfolge nach der Lage auf der Ausgangsseite.
+  pairs.sort((p, q) => sel[0]!.indexOf(p[0]) - sel[0]!.indexOf(q[0]));
+  return { pairs, missing: [...sel[0]!, ...sel[1]!].filter((c) => !used.has(c)) };
+}
+
+/**
+ * Plant die Leitungen. Der Weg des ersten Paars folgt `via`; die anderen laufen parallel dazu, an jeder Ecke um ihren
+ * Versatz quer zur Laufrichtung verschoben. Abgriffe an Schienen rücken so, dass ihre Leitung gerade weiterläuft.
+ */
+export function planPoles(
+  model: PageModel, symbols: Map<string, SymbolDef>, index: ProjectIndex, from: WireTarget, to: WireTarget, count: number, via: Pt[],
+): PolePlan {
+  const { pairs, missing } = pairUp(candidates(model, symbols, index, from), candidates(model, symbols, index, to), count);
+  if (!pairs.length) return { pairs: [], missing: missing.map(plain) };
+  let [refFrom, refTo] = pairs[0]!;
+  let path = cleaned(route(refFrom.at, refFrom.dir, refTo.at, refTo.dir, via));
+  // Ein Weg, der auf der Schiene entlangliefe, beginnt am Abzweig: Die Leitung läge sonst auf der Schiene.
+  const alongRail = (c: Candidate, next: Pt | undefined): Candidate => {
+    const r = c.target.type === 'rail' ? model.rails.get(c.target.rail) : undefined;
+    if (!r || !next || next[1] !== r.y || next[0] < r.x1 || next[0] > r.x2 || c.target.type !== 'rail') return c;
+    return { ...c, target: { ...c.target, x: next[0] }, at: [next[0], r.y] };
+  };
+  [refFrom, refTo] = [alongRail(refFrom, path.length > 2 ? path[1] : undefined), alongRail(refTo, path.length > 2 ? path.at(-2) : undefined)];
+  let adjusted = refFrom !== pairs[0]![0] || refTo !== pairs[0]![1];
+  if (adjusted) path = cleaned(route(refFrom.at, refFrom.dir, refTo.at, refTo.dir, path.slice(1, -1)));
+  const lost: Candidate[] = [];
+  const others: PolePair[] = [];
+  if (pairs.length > 1 && path.length > 1) {
+    const dirs = path.slice(1).map((b, k) => unit(path[k]!, b));
+    const rail = (c: Candidate) => c.target.type === 'rail';
+    const first = normal(dirs[0]!), last = normal(dirs.at(-1)!);
+    const fromStart = pairs.map(([f]) => dot(sub(f.at, refFrom.at), first));
+    const fromEnd = pairs.map(([, t]) => dot(sub(t.at, refTo.at), last));
+    const distinct = (d: number[]) => new Set(d).size === d.length;
+    // Abgriffe an Schienen passen sich an; den Versatz geben Geräte und Klemmen vor.
+    const choices = rail(refFrom) && !rail(refTo) ? [fromEnd, fromStart] : [fromStart, fromEnd];
+    const offsets = choices.find(distinct) ?? pairs.map((_, i) => i * 3 * GRID);
+    const corner = (j: number, d: number): Vec => {
+      const [n1, n2] = [normal(dirs[j]!), normal(dirs[j + 1]!)];
+      return [d * (n1[0] + n2[0]), d * (n1[1] + n2[1])];
+    };
+    // U-Form: Das mittlere Teilstück rückt so weit hinaus, dass auch der innerste Pol zuerst vom Anschluss wegläuft.
+    if (path.length === 4 && dirs[0]![0] === -dirs[2]![0] && dirs[0]![1] === -dirs[2]![1]) {
+      const out = dirs[0]!;
+      const along = (p: Pt, j: number, d: number, end: Pt) => { const c = corner(j, d); return dot(sub([p[0] + c[0], p[1] + c[1]], end), out); };
+      const shortest = Math.min(...pairs.flatMap(([f, t], i) => [along(path[1]!, 0, offsets[i]!, f.at), along(path[2]!, 1, offsets[i]!, t.at)]));
+      const need = 2 * GRID - shortest;
+      if (need > 0) {
+        const move = (p: Pt): Pt => [p[0] + need * out[0], p[1] + need * out[1]];
+        path = [path[0]!, move(path[1]!), move(path[2]!), path[3]!];
+        adjusted = true;
+      }
+    }
+    for (let i = 1; i < pairs.length; i++) {
+      const d = offsets[i]!;
+      const shift = (c: Candidate, n: Vec, anchor: Candidate): Candidate | null => {
+        if (c.target.type !== 'rail') return c;
+        const r = model.rails.get(c.target.rail)!;
+        // Läuft der Weg senkrecht von der Schiene weg, sitzt der Abgriff auf der Linie des Pols.
+        const x = snap(anchor.at[0] + (n[0] !== 0 ? d * n[0] : 0));
+        return x < r.x1 || x > r.x2 ? null : { ...c, target: { ...c.target, x }, at: [x, r.y] };
+      };
+      const f = shift(pairs[i]![0], first, refFrom), t = shift(pairs[i]![1], last, refTo);
+      if (!f || !t) { lost.push(...pairs[i]!); continue; }
+      const corners = path.slice(1, -1).map((p, j): Pt => { const c = corner(j, d); return [p[0] + c[0], p[1] + c[1]]; });
+      others.push({ from: plain(f), to: plain(t), via: cleaned(route(f.at, f.dir, t.at, t.dir, corners)).slice(1, -1) });
+    }
+  } else for (const [f, t] of pairs.slice(1)) others.push({ from: plain(f), to: plain(t), via: [] });
+  const head: PolePair = { from: plain(refFrom), to: plain(refTo), via: adjusted ? path.slice(1, -1) : via };
+  return { pairs: [head, ...others], missing: [...missing, ...lost].map(plain) };
+}
+
+/** Legt alle geplanten Leitungen als einzelne Verbindungen an, in einem Rückgängig-Schritt. */
+export function connectPoles(doc: Y.Doc, ctx: CommandContext, symbols: Map<string, SymbolDef>, plan: PolePlan): AppliedCommand | null {
+  const done: AppliedCommand[] = [];
+  try {
+    for (const { from, to, via } of plan.pairs) {
+      const made = connect(doc, ctx, symbols, from.target, to.target, via);
+      if (made) done.push(made.applied);
+    }
+  } catch (error) {
+    // Nichts halb Angelegtes stehen lassen.
+    if (done.length) undoCommand(ctx, combine('Verbinden', ...done));
+    throw error;
+  }
+  return done.length ? combine('Verbinden', ...done) : null;
+}

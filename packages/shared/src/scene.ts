@@ -2,7 +2,8 @@ import { transform, type Pt } from './geometry';
 import type { PageFormat } from './entities';
 import { branchPoints, connectionRoute, FRAME, SHEETS, UNKNOWN_SYMBOL, type Connection, type Device, type PageModel, type Placement } from './page';
 import type { Id } from './ids';
-import type { Potential } from './index-doc';
+import type { Cable, Core, Potential } from './index-doc';
+import type { Terminal } from './terminals';
 import type { Shape, SymbolDef } from './symbols';
 
 /** Gemeinsame Formen für Bildschirm (SVG) und PDF. */
@@ -33,7 +34,8 @@ export function placementShapes(p: Placement, symbol: SymbolDef | undefined, tag
   const shapes = s.geometry.map((g) => transformShape(g, p));
   for (const pin of s.pins) {
     const name = p.pinNames?.[pin.id]?.value ?? pin.name;
-    if (!name || (!s.letter && !p.pinNames?.[pin.id])) continue;
+    // Klemmen zeigen ihre Nummer im Kennzeichen; die Anschlüsse 1 und 2 nur, wenn sie benannt sind.
+    if (!name || ((!s.letter || p.terminalId) && !p.pinNames?.[pin.id])) continue;
     const inward = { up: [0, 180], down: [0, -40], left: [100, -40], right: [-100, -40] }[pin.dir];
     shapes.push(transformShape({ t: 'text', at: [pin.x + 50 + inward[0]!, pin.y + inward[1]!], text: name, size: 180, anchor: 'start' }, p));
   }
@@ -41,9 +43,9 @@ export function placementShapes(p: Placement, symbol: SymbolDef | undefined, tag
   return shapes;
 }
 
-export function connectionShapes(c: Connection, path: Pt[], potential = ''): Shape[] {
+export function connectionShapes(c: Connection, path: Pt[], potential = '', core = ''): Shape[] {
   const shapes: Shape[] = [{ t: 'line', pts: path }];
-  const label = [potential, c.number.value, c.color, c.crossSection && `${c.crossSection} mm²`].filter(Boolean).join(' ');
+  const label = [potential, core, c.number.value, c.color, c.crossSection && `${c.crossSection} mm²`].filter(Boolean).join(' ');
   if (label) {
     let best = 0, length = -1;
     for (let i = 0; i + 1 < path.length; i++) {
@@ -57,6 +59,21 @@ export function connectionShapes(c: Connection, path: Pt[], potential = ''): Sha
       : { t: 'text', at: [mx, my - 60], text: label, size: 180, anchor: 'middle' });
   }
   return shapes;
+}
+
+/** `-W1/3` an einer mit einer Kabelader belegten Verbindung. */
+export function coreLabel(coreId: Id | null | undefined, index: { cables: Map<Id, Cable>; cores: Map<Id, Core> } | undefined): string {
+  const core = coreId ? index?.cores.get(coreId) : undefined;
+  return core && !core.deleted ? `${index!.cables.get(core.cableId)?.tag.value ?? '?'}/${core.name.value}${core.color ? ` ${core.color}` : ''}` : '';
+}
+
+/** Kennzeichen an einem Symbol: `-K1`, bei Klemmen `-X1:3`. */
+export function placementTag(p: Placement, devices: Map<Id, Device>, terminals?: Map<Id, Terminal>): string {
+  if (!p.deviceId) return '';
+  const tag = devices.get(p.deviceId)?.tag.value ?? '?';
+  if (!p.terminalId) return tag;
+  const terminal = terminals?.get(p.terminalId);
+  return `${tag}:${terminal && !terminal.deleted ? terminal.number.value : '?'}`;
 }
 
 export interface TitleInfo { project: string; plant: string; location: string; pageNumber: string; pageName: string }
@@ -91,18 +108,20 @@ export interface PageContent {
   /** Querverweise und Beschriftungen aus der projektweiten Auswertung. */
   annotations?: { get(id: Id): { shape: Shape }[] | undefined };
   potentials?: Map<Id, Potential>;
+  terminals?: Map<Id, Terminal>;
+  cables?: { cables: Map<Id, Cable>; cores: Map<Id, Core> };
 }
 
 /** Alle Formen einer Seite. */
-export function pageShapes({ model, symbols, devices, format, paths, title, annotations, potentials }: PageContent): Shape[] {
+export function pageShapes({ model, symbols, devices, format, paths, title, annotations, potentials, terminals, cables }: PageContent): Shape[] {
   const shapes = sheetShapes(format, paths, title);
   for (const c of model.connections.values()) {
     const path = connectionRoute(model, symbols, c);
-    if (path) shapes.push(...connectionShapes(c, path, (c.potentialId && potentials?.get(c.potentialId)?.name.value) || ''));
+    if (path) shapes.push(...connectionShapes(c, path, (c.potentialId && potentials?.get(c.potentialId)?.name.value) || '', coreLabel(c.coreId, cables)));
   }
   for (const c of branchPoints(model, symbols)) shapes.push({ t: 'circle', c, r: 70, fill: true });
   for (const p of model.placements.values()) {
-    shapes.push(...placementShapes(p, symbols.get(p.symbol), p.deviceId ? (devices.get(p.deviceId)?.tag.value ?? '?') : ''));
+    shapes.push(...placementShapes(p, symbols.get(p.symbol), placementTag(p, devices, terminals)));
     for (const a of annotations?.get(p.id) ?? []) shapes.push(a.shape);
   }
   for (const t of model.texts.values()) shapes.push({ t: 'text', at: t.pos, text: t.text, size: t.size, anchor: 'start' });

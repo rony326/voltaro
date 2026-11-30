@@ -209,7 +209,7 @@ export async function buildApp(config: Config, db: Db, options: { storeDebounce?
   });
   http.get('/api/projects/:id/pdf', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req, reply) => {
     const { projectId } = await requireProject(req, 'read');
-    const query = z.object({ page: z.uuid().optional(), location: z.uuid().optional() }).parse(req.query);
+    const query = z.object({ page: z.uuid().optional(), location: z.uuid().optional(), strip: z.uuid().optional() }).parse(req.query);
     const project = await db.selectFrom('project').select('name').where('id', '=', projectId).executeTakeFirstOrThrow();
     const result = await pdf.export(projectId, project.name, query);
     if (result === 'empty') throw new HttpError(404, 'no-pages', 'Es gibt keine Seite zum Exportieren.');

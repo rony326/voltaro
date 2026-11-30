@@ -505,6 +505,17 @@ Abweichungen innerhalb der vorgegebenen Reihenfolge [Vorschlag]: Das Format der 
 - Kein eigenes Konfliktfenster: Hinweise führen zur Stelle, dort wird aufgelöst.
 - Offen: automatische Adernummern, Tabellen für Verbindungen, anklickbare Verweise im PDF (Phase 5), Klemmenleisten und Kabel (Phase 4). Suchen/Ersetzen unterscheidet Gross- und Kleinschreibung.
 
+**Phase 4, Stand 30.11.2026: umgesetzt, wartet auf Abnahme.** Entscheide und Abweichungen:
+
+- Eine Klemmenleiste ist ein Betriebsmittel; Klemmen liegen im Schrankdokument, Kabel und Adern im Strukturdokument. Dateiformat Version 4.
+- Konvention: Anschluss 2 des Klemmensymbols ist extern, Anschluss 1 intern.
+- Jede Stockwerksebene einer Mehrstockklemme ist eine eigene Klemmenzeile mit Stockangabe.
+- Der Klemmenplan wird abgeleitet, nicht gezeichnet; er erscheint im Klemmeneditor und im PDF (je Schrank nach den Stromlaufplänen oder je Leiste). «Orientierung an DIN EN 61082-1» ist nicht gegen die Norm geprüft; Spaltenauswahl und Reihenfolge bitte bestätigen.
+- Lange Zieltexte werden im Klemmenplan gekürzt (mit «…»), nicht umbrochen.
+- Belegung: je Klemmenanschluss eine Verbindung; je Ader höchstens einmal je Schrank und in höchstens zwei Schränken.
+- Klemmensymbole aus Plänen vor Phase 4 haben keine Klemme und werden gemeldet; Zuordnung über die Eigenschaften.
+- Offen: Kabelliste (Phase 5), Seitentyp «Klemmenplan» im Projektbaum wird nicht verwendet.
+
 ### Abnahmekriterien und ihr Nachweis
 
 | Kriterium | Nachweis | Phase |

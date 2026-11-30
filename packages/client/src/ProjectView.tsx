@@ -46,6 +46,13 @@ function Workspace({ project, user, session, onLeave, onRefresh, onLogout }: Pro
   };
   /** Führt von einem Hinweis zur betroffenen Stelle. */
   const show = (issue: CheckIssue) => {
+    if (issue.kind === 'cables' || issue.kind === 'cores') { setDialog('cables'); return; }
+    if (issue.kind === 'terminals' && !issue.pageId) { setDialog('terminals'); return; }
+    if (issue.kind === 'terminals') {
+      const drawn = [...snap.project.byDevice.values()].flat().find((l) => l.placement.t === issue.id);
+      if (drawn) jump(drawn.pageId, drawn.placement.id);
+      return;
+    }
     if (!issue.pageId) { select(issue.id); return; }
     const element = issue.kind === 'devices' ? snap.project.byDevice.get(issue.id)?.find((l) => l.pageId === issue.pageId)?.placement.id : issue.id;
     if (element) jump(issue.pageId, element); else select(issue.pageId);
@@ -80,6 +87,8 @@ function Workspace({ project, user, session, onLeave, onRefresh, onLogout }: Pro
         <button disabled={!snap.canUndo} onClick={() => session.step('undo', T.partialUndo)}>{T.undo}</button>
         <button disabled={!snap.canRedo} onClick={() => session.step('redo', T.partialUndo)}>{T.redo}</button>
         <button onClick={() => setDialog('history')}>{T.history}</button>
+        <button onClick={() => setDialog('terminals')}>{T.terminals}</button>
+        <button onClick={() => setDialog('cables')}>{T.cables}</button>
         <button onClick={() => setDialog('tables')}>{T.tables}</button>
         {!snap.readOnly && <button onClick={() => setDialog('renumber')}>{T.renumber}</button>}
         <button onClick={() => setDialog('settings')}>{T.settings}</button>

@@ -58,7 +58,9 @@ Der Produktname kommt ausschliesslich aus `app.config.json`.
 - Löschen ist weich. Unaufgelöstes wird angezeigt, nicht bereinigt.
 - Koordinaten: ganze Zahlen in 1/100 mm.
 - Mehrwertfelder, die erst nach dem Anlegen entstehen, immer flach speichern (`isLazyField`), nie als nachträgliches Y.Array.
-- Verweise, Kontaktspiegel und projektweite Prüfungen nur in `shared/src/refs.ts`.
+- Verweise, Kontaktspiegel und projektweite Prüfungen nur in `shared/src/refs.ts`. Die Auswertung ist schrittweise: Was je Seite berechnet wird, gehört in `build`, Projektweites darf nicht über alle Elemente laufen. Leistung messen mit `scripts/make-large.ts`.
+- Ändert sich der Aufbau der Seitenauszüge, `EXTRACT_VERSION` erhöhen.
+- Klemmenplan nur aus `shared/src/terminal-plan.ts`.
 - Neue Objektarten in `shared/src/entities.ts` eintragen. Bildschirm und PDF zeichnen aus `scene.ts`.
 - Änderungen nur über Befehle aus `shared`. Undo ist der geprüfte Umkehrbefehl, kein `Y.UndoManager`.
 - Schemaänderung = neue Version, Migration und Testdatei der alten Version.

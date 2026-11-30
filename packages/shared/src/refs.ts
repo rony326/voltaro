@@ -7,18 +7,12 @@ import { transform, type Pt } from './geometry';
 import type { Id } from './ids';
 import { schemeFor, suggestTag } from './naming';
 import { endpointKey, pathAt, pathCount, type Connection, type Device, type Endpoint, type PageModel } from './page';
-import type { Shape, SymbolDef } from './symbols';
+import { symbolFunction, type Shape, type SymbolDef } from './symbols';
+import type { Terminal } from './terminals';
 import { symbolLetter } from './fragment';
 
-export type SymbolFunction = 'coil' | 'contact' | 'link' | 'terminal' | 'other';
-const FUNCTIONS: Record<string, SymbolFunction> = {
-  'basis:schuetz-spule': 'coil', 'basis:relais-spule': 'coil', 'basis:hauptkontakte-3p': 'contact', 'basis:schliesser': 'contact', 'basis:oeffner': 'contact',
-  'basis:wechsler': 'contact', 'basis:abbruch': 'link', 'basis:klemme': 'terminal',
-};
-export const symbolFunction = (symbol: SymbolDef | undefined): SymbolFunction => (symbol && FUNCTIONS[symbol.id]) || 'other';
-
 /** Wird erhöht, wenn sich der Aufbau der Auszüge ändert: Der Server baut sie dann neu. */
-export const EXTRACT_VERSION = 2;
+export const EXTRACT_VERSION = 3;
 const str = z.string().max(200);
 const int = z.number().int();
 const extra = z.object({ p: str.optional(), r: str.optional(), rc: z.array(str).optional(), pn: z.record(z.string(), str).optional(), t: str.optional() });
@@ -28,12 +22,14 @@ const extra = z.object({ p: str.optional(), r: str.optional(), rc: z.array(str).
  * w: je Anschluss alle über Verbindungspunkte erreichbaren Gegenstellen [von, Anschluss, nach (-1 = offen), Anschluss, Adernummer, Ader]
  * m: Anschlüsse mit mehr als einer direkten Verbindung
  * n: Netze mit Abbruchstelle, Klemme oder Potenzial [[Elemente], [[Potenzial, Objekt, 1 = Verbindung]]]
+ * c: belegte Adern [Ader, Verbindung]
  */
 export const extractSchema = z.object({
   p: z.array(z.union([z.tuple([str, str, str, int, int, int, int]), z.tuple([str, str, str, int, int, int, int, extra])])),
   w: z.array(z.tuple([int, str, int, str, str, str])),
   m: z.array(z.tuple([int, str])),
   n: z.array(z.tuple([z.array(int), z.array(z.tuple([str, str, int]))])),
+  c: z.array(z.tuple([str, str])),
 });
 export type PageExtract = z.infer<typeof extractSchema>;
 
@@ -104,7 +100,8 @@ export function extractPage(model: PageModel): PageExtract {
       if (other !== entry && !other[0].includes(i)) other[0].push(i);
     }
   }
-  return { p, w, m, n: [...nets.values()].filter(([members, potentials]) => members.length || potentials.length) };
+  const c = valid.flatMap((x): PageExtract['c'] => (x.coreId ? [[x.coreId, x.id]] : []));
+  return { p, w, m, c, n: [...nets.values()].filter(([members, potentials]) => members.length || potentials.length) };
 }
 
 const parsed = new WeakMap<object, PageExtract | null>();
@@ -132,16 +129,29 @@ export interface Located {
   placement: { id: Id; s: string; d: Id | null; x: number; y: number; rot: number; mirror: boolean; p?: string | undefined; r?: string | undefined; rc?: string[] | undefined; pn?: Record<string, string> | undefined; t?: string | undefined };
 }
 export interface ProjectDevice extends Device { locationId: Id }
+export interface ProjectTerminal extends Terminal { locationId: Id }
+export interface CoreUse { pageId: Id; locationId: Id; connectionId: Id }
+export interface WireEnd { far: Located | undefined; farPin: string; number: string; core: string }
 export interface Annotation { shape: Extract<Shape, { t: 'text' }>; jump?: { pageId: Id; placementId: Id }; kind: 'ref' | 'unchecked' | 'info' }
 
 export interface ResolveInput {
   /** `devices` gilt als unverändert, solange dieselbe Sammlung übergeben wird. */
   indexDoc: Y.Doc; index: ProjectIndex; symbols: Map<string, SymbolDef>; devices: Map<Id, ProjectDevice>; extracts: Map<Id, PageExtract>;
+  terminals?: Map<Id, ProjectTerminal>;
 }
 
 interface Lookup<V> { get(id: Id): V | undefined; has(id: Id): boolean; values(): IterableIterator<V> }
 export interface Project {
-  index: ProjectIndex; devices: Map<Id, ProjectDevice>;
+  index: ProjectIndex; devices: Map<Id, ProjectDevice>; terminals: Map<Id, ProjectTerminal>;
+  /** Lebende Klemmen einer Leiste in Reihenfolge. */
+  strip: (stripId: Id) => ProjectTerminal[];
+  /** Leisten, also Betriebsmittel mit Klemmen. */
+  strips: () => ProjectDevice[];
+  /** Gegenstellen eines Anschlusses. */
+  wiresAt: (at: Located, pin: string) => WireEnd[];
+  /** Bezeichnung eines Anschlusses: `-X1:3`, `-K1:A1`. */
+  endName: (at: Located, pin: string) => string;
+  coreUse: (coreId: Id) => CoreUse[];
   /** Alle Symbole der lebenden Seiten; `values()` in Blattreihenfolge. */
   placements: Lookup<Located>;
   /** Darstellungen je Betriebsmittel, die Hauptdarstellung zuerst. */
@@ -159,12 +169,13 @@ export interface Project {
 }
 
 interface Wire { to: number; toPin: string; n: string; core: string }
-interface LocalIssue { code: 'pin-open' | 'terminal-busy'; located: Located; pin: string }
+interface LocalIssue { code: 'pin-open'; located: Located; pin: string }
 interface PageEntry {
   extract: PageExtract; locationId: Id; format: string; paths: number; symbolCount: number;
   list: Located[]; wires: Map<string, Wire[]>; local: LocalIssue[];
-  links: Located[]; special: Located[];
+  links: Located[]; special: Located[]; terminals: Located[]; multi: Set<string>;
 }
+const NO_TERMINALS = new Map<Id, ProjectTerminal>();
 const wireKey = (placementId: Id, pin: string) => `${placementId}:${pin}`;
 
 /**
@@ -197,6 +208,25 @@ export class ProjectResolver {
       this.candidates = { devices, conflicts, groups: [...byTag.values()].filter((g) => g.length > 1) };
     }
     return this.candidates;
+  }
+
+  private strips: { terminals: Map<Id, ProjectTerminal>; byStrip: Map<Id, ProjectTerminal[]> } | null = null;
+  private numbers: { terminals: Map<Id, ProjectTerminal>; conflicts: ProjectTerminal[]; groups: ProjectTerminal[][] } | null = null;
+
+  private terminalCandidates(terminals: Map<Id, ProjectTerminal>) {
+    if (this.numbers?.terminals !== terminals) {
+      const byNumber = new Map<string, ProjectTerminal[]>();
+      const conflicts: ProjectTerminal[] = [];
+      for (const t of terminals.values()) {
+        if (t.deleted) continue;
+        if (t.number.conflict) conflicts.push(t);
+        const key = `${t.stripId}\n${t.number.value}`;
+        const group = byNumber.get(key);
+        if (group) group.push(t); else byNumber.set(key, [t]);
+      }
+      this.numbers = { terminals, conflicts, groups: [...byNumber.values()].filter((g) => g.length > 1) };
+    }
+    return this.numbers;
   }
 
   /** Anzahl neu aufgebauter Seiten beim letzten Aufruf, für Tests. */
@@ -241,15 +271,15 @@ export class ProjectResolver {
       if (entry) entry.push(wire); else wires.set(key, [wire]);
     }
     const local: LocalIssue[] = [];
-    const multi = new Set(extract.m.map(([i, pin]) => `${i}:${pin}`));
-    for (const [i, l] of list.entries()) for (const pin of l.symbol?.pins ?? []) {
+    const multi = new Set(extract.m.map(([i, pin]) => wireKey(list[i]?.placement.id ?? '', pin)));
+    for (const l of list) for (const pin of l.symbol?.pins ?? []) {
       if (pin.required && !wires.has(wireKey(l.placement.id, pin.id))) local.push({ code: 'pin-open', located: l, pin: pin.id });
-      if (symbolFunction(l.symbol) === 'terminal' && multi.has(`${i}:${pin.id}`)) local.push({ code: 'terminal-busy', located: l, pin: pin.id });
     }
     return {
       extract, locationId, format, paths, symbolCount: symbols.size, list, wires, local,
       links: list.filter((l) => symbolFunction(l.symbol) === 'link'),
       special: list.filter((l) => l.placement.r !== undefined || l.placement.rc !== undefined),
+      terminals: list.filter((l) => symbolFunction(l.symbol) === 'terminal'), multi,
     };
   }
 
@@ -293,7 +323,7 @@ export class ProjectResolver {
     }
   }
 
-  private view({ index, devices }: ResolveInput): Project {
+  private view({ index, devices, terminals = NO_TERMINALS }: ResolveInput): Project {
     const { where, devicePages, incomingAt, pages } = this;
     const ordered = this.order.filter((id) => pages.has(id));
     const rank = new Map(ordered.map((id, i) => [id, i]));
@@ -335,7 +365,37 @@ export class ProjectResolver {
       return device ? `${(location && index.plants.get(location.plantId)?.tag.value) ?? ''}${location?.tag.value ?? ''}${device.tag.value}` : '?';
     };
     const tagOf = (l: Located) => devices.get(l.placement.d ?? '')?.tag.value;
-    const pinName = (l: Located, pin: string) => l.placement.pn?.[pin] ?? l.symbol?.pins.find((p) => p.id === pin)?.name ?? pin;
+    const terminalOf = (l: Located) => { const t = l.placement.t ? terminals.get(l.placement.t) : undefined; return t && !t.deleted ? t : undefined; };
+    const pinName = (l: Located, pin: string) => l.placement.pn?.[pin] ?? terminalOf(l)?.number.value ?? l.symbol?.pins.find((p) => p.id === pin)?.name ?? pin;
+    const endName = (l: Located, pin: string) => `${tagOf(l) ?? l.symbol?.name ?? '?'}:${pinName(l, pin)}`;
+    const wiresAt = (l: Located, pin: string): WireEnd[] => {
+      const entry = pages.get(l.pageId)!;
+      return (entry.wires.get(wireKey(l.placement.id, pin)) ?? []).map((w) => ({ far: entry.list[w.to], farPin: w.toPin, number: w.n, core: w.core }));
+    };
+    const stripCache = () => {
+      if (this.strips?.terminals !== terminals) {
+        const byStrip = new Map<Id, ProjectTerminal[]>();
+        for (const t of terminals.values()) if (!t.deleted) { const list = byStrip.get(t.stripId); if (list) list.push(t); else byStrip.set(t.stripId, [t]); }
+        for (const list of byStrip.values()) list.sort(byOrder);
+        this.strips = { terminals, byStrip };
+      }
+      return this.strips.byStrip;
+    };
+    let cores: Map<Id, CoreUse[]> | null = null;
+    const coreUses = () => {
+      if (!cores) {
+        cores = new Map();
+        for (const pageId of ordered) {
+          const entry = pages.get(pageId)!;
+          for (const [coreId, connectionId] of entry.extract.c) {
+            const use = { pageId, locationId: entry.locationId, connectionId };
+            const list = cores.get(coreId);
+            if (list) list.push(use); else cores.set(coreId, [use]);
+          }
+        }
+      }
+      return cores;
+    };
 
     // Klemme und Ader am Ziel, damit der Verweis im Einzeldruck eines Schranks verständlich bleibt.
     const targetDetail = (target: Located) => {
@@ -343,8 +403,10 @@ export class ProjectResolver {
       const entry = pages.get(target.pageId)!;
       for (const pin of target.symbol?.pins ?? []) for (const w of entry.wires.get(wireKey(target.placement.id, pin.id)) ?? []) {
         const far = entry.list[w.to];
-        if (far?.placement.d) parts.push(`${tagOf(far) ?? '?'}:${pinName(far, w.toPin)}`);
+        if (far?.placement.d) parts.push(endName(far, w.toPin));
         if (w.n) parts.push(`Ader ${w.n}`);
+        const core = index.cores.get(w.core);
+        if (core && !core.deleted) parts.push(`${index.cables.get(core.cableId)?.tag.value ?? '?'}/${core.name.value}`);
       }
       return [...new Set(parts)].join(' ');
     };
@@ -409,10 +471,25 @@ export class ProjectResolver {
       const find = (k: string): string => { let root = k; while (parent.has(root)) root = parent.get(root)!; if (root !== k) parent.set(k, root); return root; };
       const union = (a: string, b: string) => { const [x, y] = [find(a), find(b)]; if (x !== y) parent.set(x, y); };
       const netOf = new Map<Id, string>();
+      const occupied = new Map<string, number>();
+      // Darstellungen derselben Klemme und gebrückte Klemmen liegen im selben Netz.
+      const shared = new Map<string, string>();
+      const join = (alias: string, key: string) => { const known = shared.get(alias); if (known) union(key, known); else shared.set(alias, key); };
       for (const pageId of ordered) {
         const entry = pages.get(pageId)!;
-        for (const { code, located: l, pin } of entry.local)
-          issue(code, 'placements', l.placement.id, [`${tagOf(l) ?? l.symbol!.name}:${pinName(l, pin)}`], { pageId, field: pin });
+        for (const { code, located: l, pin } of entry.local) issue(code, 'placements', l.placement.id, [endName(l, pin)], { pageId, field: pin });
+        for (const l of entry.terminals) {
+          if (!terminalOf(l)) issue('terminal-missing', 'placements', l.placement.id, [tagOf(l) ?? l.symbol!.name], { pageId });
+          for (const pin of l.symbol!.pins) {
+            const key = wireKey(l.placement.id, pin.id);
+            const count = entry.multi.has(key) ? 2 : entry.wires.has(key) ? 1 : 0;
+            // Über alle Darstellungen derselben Klemme gezählt.
+            const slot = `${terminalOf(l)?.id ?? l.placement.id}:${pin.id}`;
+            const before = occupied.get(slot) ?? 0;
+            if (count && before < 2 && before + count > 1) issue('terminal-busy', 'placements', l.placement.id, [endName(l, pin.id)], { pageId, field: pin.id });
+            occupied.set(slot, before + count);
+          }
+        }
         for (const l of entry.special) {
           if (l.placement.rc) issue('conflict', 'placements', l.placement.id, l.placement.rc.map((v) => valueText(pageId, v)), { pageId, field: 'ref' });
           const ref = parseRef(l.placement.r ?? '');
@@ -427,9 +504,11 @@ export class ProjectResolver {
         for (const [i, [members, potentials]] of entry.extract.n.entries()) {
           const key = `${pageId}#${i}`;
           for (const member of members) {
-            const id = entry.list[member]!.placement.id;
-            const known = netOf.get(id);
-            if (known) union(key, known); else netOf.set(id, key);
+            const l = entry.list[member]!;
+            const known = netOf.get(l.placement.id);
+            if (known) union(key, known); else netOf.set(l.placement.id, key);
+            const t = terminalOf(l);
+            if (t) { join(`t:${t.id}`, key); if (t.bridge) join(`b:${t.stripId}:${t.bridge}`, key); }
           }
           for (const [potential, entity, connection] of potentials) found.push({ key, potential, kind: connection ? 'connections' : 'placements', entity, pageId });
         }
@@ -461,12 +540,29 @@ export class ProjectResolver {
         const drawn = group.filter((d) => devicePages.has(d.id));
         if (drawn.length > 1) for (const d of drawn) issue('duplicate', 'devices', d.id, [d.tag.value], { field: 'tag', pageId: pageOf(d.id), overridden: Boolean(d.tag.candidates[0]?.reason) });
       }
+      const numbers = this.terminalCandidates(terminals);
+      const stripPage = (t: ProjectTerminal) => { const l = byDeviceGet(t.stripId)?.find((x) => x.placement.t === t.id); return l ? { pageId: l.pageId } : {}; };
+      for (const t of numbers.conflicts) issue('conflict', 'terminals', t.id, t.number.candidates.map((c) => c.v), { field: 'number', ...stripPage(t) });
+      for (const group of numbers.groups) for (const t of group)
+        issue('duplicate', 'terminals', t.id, [`${devices.get(t.stripId)?.tag.value ?? '?'}:${t.number.value}`], { field: 'number', overridden: Boolean(t.number.candidates[0]?.reason), ...stripPage(t) });
+      for (const [coreId, uses] of coreUses()) {
+        const core = index.cores.get(coreId);
+        const first = uses[0]!;
+        const locations = uses.map((u) => u.locationId);
+        if (!core || core.deleted) issue('core-missing', 'connections', first.connectionId, [], { pageId: first.pageId });
+        // Eine Ader hat zwei Enden: höchstens einmal je Schrank und in höchstens zwei Schränken.
+        else if (new Set(locations).size !== locations.length || locations.length > 2)
+          issue('core-busy', 'connections', first.connectionId, [`${index.cables.get(core.cableId)?.tag.value ?? '?'}/${core.name.value}`], { pageId: first.pageId });
+      }
+      for (const cable of index.cables.values()) if (!cable.deleted && cable.tag.conflict) issue('conflict', 'cables', cable.id, cable.tag.candidates.map((c) => c.v), { field: 'tag' });
       for (const p of index.potentials.values()) if (!p.deleted && p.name.conflict) issue('conflict', 'potentials', p.id, p.name.candidates.map((c) => c.v), { field: 'name' });
       return issues;
     };
 
     return {
-      index, devices, placements, byDevice, incoming: { get: incoming }, annotations, refText, designation,
+      index, devices, terminals, wiresAt, endName, coreUse: (id) => coreUses().get(id) ?? [],
+      strip: (id) => stripCache().get(id) ?? [], strips: () => [...stripCache().keys()].flatMap((id) => { const d = devices.get(id); return d && !d.deleted ? [d] : []; }),
+      placements, byDevice, incoming: { get: incoming }, annotations, refText, designation,
       links: () => ordered.flatMap((id) => pages.get(id)!.links),
       get issues() { return (issueCache ??= collectIssues()); },
     };

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  symbolFunction, add, branchPoints, connect, connectionRoute, connectionShapes, createText, drawingArea, extractFragment, GRID, insertFragment, junctionDegrees, moveElements, nearestOnPolyline,
+  symbolFunction, placementTag, coreLabel, add, branchPoints, connect, connectionRoute, connectionShapes, createText, drawingArea, extractFragment, GRID, insertFragment, junctionDegrees, moveElements, nearestOnPolyline,
   orientElements, placementShapes, removeElements, resolveEndpoint, route, SHEETS, sheetShapes, snap as toGrid, snapPoint, T, transform, UNKNOWN_SYMBOL,
   type Fragment, type Id, type PageModel, type Pt, type Rot, type Shape, type TitleInfo, type WireTarget,
 } from '@voltaro/shared';
@@ -277,7 +277,7 @@ export function Canvas({ session, snap, state, title, nav }: Props) {
         <g className="frame"><Shapes shapes={frame} /></g>
         {[...shown.connections.values()].map((c) => {
           const path = connectionRoute(shown, symbols, c);
-          return path && <Element key={c.id} id={c.id} kind="connection" shapes={connectionShapes(c, path, (c.potentialId && snap.index.potentials.get(c.potentialId)?.name.value) || '')} selected={selection.has(c.id)} peer={marks.get(c.id)} hit={path} box={null} />;
+          return path && <Element key={c.id} id={c.id} kind="connection" shapes={connectionShapes(c, path, (c.potentialId && snap.index.potentials.get(c.potentialId)?.name.value) || '', coreLabel(c.coreId, snap.index))} selected={selection.has(c.id)} peer={marks.get(c.id)} hit={path} box={null} />;
         })}
         {[...shown.junctions.values()].map((j) => {
           const degree = degrees.get(j.id) ?? 0;
@@ -287,7 +287,7 @@ export function Canvas({ session, snap, state, title, nav }: Props) {
         <g className="branches"><Shapes shapes={branchPoints(shown, symbols).map((c): Shape => ({ t: 'circle', c, r: 70, fill: true }))} /></g>
         {[...shown.placements.values()].map((p) => {
           const symbol = symbols.get(p.symbol);
-          const shapes = placementShapes(p, symbol, p.deviceId ? (devices.get(p.deviceId)?.tag.value ?? '?') : '');
+          const shapes = placementShapes(p, symbol, placementTag(p, devices, snap.project.terminals));
           return <Element key={p.id} id={p.id} kind="placement" shapes={shapes} selected={selection.has(p.id)} peer={marks.get(p.id)} hit={null} box={bounds((symbol ?? UNKNOWN_SYMBOL).geometry.length ? placementShapes(p, symbol, '') : shapes)} />;
         })}
         {[...shown.texts.values()].map((t) => <Element key={t.id} id={t.id} kind="text" shapes={[{ t: 'text', at: t.pos, text: t.text, size: t.size, anchor: 'start' }]} selected={selection.has(t.id)} peer={marks.get(t.id)} hit={null} box={[t.pos[0] - 50, t.pos[1] - t.size, Math.max(500, t.text.length * t.size * 0.55), t.size * 1.3]} />)}

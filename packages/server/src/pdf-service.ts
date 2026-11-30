@@ -3,7 +3,8 @@ import { fileURLToPath } from 'node:url';
 import { Worker } from 'node:worker_threads';
 import * as Y from 'yjs';
 import {
-  buildTree, extractPage, indexDocName, pageShapes, parseDocName, pathCount, readDevices, readIndex, readPage, readSymbols, resolveProject, type Id, type ProjectDevice,
+  buildTree, extractPage, indexDocName, pageShapes, parseDocName, pathCount, readDevices, readIndex, readPage, readSymbols, readTerminals, resolveProject, terminalPlan,
+  terminalPlanSheets, type Id, type ProjectDevice, type ProjectTerminal,
 } from '@voltaro/shared';
 import type { Collab } from './collab';
 import { renderPdf, type PdfInput, type PdfPage } from './pdf-render';
@@ -30,8 +31,8 @@ export class PdfService {
   private running = 0;
   constructor(private readonly collab: Collab) {}
 
-  /** Exportiert Stromlaufpläne auf einem gemeinsamen Stand: eine Seite, ein Schrank oder alles. */
-  async export(projectId: Id, projectName: string, filter: { page?: Id | undefined; location?: Id | undefined }): Promise<Buffer | 'empty' | 'too-large' | 'busy'> {
+  /** Exportiert auf einem gemeinsamen Stand: eine Seite, eine Klemmenleiste, ein Schrank (Pläne und Klemmenpläne) oder alles. */
+  async export(projectId: Id, projectName: string, filter: { page?: Id | undefined; location?: Id | undefined; strip?: Id | undefined }): Promise<Buffer | 'empty' | 'too-large' | 'busy'> {
     if (this.running >= 2) return 'busy';
     this.running++;
     try {
@@ -41,7 +42,6 @@ export class PdfService {
         location.pages.filter((p) => p.type === 'schematic' && (!filter.page || p.id === filter.page) && (!filter.location || location.id === filter.location))
           .map((page) => ({ plant, location, page }))));
       const preselected = select(load(structure.get(indexDocName(projectId))));
-      if (preselected.length === 0) return 'empty';
       if (preselected.length > PdfService.MAX_PAGES) return 'too-large';
       // Alle Dokumente in einem Zug: Verweise führen auch auf Seiten, die nicht exportiert werden.
       const names = new Set(preselected.map((s) => `p/${projectId}/page/${s.page.id}`));
@@ -50,25 +50,42 @@ export class PdfService {
       const symbols = readSymbols(index);
       const structureNow = readIndex(index);
       const devices = new Map<Id, ProjectDevice>();
+      const terminals = new Map<Id, ProjectTerminal>();
       const models = new Map<Id, ReturnType<typeof readPage>>();
       for (const [docName, data] of snapshot) {
         const name = parseDocName(docName);
-        if (name?.type === 'loc') for (const [id, d] of readDevices(load(data))) devices.set(id, { ...d, locationId: name.entityId });
+        if (name?.type === 'loc') {
+          const doc = load(data);
+          for (const [id, d] of readDevices(doc)) devices.set(id, { ...d, locationId: name.entityId });
+          for (const [id, t] of readTerminals(doc)) terminals.set(id, { ...t, locationId: name.entityId });
+        }
         if (name?.type === 'page') models.set(name.entityId, readPage(load(data)));
       }
-      const resolved = resolveProject({ indexDoc: index, index: structureNow, symbols, devices, extracts: new Map([...models].map(([id, m]) => [id, extractPage(m)])) });
+      const resolved = resolveProject({ indexDoc: index, index: structureNow, symbols, devices, terminals, extracts: new Map([...models].map(([id, m]) => [id, extractPage(m)])) });
       const locations = structureNow.locations;
-      const pages: PdfPage[] = select(index).filter((s) => names.has(`p/${projectId}/page/${s.page.id}`)).map(({ plant, location, page }) => ({
+      const pages: PdfPage[] = filter.strip ? [] : select(index).filter((s) => names.has(`p/${projectId}/page/${s.page.id}`)).map(({ plant, location, page }) => ({
         format: page.format,
         section: `${plant.tag.value}${location.tag.value} ${location.name.value}`,
         bookmark: `${page.number.value} ${page.name.value}`,
         shapes: pageShapes({
-          model: models.get(page.id) ?? readPage(new Y.Doc()), symbols, devices, format: page.format, annotations: resolved.annotations, potentials: structureNow.potentials,
+          model: models.get(page.id) ?? readPage(new Y.Doc()), symbols, devices, format: page.format, annotations: resolved.annotations, potentials: structureNow.potentials, terminals, cables: structureNow,
           paths: pathCount(index, locations.get(location.id), page.format),
           title: { project: projectName, plant: plant.tag.value, location: location.tag.value, pageNumber: page.number.value, pageName: page.name.value },
         }),
       }));
+      // Klemmenpläne stehen je Schrank nach den Stromlaufplänen.
+      if (!filter.page) for (const plant of buildTree(structureNow).plants) for (const location of plant.locations) {
+        if (filter.location && location.id !== filter.location) continue;
+        const section = `${plant.tag.value}${location.tag.value} ${location.name.value}`;
+        const strips = resolved.strips().filter((d) => d.locationId === location.id && (!filter.strip || d.id === filter.strip))
+          .sort((a, b) => a.tag.value.localeCompare(b.tag.value, 'de-CH', { numeric: true }));
+        const sheets: PdfPage[] = strips.flatMap((strip) => terminalPlanSheets(terminalPlan(resolved, strip.id), { project: projectName, plant: plant.tag.value, location: location.tag.value }, strip.tag.value)
+          .map((s) => ({ format: 'A3L' as const, section, bookmark: s.name, shapes: s.shapes })));
+        const after = pages.map((p) => p.section).lastIndexOf(section);
+        pages.splice(after < 0 ? pages.length : after + 1, 0, ...sheets);
+      }
       if (pages.length === 0) return 'empty';
+      if (pages.length > PdfService.MAX_PAGES) return 'too-large';
       if (!FONT) throw new Error('Schriftdatei fehlt');
       return await render({ title: projectName, fontPath: FONT, pages });
     } finally {

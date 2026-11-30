@@ -11,9 +11,9 @@ export type WireTarget =
   | { type: 'wire'; connection: Id; point: Pt }
   | { type: 'free'; point: Pt };
 
-function createConnection(r: Recorder, a: Endpoint, b: Endpoint, via: Pt[], from?: Connection): Id {
+function createConnection(r: Recorder, a: Endpoint, b: Endpoint, via: Pt[], from?: Connection, core?: Id | null): Id {
   const number = from ? { value: from.number.value, mode: from.number.mode } : { value: '', mode: 'auto' as const };
-  return r.create('connections', { a, b, via, color: from?.color ?? '', crossSection: from?.crossSection ?? '', splitFrom: from?.id, potentialId: from?.potentialId ?? undefined }, { number });
+  return r.create('connections', { a, b, via, color: from?.color ?? '', crossSection: from?.crossSection ?? '', splitFrom: from?.id, potentialId: from?.potentialId ?? undefined, coreId: core ?? undefined }, { number });
 }
 
 /** Teilt eine Verbindung am Punkt; die Hälften übernehmen Aderdaten und den bisherigen Verlauf. */
@@ -26,7 +26,8 @@ function split(r: Recorder, model: PageModel, symbols: Map<string, SymbolDef>, i
   if (eq(hit.point, path.at(-1)!)) return c.b;
   const junction: Endpoint = { junction: r.create('junctions', { pos: hit.point }) };
   const inner = (pts: Pt[]) => simplify(pts).slice(1, -1);
-  createConnection(r, c.a, junction, inner([...path.slice(0, hit.segment + 1), hit.point]), c);
+  // Die Aderbelegung bleibt an einem Stück, damit die Ader nicht doppelt belegt erscheint.
+  createConnection(r, c.a, junction, inner([...path.slice(0, hit.segment + 1), hit.point]), c, c.coreId);
   createConnection(r, junction, c.b, inner([hit.point, ...path.slice(hit.segment + 1)]), c);
   r.plain('connections', id, 'deletedAt', r.ctx.now());
   return junction;

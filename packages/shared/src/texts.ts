@@ -6,8 +6,8 @@ import type { CheckIssue } from './checks';
 export const ROLE_NAMES: Record<Role, string> = { admin: 'Admin', editor: 'Bearbeiter', reviewer: 'Prüfer', reader: 'Leser' };
 export const PAGE_TYPE_NAMES: Record<PageType, string> = { schematic: 'Stromlaufplan', terminals: 'Klemmenplan', cover: 'Deckblatt', toc: 'Inhaltsverzeichnis', parts: 'Stückliste', cables: 'Kabelliste' };
 export const PAGE_FORMAT_NAMES: Record<PageFormat, string> = { A3L: 'A3 quer', A4P: 'A4 hoch', A4L: 'A4 quer' };
-export const KIND_NAMES: Record<EntityKind, string> = { plants: 'Anlage', locations: 'Schrank', pages: 'Seite', devices: 'Betriebsmittel', placements: 'Symbol', junctions: 'Verbindungspunkt', connections: 'Verbindung', texts: 'Text', potentials: 'Potenzial' };
-export const FIELD_NAMES: Record<string, string> = { tag: 'Kennzeichen', name: 'Name', number: 'Seitennummer', order: 'Reihenfolge', deletedAt: 'Gelöscht', plantId: 'Anlage', pos: 'Lage', rot: 'Drehung', mirror: 'Spiegelung', symbol: 'Symbol', deviceId: 'Betriebsmittel', ref: 'Verweis', potentialId: 'Potenzial', color: 'Farbe', crossSection: 'Querschnitt', via: 'Verlauf', a: 'Anfang', b: 'Ende', text: 'Text', size: 'Grösse', locationId: 'Schrank', type: 'Typ', format: 'Format' };
+export const KIND_NAMES: Record<EntityKind, string> = { plants: 'Anlage', locations: 'Schrank', pages: 'Seite', devices: 'Betriebsmittel', placements: 'Symbol', junctions: 'Verbindungspunkt', connections: 'Verbindung', texts: 'Text', potentials: 'Potenzial', terminals: 'Klemme', cables: 'Kabel', cores: 'Ader' };
+export const FIELD_NAMES: Record<string, string> = { tag: 'Kennzeichen', name: 'Name', number: 'Seitennummer', order: 'Reihenfolge', deletedAt: 'Gelöscht', plantId: 'Anlage', pos: 'Lage', rot: 'Drehung', mirror: 'Spiegelung', symbol: 'Symbol', deviceId: 'Betriebsmittel', stripId: 'Leiste', kind: 'Art', level: 'Stock', reserve: 'Reserve', bridge: 'Brücke', terminalId: 'Klemme', coreId: 'Kabelader', cableId: 'Kabel', ref: 'Verweis', potentialId: 'Potenzial', color: 'Farbe', crossSection: 'Querschnitt', via: 'Verlauf', a: 'Anfang', b: 'Ende', text: 'Text', size: 'Grösse', locationId: 'Schrank', type: 'Typ', format: 'Format' };
 
 const ISSUES: Record<CheckIssue['code'], (i: CheckIssue) => string> = {
   conflict: (i) => `${FIELD_NAMES[i.field ?? ''] ?? i.field}: gleichzeitig gesetzt (${i.values.join(' / ')})`,
@@ -25,6 +25,9 @@ const ISSUES: Record<CheckIssue['code'], (i: CheckIssue) => string> = {
   'ref-unchecked': (i) => `Ungeprüfter Verweis: ${i.values[0]}`,
   'pin-open': (i) => `Pflichtanschluss ${i.values[0]} ist nicht belegt`,
   'terminal-busy': (i) => `Klemme ${i.values[0]} ist mehrfach belegt`,
+  'terminal-missing': (i) => `Klemmensymbol an ${i.values[0]} ist keiner Klemme zugeordnet`,
+  'core-busy': (i) => `Ader ${i.values[0]} ist mehrfach belegt`,
+  'core-missing': () => 'Belegte Ader ist nicht mehr vorhanden',
   potentials: (i) => `Widersprüchliche Potenziale in einem Netz: ${i.values.join(' / ')}`,
 };
 export const issueText = (issue: CheckIssue): string => ISSUES[issue.code](issue);
@@ -38,6 +41,11 @@ export const T = {
   pending: (n: number) => `${n} ${n === 1 ? 'Änderung' : 'Änderungen'} ausstehend`,
   denied: 'Kein Zugriff mehr auf dieses Projekt.', rejected: 'Du hast kein Schreibrecht mehr. Lokale Änderungen wurden vom Server nicht übernommen.', readOnly: 'Nur lesen',
   undo: 'Rückgängig', redo: 'Wiederholen', partialUndo: 'Teilweise rückgängig gemacht: Jemand anderes hat den Wert inzwischen geändert.',
+  terminals: 'Klemmen', cables: 'Kabel', strip: 'Klemmenleiste', newStrip: 'Neue Leiste', terminal: 'Klemme', assignTerminal: 'Klemme zuordnen', terminalKind: 'Art', level: 'Stock', reserve: 'Reserve',
+  addTerminal: 'Klemme anfügen', addReserve: 'Reserveklemme anfügen', insertAfter: 'Darunter einfügen', addLevel: 'Stock hinzufügen', bridgeSelected: 'Brücken', unbridge: 'Brücke lösen', selectTerminal: 'Auswählen', sortByNumber: 'Nach Nummer sortieren', renumberTerminals: 'Klemmen neu nummerieren: Vorschau',
+  externalTarget: 'Externes Ziel', internalTarget: 'Internes Ziel', cable: 'Kabel', core: 'Ader', pageRef: 'Seite.Pfad', terminalPdf: 'PDF Klemmenplan', noStrips: 'Noch keine Klemmenleiste. Platziere eine Klemme in einem Plan oder lege eine Leiste an.',
+  confirmDeleteTerminal: 'Diese Klemme ist gezeichnet. Das Symbol bleibt stehen und wird als nicht zugeordnet gemeldet. Löschen?', sideHint: 'Anschluss 2 ist die externe, Anschluss 1 die interne Seite. Drehen um 180° tauscht oben und unten.',
+  newCable: 'Neues Kabel', cableTag: 'Kabelbezeichnung', cableType: 'Typ', coreCount: 'Anzahl Adern', addCore: 'Ader anfügen', usage: 'Verwendung', unused: 'frei', noCables: 'Noch kein Kabel.', cableCore: 'Kabelader', noCore: 'keine',
   andMore: (n: number) => `… und ${n} weitere`, searchDevice: 'Betriebsmittel suchen',
   tables: 'Tabellen', renumber: 'Neu nummerieren', renumberHint: 'Nur automatisch vergebene Kennzeichen ändern sich. Von Hand gesetzte bleiben.', scope: 'Bereich', scopePage: 'Diese Seite', scopeLocation: 'Dieser Schrank', scopeAll: 'Ganzes Projekt',
   nothingToChange: 'Nichts zu ändern.', location: 'Schrank', before: 'Bisher', after: 'Neu', applyCount: (n: number) => `${n} ${n === 1 ? 'Änderung' : 'Änderungen'} übernehmen`, preview: 'Vorschau',

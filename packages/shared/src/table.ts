@@ -1,4 +1,4 @@
-import { buildTree } from './index-doc';
+import { buildTree, byOrder } from './index-doc';
 import type { EntityKind } from './entities';
 import type { Id } from './ids';
 import { sortedPotentials, type Project } from './refs';
@@ -30,6 +30,11 @@ export function tableRows(project: Project): Row[] {
     add('devices', d.id, 'tag', d.tag, `${project.designation(d.id)} · ${main.symbol?.name ?? ''} · ${project.index.pages.get(main.pageId)!.number.value}.${main.path}`, d.locationId);
   }
   for (const p of sortedPotentials(project.index)) add('potentials', p.id, 'name', p.name, '');
+  for (const strip of project.strips()) for (const t of project.strip(strip.id)) add('terminals', t.id, 'number', t.number, project.designation(strip.id), t.locationId);
+  for (const cable of [...project.index.cables.values()].filter((c) => !c.deleted).sort(byOrder)) {
+    add('cables', cable.id, 'tag', cable.tag, cable.type);
+    for (const core of [...project.index.cores.values()].filter((c) => c.cableId === cable.id && !c.deleted).sort(byOrder)) add('cores', core.id, 'name', core.name, cable.tag.value);
+  }
   return rows;
 }
 

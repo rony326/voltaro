@@ -153,3 +153,32 @@ describe('Abgeleitete Seitenauszüge', () => {
     [index, first, second, loc].forEach((s) => s.close()); d.close();
   });
 });
+
+describe('Klemmenplan im PDF', () => {
+  it('folgt im Schrankexport den Stromlaufplänen und lässt sich je Leiste exportieren', async () => {
+    const d = await drawn();
+    const index = d.p.admin.open(d.p.id);
+    const loc = d.p.admin.open(d.p.id, new Y.Doc(), `p/${d.p.id}/loc/${d.location}`);
+    const sheet = d.p.admin.open(d.p.id, new Y.Doc(), `p/${d.p.id}/page/${d.page}`);
+    await until(() => [index, loc, sheet].every((s) => s.state.synced));
+    const symbol = S.LIBRARY.find((s) => s.id === 'basis:klemme')!;
+    const placed = S.insertFragment({ indexDoc: index.doc, locationDoc: loc.doc, pageDoc: sheet.doc, locationId: d.location, pageId: d.page }, cmd, S.symbolFragment(symbol), [9000, 9000]).ids[0]!;
+    const strip = S.readPage(sheet.doc).placements.get(placed)!.deviceId!;
+    await until(async () => S.readTerminals(await ctx.app.collab.snapshot(`p/${d.p.id}/loc/${d.location}`)).size === 1);
+    await until(async () => S.readPage(await ctx.app.collab.snapshot(`p/${d.p.id}/page/${d.page}`)).placements.size === 2);
+    const texts = async (query: string) => {
+      const res = await d.p.admin.req('GET', `/api/projects/${d.p.id}/pdf?${query}`);
+      const pdf = await getDocument({ data: new Uint8Array(res.buffer), verbosity: 0 }).promise;
+      return Promise.all(Array.from({ length: pdf.numPages }, async (_, i) => (await (await pdf.getPage(i + 1)).getTextContent()).items.map((x) => ('str' in x ? x.str : '')).join('|')));
+    };
+    const all = await texts(`location=${d.location}`);
+    expect(all).toHaveLength(3);
+    expect(all[2]).toContain('Externes Ziel');
+    const one = await texts(`strip=${strip}`);
+    expect(one).toHaveLength(1);
+    expect(one[0]).toContain('Klemmenplan');
+    expect(await texts(`page=${d.page}`)).toHaveLength(1);
+    expect((await d.p.admin.req('GET', `/api/projects/${d.p.id}/pdf?strip=${S.newId()}`)).status).toBe(404);
+    [index, loc, sheet].forEach((s) => s.close()); d.close();
+  });
+});

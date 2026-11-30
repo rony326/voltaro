@@ -6,7 +6,8 @@ import { add, snapPoint, type Pt } from './geometry';
 import { newId, type Id } from './ids';
 import { readDevices, type Endpoint, type PageModel } from './page';
 import { namingFor, RUNNING, suggestTag, takenTags } from './naming';
-import { freezeSymbol, readSymbols, symbolKey, symbolSchema, type SymbolDef } from './symbols';
+import { freezeSymbol, readSymbols, symbolFunction, symbolKey, symbolSchema, type SymbolDef } from './symbols';
+import { createTerminal, readTerminals } from './terminals';
 
 /** Ausschnitt einer Seite: für Kopieren, Einfügen und Makros. */
 const ref = z.string().max(60);
@@ -60,7 +61,7 @@ export function symbolLetter(indexDoc: Y.Doc, symbol: SymbolDef): string {
 }
 
 /** Ohne `pageId` wird laufend nummeriert, sonst nach dem Schema des Projekts oder Schranks. */
-export interface InsertTarget { indexDoc: Y.Doc; locationDoc: Y.Doc; pageDoc: Y.Doc; locationId: Id; pageId?: Id }
+export interface InsertTarget { indexDoc: Y.Doc; locationDoc: Y.Doc; pageDoc: Y.Doc; locationId: Id; pageId?: Id; stripId?: Id }
 
 /** Fügt einen Ausschnitt ein. Betriebsmittel werden neu angelegt, mit vorgeschlagenem Kennzeichen. */
 export function insertFragment(target: InsertTarget, ctx: CommandContext, input: Fragment, at: Pt): { applied: AppliedCommand; ids: Id[] } {
@@ -73,7 +74,10 @@ export function insertFragment(target: InsertTarget, ctx: CommandContext, input:
   const placements = new Map<string, Id>();
   const junctions = new Map<string, Id>();
   const deviceRefs = new Map<string, { letter: string; x: number }>(); // Gerät im Ausschnitt -> Kennbuchstabe und Lage
+  const isTerminal = (p: Fragment['placements'][number]) => symbolFunction(symbols.get(p.symbol)) === 'terminal';
+  const terminalPlacements = fragment.placements.filter(isTerminal);
   for (const p of fragment.placements) {
+    if (isTerminal(p)) { delete p.device; continue; }
     const symbol = symbols.get(p.symbol);
     const letter = symbol ? symbolLetter(target.indexDoc, symbol) : '';
     if (letter) { const key = p.device ?? newId(); p.device = key; if (!deviceRefs.has(key)) deviceRefs.set(key, { letter, x: p.pos[0] + at[0] }); }
@@ -87,12 +91,34 @@ export function insertFragment(target: InsertTarget, ctx: CommandContext, input:
       devices.set(key, r.create('devices', {}, { tag }, 'auto'));
     }
   });
+  // Klemmen kommen als neue Klemmen in die gewählte oder zuletzt angelegte Leiste des Schranks.
+  const terminalIds = new Map<string, Id>();
+  let strip: Id | undefined;
+  const stripCommand = run(target.locationDoc, ctx, 'Klemmen anlegen', (r) => {
+    if (!terminalPlacements.length) return;
+    const live = readDevices(target.locationDoc);
+    const existing = [...readTerminals(target.locationDoc).values()].filter((t) => !t.deleted && live.get(t.stripId)?.deleted === false);
+    strip = target.stripId && live.has(target.stripId) ? target.stripId : existing.map((t) => t.stripId).sort().at(-1);
+    if (!strip) {
+      const symbol = symbols.get(terminalPlacements[0]!.symbol)!;
+      const naming = target.pageId ? namingFor(target.indexDoc, target.pageId) : null;
+      const tag = suggestTag(naming?.scheme ?? RUNNING, { letter: symbolLetter(target.indexDoc, symbol), page: naming?.page ?? '', path: naming?.pathAt(terminalPlacements[0]!.pos[0] + at[0]) ?? 0 }, takenTags(live.values()));
+      strip = r.create('devices', {}, { tag }, 'auto');
+    }
+  });
+  const terminalCommands = terminalPlacements.map((p) => {
+    const made = createTerminal(target.locationDoc, ctx, { stripId: strip! });
+    terminalIds.set(p.ref, made.id);
+    return made.applied;
+  });
   const pageCommand = run(target.pageDoc, ctx, 'Einfügen', (r) => {
     const move = (p: Pt) => add(p, at);
     for (const p of fragment.placements) {
       const deviceId = p.device ? devices.get(p.device) : undefined;
       const pins = Object.fromEntries(Object.entries(p.pins ?? {}).map(([pin, name]) => [`pin:${pin}`, name]));
-      const id = r.create('placements', { pos: move(p.pos), rot: p.rot, mirror: p.mirror, symbol: p.symbol, deviceId, locationId: deviceId ? target.locationId : undefined, potentialId: p.potential }, pins);
+      const terminalId = terminalIds.get(p.ref);
+      const owner = terminalId ? strip : deviceId;
+      const id = r.create('placements', { terminalId, pos: move(p.pos), rot: p.rot, mirror: p.mirror, symbol: p.symbol, deviceId: owner, locationId: owner ? target.locationId : undefined, potentialId: p.potential }, pins);
       placements.set(p.ref, id);
       ids.push(id);
     }
@@ -108,7 +134,7 @@ export function insertFragment(target: InsertTarget, ctx: CommandContext, input:
     }
     for (const t of fragment.texts) ids.push(r.create('texts', { pos: move(t.pos), text: t.text, size: t.size }));
   });
-  return { applied: combine('Einfügen', deviceCommand, pageCommand), ids };
+  return { applied: combine('Einfügen', deviceCommand, stripCommand, ...terminalCommands, pageCommand), ids };
 }
 
 export const symbolFragment = (symbol: SymbolDef): Fragment => ({

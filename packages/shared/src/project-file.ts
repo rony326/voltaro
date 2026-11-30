@@ -24,6 +24,8 @@ export const MIGRATIONS: Record<number, Migration> = {
   1: (files) => files,
   // Version 3 ergänzt Potenziale, Verweise und Anschlussbezeichnungen; vorhandene Daten bleiben gültig.
   2: (files) => files,
+  // Version 4 ergänzt Klemmen, Kabel und Adern. Klemmensymbole ohne Zuordnung meldet die Prüfung.
+  3: (files) => files,
 };
 
 export class ProjectFileError extends Error {}

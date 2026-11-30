@@ -4,7 +4,7 @@ import { errorText } from './api';
 import { applyValues } from './apply';
 import type { ProjectSession } from './session';
 
-const KINDS: EntityKind[] = ['devices', 'potentials', 'pages', 'locations', 'plants'];
+const KINDS: EntityKind[] = ['devices', 'terminals', 'cables', 'cores', 'potentials', 'pages', 'locations', 'plants'];
 const PAGE_SIZE = 200;
 
 function Cell({ row, readOnly, onSave }: { row: Row; readOnly: boolean; onSave: (value: string) => void }) {

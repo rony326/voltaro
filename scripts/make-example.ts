@@ -100,6 +100,18 @@ const field = cabinet('+S2', 'Feldverteiler');
   p.stub(supply, 'N', 82.5, 60, n24);
   link(p.stub(terminal, '2', 155, 195, p24), { pageId: stubs.signal.pageId, id: stubs.signal.id, doc: stubs.signal.doc });
   p.text(60, 35, 'Versorgung und Näherungsschalter');
+  // Zweite Klemme als Brücke zum 0-V-Potenzial, dazu zwei Reserveklemmen.
+  const zero = p.place('klemme', 185, 175);
+  p.wire([sensor, 'BU'], [zero, '1']);
+  const strip = S.readPage(p.pageDoc).placements.get(terminal)!.deviceId!;
+  for (let i = 0; i < 2; i++) S.createTerminal(field.doc, ctx, { stripId: strip, reserve: true });
+  const cable = S.createCable(index, ctx, { tag: '-W1', type: 'Ölflex 5×0.75', cores: 5, crossSection: '0.75' }).id;
+  const cores = S.cableCores(S.readIndex(index), cable);
+  const assign = (placement: string, pin: string, core: number) => {
+    const found = [...S.readPage(p.pageDoc).connections.values()].find((c) => [c.a, c.b].some((e) => 'placement' in e && e.placement === placement && e.pin === pin))!;
+    S.setPlain(p.pageDoc, ctx, { kind: 'connections', id: found.id, field: 'coreId' }, cores[core]!.id);
+  };
+  assign(terminal, '2', 0);
 }
 fs.writeFileSync('examples/beispiel.voltaro', S.writeProjectFile(docs, 'Beispiel Förderanlage', new Date(Date.UTC(2026, 10, 30))));
 console.log('examples/beispiel.voltaro geschrieben');

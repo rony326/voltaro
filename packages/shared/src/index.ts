@@ -12,6 +12,8 @@ export * from './fragment';
 export * from './naming';
 export * from './refs';
 export * from './table';
+export * from './terminals';
+export * from './terminal-plan';
 export * from './scene';
 export * from './commands';
 export * from './checks';

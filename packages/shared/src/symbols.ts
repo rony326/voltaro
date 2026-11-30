@@ -34,6 +34,13 @@ export const symbolSchema = z.object({
   review: z.enum(['unverified', 'verified']),
 });
 export type SymbolDef = z.infer<typeof symbolSchema>;
+export type SymbolFunction = 'coil' | 'contact' | 'link' | 'terminal' | 'other';
+const FUNCTIONS: Record<string, SymbolFunction> = {
+  'basis:schuetz-spule': 'coil', 'basis:relais-spule': 'coil', 'basis:hauptkontakte-3p': 'contact', 'basis:schliesser': 'contact', 'basis:oeffner': 'contact',
+  'basis:wechsler': 'contact', 'basis:abbruch': 'link', 'basis:klemme': 'terminal',
+};
+export const symbolFunction = (symbol: SymbolDef | undefined): SymbolFunction => (symbol && FUNCTIONS[symbol.id]) || 'other';
+
 export const symbolKey = (s: { id: string; version: number }) => `${s.id}@${s.version}`;
 
 /** Im Projekt eingefrorene Symbole. Ungültige werden übergangen und beim Platzieren als unbekannt angezeigt. */

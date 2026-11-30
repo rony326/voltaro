@@ -2,7 +2,7 @@ import { HocuspocusProvider, HocuspocusProviderWebsocket, WebSocketStatus } from
 import { IndexeddbPersistence } from 'y-indexeddb';
 import * as Y from 'yjs';
 import {
-  buildTree, can, checkIndex, CommandHistory, ProjectResolver, derivedDocName, extractPage, indexDocName, initDoc, parseDocName, readDevices, readExtracts, readIndex, readPage, readSymbols,
+  buildTree, can, checkIndex, CommandHistory, ProjectResolver, readTerminals, type ProjectTerminal, derivedDocName, extractPage, indexDocName, initDoc, parseDocName, readDevices, readExtracts, readIndex, readPage, readSymbols,
   type AppliedCommand, type SymbolDef, type CheckIssue, type CommandContext, type Id, type PageExtract, type Project, type ProjectDevice, type ProjectIndex,
   type ProjectTree, type Role,
 } from '@voltaro/shared';
@@ -119,8 +119,8 @@ export class ProjectSession extends Store {
   private readonly cleared: Promise<void>;
   private resolved: { key: string; project: Project } | null = null;
   private readonly extracts = new WeakMap<DocHandle, { revision: number; extract: PageExtract }>();
-  private readonly deviceCache = new WeakMap<DocHandle, { revision: number; devices: Map<Id, ProjectDevice> }>();
-  private devices: { key: string; devices: Map<Id, ProjectDevice> } | null = null;
+  private readonly deviceCache = new WeakMap<DocHandle, { revision: number; devices: Map<Id, ProjectDevice>; terminals: Map<Id, ProjectTerminal> }>();
+  private devices: { key: string; devices: Map<Id, ProjectDevice>; terminals: Map<Id, ProjectTerminal> } | null = null;
   private readonly resolver = new ProjectResolver();
   private derivedCache: { revision: number; extracts: Map<Id, PageExtract> } | null = null;
   private symbolCache: { revision: number; symbols: Map<string, SymbolDef> } | null = null;
@@ -176,17 +176,22 @@ export class ProjectSession extends Store {
     const deviceKey = handles.map(([n, h]) => (parseDocName(n)?.type === 'loc' ? `${n}:${h.revision}` : '')).join();
     if (this.devices?.key !== deviceKey) {
       const devices = new Map<Id, ProjectDevice>();
+      const terminals = new Map<Id, ProjectTerminal>();
       for (const [docName, handle] of handles) {
         const name = parseDocName(docName);
         if (name?.type !== 'loc') continue;
         let cached = this.deviceCache.get(handle);
         if (cached?.revision !== handle.revision)
-          this.deviceCache.set(handle, (cached = { revision: handle.revision, devices: new Map([...readDevices(handle.doc)].map(([id, d]) => [id, { ...d, locationId: name.entityId }])) }));
+          this.deviceCache.set(handle, (cached = {
+            revision: handle.revision, devices: new Map([...readDevices(handle.doc)].map(([id, d]) => [id, { ...d, locationId: name.entityId }])),
+            terminals: new Map([...readTerminals(handle.doc)].map(([id, t]) => [id, { ...t, locationId: name.entityId }])),
+          }));
         for (const [id, d] of cached.devices) devices.set(id, d);
+        for (const [id, t] of cached.terminals) terminals.set(id, t);
       }
-      this.devices = { key: deviceKey, devices };
+      this.devices = { key: deviceKey, devices, terminals };
     }
-    const devices = this.devices.devices;
+    const { devices, terminals } = this.devices;
     if (this.derivedCache?.revision !== this.derivedHandle.revision) this.derivedCache = { revision: this.derivedHandle.revision, extracts: readExtracts(this.derivedHandle.doc) };
     const extracts = new Map(this.derivedCache.extracts);
     for (const [docName, handle] of handles) {
@@ -198,7 +203,7 @@ export class ProjectSession extends Store {
       }
     }
     if (this.symbolCache?.revision !== this.main.revision) this.symbolCache = { revision: this.main.revision, symbols: readSymbols(this.main.doc) };
-    const project = this.resolver.resolve({ indexDoc: this.main.doc, index, symbols: this.symbolCache.symbols, devices, extracts });
+    const project = this.resolver.resolve({ indexDoc: this.main.doc, index, symbols: this.symbolCache.symbols, devices, terminals, extracts });
     this.resolved = { key, project };
     return project;
   }

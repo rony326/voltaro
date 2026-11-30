@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
 import {
   combine, computeNets, CORE_COLORS, createDevice, extractFragment, KIND_NAMES, namingFor, orientElements, pathAt, removeElements, saveMacro, setPlain, suggestTag, symbolLetter, T, takenTags,
-  EMPTY_MV, type Connection, type EntityKind, type Id,
+  EMPTY_MV, symbolFunction, type Connection, type EntityKind, type Id,
 } from '@voltaro/shared';
 import { MvField } from '../MvField';
 import type { ProjectSession, Snapshot } from '../session';
 import type { Navigation } from './Canvas';
+import { CoreSelect, TerminalAssignment } from './Assignments';
 import { PotentialSelect, References } from './References';
 import type { PageState } from './usePage';
 
@@ -68,7 +69,8 @@ export function ElementDetails({ session, snap, state, nav }: { session: Project
       {others.map((p) => <p key={p.clientId} className="hint" style={{ borderColor: p.color }}>{T.editingElement(p.name)}</p>)}
       {placement && <>
         {device && <MvField key={device.id} session={session} handle={state.deviceHandle(device.id)} peers={state.deviceHandle(device.id).peers} issues={state.issues} readOnly={readOnly} kind="devices" id={device.id} field="tag" value={device.tag} label={T.deviceTag} />}
-        {device && <>
+        {symbol && symbolFunction(symbol) === 'terminal' && <TerminalAssignment session={session} snap={snap} state={state} id={id} />}
+        {device && !placement.terminalId && <>
           <p className="designation" data-testid="designation">{snap.project.designation(device.id)}</p>
           {(truncated || deviceQuery) && <input type="search" aria-label={T.searchDevice} placeholder={T.searchDevice} value={deviceQuery} onChange={(e) => setDeviceQuery(e.target.value)} />}
           <label className="plain">{T.device}<select aria-label={T.device} value={device.id} disabled={readOnly}
@@ -92,6 +94,7 @@ export function ElementDetails({ session, snap, state, nav }: { session: Project
           <option value="">–</option>{[...new Set([...CORE_COLORS, connection.color].filter(Boolean))].map((c) => <option key={c}>{c}</option>)}
         </select></label>
         <PlainInput key={`q${id}`} label={T.crossSection} value={connection.crossSection} readOnly={readOnly} onSave={(v) => set('connections', 'crossSection', v.trim().slice(0, 20))} />
+        <CoreSelect session={session} snap={snap} state={state} id={id} />
         <PotentialSelect session={session} snap={snap} state={state} kind="connections" id={id} value={connection.potentialId ?? null} />
         <p className="muted">{T.net}: {netText(nets.find((n) => n.connections.includes(id))?.pins ?? []) || '–'}</p>
       </>}

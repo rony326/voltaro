@@ -21,6 +21,9 @@ export const pathCountValue = z.number().int().min(1).max(10);
 const deletedAt = z.number().nullish();
 const order = z.string().min(1).max(200);
 
+export const TERMINAL_KINDS = ['standard', 'pe', 'n'] as const;
+export type TerminalKind = (typeof TERMINAL_KINDS)[number];
+
 /** Jede Objektart gehört genau einem Dokumenttyp. `mv` sind Mehrwertfelder, alles andere steht in `plain`. */
 export const KINDS = {
   plants: { doc: 'index', mv: ['tag', 'name'], plain: z.looseObject({ order, deletedAt }) },
@@ -30,6 +33,13 @@ export const KINDS = {
   },
   pages: { doc: 'index', mv: ['number', 'name'], plain: z.looseObject({ order, deletedAt, locationId: z.uuid(), type: z.enum(PAGE_TYPES), format: z.enum(PAGE_FORMATS) }) },
   potentials: { doc: 'index', mv: ['name'], plain: z.looseObject({ order, deletedAt }) },
+  cables: { doc: 'index', mv: ['tag'], plain: z.looseObject({ order, deletedAt, type: z.string().max(100) }) },
+  cores: { doc: 'index', mv: ['name'], plain: z.looseObject({ order, deletedAt, cableId: z.uuid(), color: z.string().max(20), crossSection: z.string().max(20) }) },
+  /** Klemmen einer Leiste; die Leiste selbst ist ein Betriebsmittel. */
+  terminals: {
+    doc: 'loc', mv: ['number'],
+    plain: z.looseObject({ order, deletedAt, stripId: z.uuid(), kind: z.enum(TERMINAL_KINDS), level: z.number().int().min(0).max(4), reserve: z.boolean(), bridge: z.string().max(64).nullish() }),
+  },
   devices: { doc: 'loc', mv: ['tag'], plain: z.looseObject({ deletedAt }) },
   placements: {
     // Zusätzlich je Anschluss ein Mehrwertfeld `pin:<id>`.
@@ -47,7 +57,7 @@ export const KINDS = {
 export type EntityKind = keyof typeof KINDS;
 export type DocKind = (typeof KINDS)[EntityKind]['doc'];
 export const kindsOf = (doc: DocKind) => (Object.keys(KINDS) as EntityKind[]).filter((k) => KINDS[k].doc === doc);
-export type IndexKind = 'plants' | 'locations' | 'pages' | 'potentials';
+export type IndexKind = 'plants' | 'locations' | 'pages' | 'potentials' | 'cables' | 'cores';
 export const ENTITY_KINDS = kindsOf('index') as IndexKind[];
 export const plainFields = (kind: EntityKind): string[] => Object.keys(KINDS[kind].plain.shape);
 export const mvFields = (kind: EntityKind): readonly string[] => KINDS[kind].mv;

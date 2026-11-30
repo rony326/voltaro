@@ -191,3 +191,158 @@ describe('Schienensätze', () => {
     expect(rails(from)).toEqual(before);
   });
 });
+
+describe('Fortsetzungen und Verweisformat', () => {
+  const ends = (c: S.RailContinuation) => [c.left?.text ?? null, c.right?.text ?? null];
+
+  /** Wie im Client: Dasselbe Verzeichnis bleibt, solange sich das Projektdokument nicht ändert. */
+  const indexOf = (doc: Y.Doc) => {
+    let cached: { state: string; index: S.ProjectIndex } | null = null;
+    return () => {
+      const state = Y.encodeStateVector(doc).join();
+      if (cached?.state !== state) cached = { state, index: S.readIndex(doc) };
+      return cached.index;
+    };
+  };
+
+  it('Auszug enthält die lebenden Schienen', () => {
+    const p = plant(), page = p.page(p.s1, '1');
+    const r = p.rail(page, 'L1', 3000, 2500, 40000);
+    const gone = p.rail(page, 'L1', 3750);
+    S.removeRails(page.doc, A, [gone]);
+    expect(S.extractPage(S.readPage(page.doc)).r).toEqual([[r, p.potential('L1'), 3000, 2500, 40000]]);
+    expect(S.EXTRACT_VERSION).toBe(4);
+  });
+  it('Nachbarseiten desselben Schranks mit demselben Potenzial', () => {
+    const p = plant();
+    const [a, b, c] = ['10', '11', '12'].map((n) => p.page(p.s1, n));
+    const [ra, rb, rc] = [a!, b!, c!].map((page) => p.rail(page, 'L1', 3000));
+    const project = p.project();
+    expect(project.continuation(rb!)).toEqual({ left: { text: '10.10', pageId: a!.id, railId: ra }, right: { text: '12.1', pageId: c!.id, railId: rc } });
+    expect(ends(project.continuation(ra!))).toEqual([null, '11.1']);
+    expect(ends(project.continuation(rc!))).toEqual(['11.10', null]);
+    expect(project.pageRef(b!.id, 4)).toBe('11.4');
+    S.setSetting(p.index, A, 'refFormat', '/');
+    expect(S.refFormat(p.index)).toBe('/');
+    expect(ends(p.project().continuation(rb!))).toEqual(['10/10', '12/1']);
+    expect(p.project().pageRef(b!.id, 4)).toBe('11/4');
+  });
+  it('unbekanntes Format gilt als Vorgabe', () => {
+    const p = plant();
+    expect(S.refFormat(p.index)).toBe('.');
+    S.setSetting(p.index, A, 'refFormat', 'x');
+    expect(S.refFormat(p.index)).toBe('.');
+  });
+  it('Verweis in einen anderen Schrank je Format', () => {
+    const p = plant(), one = p.page(p.s1, '1'), two = p.page(p.s2, '13');
+    const l1 = one.place('abbruch', 50, 50), l2 = two.place('abbruch', 50, 50);
+    one.link(l1, S.linkValue(two.id, l2));
+    const target = () => p.project().placements.get(l2)!;
+    expect(p.project().refText(one.id, target())).toBe(`+S2/13.${target().path}`);
+    S.setSetting(p.index, A, 'refFormat', '/');
+    expect(p.project().refText(one.id, target())).toBe(`+S2 13/${target().path}`);
+    expect(p.project().refText(two.id, target())).toBe(`13/${target().path}`);
+  });
+  it('Lücke: Seiten ohne Schiene dazwischen werden übersprungen', () => {
+    const p = plant();
+    const a = p.page(p.s1, '24'), gap = p.page(p.s1, '25'), b = p.page(p.s1, '101');
+    p.rail(gap, 'L2', 3000);
+    const ra = p.rail(a, 'L1', 3000), rb = p.rail(b, 'L1', 3000);
+    const project = p.project();
+    expect(project.continuation(ra)).toEqual({ right: { text: '101.1', pageId: b.id, railId: rb } });
+    expect(ends(project.continuation(rb))).toEqual(['24.10', null]);
+  });
+  it('anderer Schrank mit eigenem L1 ist nicht verbunden', () => {
+    const p = plant(), a = p.page(p.s1, '1'), b = p.page(p.s2, '2');
+    const ra = p.rail(a, 'L1', 3000), rb = p.rail(b, 'L1', 3000);
+    expect([p.project().continuation(ra), p.project().continuation(rb)]).toEqual([{}, {}]);
+    expect(p.project().continuation(S.newId())).toEqual({});
+  });
+  it('zwei L1 auf einer Seite: nur die äussersten tragen den Pfeil', () => {
+    const p = plant();
+    const [a, b, c] = ['10', '11', '12'].map((n) => p.page(p.s1, n));
+    p.rail(a!, 'L1', 3000); p.rail(c!, 'L1', 3000);
+    const first = p.rail(b!, 'L1', 3000, 10000, 20000), second = p.rail(b!, 'L1', 3750, 22500, 30000);
+    const project = p.project();
+    expect(ends(project.continuation(first))).toEqual(['10.10', null]);
+    expect(ends(project.continuation(second))).toEqual([null, '12.1']);
+    expect(project.continuation(p.rail(a!, 'L2', 3750))).toEqual({});
+    const all = p.project();
+    expect(ends(all.continuation([...S.readPage(a!.doc).rails.values()].find((r) => r.potentialId === p.potential('L1'))!.id))).toEqual([null, '11.3']);
+    expect(all.continuation([...S.readPage(c!.doc).rails.values()][0]!.id).left).toEqual({ text: '11.8', pageId: b!.id, railId: second });
+  });
+  it('Einschieben, Umsortieren, Löschen und Schrankwechsel einer Seite', () => {
+    const p = plant();
+    const a = p.page(p.s1, '1'), c = p.page(p.s1, '3');
+    const ra = p.rail(a, 'L1', 3000), rc = p.rail(c, 'L1', 3000);
+    const extracts = new Map<string, S.PageExtract>();
+    const index = indexOf(p.index);
+    const pages = new Map<string, Y.Doc>([[a.id, a.doc], [c.id, c.doc]]);
+    const resolver = new S.ProjectResolver();
+    const resolve = () => {
+      for (const [id, doc] of pages) {
+        const next = S.extractPage(S.readPage(doc));
+        if (JSON.stringify(next) !== JSON.stringify(extracts.get(id))) extracts.set(id, next);
+      }
+      return resolver.resolve({ indexDoc: p.index, index: index(), symbols: S.readSymbols(p.index), devices: new Map(), extracts });
+    };
+    expect(ends(resolve().continuation(ra))).toEqual([null, '3.1']);
+    const b = p.page(p.s1, '2');
+    pages.set(b.id, b.doc);
+    S.moveEntity(p.index, A, 'pages', b.id, { beforeId: c.id });
+    const rb = p.rail(b, 'L1', 3000);
+    expect(ends(resolve().continuation(ra))).toEqual([null, '2.1']);
+    expect(ends(resolve().continuation(rb))).toEqual(['1.10', '3.1']);
+    S.removeRails(b.doc, A, [rb]);
+    expect(ends(resolve().continuation(ra))).toEqual([null, '3.1']);
+    const rb2 = p.rail(b, 'L1', 3000);
+    expect(ends(resolve().continuation(rb2))).toEqual(['1.10', '3.1']);
+    S.moveEntity(p.index, A, 'pages', a.id, {});
+    let project = resolve();
+    expect([ends(project.continuation(ra)), ends(project.continuation(rc))]).toEqual([['3.10', null], ['2.10', '1.1']]);
+    expect(ends(project.continuation(rb))).toEqual([null, null]);
+    S.deleteEntity(p.index, A, 'pages', c.id);
+    project = resolve();
+    expect([ends(project.continuation(ra)), project.continuation(rc)]).toEqual([['2.10', null], {}]);
+    S.moveEntity(p.index, A, 'pages', b.id, { parentId: p.s2.id });
+    project = resolve();
+    expect([project.continuation(ra), project.continuation(rb2)]).toEqual([{}, {}]);
+    const d = p.page(p.s2, '4');
+    pages.set(d.id, d.doc);
+    p.rail(d, 'L1', 3000);
+    expect(ends(resolve().continuation(rb2))).toEqual([null, '4.1']);
+  });
+  it('schrittweise gleich Neuauswertung nach Zufallsänderungen', () => {
+    let seed = 7;
+    const random = (n: number) => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return (seed >>> 16) % n; };
+    const p = plant();
+    const cabinets = [p.s1, p.s2];
+    const list: ReturnType<typeof p.page>[] = [];
+    const extracts = new Map<string, S.PageExtract>();
+    const resolver = new S.ProjectResolver();
+    const index = indexOf(p.index);
+    const input = () => {
+      for (const page of list) {
+        const next = S.extractPage(S.readPage(page.doc));
+        if (JSON.stringify(next) !== JSON.stringify(extracts.get(page.id))) extracts.set(page.id, next);
+      }
+      return { indexDoc: p.index, index: index(), symbols: S.readSymbols(p.index), devices: new Map(), extracts };
+    };
+    const live = () => list.filter((x) => !S.readIndex(p.index).pages.get(x.id)!.deleted);
+    const snapshot = (project: S.Project) => list.flatMap((page) => [...S.readPage(page.doc).rails.keys()].map((id) => [id, project.continuation(id)]));
+    for (let step = 0; step < 120; step++) {
+      const action = random(8), pages = live(), some = pages[random(Math.max(1, pages.length))];
+      const pick = <T,>(xs: T[]) => xs[random(xs.length)]!;
+      if (action <= 1 || !some) list.push(p.page(pick(cabinets), String(step)));
+      else if (action <= 3) p.rail(some, pick(['L1', 'L2']), 3000 + random(4) * 750, 2500 + random(4) * 2500, 20000 + random(4) * 5000);
+      else if (action === 4) { const rails = [...S.readPage(some.doc).rails.keys()]; if (rails.length) S.removeRails(some.doc, A, [pick(rails)]); }
+      else if (action === 5) { const before = pick(pages).id; S.moveEntity(p.index, A, 'pages', some.id, before === some.id ? {} : { beforeId: before }); }
+      else if (action === 6) S.moveEntity(p.index, A, 'pages', some.id, { parentId: pick(cabinets).id });
+      else if (random(3) === 0) S.deleteEntity(p.index, A, 'pages', some.id);
+      if (random(3) === 0) S.setSetting(p.index, A, 'refFormat', pick(['.', '/']));
+      const value = input();
+      expect(snapshot(resolver.resolve(value))).toEqual(snapshot(S.resolveProject(value)));
+    }
+    expect(snapshot(resolver.resolve(input())).filter(([, c]) => Object.keys(c as object).length).length).toBeGreaterThan(3);
+  });
+});

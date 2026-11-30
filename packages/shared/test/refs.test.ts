@@ -276,7 +276,7 @@ describe('Schrittweise Auswertung', () => {
     base.locations.set(location.id, location);
     const symbols = new Map(S.LIBRARY.map((s) => [S.symbolKey(s), s]));
     const devices = new Map<string, S.ProjectDevice>(), extracts = new Map<string, S.PageExtract>();
-    const make = () => ({ p: Array.from({ length: 40 }, (_, i) => { const d = S.newId(); devices.set(d, { id: d, locationId: location.id, tag: { ...S.EMPTY_MV, value: d }, deleted: false }); return [S.newId(), 'basis:schliesser@1', d, 3000 + i * 500, 3000, 0, 0] as S.PageExtract['p'][number]; }), w: [], m: [], n: [], c: [] });
+    const make = () => ({ p: Array.from({ length: 40 }, (_, i) => { const d = S.newId(); devices.set(d, { id: d, locationId: location.id, tag: { ...S.EMPTY_MV, value: d }, deleted: false }); return [S.newId(), 'basis:schliesser@1', d, 3000 + i * 500, 3000, 0, 0] as S.PageExtract['p'][number]; }), w: [], m: [], n: [], c: [], r: [] });
     for (let i = 0; i < 500; i++) {
       const id = S.newId();
       base.pages.set(id, { kind: 'pages', id, locationId: location.id, number: { ...S.EMPTY_MV, value: `${i}` }, name: S.EMPTY_MV, order: `a${String(i).padStart(4, '0')}`, deleted: false, type: 'schematic', format: 'A3L' });

@@ -27,7 +27,7 @@ export function tableRows(project: Project): Row[] {
     const d = project.devices.get(deviceId);
     if (!d || d.deleted) continue;
     const main = list[0]!;
-    const context = `${project.designation(d.id)} · ${main.symbol?.name ?? ''} · ${project.index.pages.get(main.pageId)!.number.value}.${main.path}`;
+    const context = `${project.designation(d.id)} · ${main.symbol?.name ?? ''} · ${project.pageRef(main.pageId, main.path)}`;
     add('devices', d.id, 'tag', d.tag, context, d.locationId);
     for (const field of DEVICE_DATA) add('devices', d.id, field, d.data?.[field] ?? { value: '', mode: 'auto', conflict: false }, context, d.locationId);
   }

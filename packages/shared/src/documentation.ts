@@ -88,7 +88,7 @@ function cabinetDevices(context: DocContext, locationId: Id) {
     const device = context.project.devices.get(deviceId);
     if (!device || device.deleted || device.locationId !== locationId) continue;
     const main = list[0]!;
-    result.push({ device, symbol: main.symbol, ref: `${context.project.index.pages.get(main.pageId)!.number.value}.${main.path}` });
+    result.push({ device, symbol: main.symbol, ref: context.project.pageRef(main.pageId, main.path) });
   }
   return result.sort((a, b) => natural(a.device.tag.value, b.device.tag.value));
 }

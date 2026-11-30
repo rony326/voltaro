@@ -139,6 +139,9 @@ describe('Klemmenplan', () => {
     expect(rows[0]!.internal.targets).toEqual([`${a.tag(fuse)}:2`]);
     expect(rows[0]!.external).toEqual({ targets: [`+S2${c.tag(motor)}:U1`], cable: '-W1', core: '1' });
     expect(rows[0]!.pages).toEqual(['1.2']);
+    S.setSetting(p.index, A, 'refFormat', '/');
+    expect(S.terminalPlan(p.project(), stripId)[0]!.pages).toEqual(['1/2']);
+    S.setSetting(p.index, A, 'refFormat', '.');
     expect(p.codes('core-busy')).toEqual([]);
     // Umbenennen wirkt auf den Plan.
     S.setValue(p.index, A, { kind: 'cables', id: cable, field: 'tag' }, '-W9');

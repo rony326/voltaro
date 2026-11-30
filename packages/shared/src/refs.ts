@@ -12,7 +12,7 @@ import type { Terminal } from './terminals';
 import { symbolLetter } from './fragment';
 
 /** Wird erhöht, wenn sich der Aufbau der Auszüge ändert: Der Server baut sie dann neu. */
-export const EXTRACT_VERSION = 3;
+export const EXTRACT_VERSION = 4;
 const str = z.string().max(200);
 const int = z.number().int();
 const extra = z.object({ p: str.optional(), r: str.optional(), rc: z.array(str).optional(), pn: z.record(z.string(), str).optional(), t: str.optional() });
@@ -23,6 +23,7 @@ const extra = z.object({ p: str.optional(), r: str.optional(), rc: z.array(str).
  * m: Anschlüsse mit mehr als einer direkten Verbindung
  * n: Netze mit Abbruchstelle, Klemme oder Potenzial [[Elemente], [[Potenzial, Objekt, 1 = Verbindung]]]
  * c: belegte Adern [Ader, Verbindung]
+ * r: lebende Schienen [id, Potenzial, y, x1, x2]
  */
 export const extractSchema = z.object({
   p: z.array(z.union([z.tuple([str, str, str, int, int, int, int]), z.tuple([str, str, str, int, int, int, int, extra])])),
@@ -30,6 +31,7 @@ export const extractSchema = z.object({
   m: z.array(z.tuple([int, str])),
   n: z.array(z.tuple([z.array(int), z.array(z.tuple([str, str, int]))])),
   c: z.array(z.tuple([str, str])),
+  r: z.array(z.tuple([str, str, int, int, int])),
 });
 export type PageExtract = z.infer<typeof extractSchema>;
 
@@ -102,7 +104,8 @@ export function extractPage(model: PageModel): PageExtract {
     }
   }
   const c = valid.flatMap((x): PageExtract['c'] => (x.coreId ? [[x.coreId, x.id]] : []));
-  return { p, w, m, c, n: [...nets.values()].filter(([members, potentials]) => members.length || potentials.length) };
+  const r = [...model.rails.values()].map((x): PageExtract['r'][number] => [x.id, x.potentialId, x.y, x.x1, x.x2]);
+  return { p, w, m, c, r, n: [...nets.values()].filter(([members, potentials]) => members.length || potentials.length) };
 }
 
 const parsed = new WeakMap<object, PageExtract | null>();
@@ -133,6 +136,14 @@ export interface ProjectDevice extends Device { locationId: Id }
 export interface ProjectTerminal extends Terminal { locationId: Id }
 export interface CoreUse { pageId: Id; locationId: Id; connectionId: Id }
 export interface WireEnd { far: Located | undefined; farPin: string; number: string; core: string }
+export type RefFormat = '.' | '/';
+/** Projekteinstellung `refFormat`: `13.1` (Vorgabe) oder `13/1`. */
+export const refFormat = (indexDoc: Y.Doc): RefFormat => (indexDoc.getMap('settings').get('refFormat') === '/' ? '/' : '.');
+
+export interface RailEnd { text: string; pageId: Id; railId: Id }
+/** Verweise am linken und rechten Ende einer Schiene auf die Nachbarseiten. */
+export interface RailContinuation { left?: RailEnd; right?: RailEnd }
+
 export interface Annotation { shape: Extract<Shape, { t: 'text' }>; jump?: { pageId: Id; placementId: Id }; kind: 'ref' | 'unchecked' | 'info' }
 
 export interface ResolveInput {
@@ -165,18 +176,25 @@ export interface Project {
   links: () => Located[];
   annotations: { get(id: Id): Annotation[] | undefined; values(): Annotation[][] };
   readonly issues: CheckIssue[];
-  /** Verweistext von einer Seite auf eine Stelle: `4.3`, `+S2/4.3`, `=A2+S2/4.3`. */
+  /** Verweistext von einer Seite auf eine Stelle: `4.3`, `+S2/4.3`, `=A2+S2/4.3`; bei `/`: `4/3`, `+S2 4/3`. */
   refText: (fromPage: Id, to: Located) => string;
+  /** Seite und Pfad im gewählten Verweisformat: `13.1` oder `13/1`. */
+  pageRef: (pageId: Id, path: number) => string;
+  /** Fortsetzung einer Schiene auf der vorherigen und nächsten Seite desselben Schranks. */
+  continuation: (railId: Id) => RailContinuation;
   /** `=Anlage+Ort-BMK` */
   designation: (deviceId: Id) => string;
 }
 
 interface Wire { to: number; toPin: string; n: string; core: string }
+interface RailRow { id: Id; potentialId: Id; x1: number; x2: number }
+/** Schienen eines Potenzials in einem Schrank, je Seite. */
+const railKey = (locationId: Id, potentialId: Id) => `${locationId}|${potentialId}`;
 interface LocalIssue { code: 'pin-open'; located: Located; pin: string }
 interface PageEntry {
-  extract: PageExtract; locationId: Id; format: string; paths: number; symbolCount: number;
+  extract: PageExtract; locationId: Id; format: PageFormat; paths: number; symbolCount: number;
   list: Located[]; wires: Map<string, Wire[]>; local: LocalIssue[];
-  links: Located[]; special: Located[]; terminals: Located[]; multi: Set<string>;
+  links: Located[]; special: Located[]; terminals: Located[]; multi: Set<string>; rails: RailRow[];
 }
 const NO_TERMINALS = new Map<Id, ProjectTerminal>();
 const wireKey = (placementId: Id, pin: string) => `${placementId}:${pin}`;
@@ -191,7 +209,15 @@ export class ProjectResolver {
   private devicePages = new Map<Id, Map<Id, Located[]>>();
   private incomingAt = new Map<Id, Map<Id, Located>>();
   private order: Id[] = [];
+  private rank = new Map<Id, number>();
   private orderedFor: ProjectIndex | null = null;
+  /** Verzeichnis der Schienen je Schrank und Potenzial; die Seiten darin werden bei Bedarf geordnet. */
+  private railDir = new Map<string, Map<Id, RailRow[]>>();
+  private railSorted = new Map<string, Id[]>();
+  private railPage = new Map<Id, { pageId: Id; key: string }>();
+  private railAt = new WeakMap<Id[], Map<Id, number>>();
+  /** Schlüssel, aus denen beim laufenden Aufruf Seiten entfernt wurden. */
+  private railTouched = new Set<string>();
   private indexIssues: { index: ProjectIndex; issues: CheckIssue[] } | null = null;
   private candidates: { devices: Map<Id, ProjectDevice>; conflicts: ProjectDevice[]; groups: ProjectDevice[][] } | null = null;
 
@@ -239,6 +265,8 @@ export class ProjectResolver {
     const { indexDoc, index, symbols, extracts } = input;
     if (this.orderedFor !== index) {
       this.order = buildTree(index).plants.flatMap((p) => p.locations.flatMap((l) => l.pages.map((page) => page.id)));
+      this.rank = new Map(this.order.map((id, i) => [id, i]));
+      this.railSorted.clear();
       this.orderedFor = index;
     }
     this.rebuilt = 0;
@@ -256,6 +284,9 @@ export class ProjectResolver {
       this.rebuilt++;
     }
     for (const [pageId, entry] of this.pages) if (!live.has(pageId)) this.remove(pageId, entry);
+    // Keine neue Seite kam hinzu: Bei gleicher Anzahl ist die geordnete Liste noch gültig.
+    for (const key of this.railTouched) if (this.railSorted.get(key)?.length !== (this.railDir.get(key)?.size ?? 0)) this.railSorted.delete(key);
+    this.railTouched.clear();
     return this.view(input);
   }
 
@@ -283,11 +314,26 @@ export class ProjectResolver {
       links: list.filter((l) => symbolFunction(l.symbol) === 'link'),
       special: list.filter((l) => l.placement.r !== undefined || l.placement.rc !== undefined),
       terminals: list.filter((l) => symbolFunction(l.symbol) === 'terminal'), multi,
+      rails: extract.r.map(([id, potentialId, , x1, x2]) => ({ id, potentialId, x1, x2 })),
     };
   }
 
   private add(pageId: Id, entry: PageEntry): void {
     this.pages.set(pageId, entry);
+    for (const rail of entry.rails) {
+      const key = railKey(entry.locationId, rail.potentialId);
+      let pages = this.railDir.get(key);
+      if (!pages) this.railDir.set(key, (pages = new Map<Id, RailRow[]>()));
+      const on = pages.get(pageId);
+      if (on) on.push(rail);
+      else {
+        pages.set(pageId, [rail]);
+        // Eine schon geordnete Seite, die nur neu aufgebaut wird, behält ihren Platz.
+        const sorted = this.railSorted.get(key);
+        if (sorted && !this.railAt.get(sorted)!.has(pageId)) this.railSorted.delete(key);
+      }
+      this.railPage.set(rail.id, { pageId, key });
+    }
     for (const l of entry.list) {
       this.where.set(l.placement.id, l);
       const d = l.placement.d;
@@ -308,6 +354,14 @@ export class ProjectResolver {
 
   private remove(pageId: Id, entry: PageEntry): void {
     this.pages.delete(pageId);
+    for (const rail of entry.rails) {
+      const key = railKey(entry.locationId, rail.potentialId);
+      const pages = this.railDir.get(key);
+      if (pages?.delete(pageId)) this.railTouched.add(key);
+      if (pages?.size === 0) this.railDir.delete(key);
+      // Eine verschobene Schiene kann schon auf einer anderen Seite eingetragen sein.
+      if (this.railPage.get(rail.id)?.pageId === pageId) this.railPage.delete(rail.id);
+    }
     for (const l of entry.list) {
       // Ein verschobenes Element kann schon auf einer anderen Seite eingetragen sein.
       if (this.where.get(l.placement.id) === l) this.where.delete(l.placement.id);
@@ -326,7 +380,18 @@ export class ProjectResolver {
     }
   }
 
-  private view({ index, devices, terminals = NO_TERMINALS }: ResolveInput): Project {
+  /** Seiten mit Schienen eines Schranks und Potenzials in Seitenreihenfolge, mit Platz je Seite. */
+  private railPages(key: string): { list: Id[]; at: Map<Id, number> } {
+    let list = this.railSorted.get(key);
+    if (!list) {
+      list = [...(this.railDir.get(key)?.keys() ?? [])].sort((a, b) => this.rank.get(a)! - this.rank.get(b)!);
+      this.railSorted.set(key, list);
+      this.railAt.set(list, new Map(list.map((id, i) => [id, i])));
+    }
+    return { list, at: this.railAt.get(list)! };
+  }
+
+  private view({ indexDoc, index, devices, terminals = NO_TERMINALS }: ResolveInput): Project {
     const { where, devicePages, incomingAt, pages } = this;
     const ordered = this.order.filter((id) => pages.has(id));
     const rank = new Map(ordered.map((id, i) => [id, i]));
@@ -354,13 +419,35 @@ export class ProjectResolver {
     };
     const incoming = (id: Id) => { const sources = incomingAt.get(id); return sources && [...sources.values()].sort(position); };
 
+    const format = refFormat(indexDoc);
+    const pageRef = (pageId: Id, path: number) => `${index.pages.get(pageId)?.number.value ?? '?'}${format}${path}`;
     const refText = (fromPage: Id, to: Located) => {
       const from = index.pages.get(fromPage), target = index.pages.get(to.pageId)!;
-      const short = `${target.number.value}.${to.path}`;
+      const short = pageRef(to.pageId, to.path);
       if (!from || from.locationId === target.locationId) return short;
       const here = index.locations.get(from.locationId), there = index.locations.get(target.locationId)!;
       const plant = here && here.plantId !== there.plantId ? (index.plants.get(there.plantId)?.tag.value ?? '') : '';
-      return `${plant}${there.tag.value}/${short}`;
+      // Bei `/` trennt ein Leerzeichen, damit nicht zwei Schrägstriche aufeinandertreffen.
+      return `${plant}${there.tag.value}${format === '/' ? ' ' : '/'}${short}`;
+    };
+    const outer = (list: RailRow[], side: 'left' | 'right') => list.reduce((best, r) =>
+      (side === 'left' ? r.x1 < best.x1 || (r.x1 === best.x1 && r.id < best.id) : r.x2 > best.x2 || (r.x2 === best.x2 && r.id < best.id)) ? r : best);
+    const railEnd = (pageId: Id, rail: RailRow, x: number): RailEnd => {
+      const entry = pages.get(pageId)!;
+      return { text: pageRef(pageId, pathAt(x, entry.format, entry.paths)), pageId, railId: rail.id };
+    };
+    const continuation = (railId: Id): RailContinuation => {
+      const found = this.railPage.get(railId);
+      const on = found && this.railDir.get(found.key)?.get(found.pageId);
+      if (!found || !on) return {};
+      const { list, at } = this.railPages(found.key);
+      const i = at.get(found.pageId)!;
+      const result: RailContinuation = {};
+      const before = list[i - 1], after = list[i + 1];
+      const dir = this.railDir.get(found.key)!;
+      if (before && outer(on, 'left').id === railId) { const r = outer(dir.get(before)!, 'right'); result.left = railEnd(before, r, r.x2); }
+      if (after && outer(on, 'right').id === railId) { const r = outer(dir.get(after)!, 'left'); result.right = railEnd(after, r, r.x1); }
+      return result;
     };
     const designation = (deviceId: Id) => {
       const device = devices.get(deviceId);
@@ -584,7 +671,7 @@ export class ProjectResolver {
       index, devices, terminals, wiresAt, endName, coreUse: (id) => coreUses().get(id) ?? [],
       coreEnds,
       strip: (id) => stripCache().get(id) ?? [], strips: () => [...stripCache().keys()].flatMap((id) => { const d = devices.get(id); return d && !d.deleted ? [d] : []; }),
-      placements, byDevice, incoming: { get: incoming }, annotations, refText, designation,
+      placements, byDevice, incoming: { get: incoming }, annotations, refText, pageRef, continuation, designation,
       links: () => ordered.flatMap((id) => pages.get(id)!.links),
       get issues() { return (issueCache ??= collectIssues()); },
     };

@@ -48,7 +48,7 @@ export function terminalPlan(project: Project, stripId: Id): TerminalRow[] {
     const drawings = drawn.filter((l) => l.placement.t === terminal.id);
     return {
       terminal, external: side(project, drawings, EXTERNAL_PIN), internal: side(project, drawings, INTERNAL_PIN),
-      pages: [...new Set(drawings.map((l) => `${project.index.pages.get(l.pageId)!.number.value}.${l.path}`))],
+      pages: [...new Set(drawings.map((l) => project.pageRef(l.pageId, l.path)))],
       reserve: terminal.reserve || drawings.length === 0,
     };
   });

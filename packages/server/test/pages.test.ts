@@ -128,6 +128,23 @@ describe('Abgeleitete Seitenauszüge', () => {
     await until(() => S.readExtracts(reader.doc).get(d.page)?.p.length === 1);
     reader.close();
   });
+  it('werden aus einem älteren Aufbau beim Laden neu erzeugt', async () => {
+    const d = await drawn();
+    d.close();
+    await ctx.app.collab.settle();
+    // Stand vor Aufbau 4: ohne Schienen.
+    await ctx.app.collab.transact(derivedName(d.p.id), null, (derived) => {
+      const pages = derived.getMap('pages');
+      for (const [id, value] of [...pages]) pages.set(id, { ...(value as S.PageExtract), r: undefined });
+      derived.getMap('meta').set('extract', S.EXTRACT_VERSION - 1);
+    });
+    expect((await extracts(d.p.id)).has(d.page)).toBe(false);
+    await until(() => ctx.app.collab.hocuspocus.documents.size === 0);
+    const reader = d.p.admin.open(d.p.id, new Y.Doc(), derivedName(d.p.id));
+    await until(() => S.readExtracts(reader.doc).get(d.page)?.r !== undefined);
+    expect(S.readExtracts(reader.doc).get(d.page)!.r).toEqual([]);
+    reader.close();
+  });
   it('gehen bei einem Neustart direkt nach der Änderung nicht verloren', async () => {
     const d = await drawn();
     d.close();

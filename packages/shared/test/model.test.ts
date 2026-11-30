@@ -61,7 +61,7 @@ describe('Mehrwertfelder', () => {
 describe('Undo je Benutzer', () => {
   it('setzt eigene Änderungen zurück und wiederholt sie', () => {
     const { a, loc } = pair();
-    const h = new S.CommandHistory(a, A);
+    const h = new S.CommandHistory(A);
     h.push(S.setValue(a, A, { kind: 'locations', id: loc, field: 'tag' }, '+S2'));
     h.undo();
     expect(tagOf(a, loc)).toMatchObject({ value: '+S1', conflict: false });
@@ -70,7 +70,7 @@ describe('Undo je Benutzer', () => {
   });
   it('lässt fremde Änderungen stehen und erzeugt keinen Scheinkonflikt', () => {
     const { a, b, loc } = pair();
-    const h = new S.CommandHistory(a, A);
+    const h = new S.CommandHistory(A);
     h.push(S.setValue(a, A, { kind: 'locations', id: loc, field: 'tag' }, '+S2'));
     sync(a, b);
     S.setValue(b, B, { kind: 'locations', id: loc, field: 'tag' }, '+S3');
@@ -82,7 +82,7 @@ describe('Undo je Benutzer', () => {
   it('macht Anlegen und Löschen rückgängig', () => {
     const { a, plant, loc } = pair();
     S.createPage(a, A, { locationId: loc, name: 'x' });
-    const h = new S.CommandHistory(a, A);
+    const h = new S.CommandHistory(A);
     h.push(S.deleteEntity(a, A, 'plants', plant));
     expect(S.buildTree(S.readIndex(a)).plants).toHaveLength(0);
     h.undo();
@@ -138,7 +138,7 @@ describe('Struktur', () => {
       const c = new Y.Doc();
       sync(a, b, c);
       const docs = [a, b, c], users = [A, B, ctx('chris')];
-      const hist = docs.map((d, i) => new S.CommandHistory(d, users[i]!));
+      const hist = docs.map((d, i) => new S.CommandHistory(users[i]!));
       for (const o of ops) {
         const d = docs[o.who]!, u = users[o.who]!, h = hist[o.who]!;
         const pages = [...S.readIndex(d).pages.keys()].sort();
@@ -153,7 +153,7 @@ describe('Struktur', () => {
         if (o.sync) sync(docs[o.n % 3]!, docs[(o.n + 1) % 3]!);
       }
       sync(a, b, c);
-      const json = docs.map((d) => JSON.stringify(S.exportIndex(d), (_, v: unknown) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([x], [y]) => (x < y ? -1 : 1))) : v));
+      const json = docs.map((d) => JSON.stringify(S.exportDoc(d, 'index'), (_, v: unknown) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([x], [y]) => (x < y ? -1 : 1))) : v));
       expect(json[1]).toBe(json[0]);
       expect(json[2]).toBe(json[0]);
       expect(S.readIndex(a).invalid).toEqual([]);

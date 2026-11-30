@@ -37,7 +37,7 @@ describe('Rechte am WebSocket', () => {
     const p = await project(ctx);
     const outsider = (await newUser(ctx, `x${Date.now()}@t.ch`)).open(p.id);
     await until(() => outsider.state.denied);
-    for (const name of [`p/${p.id}/page/${S.newId()}`, `p/${p.id}/derived/${S.newId()}`, 'p/index', `p/${S.newId()}/index`]) {
+    for (const name of [`p/${p.id}/derived/${S.newId()}`, 'p/index', `p/${S.newId()}/index`, `p/${S.newId()}/page/${S.newId()}`]) {
       const s = p.admin.open(p.id, new Y.Doc(), name);
       await until(() => s.state.denied);
       s.close();

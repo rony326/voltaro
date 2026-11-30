@@ -14,7 +14,7 @@ function sample() {
   return doc;
 }
 const zip = (manifest: unknown, project: unknown) => zipSync({ 'manifest.json': strToU8(JSON.stringify(manifest)), 'project.json': strToU8(JSON.stringify(project)) });
-const manifest = { format: S.APP.id, schemaVersion: 1, projectName: 'P', exportedAt: '' };
+const manifest = { format: S.APP.id, schemaVersion: S.SCHEMA_VERSION, projectName: 'P', exportedAt: '' };
 
 describe('Projektdatei', () => {
   it('übersteht Export und Import samt Fixierung und offenen Konflikten', () => {
@@ -24,20 +24,20 @@ describe('Projektdatei', () => {
     S.setValue(doc, ctx, { kind: 'plants', id, field: 'tag' }, '=X');
     S.setValue(other, ctx, { kind: 'plants', id, field: 'tag' }, '=Y');
     Y.applyUpdate(doc, Y.encodeStateAsUpdate(other));
-    const result = S.readProjectFile(S.writeProjectFile(doc, 'Test', new Date(0)));
+    const result = S.readProjectFile(S.writeProjectFile(S.emptyProjectDocs(doc), 'Test', new Date(0)));
     expect(result.projectName).toBe('Test');
-    expect(S.readIndex(result.doc)).toEqual(S.readIndex(doc));
-    expect(S.readIndex(result.doc).plants.get(id)!.tag.conflict).toBe(true);
+    expect(S.readIndex(result.docs.index)).toEqual(S.readIndex(doc));
+    expect(S.readIndex(result.docs.index).plants.get(id)!.tag.conflict).toBe(true);
   });
   it('bewahrt unbekannte Felder', () => {
     const doc = sample();
     const [id, entity] = [...doc.getMap<Y.Map<unknown>>('pages')][0]!;
     entity.set('zukunft', 'x');
-    const back = S.readProjectFile(S.writeProjectFile(doc, 'T', new Date(0))).doc;
+    const back = S.readProjectFile(S.writeProjectFile(S.emptyProjectDocs(doc), 'T', new Date(0))).docs.index;
     expect(back.getMap<Y.Map<unknown>>('pages').get(id)!.get('zukunft')).toBe('x');
   });
   it('lehnt defekte, fremde und neuere Dateien verständlich ab', () => {
-    const data = S.exportIndex(sample());
+    const data = S.exportDoc(sample(), 'index');
     const bad: Uint8Array[] = [
       new Uint8Array([1, 2, 3]), zipSync({}), zip({ ...manifest, format: 'x' }, data), zip({ ...manifest, schemaVersion: 99 }, data),
       zip(manifest, { plants: {} }), zip(manifest, { ...data, plants: { '../x': { order: 'a0' } } }),

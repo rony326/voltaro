@@ -1,0 +1,98 @@
+import { transform, type Pt } from './geometry';
+import type { PageFormat } from './entities';
+import { connectionRoute, FRAME, junctionDegrees, SHEETS, UNKNOWN_SYMBOL, type Connection, type Device, type PageModel, type Placement } from './page';
+import type { Id } from './ids';
+import type { Shape, SymbolDef } from './symbols';
+
+/** Gemeinsame Formen für Bildschirm (SVG) und PDF. */
+export const LINE_WIDTH = 35;
+export const FONT_FAMILY = 'Liberation Sans';
+
+export function arcPath({ c, r, from, to }: Extract<Shape, { t: 'arc' }>): string {
+  const at = (deg: number) => `${(c[0] + r * Math.cos((deg * Math.PI) / 180)).toFixed(1)} ${(c[1] + r * Math.sin((deg * Math.PI) / 180)).toFixed(1)}`;
+  const sweep = ((to - from) % 360 + 360) % 360;
+  return `M ${at(from)} A ${r} ${r} 0 ${sweep > 180 ? 1 : 0} 1 ${at(to)}`;
+}
+
+function transformShape(s: Shape, p: Placement): Shape {
+  const at = (q: Pt): Pt => { const [x, y] = transform(q, p.rot, p.mirror); return [x + p.pos[0], y + p.pos[1]]; };
+  if (s.t === 'line') return { ...s, pts: s.pts.map(at) };
+  if (s.t === 'circle') return { ...s, c: at(s.c) };
+  if (s.t === 'arc') {
+    const flip = (a: number) => (p.mirror ? 180 - a : a);
+    const [from, to] = p.mirror ? [flip(s.to), flip(s.from)] : [s.from, s.to];
+    return { ...s, c: at(s.c), from: from + p.rot, to: to + p.rot };
+  }
+  return { ...s, at: at(s.at), anchor: p.mirror && s.anchor !== 'middle' ? (s.anchor === 'start' ? 'end' : 'start') : s.anchor }; // Text bleibt aufrecht.
+}
+
+/** Symbol samt Anschlussbezeichnungen und Kennzeichen. */
+export function placementShapes(p: Placement, symbol: SymbolDef | undefined, tag: string): Shape[] {
+  const s = symbol ?? UNKNOWN_SYMBOL;
+  const shapes = s.geometry.map((g) => transformShape(g, p));
+  for (const pin of s.pins) {
+    if (!pin.name || !s.letter) continue;
+    const inward = { up: [0, 180], down: [0, -40], left: [100, -40], right: [-100, -40] }[pin.dir];
+    shapes.push(transformShape({ t: 'text', at: [pin.x + 50 + inward[0]!, pin.y + inward[1]!], text: pin.name, size: 180, anchor: 'start' }, p));
+  }
+  if (tag && s.tagAt) shapes.push(transformShape({ t: 'text', at: s.tagAt.at, text: tag, size: 300, anchor: s.tagAt.anchor }, p));
+  return shapes;
+}
+
+export function connectionShapes(c: Connection, path: Pt[]): Shape[] {
+  const shapes: Shape[] = [{ t: 'line', pts: path }];
+  const label = [c.number.value, c.color, c.crossSection && `${c.crossSection} mm²`].filter(Boolean).join(' ');
+  if (label) {
+    let best = 0, length = -1;
+    for (let i = 0; i + 1 < path.length; i++) {
+      const l = Math.abs(path[i + 1]![0] - path[i]![0]) + Math.abs(path[i + 1]![1] - path[i]![1]);
+      if (l > length) [best, length] = [i, l];
+    }
+    const a = path[best]!, b = path[best + 1]!;
+    shapes.push({ t: 'text', at: [Math.round((a[0] + b[0]) / 2) + 80, Math.round((a[1] + b[1]) / 2) - 60], text: label, size: 180, anchor: 'start' });
+  }
+  return shapes;
+}
+
+export interface TitleInfo { project: string; plant: string; location: string; pageNumber: string; pageName: string }
+
+/** Blattrahmen, Pfadraster und vorläufiges Schriftfeld (die Vorlage folgt in Phase 5). */
+export function sheetShapes(format: PageFormat, paths: number, title: TitleInfo): Shape[] {
+  const { width, height } = SHEETS[format];
+  const [x1, y1, x2, y2] = [FRAME.left, FRAME.top, width - FRAME.right, height - FRAME.bottom];
+  const header = y1 + FRAME.pathHeader, block = y2 - FRAME.titleBlock;
+  const text = (x: number, y: number, t: string, size = 300, anchor: 'start' | 'middle' = 'start'): Shape => ({ t: 'text', at: [x, y], text: t, size, anchor });
+  const shapes: Shape[] = [
+    { t: 'line', closed: true, w: 50, pts: [[x1, y1], [x2, y1], [x2, y2], [x1, y2]] },
+    { t: 'line', w: 25, pts: [[x1, header], [x2, header]] },
+    { t: 'line', w: 50, pts: [[x1, block], [x2, block]] },
+  ];
+  for (let i = 0; i < paths; i++) {
+    const left = Math.round(x1 + ((x2 - x1) * i) / paths), right = Math.round(x1 + ((x2 - x1) * (i + 1)) / paths);
+    if (i > 0) shapes.push({ t: 'line', w: 25, pts: [[left, y1], [left, header]] });
+    shapes.push(text(Math.round((left + right) / 2), header - 130, String(i + 1), 300, 'middle'));
+  }
+  const col = Math.round((x2 - x1) / 3);
+  shapes.push(
+    { t: 'line', w: 25, pts: [[x1 + col, block], [x1 + col, y2]] }, { t: 'line', w: 25, pts: [[x1 + 2 * col, block], [x1 + 2 * col, y2]] },
+    text(x1 + 200, block + 700, title.project, 350), text(x1 + col + 200, block + 700, `${title.plant}${title.location}`, 400),
+    text(x1 + col + 200, block + 1500, title.pageName, 300), text(x1 + 2 * col + 200, block + 1200, `Blatt ${title.pageNumber}`, 500),
+  );
+  return shapes;
+}
+
+export interface PageContent { model: PageModel; symbols: Map<string, SymbolDef>; devices: Map<Id, Device>; format: PageFormat; paths: number; title: TitleInfo }
+
+/** Alle Formen einer Seite. */
+export function pageShapes({ model, symbols, devices, format, paths, title }: PageContent): Shape[] {
+  const shapes = sheetShapes(format, paths, title);
+  for (const c of model.connections.values()) {
+    const path = connectionRoute(model, symbols, c);
+    if (path) shapes.push(...connectionShapes(c, path));
+  }
+  const degrees = junctionDegrees(model);
+  for (const j of model.junctions.values()) if ((degrees.get(j.id) ?? 0) >= 3) shapes.push({ t: 'circle', c: j.pos, r: 70, fill: true });
+  for (const p of model.placements.values()) shapes.push(...placementShapes(p, symbols.get(p.symbol), p.deviceId ? (devices.get(p.deviceId)?.tag.value ?? '?') : ''));
+  for (const t of model.texts.values()) shapes.push({ t: 'text', at: t.pos, text: t.text, size: t.size, anchor: 'start' });
+  return shapes;
+}

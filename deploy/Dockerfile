@@ -10,10 +10,19 @@ COPY tsconfig.json ./
 COPY packages packages
 RUN npm run build
 
+# Nur die zur Laufzeit nicht gebündelten Pakete, in den Versionen des Lockfiles.
+FROM node:24-bookworm-slim AS runtime-deps
+WORKDIR /src
+COPY package.json package-lock.json ./
+COPY packages/shared/package.json packages/shared/
+COPY packages/server/package.json packages/server/
+COPY packages/client/package.json packages/client/
+RUN npm ci --no-audit --no-fund --omit=dev --workspace=packages/server
+
 FROM node:24-bookworm-slim AS server
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=3001
 WORKDIR /app
-COPY --from=build /src/node_modules/@node-rs node_modules/@node-rs
+COPY --from=runtime-deps /src/node_modules node_modules
 COPY --from=build /src/packages/server/dist dist
 COPY packages/server/package.json ./
 USER node

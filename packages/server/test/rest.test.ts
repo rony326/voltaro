@@ -77,6 +77,7 @@ describe('Rollenmatrix', () => {
     { m: 'GET', p: '/members', allowed: ['admin', 'editor', 'reviewer', 'reader'] },
     { m: 'GET', p: '/changes', allowed: ['admin', 'editor', 'reviewer', 'reader'] },
     { m: 'GET', p: '/export', allowed: ['admin', 'editor', 'reviewer', 'reader'] },
+    { m: 'GET', p: '/pdf', allowed: ['admin', 'editor', 'reviewer', 'reader'] },
     { m: 'PATCH', p: '', body: { name: 'N' }, allowed: ['admin'] },
     { m: 'PUT', p: '/members', body: { email: 'hash@t.ch', role: 'reader' }, allowed: ['admin'] },
     { m: 'DELETE', p: `/members/${id}`, allowed: ['admin'] },
@@ -91,6 +92,8 @@ describe('Rollenmatrix', () => {
     for (const r of routes) for (const [role, c] of Object.entries(clients)) {
       if (role === 'admin' && r.allowed.length === 0) continue;
       const res = await c.req(r.m, `/api/projects/${p.id}${r.p}`, r.body);
+      // Das leere Projekt hat keine Seite: Berechtigte erhalten dort 404 mit eigenem Code.
+      if (r.p === '/pdf' && r.allowed.includes(role)) { expect(res.json.code).toBe('no-pages'); continue; }
       const expected = r.allowed.includes(role) ? 200 : role === 'fremd' || role === 'system' ? 404 : 403;
       expect(res.status, `${role} ${r.m} ${r.p}`).toBe(expected);
     }
@@ -116,7 +119,7 @@ describe('Export und Import', () => {
     const s = p.admin.open(p.id);
     await expect.poll(() => s.state.synced).toBe(true);
     createPlant(s.doc, { userId: p.admin.userId, now: Date.now }, { tag: '=A1', name: 'Halle' });
-    await expect.poll(async () => readIndex(readProjectFile(new Uint8Array((await p.admin.req('GET', `/api/projects/${p.id}/export`)).buffer)).doc).plants.size).toBe(1);
+    await expect.poll(async () => readIndex(readProjectFile(new Uint8Array((await p.admin.req('GET', `/api/projects/${p.id}/export`)).buffer)).docs.index).plants.size).toBe(1);
     const file = await p.admin.req('GET', `/api/projects/${p.id}/export`);
     const imported = await p.admin.req('POST', '/api/projects/import', new Uint8Array(file.buffer), { 'content-type': 'application/zip' });
     expect(imported.status).toBe(201);

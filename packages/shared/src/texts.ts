@@ -1,13 +1,13 @@
 import type { Role } from './roles';
-import type { PageFormat, PageType, EntityKind } from './index-doc';
+import type { EntityKind, PageFormat, PageType } from './entities';
 import type { CheckIssue } from './checks';
 
 /** Alle UI-Texte. Schweizer Rechtschreibung. */
 export const ROLE_NAMES: Record<Role, string> = { admin: 'Admin', editor: 'Bearbeiter', reviewer: 'Prüfer', reader: 'Leser' };
 export const PAGE_TYPE_NAMES: Record<PageType, string> = { schematic: 'Stromlaufplan', terminals: 'Klemmenplan', cover: 'Deckblatt', toc: 'Inhaltsverzeichnis', parts: 'Stückliste', cables: 'Kabelliste' };
 export const PAGE_FORMAT_NAMES: Record<PageFormat, string> = { A3L: 'A3 quer', A4P: 'A4 hoch', A4L: 'A4 quer' };
-export const KIND_NAMES: Record<EntityKind, string> = { plants: 'Anlage', locations: 'Schrank', pages: 'Seite' };
-export const FIELD_NAMES: Record<string, string> = { tag: 'Kennzeichen', name: 'Name', number: 'Seitennummer', order: 'Reihenfolge', deletedAt: 'Gelöscht', plantId: 'Anlage', locationId: 'Schrank', type: 'Typ', format: 'Format' };
+export const KIND_NAMES: Record<EntityKind, string> = { plants: 'Anlage', locations: 'Schrank', pages: 'Seite', devices: 'Betriebsmittel', placements: 'Symbol', junctions: 'Verbindungspunkt', connections: 'Verbindung', texts: 'Text' };
+export const FIELD_NAMES: Record<string, string> = { tag: 'Kennzeichen', name: 'Name', number: 'Seitennummer', order: 'Reihenfolge', deletedAt: 'Gelöscht', plantId: 'Anlage', pos: 'Lage', rot: 'Drehung', mirror: 'Spiegelung', symbol: 'Symbol', deviceId: 'Betriebsmittel', color: 'Farbe', crossSection: 'Querschnitt', via: 'Verlauf', a: 'Anfang', b: 'Ende', text: 'Text', size: 'Grösse', locationId: 'Schrank', type: 'Typ', format: 'Format' };
 
 const ISSUES: Record<CheckIssue['code'], (i: CheckIssue) => string> = {
   conflict: (i) => `${FIELD_NAMES[i.field ?? ''] ?? i.field}: gleichzeitig gesetzt (${i.values.join(' / ')})`,
@@ -15,6 +15,11 @@ const ISSUES: Record<CheckIssue['code'], (i: CheckIssue) => string> = {
   orphan: (i) => `${KIND_NAMES[i.kind]} ohne übergeordnetes Objekt`,
   invalid: (i) => `${KIND_NAMES[i.kind]} mit ungültigen Daten`,
   empty: (i) => `${FIELD_NAMES[i.field ?? ''] ?? i.field} fehlt`,
+  dangling: () => 'Verbindung ohne Ziel (Anschluss wurde gelöscht)',
+  'open-end': () => 'Offenes Leitungsende',
+  split: () => 'Eine Leitung wurde gleichzeitig zweimal geteilt. Bitte doppelte Stücke löschen.',
+  'no-device': () => 'Symbol ohne Betriebsmittel (gelöscht)',
+  'no-symbol': (i) => `Symbol ${i.values[0]} ist im Projekt nicht vorhanden`,
 };
 export const issueText = (issue: CheckIssue): string => ISSUES[issue.code](issue);
 

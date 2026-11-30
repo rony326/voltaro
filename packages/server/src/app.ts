@@ -6,11 +6,13 @@ import * as Y from 'yjs';
 import { sql } from 'kysely';
 import { z } from 'zod';
 import {
-  APP, can, CSP, FILE_LIMITS, indexDocName, initIndexDoc, isId, newId, ProjectFileError, readProjectFile, ROLES, writeProjectFile, type Permission, type Role,
+  APP, can, CSP, emptyProjectDocs, FILE_LIMITS, indexDocName, initDoc, isId, newId, parseDocName, ProjectFileError, readProjectFile, ROLES, writeProjectFile,
+  type Permission, type ProjectDocs, type Role,
 } from '@voltaro/shared';
 import { AuthService, csrfMatches, type AuthSession } from './auth';
 import { Collab } from './collab';
 import type { Config } from './config';
+import { PdfService } from './pdf-service';
 import { audit, type Db } from './db';
 
 class HttpError extends Error {
@@ -29,6 +31,7 @@ export async function buildApp(config: Config, db: Db, options: { storeDebounce?
   const http = Fastify({ logger: { level: config.LOG_LEVEL }, trustProxy: (_address: string, hop: number) => hop < config.TRUST_PROXY_HOPS, bodyLimit: 1024 * 1024 });
   const auth = new AuthService(db, config);
   const collab = new Collab(db, auth, (message, err) => http.log.error({ err }, message), options.storeDebounce);
+  const pdf = new PdfService(collab);
   const cookieName = `${APP.id}_session`;
   const password = z.string().min(config.PASSWORD_MIN_LENGTH).max(200);
 
@@ -145,27 +148,35 @@ export async function buildApp(config: Config, db: Db, options: { storeDebounce?
       .select(['project.id', 'project.name', 'project.offline_allowed as offlineAllowed', 'project_member.role'])
       .where('project_member.user_id', '=', user(req).id).where('project.deleted_at', 'is', null).orderBy('project.name').execute());
 
-  async function createProject(name: string, userId: string, doc: Y.Doc): Promise<string> {
+  async function createProject(name: string, userId: string, docs: ProjectDocs): Promise<string> {
     const id = newId();
     await db.transaction().execute(async (tx) => {
       await tx.insertInto('project').values({ id, name, created_by: userId, deleted_at: null }).execute();
       await tx.insertInto('project_member').values({ project_id: id, user_id: userId, role: 'admin' }).execute();
-      await tx.insertInto('doc_state').values({ doc_name: indexDocName(id), project_id: id, data: Buffer.from(Y.encodeStateAsUpdate(doc)) }).execute();
+      const entries: [string, Y.Doc][] = [
+        [indexDocName(id), docs.index],
+        ...[...docs.locations].map(([e, d]): [string, Y.Doc] => [`p/${id}/loc/${e}`, d]),
+        ...[...docs.pages].map(([e, d]): [string, Y.Doc] => [`p/${id}/page/${e}`, d]),
+      ];
+      for (const [docName, doc] of entries)
+        await tx.insertInto('doc_state').values({ doc_name: docName, project_id: id, data: Buffer.from(Y.encodeStateAsUpdate(doc)) }).execute();
     });
     await audit(db, userId, 'project.created', { id });
     return id;
   }
   const projectName = z.string().trim().min(1).max(200);
+  const attachment = (name: string, extension: string) =>
+    `attachment; filename*=UTF-8''${encodeURIComponent(name.replace(/[^\p{L}\p{N} ._-]/gu, '_'))}.${extension}`;
   http.post('/api/projects', async (req, reply) => {
     const body = z.object({ name: projectName }).parse(req.body);
     const doc = new Y.Doc();
-    initIndexDoc(doc);
-    return reply.code(201).send({ id: await createProject(body.name, user(req).id, doc) });
+    initDoc(doc);
+    return reply.code(201).send({ id: await createProject(body.name, user(req).id, emptyProjectDocs(doc)) });
   });
   http.post('/api/projects/import', { bodyLimit: FILE_LIMITS.zipBytes }, async (req, reply) => {
     if (!Buffer.isBuffer(req.body)) throw new HttpError(415, 'type', 'Erwartet wird eine Projektdatei.');
     const file = readProjectFile(new Uint8Array(req.body));
-    return reply.code(201).send({ id: await createProject(file.projectName, user(req).id, file.doc) });
+    return reply.code(201).send({ id: await createProject(file.projectName, user(req).id, file.docs) });
   });
   http.patch('/api/projects/:id', async (req) => {
     const { projectId } = await requireProject(req, 'manage');
@@ -184,9 +195,27 @@ export async function buildApp(config: Config, db: Db, options: { storeDebounce?
   http.get('/api/projects/:id/export', async (req, reply) => {
     const { projectId } = await requireProject(req, 'read');
     const project = await db.selectFrom('project').select('name').where('id', '=', projectId).executeTakeFirstOrThrow();
-    const bytes = writeProjectFile(await collab.snapshot(indexDocName(projectId)), project.name, new Date());
-    const safe = project.name.replace(/[^\p{L}\p{N} ._-]/gu, '_');
-    return reply.type('application/zip').header('content-disposition', `attachment; filename*=UTF-8''${encodeURIComponent(safe)}.${APP.fileExtension}`).send(Buffer.from(bytes));
+    const docs = emptyProjectDocs(new Y.Doc());
+    for (const [docName, data] of await collab.snapshotProject(projectId)) {
+      const name = parseDocName(docName);
+      if (!name || name.type === 'derived') continue;
+      const doc = name.type === 'index' ? docs.index : new Y.Doc();
+      Y.applyUpdate(doc, data);
+      if (name.type === 'loc') docs.locations.set(name.entityId, doc);
+      if (name.type === 'page') docs.pages.set(name.entityId, doc);
+    }
+    const bytes = writeProjectFile(docs, project.name, new Date());
+    return reply.type('application/zip').header('content-disposition', attachment(project.name, APP.fileExtension)).send(Buffer.from(bytes));
+  });
+  http.get('/api/projects/:id/pdf', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req, reply) => {
+    const { projectId } = await requireProject(req, 'read');
+    const query = z.object({ page: z.uuid().optional(), location: z.uuid().optional() }).parse(req.query);
+    const project = await db.selectFrom('project').select('name').where('id', '=', projectId).executeTakeFirstOrThrow();
+    const result = await pdf.export(projectId, project.name, query);
+    if (result === 'empty') throw new HttpError(404, 'no-pages', 'Es gibt keine Seite zum Exportieren.');
+    if (result === 'too-large') throw new HttpError(413, 'too-many-pages', `Höchstens ${PdfService.MAX_PAGES} Seiten je Export. Bitte einen Schrank wählen.`);
+    if (result === 'busy') throw new HttpError(429, 'busy', 'Es laufen bereits Exporte. Bitte kurz warten.');
+    return reply.type('application/pdf').header('content-disposition', attachment(project.name, 'pdf')).send(result);
   });
   http.get('/api/projects/:id/changes', async (req) => {
     const { projectId } = await requireProject(req, 'read');

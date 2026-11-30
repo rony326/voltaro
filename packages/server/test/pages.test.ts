@@ -1,0 +1,99 @@
+import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import * as Y from 'yjs';
+import * as S from '@voltaro/shared';
+import { pause, project, start, until, type Ctx } from './helpers';
+
+let ctx: Ctx;
+beforeAll(async () => { ctx = await start(); });
+afterAll(() => ctx.stop());
+const cmd: S.CommandContext = { userId: 'x', now: Date.now };
+
+/** Ein Projekt mit einer Seite, gezeichnet über den WebSocket. */
+async function drawn() {
+  const p = await project(ctx);
+  const index = p.admin.open(p.id);
+  await until(() => index.state.synced);
+  const plant = S.createPlant(index.doc, cmd, { tag: '=A1', name: 'Halle' }).id;
+  const location = S.createLocation(index.doc, cmd, { plantId: plant, tag: '+S1', name: 'Hauptschrank' }).id;
+  const page = S.createPage(index.doc, cmd, { locationId: location, name: 'Einspeisung' }).id;
+  const second = S.createPage(index.doc, cmd, { locationId: location, name: 'Steuerung', format: 'A4P' }).id;
+  const loc = p.admin.open(p.id, new Y.Doc(), `p/${p.id}/loc/${location}`);
+  const sheet = p.admin.open(p.id, new Y.Doc(), `p/${p.id}/page/${page}`);
+  await until(() => loc.state.synced && sheet.state.synced);
+  const target = { indexDoc: index.doc, locationDoc: loc.doc, pageDoc: sheet.doc, locationId: location };
+  const f = S.insertFragment(target, cmd, S.symbolFragment(S.LIBRARY[0]!), [5000, 5000]).ids[0]!;
+  S.connect(sheet.doc, cmd, S.readSymbols(index.doc), { type: 'pin', placement: f, pin: '2' }, { type: 'free', point: [5000, 10000] });
+  await until(async () => S.readPage(await ctx.app.collab.snapshot(`p/${p.id}/page/${page}`)).connections.size === 1);
+  await until(async () => S.readDevices(await ctx.app.collab.snapshot(`p/${p.id}/loc/${location}`)).size === 1);
+  return { p, location, page, second, close: () => { index.close(); loc.close(); sheet.close(); } };
+}
+
+describe('Schrank- und Seitendokumente', () => {
+  for (const type of ['loc', 'page'] as const)
+    it(`Leser können ${type}-Dokumente lesen, aber nicht ändern; Fremde erhalten nichts`, async () => {
+      const d = await drawn();
+      const name = `p/${d.p.id}/${type}/${type === 'loc' ? d.location : d.page}`;
+      const map = type === 'loc' ? 'devices' : 'placements';
+      const reader = (await d.p.member('reader')).open(d.p.id, new Y.Doc(), name);
+      await until(() => reader.doc.getMap(map).size === 1);
+      reader.doc.getMap(map).clear();
+      await pause(500);
+      expect((await ctx.app.collab.snapshot(name)).getMap(map).size).toBe(1);
+      const other = await project(ctx);
+      const outsider = other.admin.open(d.p.id, new Y.Doc(), name);
+      await until(() => outsider.state.denied);
+      reader.close(); outsider.close(); d.close();
+    });
+  it('exportiert und importiert alle Dokumente, auch nicht geöffnete', async () => {
+    const d = await drawn();
+    d.close();
+    await until(() => ctx.app.collab.hocuspocus.documents.size === 0);
+    const file = await d.p.admin.req('GET', `/api/projects/${d.p.id}/export`);
+    const content = S.readProjectFile(new Uint8Array(file.buffer)).docs;
+    expect([content.locations.size, content.pages.size]).toEqual([1, 1]);
+    const imported = await d.p.admin.req('POST', '/api/projects/import', new Uint8Array(file.buffer), { 'content-type': 'application/zip' });
+    const copy = await ctx.app.collab.snapshot(`p/${imported.json.id as string}/page/${d.page}`);
+    expect(S.readPage(copy).connections.size).toBe(1);
+  });
+  it('protokolliert Änderungen auf Seiten', async () => {
+    const d = await drawn();
+    await until(async () => (await ctx.db.selectFrom('change_log').select('doc_name').where('project_id', '=', d.p.id).execute()).some((r) => r.doc_name.includes('/page/')));
+    d.close();
+  });
+});
+
+describe('PDF', () => {
+  it('ist massgenau, durchsuchbar, mit eingebetteter Schrift und Lesezeichen', async () => {
+    const d = await drawn();
+    const res = await d.p.admin.req('GET', `/api/projects/${d.p.id}/pdf`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toBe('application/pdf');
+    const pdf = await getDocument({ data: new Uint8Array(res.buffer), verbosity: 0 }).promise;
+    expect(pdf.numPages).toBe(2);
+    const mm = async (n: number) => (await pdf.getPage(n)).view.slice(2).map((v) => Math.round((v! / 72) * 25.4 * 100) / 100);
+    expect([await mm(1), await mm(2)]).toEqual([[420, 297], [210, 297]]);
+    const page = await pdf.getPage(1);
+    const items = (await page.getTextContent()).items as { str: string; transform: number[] }[];
+    const text = items.map((i) => i.str).join('|');
+    for (const part of ['-F1', 'Einspeisung', '=A1+S1', 'Blatt 1']) expect(text).toContain(part);
+    // Das Kennzeichen steht links vom Symbol bei x = 50 mm - 3.5 mm, Grundlinie 49 mm von oben.
+    const tag = items.find((i) => i.str === '-F1')!;
+    expect((tag.transform[5]! / 72) * 25.4).toBeCloseTo(297 - 49, 0);
+    expect((tag.transform[4]! / 72) * 25.4).toBeLessThan(46.5);
+    expect((tag.transform[4]! / 72) * 25.4).toBeGreaterThan(40);
+    expect(res.buffer.toString('latin1')).toContain('LiberationSans');
+    expect(res.buffer.toString('latin1')).not.toContain('/Helvetica');
+    expect((await pdf.getOutline())![0]!.items).toHaveLength(2);
+    d.close();
+  });
+  it('exportiert einzelne Seiten und Schränke und meldet leere Auswahl', async () => {
+    const d = await drawn();
+    const pages = async (query: string) => (await getDocument({ data: new Uint8Array((await d.p.admin.req('GET', `/api/projects/${d.p.id}/pdf?${query}`)).buffer), verbosity: 0 }).promise).numPages;
+    expect(await pages(`page=${d.second}`)).toBe(1);
+    expect(await pages(`location=${d.location}`)).toBe(2);
+    expect((await d.p.admin.req('GET', `/api/projects/${d.p.id}/pdf?page=${S.newId()}`)).status).toBe(404);
+    expect((await d.p.admin.req('GET', `/api/projects/${d.p.id}/pdf?page=../x`)).status).toBe(400);
+    d.close();
+  });
+});

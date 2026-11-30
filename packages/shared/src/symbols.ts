@@ -1,0 +1,54 @@
+import { z } from 'zod';
+import type * as Y from 'yjs';
+import { coord, point } from './entities';
+
+/** Symbolformat Version 1, dokumentiert in docs/symbolformat.md. Einheit 1/100 mm. */
+const anchor = z.enum(['start', 'middle', 'end']);
+const size = z.number().int().min(50).max(2000);
+export const shapeSchema = z.discriminatedUnion('t', [
+  z.object({ t: z.literal('line'), pts: z.array(point).min(2).max(500), closed: z.boolean().optional(), fill: z.boolean().optional(), w: size.or(z.number().int().min(10).max(49)).optional(), dash: z.boolean().optional() }),
+  z.object({ t: z.literal('circle'), c: point, r: z.number().int().min(1).max(100_000), fill: z.boolean().optional() }),
+  z.object({ t: z.literal('arc'), c: point, r: z.number().int().min(1).max(100_000), from: z.number(), to: z.number() }),
+  z.object({ t: z.literal('text'), at: point, text: z.string().max(200), size, anchor }),
+]);
+export type Shape = z.infer<typeof shapeSchema>;
+
+export const pinSchema = z.object({ id: z.string().min(1).max(40), name: z.string().max(40), x: coord, y: coord, dir: z.enum(['up', 'right', 'down', 'left']), required: z.boolean().default(false) });
+export type Pin = z.infer<typeof pinSchema>;
+
+export const symbolSchema = z.object({
+  format: z.literal(1),
+  id: z.string().regex(/^[a-z0-9-]+:[a-z0-9-]+$/).max(100),
+  version: z.number().int().min(1),
+  name: z.string().min(1).max(100),
+  category: z.string().min(1).max(60),
+  /** Vorgeschlagener Kennbuchstabe, leer = Symbol ohne Betriebsmittel (z. B. Erdung). */
+  letter: z.string().max(3),
+  geometry: z.array(shapeSchema).max(500),
+  pins: z.array(pinSchema).max(200),
+  /** Lage des Betriebsmittelkennzeichens. */
+  tagAt: z.object({ at: point, anchor }).optional(),
+  source: z.string().max(200),
+  license: z.string().max(100),
+  author: z.string().max(100),
+  review: z.enum(['unverified', 'verified']),
+});
+export type SymbolDef = z.infer<typeof symbolSchema>;
+export const symbolKey = (s: { id: string; version: number }) => `${s.id}@${s.version}`;
+
+/** Im Projekt eingefrorene Symbole. Ungültige werden übergangen und beim Platzieren als unbekannt angezeigt. */
+export function readSymbols(indexDoc: Y.Doc): Map<string, SymbolDef> {
+  const result = new Map<string, SymbolDef>();
+  for (const [key, raw] of indexDoc.getMap('symbols')) {
+    const parsed = symbolSchema.safeParse(raw);
+    if (parsed.success && symbolKey(parsed.data) === key) result.set(key, parsed.data);
+  }
+  return result;
+}
+
+export function freezeSymbol(indexDoc: Y.Doc, symbol: SymbolDef): string {
+  const key = symbolKey(symbol);
+  const map = indexDoc.getMap('symbols');
+  if (!map.has(key)) map.set(key, symbol);
+  return key;
+}

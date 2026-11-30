@@ -1,0 +1,63 @@
+import type { Pin, Shape, SymbolDef } from './symbols';
+import type { Dir, Pt } from './geometry';
+
+/**
+ * Grundbibliothek, selbst gezeichnet nach allgemein gebräuchlicher Darstellung. Nichts stammt aus der
+ * IEC-60617-Datenbank. Darstellung und Kennbuchstaben sind fachlich ungeprüft.
+ */
+const mm = (v: number) => Math.round(v * 100);
+const p = (x: number, y: number): Pt => [mm(x), mm(y)];
+const L = (...c: number[]): Shape => ({ t: 'line', pts: Array.from({ length: c.length / 2 }, (_, i) => p(c[2 * i]!, c[2 * i + 1]!)) });
+const D = (...c: number[]): Shape => ({ ...(L(...c) as Extract<Shape, { t: 'line' }>), dash: true });
+const R = (x: number, y: number, w: number, h: number): Shape => ({ t: 'line', closed: true, pts: [p(x, y), p(x + w, y), p(x + w, y + h), p(x, y + h)] });
+const C = (x: number, y: number, r: number, fill = false): Shape => ({ t: 'circle', c: p(x, y), r: mm(r), ...(fill ? { fill } : {}) });
+const A = (x: number, y: number, r: number, from: number, to: number): Shape => ({ t: 'arc', c: p(x, y), r: mm(r), from, to });
+const T = (x: number, y: number, text: string, size = 2.5, anchor: 'start' | 'middle' | 'end' = 'middle'): Shape => ({ t: 'text', at: p(x, y), text, size: mm(size), anchor });
+const pin = (name: string, x: number, y: number, dir: Dir, required = false): Pin => ({ id: name, name, x: mm(x), y: mm(y), dir, required });
+const top = (name: string, x = 0, y = -7.5, required = false) => pin(name, x, y, 'up', required);
+const bottom = (name: string, x = 0, y = 7.5, required = false) => pin(name, x, y, 'down', required);
+
+function sym(id: string, name: string, category: string, letter: string, pins: Pin[], geometry: Shape[], tagX = -3.5): SymbolDef {
+  return {
+    format: 1, id: `basis:${id}`, version: 1, name, category, letter, geometry, pins,
+    tagAt: { at: p(tagX, -1), anchor: 'end' },
+    source: 'Voltaro, eigene Zeichnung', license: 'proprietär', author: 'Voltaro', review: 'unverified',
+  };
+}
+
+/** Kontakt zwischen y=-7.5 und y=7.5 bei x. */
+const makeContact = (x: number): Shape[] => [L(x, -7.5, x, -2.5), L(x - 2.5, -2, x, 2.5, x, 7.5)];
+const breakContact = (x: number): Shape[] => [L(x, -7.5, x, -2.5, x + 2.5, -2.5), L(x + 2, -3.5, x, 2.5, x, 7.5)];
+const poles = (n: number, fn: (x: number) => Shape[]) => Array.from({ length: n }, (_, i) => fn(i * 7.5)).flat();
+const polePins = (names: [string, string][]) => names.flatMap(([a, b], i) => [top(a, i * 7.5, -7.5, true), bottom(b, i * 7.5, 7.5, true)]);
+const breaker = (x: number): Shape[] => [...makeContact(x), L(x - 0.8, -3.3, x + 0.8, -1.7), L(x + 0.8, -3.3, x - 0.8, -1.7), R(x - 2.2, 3.2, 1.4, 2)];
+const link = (n: number, y = 0.3) => (n > 1 ? [D(-1.2, y, (n - 1) * 7.5 - 1.2, y)] : []);
+const coil = () => [L(0, -7.5, 0, -2.5), R(-4, -2.5, 8, 5), L(0, 2.5, 0, 7.5)];
+
+export const LIBRARY: SymbolDef[] = [
+  sym('ls-1p', 'Leitungsschutzschalter 1-polig', 'Schutzorgane', 'F', polePins([['1', '2']]), breaker(0)),
+  sym('ls-3p', 'Leitungsschutzschalter 3-polig', 'Schutzorgane', 'F', polePins([['1', '2'], ['3', '4'], ['5', '6']]), [...poles(3, breaker), ...link(3)]),
+  sym('fi-4p', 'FI-Schutzschalter 4-polig', 'Schutzorgane', 'F', polePins([['1', '2'], ['3', '4'], ['5', '6'], ['N', 'N2']]), [...poles(4, makeContact), ...link(4), C(11.25, 4.5, 1.5), T(25, 5, 'IΔ', 2.5, 'start')]),
+  sym('fils-2p', 'FI/LS-Schalter 2-polig', 'Schutzorgane', 'F', polePins([['1', '2'], ['N', 'N2']]), [...breaker(0), ...makeContact(7.5), ...link(2), C(3.75, 5, 1.2), T(10, 5, 'IΔ', 2.2, 'start')]),
+  sym('sicherung', 'Sicherung', 'Schutzorgane', 'F', polePins([['1', '2']]), [L(0, -7.5, 0, 7.5), R(-1.5, -4, 3, 8)]),
+  sym('schuetz-spule', 'Schützspule', 'Schütze und Relais', 'Q', [top('A1', 0, -7.5, true), bottom('A2', 0, 7.5, true)], coil(), -5),
+  sym('relais-spule', 'Relaisspule', 'Schütze und Relais', 'K', [top('A1', 0, -7.5, true), bottom('A2', 0, 7.5, true)], coil(), -5),
+  sym('hauptkontakte-3p', 'Hauptkontakte 3-polig', 'Kontakte', 'Q', polePins([['1', '2'], ['3', '4'], ['5', '6']]), [...poles(3, makeContact), ...poles(3, (x) => [A(x, -3.3, 0.8, -90, 90)]), ...link(3)]),
+  sym('schliesser', 'Schliesser', 'Kontakte', 'K', [top('13'), bottom('14')], makeContact(0)),
+  sym('oeffner', 'Öffner', 'Kontakte', 'K', [top('21'), bottom('22')], breakContact(0)),
+  sym('wechsler', 'Wechsler', 'Kontakte', 'K', [top('12', -2.5), top('14', 2.5), bottom('11', 0)], [L(-2.5, -7.5, -2.5, -2.5, 0, -2.5), L(2.5, -7.5, 2.5, -2.5), L(-1, -3.5, 0, 2.5, 0, 7.5)], -5),
+  sym('taster-s', 'Taster Schliesser', 'Taster und Schalter', 'S', [top('13'), bottom('14')], [...makeContact(0), D(-6, 0.3, -1.2, 0.3), L(-6, -1.5, -6, 2.1)], -8),
+  sym('taster-oe', 'Taster Öffner', 'Taster und Schalter', 'S', [top('21'), bottom('22')], [...breakContact(0), D(-6, 0, 0.5, 0), L(-6, -1.8, -6, 1.8)], -8),
+  sym('schalter', 'Schalter rastend', 'Taster und Schalter', 'S', [top('13'), bottom('14')], [...makeContact(0), D(-6, 0.3, -1.2, 0.3), L(-6, -1.5, -6, 2.1), L(-4.5, 0.3, -3.75, 1.5, -3, 0.3)], -8),
+  sym('klemme', 'Klemme', 'Klemmen und Stecker', 'X', [top('1', 0, -2.5), bottom('2', 0, 2.5)], [L(0, -2.5, 0, -1), C(0, 0, 1), L(0, 1, 0, 2.5)], -2),
+  sym('steckverbinder', 'Steckverbinder', 'Klemmen und Stecker', 'X', [top('1', 0, -5), bottom('2', 0, 5)], [L(0, -5, 0, -1.5), A(0, 0, 1.5, 180, 360), L(0, 0, 0, 5), C(0, 0, 0.5, true)]),
+  sym('netzteil', 'Netzteil AC/DC', 'Stromversorgung', 'T', [top('L', -2.5, -10, true), top('N', 2.5, -10, true), bottom('+', -2.5, 10, true), bottom('-', 2.5, 10, true)], [L(-2.5, -10, -2.5, -6), L(2.5, -10, 2.5, -6), R(-6, -6, 12, 12), L(-6, 6, 6, -6), T(-2.5, -2, '~', 3.5), T(2.5, 4, '=', 3.5), L(-2.5, 6, -2.5, 10), L(2.5, 6, 2.5, 10)], -8),
+  sym('trafo', 'Transformator', 'Stromversorgung', 'T', [top('1.1', 0, -10, true), bottom('2.1', 0, 10, true), top('1.2', 7.5, -10), bottom('2.2', 7.5, 10)], [L(0, -10, 0, -7, 3.75, -7, 3.75, -6), L(7.5, -10, 7.5, -7, 3.75, -7), C(3.75, -2.5, 3.5), C(3.75, 2.5, 3.5), L(3.75, 6, 3.75, 7, 0, 7, 0, 10), L(3.75, 7, 7.5, 7, 7.5, 10)]),
+  sym('motor-3ph', 'Drehstrommotor', 'Motoren', 'M', [top('U1', -7.5, -10, true), top('V1', 0, -10, true), top('W1', 7.5, -10, true), top('PE', 15, -10)], [L(-7.5, -10, -7.5, -7.5, -4, -4), L(0, -10, 0, -6), L(7.5, -10, 7.5, -7.5, 4, -4), D(15, -10, 15, 0, 6, 0), C(0, 0, 6), T(0, 0.5, 'M', 4), T(0, 4.5, '3~', 2.5)], -10),
+  sym('motor-1ph', 'Wechselstrommotor', 'Motoren', 'M', [top('U1', -2.5, -10, true), top('U2', 2.5, -10, true)], [L(-2.5, -10, -2.5, -5.4), L(2.5, -10, 2.5, -5.4), C(0, 0, 6), T(0, 0.5, 'M', 4), T(0, 4.5, '1~', 2.5)], -8),
+  sym('meldeleuchte', 'Meldeleuchte', 'Meldegeräte', 'P', [top('X1', 0, -7.5, true), bottom('X2', 0, 7.5, true)], [L(0, -7.5, 0, -3), C(0, 0, 3), L(-2.1, -2.1, 2.1, 2.1), L(2.1, -2.1, -2.1, 2.1), L(0, 3, 0, 7.5)], -5),
+  sym('sensor-3l', 'Sensor 3-Leiter', 'Sensoren', 'B', [top('BN', -5, -10, true), bottom('BU', -5, 10, true), bottom('BK', 5, 10, true)], [L(-5, -10, -5, -5), R(-7.5, -5, 15, 10), L(0, -3, 3, 0, 0, 3, -3, 0, 0, -3), L(-5, 5, -5, 10), L(5, 5, 5, 10)], -9),
+  sym('pe', 'Schutzleiter PE', 'Potenziale und Erdung', '', [top('PE', 0, -5, true)], [L(0, -5, 0, -1), C(0, 1.5, 3), L(-2, -0.5, 2, -0.5), L(0, -1, 0, -0.5), L(-1.3, 1, 1.3, 1), L(-0.6, 2.5, 0.6, 2.5)]),
+  sym('erde', 'Erdung', 'Potenziale und Erdung', '', [top('E', 0, -5, true)], [L(0, -5, 0, 0), L(-3, 0, 3, 0), L(-2, 1.2, 2, 1.2), L(-1, 2.4, 1, 2.4)]),
+  sym('n', 'Neutralleiter N', 'Potenziale und Erdung', '', [top('N', 0, -5, true)], [L(0, -5, 0, 0), C(0, 1, 1), T(3, 2, 'N', 2.5, 'start')]),
+];

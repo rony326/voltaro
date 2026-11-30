@@ -1,0 +1,54 @@
+import PDFDocument from 'pdfkit';
+import { arcPath, LINE_WIDTH, SHEETS, type PageFormat, type Shape } from '@voltaro/shared';
+
+export interface PdfPage { format: PageFormat; bookmark: string; section: string; shapes: Shape[] }
+export interface PdfInput { title: string; fontPath: string; pages: PdfPage[] }
+
+/** 1/100 mm in PDF-Punkte. */
+const UNIT = 72 / 2540;
+
+export function renderPdf({ title, fontPath, pages }: PdfInput): Promise<Buffer> {
+  // `font` verhindert, dass pdfkit eine nicht eingebettete Standardschrift lädt.
+  const doc = new PDFDocument({ autoFirstPage: false, font: fontPath, margin: 0, info: { Title: title }, displayTitle: true, lang: 'de-CH' });
+  const chunks: Buffer[] = [];
+  const done = new Promise<Buffer>((resolve, reject) => {
+    doc.on('data', (c: Buffer) => chunks.push(c));
+    doc.on('end', () => resolve(Buffer.concat(chunks)));
+    doc.on('error', reject);
+  });
+  const sections = new Map<string, PDFKit.PDFOutline>();
+  for (const page of pages) {
+    const { width, height } = SHEETS[page.format];
+    doc.addPage({ size: [width * UNIT, height * UNIT], margin: 0 });
+    let section = sections.get(page.section);
+    if (!section) sections.set(page.section, (section = doc.outline.addItem(page.section)));
+    section.addItem(page.bookmark);
+    doc.save().scale(UNIT);
+    doc.strokeColor('black').fillColor('black').lineCap('round').lineJoin('round');
+    for (const s of page.shapes) {
+      if (s.t === 'text') {
+        doc.fontSize(s.size);
+        const w = doc.widthOfString(s.text);
+        const x = s.at[0] - (s.anchor === 'middle' ? w / 2 : s.anchor === 'end' ? w : 0);
+        // Die y-Angabe ist wie in SVG die Grundlinie.
+        doc.text(s.text, x, s.at[1], { lineBreak: false, baseline: 'alphabetic' });
+      } else if (s.t === 'circle') {
+        doc.lineWidth(LINE_WIDTH).circle(s.c[0], s.c[1], s.r);
+        if (s.fill) doc.fillAndStroke(); else doc.stroke();
+      } else if (s.t === 'arc') doc.lineWidth(LINE_WIDTH).path(arcPath(s)).stroke();
+      else {
+        doc.lineWidth(s.w ?? LINE_WIDTH);
+        if (s.dash) doc.dash(150, { space: 100 });
+        const [first, ...rest] = s.pts;
+        doc.moveTo(first![0], first![1]);
+        for (const p of rest) doc.lineTo(p[0], p[1]);
+        if (s.closed) doc.closePath();
+        if (s.fill) doc.fillAndStroke(); else doc.stroke();
+        if (s.dash) doc.undash();
+      }
+    }
+    doc.restore();
+  }
+  doc.end();
+  return done;
+}

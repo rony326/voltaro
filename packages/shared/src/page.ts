@@ -1,0 +1,114 @@
+import type * as Y from 'yjs';
+import { GRID, type EntityKind, type PageFormat } from './entities';
+import { readEntities, type InvalidEntity, type Location } from './index-doc';
+import { route, transform, transformDir, add, type Dir, type Pt, type Rot } from './geometry';
+import type { Id } from './ids';
+import type { MvValue } from './mv';
+import type { SymbolDef } from './symbols';
+
+export type Endpoint = { placement: Id; pin: string } | { junction: Id };
+export interface Device { id: Id; tag: MvValue; deleted: boolean }
+export interface Placement { id: Id; pos: Pt; rot: Rot; mirror: boolean; symbol: string; deviceId: Id | null; locationId: Id | null }
+export interface Junction { id: Id; pos: Pt }
+export interface Connection { id: Id; a: Endpoint; b: Endpoint; via: Pt[]; color: string; crossSection: string; number: MvValue; splitFrom: Id | null }
+export interface PageText { id: Id; pos: Pt; text: string; size: number }
+export interface PageModel {
+  placements: Map<Id, Placement>; junctions: Map<Id, Junction>; connections: Map<Id, Connection>; texts: Map<Id, PageText>; invalid: InvalidEntity[];
+}
+
+export function readDevices(doc: Y.Doc): Map<Id, Device> {
+  return new Map(readEntities(doc, 'devices', []).map((e) => [e.id, { id: e.id, tag: e.mv('tag'), deleted: e.plain.deletedAt != null }]));
+}
+
+/** Nur lebende Objekte. */
+export function readPage(doc: Y.Doc): PageModel {
+  const model: PageModel = { placements: new Map(), junctions: new Map(), connections: new Map(), texts: new Map(), invalid: [] };
+  const live = (kind: EntityKind) => readEntities(doc, kind, model.invalid).filter((e) => e.plain.deletedAt == null);
+  for (const { id, plain } of live('placements'))
+    model.placements.set(id, { id, pos: plain.pos as Pt, rot: plain.rot as Rot, mirror: plain.mirror as boolean, symbol: plain.symbol as string, deviceId: (plain.deviceId as Id | undefined) ?? null, locationId: (plain.locationId as Id | undefined) ?? null });
+  for (const { id, plain } of live('junctions')) model.junctions.set(id, { id, pos: plain.pos as Pt });
+  for (const { id, plain, mv } of live('connections'))
+    model.connections.set(id, { id, a: plain.a as Endpoint, b: plain.b as Endpoint, via: plain.via as Pt[], color: plain.color as string, crossSection: plain.crossSection as string, number: mv('number'), splitFrom: (plain.splitFrom as Id | undefined) ?? null });
+  for (const { id, plain } of live('texts')) model.texts.set(id, { id, pos: plain.pos as Pt, text: plain.text as string, size: plain.size as number });
+  return model;
+}
+
+export const endpointKey = (e: Endpoint) => ('junction' in e ? `j:${e.junction}` : `p:${e.placement}:${e.pin}`);
+
+/** Ersatz für Symbole, die im Projekt fehlen: sichtbar, ohne Anschlüsse. */
+export const UNKNOWN_SYMBOL: SymbolDef = {
+  format: 1, id: 'system:unbekannt', version: 1, name: 'Unbekanntes Symbol', category: '', letter: '', pins: [],
+  geometry: [{ t: 'line', closed: true, pts: [[-500, -500], [500, -500], [500, 500], [-500, 500]] }, { t: 'text', at: [0, 150], text: '?', size: 500, anchor: 'middle' }],
+  source: '', license: '', author: '', review: 'unverified',
+};
+
+export function resolveEndpoint(model: PageModel, symbols: Map<string, SymbolDef>, e: Endpoint): { pos: Pt; dir: Dir | null } | null {
+  if ('junction' in e) {
+    const j = model.junctions.get(e.junction);
+    return j ? { pos: j.pos, dir: null } : null;
+  }
+  const placement = model.placements.get(e.placement);
+  const pin = placement && symbols.get(placement.symbol)?.pins.find((p) => p.id === e.pin);
+  return placement && pin ? { pos: add(placement.pos, transform([pin.x, pin.y], placement.rot, placement.mirror)), dir: transformDir(pin.dir, placement.rot, placement.mirror) } : null;
+}
+
+export function connectionRoute(model: PageModel, symbols: Map<string, SymbolDef>, c: Connection): Pt[] | null {
+  const a = resolveEndpoint(model, symbols, c.a), b = resolveEndpoint(model, symbols, c.b);
+  return a && b ? route(a.pos, a.dir, b.pos, b.dir, c.via) : null;
+}
+
+export function junctionDegrees(model: PageModel): Map<Id, number> {
+  const degrees = new Map<Id, number>();
+  for (const c of model.connections.values()) for (const e of [c.a, c.b]) if ('junction' in e) degrees.set(e.junction, (degrees.get(e.junction) ?? 0) + 1);
+  return degrees;
+}
+
+export interface Net { pins: { placement: Id; pin: string }[]; connections: Id[] }
+
+/** Netzliste einer Seite: verbundene Endpunkte, unabhängig von der Zeichnung. */
+export function computeNets(model: PageModel, symbols: Map<string, SymbolDef>): Net[] {
+  const parent = new Map<string, string>();
+  const find = (k: string): string => {
+    const p = parent.get(k) ?? k;
+    if (p === k) return k;
+    const root = find(p);
+    parent.set(k, root);
+    return root;
+  };
+  const valid = [...model.connections.values()].filter((c) => resolveEndpoint(model, symbols, c.a) && resolveEndpoint(model, symbols, c.b));
+  for (const c of valid) parent.set(find(endpointKey(c.a)), find(endpointKey(c.b)));
+  const nets = new Map<string, { net: Net; seen: Set<string> }>();
+  for (const c of valid) {
+    const root = find(endpointKey(c.a));
+    const entry = nets.get(root) ?? { net: { pins: [], connections: [] }, seen: new Set<string>() };
+    nets.set(root, entry);
+    entry.net.connections.push(c.id);
+    for (const e of [c.a, c.b])
+      if ('placement' in e && !entry.seen.has(endpointKey(e))) { entry.seen.add(endpointKey(e)); entry.net.pins.push(e); }
+  }
+  return [...nets.values()].map((n) => n.net);
+}
+
+export const SHEETS: Record<PageFormat, { width: number; height: number }> = {
+  A3L: { width: 42000, height: 29700 }, A4P: { width: 21000, height: 29700 }, A4L: { width: 29700, height: 21000 },
+};
+export const FRAME = { left: 2000, top: 1000, right: 1000, bottom: 1000, pathHeader: 500, titleBlock: 2000 };
+export const MAX_PATHS = 10;
+
+/** Schrank übersteuert Projekt, sonst 10. */
+export function pathCount(indexDoc: Y.Doc, location: Location | undefined, format: PageFormat): number {
+  const project: unknown = indexDoc.getMap('settings').get(`paths${format}`);
+  const value = location?.paths[format] ?? (typeof project === 'number' ? project : MAX_PATHS);
+  return Number.isInteger(value) && value >= 1 && value <= MAX_PATHS ? value : MAX_PATHS;
+}
+
+/** Pfad (1-basiert) zur waagrechten Lage; wird berechnet, nie gespeichert. */
+export function pathAt(x: number, format: PageFormat, count: number): number {
+  const width = SHEETS[format].width - FRAME.left - FRAME.right;
+  return Math.min(count, Math.max(1, Math.floor(((x - FRAME.left) / width) * count) + 1));
+}
+
+export const drawingArea = (format: PageFormat) => ({
+  x: Math.ceil(FRAME.left / GRID) * GRID, y: Math.ceil((FRAME.top + FRAME.pathHeader) / GRID) * GRID,
+  right: SHEETS[format].width - FRAME.right, bottom: SHEETS[format].height - FRAME.bottom - FRAME.titleBlock,
+});

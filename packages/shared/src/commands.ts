@@ -2,14 +2,17 @@ import * as Y from 'yjs';
 import { generateKeyBetween } from 'fractional-indexing';
 import { newId, type Id } from './ids';
 import { readMvEntries, resolveMv, writeMv, type MvArray, type MvEntry } from './mv';
-import { buildTree, byOrder, entityMap, readIndex, ENTITY_FIELDS, type EntityKind, type PageFormat, type PageType } from './index-doc';
+import { mvFields, type EntityKind, type IndexKind, type PageFormat, type PageType } from './entities';
+import { buildTree, byOrder, entityMap, readIndex } from './index-doc';
 
 export interface CommandContext { userId: string; now: () => number }
 
-type Change =
+type Change = { doc: Y.Doc } & (
   | { type: 'create'; kind: EntityKind; id: Id }
   | { type: 'plain'; kind: EntityKind; id: Id; field: string; before: unknown; after: unknown }
-  | { type: 'mv'; kind: EntityKind; id: Id; field: string; before: MvEntry[]; after: MvEntry };
+  | { type: 'mv'; kind: EntityKind; id: Id; field: string; before: MvEntry[]; after: MvEntry }
+  | { type: 'setting'; key: string; before: unknown; after: unknown }
+);
 
 export interface AppliedCommand { label: string; changes: Change[] }
 export interface UndoResult { applied: AppliedCommand; skipped: number }
@@ -17,7 +20,9 @@ export interface UndoResult { applied: AppliedCommand; skipped: number }
 /** Herkunft lokaler Befehle in Yjs-Transaktionen. */
 export const LOCAL_ORIGIN = 'local-command';
 
-class Recorder {
+const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
+
+export class Recorder {
   readonly changes: Change[] = [];
   constructor(readonly doc: Y.Doc, readonly ctx: CommandContext) {}
 
@@ -27,33 +32,41 @@ class Recorder {
     return entity;
   }
 
-  create(kind: EntityKind, plain: Record<string, unknown>, mv: Record<string, string>, mode: MvEntry['mode']): Id {
+  create(kind: EntityKind, plain: Record<string, unknown>, mv: Record<string, string | { value: string; mode: MvEntry['mode'] }> = {}, mode: MvEntry['mode'] = 'manual'): Id {
     const id = newId();
     const entity = new Y.Map<unknown>();
-    for (const [field, value] of Object.entries(plain)) entity.set(field, value);
+    for (const [field, value] of Object.entries(plain)) if (value !== undefined) entity.set(field, value);
     for (const [field, value] of Object.entries(mv)) {
       const array: MvArray = new Y.Array();
-      array.push([this.entry(value, mode)]);
+      array.push([typeof value === 'string' ? this.entry(value, mode) : this.entry(value.value, value.mode)]);
       entity.set(field, array);
     }
     entityMap(this.doc, kind).set(id, entity);
-    this.changes.push({ type: 'create', kind, id });
+    this.changes.push({ doc: this.doc, type: 'create', kind, id });
     return id;
   }
 
   plain(kind: EntityKind, id: Id, field: string, after: unknown): void {
     const entity = this.entity(kind, id);
     const before = entity.get(field) ?? null;
-    if (before === after) return;
+    if (same(before, after)) return;
     entity.set(field, after);
-    this.changes.push({ type: 'plain', kind, id, field, before, after });
+    this.changes.push({ doc: this.doc, type: 'plain', kind, id, field, before, after });
   }
 
   mv(kind: EntityKind, id: Id, field: string, entry: MvEntry): void {
     const array = mvArray(this.entity(kind, id), field);
     const before = readMvEntries(array);
     writeMv(array, entry);
-    this.changes.push({ type: 'mv', kind, id, field, before, after: entry });
+    this.changes.push({ doc: this.doc, type: 'mv', kind, id, field, before, after: entry });
+  }
+
+  setting(key: string, after: unknown): void {
+    const map = this.doc.getMap('settings');
+    const before = map.get(key) ?? null;
+    if (same(before, after)) return;
+    map.set(key, after);
+    this.changes.push({ doc: this.doc, type: 'setting', key, before, after });
   }
 
   entry(v: string, mode: MvEntry['mode'], reason?: string): MvEntry {
@@ -69,11 +82,14 @@ function mvArray(entity: Y.Map<unknown>, field: string): MvArray {
   return created;
 }
 
-function run(doc: Y.Doc, ctx: CommandContext, label: string, body: (r: Recorder) => void): AppliedCommand {
+export function run(doc: Y.Doc, ctx: CommandContext, label: string, body: (r: Recorder) => void): AppliedCommand {
   const recorder = new Recorder(doc, ctx);
   doc.transact(() => body(recorder), LOCAL_ORIGIN);
   return { label, changes: recorder.changes };
 }
+
+/** Fasst Befehle über mehrere Dokumente zu einem Undo-Schritt zusammen. */
+export const combine = (label: string, ...commands: AppliedCommand[]): AppliedCommand => ({ label, changes: commands.flatMap((c) => c.changes) });
 
 function appendOrder(siblings: { order: string; id: Id }[]): string {
   const last = [...siblings].sort(byOrder).at(-1);
@@ -132,7 +148,7 @@ export function setValue(
   doc: Y.Doc, ctx: CommandContext,
   target: { kind: EntityKind; id: Id; field: string }, value: string, reason?: string,
 ): AppliedCommand {
-  if (!(ENTITY_FIELDS[target.kind].mv as readonly string[]).includes(target.field)) throw new Error(`Kein Mehrwertfeld: ${target.field}`);
+  if (!mvFields(target.kind).includes(target.field)) throw new Error(`Kein Mehrwertfeld: ${target.field}`);
   return run(doc, ctx, 'Wert ändern', (r) => {
     const current = resolveMv(r.entity(target.kind, target.id).get(target.field));
     if (!current.conflict && current.value === value && current.mode === 'manual' && !reason) return;
@@ -150,7 +166,7 @@ export function unlockValue(doc: Y.Doc, ctx: CommandContext, target: { kind: Ent
 }
 
 /** Löscht weich, samt allen zu diesem Zeitpunkt lebenden Kindern. */
-export function deleteEntity(doc: Y.Doc, ctx: CommandContext, kind: EntityKind, id: Id): AppliedCommand {
+export function deleteEntity(doc: Y.Doc, ctx: CommandContext, kind: IndexKind, id: Id): AppliedCommand {
   return run(doc, ctx, 'Löschen', (r) => {
     const index = readIndex(doc);
     const now = ctx.now();
@@ -164,7 +180,7 @@ export function deleteEntity(doc: Y.Doc, ctx: CommandContext, kind: EntityKind, 
 
 /** Verschiebt ein Objekt vor ein Geschwister oder ans Ende; bei Bedarf unter ein neues Elternteil. */
 export function moveEntity(
-  doc: Y.Doc, ctx: CommandContext, kind: EntityKind, id: Id, to: { parentId?: Id; beforeId?: Id },
+  doc: Y.Doc, ctx: CommandContext, kind: IndexKind, id: Id, to: { parentId?: Id; beforeId?: Id },
 ): AppliedCommand {
   return run(doc, ctx, 'Verschieben', (r) => {
     const index = readIndex(doc);
@@ -187,40 +203,63 @@ export function moveEntity(
   });
 }
 
+export function setPlain(doc: Y.Doc, ctx: CommandContext, target: { kind: EntityKind; id: Id; field: string }, value: unknown): AppliedCommand {
+  return run(doc, ctx, 'Wert ändern', (r) => r.plain(target.kind, target.id, target.field, value));
+}
+
+export function setSetting(doc: Y.Doc, ctx: CommandContext, key: string, value: unknown): AppliedCommand {
+  return run(doc, ctx, 'Einstellung ändern', (r) => r.setting(key, value));
+}
+
 /**
  * Kehrt einen Befehl um. Ein Feld wird nur zurückgesetzt, wenn es noch den eigenen Wert enthält.
  * Fremde Änderungen bleiben stehen und werden als `skipped` gezählt.
  */
-export function undoCommand(doc: Y.Doc, ctx: CommandContext, command: AppliedCommand): UndoResult {
+export function undoCommand(ctx: CommandContext, command: AppliedCommand): UndoResult {
   let skipped = 0;
-  const applied = run(doc, ctx, command.label, (r) => {
-    for (const change of [...command.changes].reverse()) {
-      const entity = entityMap(doc, change.kind).get(change.id);
-      if (!(entity instanceof Y.Map)) { skipped++; continue; }
-      if (change.type === 'create') {
-        if (entity.get('deletedAt') == null) r.plain(change.kind, change.id, 'deletedAt', ctx.now());
-        else skipped++;
-      } else if (change.type === 'plain') {
-        if ((entity.get(change.field) ?? null) === change.after) r.plain(change.kind, change.id, change.field, change.before);
-        else skipped++;
-      } else {
-        const entries = readMvEntries(entity.get(change.field));
-        const previous = resolveMv(change.before).candidates[0];
-        // Nur wenn der eigene Eintrag allein dasteht. Der alte Wert wird als neuer Eintrag geschrieben.
-        if (entries.length === 1 && entries[0]!.id === change.after.id && previous)
-          r.mv(change.kind, change.id, change.field, { ...previous, id: newId(), at: ctx.now(), by: ctx.userId });
-        else skipped++;
+  const undone: Change[] = [];
+  // Zusammenhängende Änderungen desselben Dokuments in einer Transaktion, in umgekehrter Reihenfolge.
+  const reversed = [...command.changes].reverse();
+  for (let start = 0; start < reversed.length; ) {
+    const doc = reversed[start]!.doc;
+    let end = start;
+    while (reversed[end]?.doc === doc) end++;
+    const applied = run(doc, ctx, command.label, (r) => {
+      for (const change of reversed.slice(start, end)) {
+        if (change.type === 'setting') {
+          if (same(doc.getMap('settings').get(change.key) ?? null, change.after)) r.setting(change.key, change.before);
+          else skipped++;
+          continue;
+        }
+        const entity = entityMap(doc, change.kind).get(change.id);
+        if (!(entity instanceof Y.Map)) { skipped++; continue; }
+        if (change.type === 'create') {
+          if (entity.get('deletedAt') == null) r.plain(change.kind, change.id, 'deletedAt', ctx.now());
+          else skipped++;
+        } else if (change.type === 'plain') {
+          if (same(entity.get(change.field) ?? null, change.after)) r.plain(change.kind, change.id, change.field, change.before);
+          else skipped++;
+        } else {
+          const entries = readMvEntries(entity.get(change.field));
+          const previous = resolveMv(change.before).candidates[0];
+          // Nur wenn der eigene Eintrag allein dasteht. Der alte Wert wird als neuer Eintrag geschrieben.
+          if (entries.length === 1 && entries[0]!.id === change.after.id && previous)
+            r.mv(change.kind, change.id, change.field, { ...previous, id: newId(), at: ctx.now(), by: ctx.userId });
+          else skipped++;
+        }
       }
-    }
-  });
-  return { applied, skipped };
+    });
+    undone.push(...applied.changes);
+    start = end;
+  }
+  return { applied: { label: command.label, changes: undone }, skipped };
 }
 
-/** Sitzungsweiter Undo-/Redo-Stapel eines Benutzers. */
+/** Sitzungsweiter Undo-/Redo-Stapel eines Benutzers über alle Dokumente. */
 export class CommandHistory {
   private undoStack: AppliedCommand[] = [];
   private redoStack: AppliedCommand[] = [];
-  constructor(private readonly doc: Y.Doc, private readonly ctx: CommandContext, private readonly limit = 200) {}
+  constructor(private readonly ctx: CommandContext, private readonly limit = 200) {}
 
   push(command: AppliedCommand): void {
     if (command.changes.length === 0) return;
@@ -236,7 +275,7 @@ export class CommandHistory {
   private step(from: AppliedCommand[], to: AppliedCommand[]): UndoResult | null {
     const command = from.pop();
     if (!command) return null;
-    const result = undoCommand(this.doc, this.ctx, command);
+    const result = undoCommand(this.ctx, command);
     if (result.applied.changes.length > 0) to.push(result.applied);
     return result;
   }

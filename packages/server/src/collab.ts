@@ -1,6 +1,6 @@
 import { Hocuspocus, type Document } from '@hocuspocus/server';
 import * as Y from 'yjs';
-import { can, ENTITY_KINDS, parseDocName, readMvEntries } from '@voltaro/shared';
+import { can, kindsOf, parseDocName, readMvEntries } from '@voltaro/shared';
 import type { AuthService, AuthUser } from './auth';
 import type { Db } from './db';
 import { DocStore } from './doc-store';
@@ -11,7 +11,7 @@ export interface LogEntry { kind: string; id: string; field: string; before?: un
 const summary = (value: unknown): unknown =>
   value instanceof Y.Array ? readMvEntries(value).map((e) => e.v) : value instanceof Y.Map ? '(neu)' : (value ?? null);
 
-const ALLOWED = new Set(['index']); // Weitere Dokumentarten werden mit ihrer Phase freigeschaltet.
+const ALLOWED = new Set(['index', 'loc', 'page']); // «derived» folgt mit den Querverweisen.
 
 export class Collab {
   readonly store: DocStore;
@@ -62,10 +62,11 @@ export class Collab {
   }
 
   private observe(document: Document, documentName: string): void {
-    const projectId = parseDocName(documentName)?.projectId;
-    if (!projectId) return;
+    const name = parseDocName(documentName);
+    if (!name || name.type === 'derived') return;
+    const { projectId } = name;
     const pending = new Map<unknown, LogEntry[]>();
-    for (const kind of ENTITY_KINDS) {
+    for (const kind of kindsOf(name.type)) {
       document.getMap(kind).observeDeep((events, transaction) => {
         const entries = pending.get(transaction) ?? [];
         pending.set(transaction, entries);
@@ -122,6 +123,28 @@ export class Collab {
     const data = live ? Y.encodeStateAsUpdate(live) : await this.store.load(docName);
     if (data) Y.applyUpdate(copy, data);
     return copy;
+  }
+
+  /**
+   * Stand aller Dokumente eines Projekts. Gespeicherte werden zuerst geladen; geöffnete werden danach
+   * in einem Zug ohne Unterbrechung kodiert, sodass keine Änderung zwischen ihnen liegt.
+   */
+  async snapshotProject(projectId: string, wanted?: (docName: string) => boolean): Promise<Map<string, Uint8Array>> {
+    const stored = await this.db.selectFrom('doc_state').select('doc_name').where('project_id', '=', projectId)
+      .union(this.db.selectFrom('doc_update').select('doc_name').where('project_id', '=', projectId)).execute();
+    const names = new Set(stored.map((r) => r.doc_name));
+    const live = this.hocuspocus.documents;
+    for (const name of live.keys()) if (parseDocName(name)?.projectId === projectId) names.add(name);
+    const selected = [...names].filter((n) => wanted?.(n) ?? true);
+    const loaded = new Map<string, Uint8Array>();
+    for (const name of selected) if (!live.has(name)) { const data = await this.store.load(name); if (data) loaded.set(name, data); }
+    const result = new Map<string, Uint8Array>();
+    for (const name of selected) {
+      const document = live.get(name);
+      const data = document ? Y.encodeStateAsUpdate(document) : loaded.get(name);
+      if (data) result.set(name, data);
+    }
+    return result;
   }
 
   async close(): Promise<void> {

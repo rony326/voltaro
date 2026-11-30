@@ -1,0 +1,131 @@
+import type * as Y from 'yjs';
+import { z } from 'zod';
+import { combine, run, type AppliedCommand, type CommandContext } from './commands';
+import { point, rotation } from './entities';
+import { add, snapPoint, type Pt } from './geometry';
+import { newId, type Id } from './ids';
+import { readDevices, readPage, type Device, type Endpoint, type PageModel } from './page';
+import { freezeSymbol, readSymbols, symbolKey, symbolSchema, type SymbolDef } from './symbols';
+
+/** Ausschnitt einer Seite: für Kopieren, Einfügen und Makros. */
+const ref = z.string().max(60);
+const fragmentEnd = z.union([z.object({ placement: ref, pin: z.string().max(40) }), z.object({ junction: ref })]);
+export const fragmentSchema = z.object({
+  symbols: z.array(symbolSchema).max(200),
+  placements: z.array(z.object({ ref, pos: point, rot: rotation, mirror: z.boolean(), symbol: z.string().max(120), device: ref.optional() })).max(2000),
+  junctions: z.array(z.object({ ref, pos: point })).max(2000),
+  connections: z.array(z.object({ a: fragmentEnd, b: fragmentEnd, via: z.array(point).max(200), color: z.string().max(20), crossSection: z.string().max(20) })).max(4000),
+  texts: z.array(z.object({ pos: point, text: z.string().max(500), size: z.number().int().min(100).max(2000) })).max(500),
+});
+export type Fragment = z.infer<typeof fragmentSchema>;
+
+/** Relativ zur linken oberen Ecke. Verbindungen kommen mit, wenn beide Enden zum Ausschnitt gehören. */
+export function extractFragment(model: PageModel, symbols: Map<string, SymbolDef>, selection: Iterable<Id>): Fragment {
+  const chosen = new Set(selection);
+  const placements = [...model.placements.values()].filter((p) => chosen.has(p.id));
+  const included = new Set<Id>([...placements.map((p) => p.id), ...[...model.junctions.keys()].filter((id) => chosen.has(id))]);
+  const idOf = (e: Endpoint) => ('junction' in e ? e.junction : e.placement);
+  // Verbindungspunkte zwischen ausgewählten Teilen gehören dazu.
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const j of model.junctions.keys()) {
+      if (included.has(j)) continue;
+      const neighbours = [...model.connections.values()].filter((c) => idOf(c.a) === j || idOf(c.b) === j).map((c) => (idOf(c.a) === j ? idOf(c.b) : idOf(c.a)));
+      if (neighbours.filter((n) => included.has(n)).length >= 2) { included.add(j); grew = true; }
+    }
+  }
+  const junctions = [...model.junctions.values()].filter((j) => included.has(j.id));
+  const texts = [...model.texts.values()].filter((t) => chosen.has(t.id));
+  const connections = [...model.connections.values()].filter((c) => included.has(idOf(c.a)) && included.has(idOf(c.b)));
+  const all = [...placements, ...junctions, ...texts].map((e) => e.pos);
+  const origin = snapPoint([Math.min(...all.map((p) => p[0]), Infinity), Math.min(...all.map((p) => p[1]), Infinity)]);
+  const rel = ([x, y]: Pt): Pt => [x - origin[0], y - origin[1]];
+  const used = new Set(placements.map((p) => p.symbol));
+  return {
+    symbols: [...used].flatMap((k) => symbols.get(k) ?? []),
+    placements: placements.map((p) => ({ ref: p.id, pos: rel(p.pos), rot: p.rot, mirror: p.mirror, symbol: p.symbol, ...(p.deviceId ? { device: p.deviceId } : {}) })),
+    junctions: junctions.map((j) => ({ ref: j.id, pos: rel(j.pos) })),
+    connections: connections.map((c) => ({ a: c.a, b: c.b, via: c.via.map(rel), color: c.color, crossSection: c.crossSection })),
+    texts: texts.map((t) => ({ pos: rel(t.pos), text: t.text, size: t.size })),
+  };
+}
+
+/** Nächstes freies Kennzeichen zum Buchstaben, als Vorschlag. */
+export function suggestDeviceTag(devices: Iterable<Device>, letter: string): string {
+  const taken = new Set([...devices].filter((d) => !d.deleted).map((d) => d.tag.value));
+  let n = 1;
+  while (taken.has(`-${letter}${n}`)) n++;
+  return `-${letter}${n}`;
+}
+
+/** Kennbuchstabe eines Symbols, je Projekt übersteuerbar. */
+export function symbolLetter(indexDoc: Y.Doc, symbol: SymbolDef): string {
+  const override: unknown = indexDoc.getMap('settings').get(`letter:${symbol.id}`);
+  return typeof override === 'string' && symbol.letter ? override.slice(0, 3) || symbol.letter : symbol.letter;
+}
+
+export interface InsertTarget { indexDoc: Y.Doc; locationDoc: Y.Doc; pageDoc: Y.Doc; locationId: Id }
+
+/** Fügt einen Ausschnitt ein. Betriebsmittel werden neu angelegt, mit vorgeschlagenem Kennzeichen. */
+export function insertFragment(target: InsertTarget, ctx: CommandContext, input: Fragment, at: Pt): { applied: AppliedCommand; ids: Id[] } {
+  const fragment = fragmentSchema.parse(input);
+  const own = new Map(fragment.symbols.map((s) => [symbolKey(s), s]));
+  for (const s of own.values()) freezeSymbol(target.indexDoc, s);
+  const symbols = readSymbols(target.indexDoc);
+  const ids: Id[] = [];
+  const devices = new Map<string, Id>();
+  const placements = new Map<string, Id>();
+  const junctions = new Map<string, Id>();
+  const deviceRefs = new Map<string, string>(); // Gerät im Ausschnitt -> Kennbuchstabe
+  for (const p of fragment.placements) {
+    const symbol = symbols.get(p.symbol);
+    const letter = symbol ? symbolLetter(target.indexDoc, symbol) : '';
+    if (letter) { const key = p.device ?? newId(); p.device = key; if (!deviceRefs.has(key)) deviceRefs.set(key, letter); }
+    else delete p.device;
+  }
+  const deviceCommand = run(target.locationDoc, ctx, 'Betriebsmittel anlegen', (r) => {
+    for (const [key, letter] of deviceRefs)
+      devices.set(key, r.create('devices', {}, { tag: suggestDeviceTag(readDevices(target.locationDoc).values(), letter) }, 'auto'));
+  });
+  const pageCommand = run(target.pageDoc, ctx, 'Einfügen', (r) => {
+    const move = (p: Pt) => add(p, at);
+    for (const p of fragment.placements) {
+      const deviceId = p.device ? devices.get(p.device) : undefined;
+      const id = r.create('placements', { pos: move(p.pos), rot: p.rot, mirror: p.mirror, symbol: p.symbol, deviceId, locationId: deviceId ? target.locationId : undefined });
+      placements.set(p.ref, id);
+      ids.push(id);
+    }
+    for (const j of fragment.junctions) { const id = r.create('junctions', { pos: move(j.pos) }); junctions.set(j.ref, id); ids.push(id); }
+    const end = (e: Fragment['connections'][number]['a']): Endpoint | null => {
+      if ('junction' in e) { const id = junctions.get(e.junction); return id ? { junction: id } : null; }
+      const id = placements.get(e.placement);
+      return id ? { placement: id, pin: e.pin } : null;
+    };
+    for (const c of fragment.connections) {
+      const a = end(c.a), b = end(c.b);
+      if (a && b) r.create('connections', { a, b, via: c.via.map(move), color: c.color, crossSection: c.crossSection }, { number: { value: '', mode: 'auto' } });
+    }
+    for (const t of fragment.texts) ids.push(r.create('texts', { pos: move(t.pos), text: t.text, size: t.size }));
+  });
+  return { applied: combine('Einfügen', deviceCommand, pageCommand), ids };
+}
+
+export const symbolFragment = (symbol: SymbolDef): Fragment => ({
+  symbols: [symbol], junctions: [], connections: [], texts: [],
+  placements: [{ ref: 'neu', pos: [0, 0], rot: 0, mirror: false, symbol: symbolKey(symbol) }],
+});
+
+export interface Macro { id: string; name: string; fragment: Fragment }
+export function readMacros(indexDoc: Y.Doc): Macro[] {
+  return [...indexDoc.getMap('macros')].flatMap(([id, raw]) => {
+    const parsed = z.object({ name: z.string().min(1).max(100), fragment: fragmentSchema, deletedAt: z.number().nullish() }).safeParse(raw);
+    return parsed.success && parsed.data.deletedAt == null ? [{ id, name: parsed.data.name, fragment: parsed.data.fragment }] : [];
+  }).sort((a, b) => a.name.localeCompare(b.name, 'de-CH'));
+}
+export function saveMacro(indexDoc: Y.Doc, name: string, fragment: Fragment): void {
+  indexDoc.getMap('macros').set(newId(), { name, fragment: fragmentSchema.parse(fragment) });
+}
+export function deleteMacro(indexDoc: Y.Doc, ctx: CommandContext, id: string): void {
+  const raw: unknown = indexDoc.getMap('macros').get(id);
+  if (raw && typeof raw === 'object') indexDoc.getMap('macros').set(id, { ...raw, deletedAt: ctx.now() });
+}

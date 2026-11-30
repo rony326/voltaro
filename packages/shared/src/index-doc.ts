@@ -1,33 +1,16 @@
 import * as Y from 'yjs';
-import { z } from 'zod';
+import { KINDS, ENTITY_KINDS, mvFields, plainFields, type EntityKind, type PageFormat, type PageType } from './entities';
 import { isId, type Id } from './ids';
 import { resolveMv, type MvValue } from './mv';
 
-export const SCHEMA_VERSION = 1;
-
-/** Welche Felder jede Objektart im Strukturdokument hat. */
-export const ENTITY_FIELDS = {
-  plants: { mv: ['tag', 'name'], plain: ['order', 'deletedAt'] },
-  locations: { mv: ['tag', 'name'], plain: ['plantId', 'order', 'deletedAt'] },
-  pages: { mv: ['number', 'name'], plain: ['locationId', 'order', 'deletedAt', 'type', 'format'] },
-} as const;
-export type EntityKind = keyof typeof ENTITY_FIELDS;
-export const ENTITY_KINDS = Object.keys(ENTITY_FIELDS) as EntityKind[];
-
-export const PAGE_TYPES = ['schematic', 'terminals', 'cover', 'toc', 'parts', 'cables'] as const;
-export const PAGE_FORMATS = ['A3L', 'A4P', 'A4L'] as const;
-export type PageType = (typeof PAGE_TYPES)[number];
-export type PageFormat = (typeof PAGE_FORMATS)[number];
-
-const base = { order: z.string().min(1).max(200), deletedAt: z.number().nullish() };
-export const plainSchemas = {
-  plants: z.looseObject(base),
-  locations: z.looseObject({ ...base, plantId: z.uuid() }),
-  pages: z.looseObject({ ...base, locationId: z.uuid(), type: z.enum(PAGE_TYPES), format: z.enum(PAGE_FORMATS) }),
-};
+export const SCHEMA_VERSION = 2;
 
 export interface Plant { kind: 'plants'; id: Id; tag: MvValue; name: MvValue; order: string; deleted: boolean }
-export interface Location { kind: 'locations'; id: Id; plantId: Id; tag: MvValue; name: MvValue; order: string; deleted: boolean }
+export interface Location {
+  kind: 'locations'; id: Id; plantId: Id; tag: MvValue; name: MvValue; order: string; deleted: boolean;
+  /** Übersteuerte Pfadanzahl je Format; fehlt ein Format, gilt der Projektwert. */
+  paths: Partial<Record<PageFormat, number>>;
+}
 export interface Page {
   kind: 'pages'; id: Id; locationId: Id; number: MvValue; name: MvValue; order: string; deleted: boolean; type: PageType; format: PageFormat;
 }
@@ -44,10 +27,30 @@ export interface ProjectIndex {
 
 export const entityMap = (doc: Y.Doc, kind: EntityKind) => doc.getMap<Y.Map<unknown>>(kind);
 
-export function initIndexDoc(doc: Y.Doc): void {
+export function initDoc(doc: Y.Doc): void {
   doc.transact(() => {
     doc.getMap('meta').set('schemaVersion', SCHEMA_VERSION);
   });
+}
+export const initIndexDoc = initDoc;
+
+export interface RawEntity { id: Id; plain: Record<string, unknown>; mv: (field: string) => MvValue }
+
+/** Liest alle schemakonformen Objekte einer Art. Anderes wird gemeldet. */
+export function readEntities(doc: Y.Doc, kind: EntityKind, invalid: InvalidEntity[]): RawEntity[] {
+  const result: RawEntity[] = [];
+  const fields = plainFields(kind);
+  for (const [id, raw] of entityMap(doc, kind)) {
+    const plain: Record<string, unknown> = {};
+    if (raw instanceof Y.Map) for (const field of fields) plain[field] = raw.get(field) ?? undefined;
+    if (!isId(id) || !(raw instanceof Y.Map) || !KINDS[kind].plain.safeParse(plain).success) {
+      invalid.push({ kind, id });
+      continue;
+    }
+    const values = new Map(mvFields(kind).map((f) => [f, resolveMv(raw.get(f))]));
+    result.push({ id, plain, mv: (f) => values.get(f) ?? resolveMv(undefined) });
+  }
+  return result;
 }
 
 export function readIndex(doc: Y.Doc): ProjectIndex {
@@ -57,19 +60,14 @@ export function readIndex(doc: Y.Doc): ProjectIndex {
     plants: new Map(), locations: new Map(), pages: new Map(), invalid: [],
   };
   for (const kind of ENTITY_KINDS) {
-    for (const [id, raw] of entityMap(doc, kind)) {
-      const plain: Record<string, unknown> = {};
-      if (raw instanceof Y.Map) for (const field of ENTITY_FIELDS[kind].plain) plain[field] = raw.get(field) ?? undefined;
-      if (!isId(id) || !(raw instanceof Y.Map) || !plainSchemas[kind].safeParse(plain).success) {
-        result.invalid.push({ kind, id });
-        continue;
-      }
+    for (const { id, plain, mv } of readEntities(doc, kind, result.invalid)) {
       const common = { id, order: plain.order as string, deleted: plain.deletedAt != null };
-      const mv = (field: string) => resolveMv(raw.get(field));
       if (kind === 'plants') result.plants.set(id, { kind, ...common, tag: mv('tag'), name: mv('name') });
-      else if (kind === 'locations')
-        result.locations.set(id, { kind, ...common, plantId: plain.plantId as Id, tag: mv('tag'), name: mv('name') });
-      else
+      else if (kind === 'locations') {
+        const paths: Location['paths'] = {};
+        for (const f of ['A3L', 'A4P', 'A4L'] as const) if (typeof plain[`paths${f}`] === 'number') paths[f] = plain[`paths${f}`] as number;
+        result.locations.set(id, { kind, ...common, plantId: plain.plantId as Id, tag: mv('tag'), name: mv('name'), paths });
+      } else
         result.pages.set(id, {
           kind, ...common, locationId: plain.locationId as Id, number: mv('number'), name: mv('name'),
           type: plain.type as PageType, format: plain.format as PageFormat,

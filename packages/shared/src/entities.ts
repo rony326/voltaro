@@ -1,0 +1,52 @@
+import { z } from 'zod';
+import { mvEntrySchema } from './mv';
+
+/** Raster 2,5 mm. Alle Koordinaten sind ganze Zahlen in 1/100 mm. */
+export const GRID = 250;
+
+export const PAGE_TYPES = ['schematic', 'terminals', 'cover', 'toc', 'parts', 'cables'] as const;
+export const PAGE_FORMATS = ['A3L', 'A4P', 'A4L'] as const;
+export type PageType = (typeof PAGE_TYPES)[number];
+export type PageFormat = (typeof PAGE_FORMATS)[number];
+
+export const coord = z.number().int().min(-1_000_000).max(1_000_000);
+export const point = z.tuple([coord, coord]);
+export const rotation = z.union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)]);
+export const endpoint = z.union([
+  z.object({ placement: z.uuid(), pin: z.string().min(1).max(40) }),
+  z.object({ junction: z.uuid() }),
+]);
+export const pathCountValue = z.number().int().min(1).max(10);
+
+const deletedAt = z.number().nullish();
+const order = z.string().min(1).max(200);
+
+/** Jede Objektart gehört genau einem Dokumenttyp. `mv` sind Mehrwertfelder, alles andere steht in `plain`. */
+export const KINDS = {
+  plants: { doc: 'index', mv: ['tag', 'name'], plain: z.looseObject({ order, deletedAt }) },
+  locations: {
+    doc: 'index', mv: ['tag', 'name'],
+    plain: z.looseObject({ order, deletedAt, plantId: z.uuid(), pathsA3L: pathCountValue.nullish(), pathsA4P: pathCountValue.nullish(), pathsA4L: pathCountValue.nullish() }),
+  },
+  pages: { doc: 'index', mv: ['number', 'name'], plain: z.looseObject({ order, deletedAt, locationId: z.uuid(), type: z.enum(PAGE_TYPES), format: z.enum(PAGE_FORMATS) }) },
+  devices: { doc: 'loc', mv: ['tag'], plain: z.looseObject({ deletedAt }) },
+  placements: {
+    doc: 'page', mv: [],
+    plain: z.looseObject({ deletedAt, pos: point, rot: rotation, mirror: z.boolean(), symbol: z.string().min(1).max(120), deviceId: z.uuid().nullish(), locationId: z.uuid().nullish() }),
+  },
+  junctions: { doc: 'page', mv: [], plain: z.looseObject({ deletedAt, pos: point }) },
+  connections: {
+    doc: 'page', mv: ['number'],
+    plain: z.looseObject({ deletedAt, a: endpoint, b: endpoint, via: z.array(point).max(200), color: z.string().max(20), crossSection: z.string().max(20), splitFrom: z.uuid().nullish() }),
+  },
+  texts: { doc: 'page', mv: [], plain: z.looseObject({ deletedAt, pos: point, text: z.string().max(500), size: z.number().int().min(100).max(2000) }) },
+} as const;
+
+export type EntityKind = keyof typeof KINDS;
+export type DocKind = (typeof KINDS)[EntityKind]['doc'];
+export const kindsOf = (doc: DocKind) => (Object.keys(KINDS) as EntityKind[]).filter((k) => KINDS[k].doc === doc);
+export type IndexKind = 'plants' | 'locations' | 'pages';
+export const ENTITY_KINDS = kindsOf('index') as IndexKind[];
+export const plainFields = (kind: EntityKind): string[] => Object.keys(KINDS[kind].plain.shape);
+export const mvFields = (kind: EntityKind): readonly string[] => KINDS[kind].mv;
+export const mvEntries = z.array(mvEntrySchema);

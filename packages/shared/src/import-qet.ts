@@ -10,6 +10,10 @@ import { symbolSchema, type Pin, type Shape, type SymbolDef, type SymbolFunction
 export class ImportError extends Error {}
 export const ELEMENT_LIMIT = 500_000;
 const UNIT = 25;
+/** Länge des Anschlussstrichs, den QElectroTech selbst zeichnet (in dessen Einheiten). */
+const STUB = 4;
+/** Version der Übersetzung; erhöhen, wenn sich das Ergebnis für dieselbe Datei ändert. */
+const VERSION = 2;
 
 type Node = Record<string, unknown>;
 const parser = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: '', preserveOrder: true, processEntities: false, parseTagValue: false, parseAttributeValue: false, trimValues: true });
@@ -83,7 +87,7 @@ export function importElmt(source: string, path: string, category: string): Impo
   const link = root.attrs.link_type ?? 'simple';
   const role: SymbolFunction = link === 'master' ? 'coil' : link === 'slave' ? 'contact' : link.endsWith('_report') ? 'link' : link === 'terminal' ? 'terminal' : 'other';
   const geometry: Shape[] = [];
-  const terminals: { x: number; y: number; dir: Dir; name: string }[] = [];
+  const terminals: { x: number; y: number; dir: Dir; name: string; stub: Pt[] }[] = [];
   let tagAt: SymbolDef['tagAt'];
   for (const e of root.children.find((c) => c.tag === 'description')?.children ?? []) {
     const a = e.attrs;
@@ -136,13 +140,17 @@ export function importElmt(source: string, path: string, category: string): Impo
         if (!dir) throw new ImportError('Anschluss ohne Richtung');
         const x = mm(number(a.x)), y = mm(number(a.y));
         if (x % GRID || y % GRID) warnings.add('Anschlüsse wurden aufs Raster verschoben');
-        terminals.push({ x: snap(x), y: snap(y), dir, name: (a.name ?? '').trim() });
+        // Vom (allenfalls verschobenen) Anschlusspunkt über die ursprüngliche Lage nach innen.
+        const [dx, dy] = { up: [0, STUB], down: [0, -STUB], right: [-STUB, 0], left: [STUB, 0] }[dir] as Pt;
+        const stub: Pt[] = [[snap(x), snap(y)], ...(x % GRID || y % GRID ? [[x, y] as Pt] : []), [x + mm(dx), y + mm(dy)]];
+        terminals.push({ x: snap(x), y: snap(y), dir, name: (a.name ?? '').trim(), stub });
         break;
       }
       default: warnings.add(`Element «${e.tag.slice(0, 30)}» wird nicht übernommen`);
     }
   }
   if (!geometry.length) throw new ImportError('Keine Zeichnung');
+  for (const t of terminals) geometry.push({ t: 'line', pts: t.stub });
   terminals.sort((p, q) => p.y - q.y || p.x - q.x);
   const used = new Set<string>();
   // Klemmen und Abbruchstellen brauchen die festen Anschlusskennungen.
@@ -159,7 +167,7 @@ export function importElmt(source: string, path: string, category: string): Impo
   const information = root.children.find((c) => c.tag === 'informations')?.text.trim() ?? '';
   const xs = geometry.flatMap((s) => (s.t === 'line' ? s.pts.map((p) => p[0]) : s.t === 'circle' ? [s.c[0] - s.r] : []));
   const parsed = symbolSchema.safeParse({
-    format: 1, id: `qet${effective === 'other' ? '' : `-${effective}`}:${hash(path)}`, version: 1, name, category: category.slice(0, 200) || 'QElectroTech', letter, geometry, pins,
+    format: 1, id: `qet${effective === 'other' ? '' : `-${effective}`}:${hash(path)}`, version: VERSION, name, category: category.slice(0, 200) || 'QElectroTech', letter, geometry, pins,
     tagAt: tagAt ?? { at: [Math.min(0, ...xs) - 100, 0], anchor: 'end' },
     source: `QElectroTech: ${path}`.slice(0, 200), license: 'CC-BY-3.0', author: (information.replace(/\s+/g, ' ') || 'QElectroTech-Projekt').slice(0, 100), review: 'unverified',
   });

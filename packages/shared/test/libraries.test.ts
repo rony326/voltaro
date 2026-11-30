@@ -101,12 +101,28 @@ describe('QElectroTech-Import', () => {
     expect(S.symbolFunction(symbol)).toBe('coil');
     expect(symbol.pins.map((p) => [p.id, p.x, p.y, p.dir])).toEqual([['A1', 0, -750, 'up'], ['A2', 0, 750, 'down']]);
     expect(warnings).toContain('Anschlüsse wurden aufs Raster verschoben');
-    expect(symbol.geometry.map((s) => s.t)).toEqual(['line', 'line', 'circle', 'line', 'line', 'line', 'text']);
+    expect(symbol.geometry.map((s) => s.t)).toEqual(['line', 'line', 'circle', 'line', 'line', 'line', 'text', 'line', 'line']);
     const arc = symbol.geometry[4] as Extract<S.Shape, { t: 'line' }>;
     // Halbkreis gegen den Uhrzeigersinn ab rechts: läuft oben durch.
     expect([arc.pts[0], arc.pts.at(-1), Math.min(...arc.pts.map((p) => p[1]))]).toEqual([[250, 500], [-250, 500], 250]);
     expect(symbol.tagAt!.at[0]).toBe(-750);
     expect(S.importElmt(element(BODY, 'master'), '10_electric/relays/test.elmt', 'x').symbol.id).toBe(symbol.id);
+  });
+  it('zeichnet je Anschluss den Strich, den QElectroTech selbst ergänzt', () => {
+    const at = (x: number, y: number, o: string) => `<terminal x="${x}" y="${y}" orientation="${o}"/>`;
+    const body = `<rect x="-6" y="-6" width="12" height="12"/>${at(0, -10, 'n')}${at(10, 0, 'e')}${at(0, 10, 's')}${at(-10, 0, 'w')}`;
+    const { symbol } = S.importElmt(element(body), 'a/s.elmt', '');
+    // Vom Anschlusspunkt 4 Einheiten (1 mm) nach innen.
+    expect(symbol.geometry.slice(1).map((s) => (s as Extract<S.Shape, { t: 'line' }>).pts)).toEqual([
+      [[0, -250], [0, -150]], [[250, 0], [150, 0]], [[0, 250], [0, 150]], [[-250, 0], [-150, 0]],
+    ]);
+    // Neue Version, damit Projekte nicht die eingefrorene alte Darstellung weiterverwenden.
+    expect(symbol.version).toBe(2);
+  });
+  it('führt den Strich auch zu einem aufs Raster verschobenen Anschluss', () => {
+    const { symbol } = S.importElmt(element('<rect x="-6" y="-6" width="12" height="12"/><terminal x="1" y="-10" orientation="n"/>'), 'a/s.elmt', '');
+    expect([symbol.pins[0]!.x, symbol.pins[0]!.y]).toEqual([0, -250]);
+    expect((symbol.geometry[1] as Extract<S.Shape, { t: 'line' }>).pts).toEqual([[0, -250], [25, -250], [25, -150]]);
   });
   it('erkennt Klemmen und Abbruchstellen, wenn die Anschlüsse passen', () => {
     const terminal = S.importElmt(element(BODY, 'terminal'), 'a/t.elmt', '').symbol;

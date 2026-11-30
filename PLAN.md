@@ -333,6 +333,21 @@ Seite (eigenes Dokument)
 - **Referenzen:** `status` ist `verknüpft`, `offen`, `ungeprüft` (Freitext) oder `konflikt`.
 - **Validierung:** Zod-Schemas sind die Quelle, TypeScript-Typen werden daraus abgeleitet.
 
+### 7.1 Pfadraster (F-07)
+
+| Ebene | Wirkung |
+|---|---|
+| Projekt | Anzahl Pfade je Format (A3 quer, A4 hoch, A4 quer) |
+| Schrank | Übersteuert einzelne Formate; ohne Angabe gilt der Projektwert |
+
+- Erlaubt sind 1 bis 10 Pfade je Format [Vorschlag: dieselbe Obergrenze auch für A3].
+- Startwert 10 für alle Formate [Vorschlag].
+- Die Pfade teilen die Zeichenbreite gleichmässig. Bei A4 hoch mit 10 Pfaden bleiben rund 18 mm je Pfad (geschätzt bei 180 mm Zeichenbreite), das ist für Symbole mit Beschriftung eng.
+- Der Pfad eines Elements wird aus seiner Lage berechnet und nicht gespeichert. Eine geänderte Anzahl verschiebt keine Elemente, aktualisiert aber alle Verweise (Seite.Pfad). Die Oberfläche weist vor dem Ändern darauf hin.
+- Kennzeichen nach dem Schema Seite+Pfad ändern sich erst durch eine Neunummerierung mit Vorschau, fixierte nie.
+- Freigegebene Revisionen bleiben unverändert.
+- Gespeichert im Strukturdokument (Projekt und Schrank) als rein ergänzende Schemaerweiterung, Umsetzung in Phase 2.
+
 ### Projektdatei
 
 ZIP mit `manifest.json` (Formatversion, Prüfsummen), `project.json`, `pages/*.json`, `symbols/`, `assets/` und optional Versionsständen. Import prüft Grösse, Anzahl, Pfade und Schema vor dem Schreiben. Ältere Versionen durchlaufen Migrationen, jede mit Testdatei. Konten und Rollen sind nicht enthalten.
@@ -512,13 +527,15 @@ Abweichungen innerhalb der vorgegebenen Reihenfolge [Vorschlag]: Das Format der 
 | F-13 | Konten nur durch Admins? Mindestlänge für Passwörter, zweiter Faktor für lokale Konten? | Nur Admins, mindestens 12 Zeichen, kein zweiter Faktor (über OIDC möglich) |
 | F-14 | Lokale Kopien in IndexedDB sind unverschlüsselt. Nach Rechteentzug bleibt auf dem Gerät, was dort schon liegt. Akzeptabel? | Ja, Daten beim Abmelden löschen, Offline-Nutzung je Projekt abschaltbar |
 
+- **F-07, Pfade (30.11.2026):** auch A4 mit bis zu 10 Pfaden, konfigurierbar je Projekt und je Schrank. Details in 7.1.
+
 **Vor Phase 2 nötig**
 
 | Nr. | Frage | Mein Vorschlag |
 |---|---|---|
 | F-03 | Welche Kennbuchstaben: IEC 81346-2 Ausgabe 2009, Ausgabe 2019 oder eure Hausregeln? Die Ausgaben unterscheiden sich. | Konfigurierbare Tabelle, Startwerte von dir |
 | F-04 | Habt ihr Zugang zu IEC 60617, 61082-1, 81346 und ISO 7200? Wer prüft die Symbole fachlich? Gelten zusätzlich Schweizer Vorgaben (NIN)? | Eigene Zeichnungen als `ungeprüft`, Prüfung durch euch |
-| F-07 | Raster und Blatteinteilung: 2,5 mm? Wie viele Pfade auf A3 quer und A4? A4 hoch oder quer? | 2,5 mm, A3 quer 10 Pfade, A4 hoch und quer mit 6, je Vorlage einstellbar |
+| F-07 | Pfade sind entschieden (siehe oben und 7.1). Offen: Raster 2,5 mm? | 2,5 mm |
 | F-08 | Aderfarben und Querschnitte als Vorgabe? Farbkürzel IEC 60757? | Kürzel IEC 60757, Vorgaben je Projekt leer |
 | F-09 | Welche Schrift darf eingebettet werden? | Liberation Sans (SIL OFL 1.1) |
 

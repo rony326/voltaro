@@ -9,7 +9,7 @@ export function Renumber({ session, selected }: { session: ProjectSession; selec
   const location = page?.locationId ?? (selected && snap.index.locations.has(selected) ? selected : undefined);
   const [scope, setScope] = useState<'page' | 'location' | 'all'>(page ? 'page' : location ? 'location' : 'all');
   const list = planRenumber(snap.project, session.doc, readSymbols(session.doc),
-    scope === 'page' && page ? { pageId: page.id } : scope === 'location' && location ? { locationId: location } : {});
+    scope === 'page' && page ? { pageId: page.id } : scope === 'location' && location ? { locationId: location } : {}).filter((r) => !snap.locks.has(r.locationId));
   return (
     <>
       <p className="muted">{T.renumberHint}</p>

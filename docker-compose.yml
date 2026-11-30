@@ -27,6 +27,11 @@ services:
       SESSION_TTL_HOURS: ${SESSION_TTL_HOURS:-168}
       PASSWORD_MIN_LENGTH: ${PASSWORD_MIN_LENGTH:-12}
       QET_AUTO_IMPORT: ${QET_AUTO_IMPORT:-false}
+      OIDC_ISSUER: ${OIDC_ISSUER:-}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+      OIDC_NAME: ${OIDC_NAME:-authentik}
+      OIDC_TRUST_EMAIL: ${OIDC_TRUST_EMAIL:-false}
     read_only: true
     tmpfs: [/tmp]
     cap_drop: [ALL]

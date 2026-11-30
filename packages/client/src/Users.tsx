@@ -15,8 +15,9 @@ export function Users({ minLength, ownId }: { minLength: number; ownId: string }
       <h1>{T.users}</h1>
       {error && <p className="alert" role="alert">{error}</p>}
       <ul className="list">{users.map((u) => (
-        <li key={u.id}><span>{u.displayName} <span className="muted">{u.email}{u.isSystemAdmin && `, ${T.systemAdmin}`}{u.disabledAt && `, ${T.disabled}`}</span></span>
-          {u.id !== ownId && <button onClick={() => void run(() => api('PATCH', `/users/${u.id}`, { disabled: !u.disabledAt }))}>{u.disabledAt ? T.enable : T.disable}</button>}</li>))}
+        <li key={u.id}><span>{u.displayName} <span className="muted">{u.email}{u.isSystemAdmin && `, ${T.systemAdmin}`}{u.disabledAt && `, ${T.disabled}`}{u.oidcLinked && `, ${T.oidcLinked}`}</span></span>
+          {u.id !== ownId && <span>{u.oidcLinked && <button onClick={() => void run(() => api('PATCH', `/users/${u.id}`, { oidcUnlink: true }))}>{T.oidcUnlink}</button>}
+            <button onClick={() => void run(() => api('PATCH', `/users/${u.id}`, { disabled: !u.disabledAt }))}>{u.disabledAt ? T.enable : T.disable}</button></span>}</li>))}
       </ul>
       <form className="stack" onSubmit={(e) => { e.preventDefault(); void run(() => api('POST', '/users', form)).then((ok) => ok && setForm({ email: '', displayName: '', password: '' })); }}>
         <label>{T.email}<input type="email" required value={form.email} onChange={set('email')} /></label>

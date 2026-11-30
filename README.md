@@ -1,6 +1,6 @@
 # Voltaro
 
-Elektroplanung im Browser mit Live-Zusammenarbeit. Stand: **Phase 6** (Stromlaufplan-Editor mit Live-Zusammenarbeit, Querverweise, Klemmen und Kabel, Dokumentation als PDF, Legenden, Symbolbibliotheken). Konzept und Phasen: [PLAN.md](PLAN.md).
+Elektroplanung im Browser mit Live-Zusammenarbeit. Stand: **Phase 7** (Stromlaufplan-Editor mit Live-Zusammenarbeit, Querverweise, Klemmen und Kabel, Dokumentation als PDF, Legenden, Symbolbibliotheken, Prüfung und Freigabe, Anmeldung über authentik). Konzept und Phasen: [PLAN.md](PLAN.md).
 
 Proprietär, alle Rechte vorbehalten.
 
@@ -64,6 +64,26 @@ Verbinden: Anschluss oder Leitung anklicken, optional Zwischenpunkte setzen, Zie
   Fehlerhafte Dateien stehen unter «Bibliotheken → Importbericht». Lizenz CC BY 3.0: Wer die Sammlung ausserhalb von Plänen weitergibt (auch als Bibliotheksexport), nennt die Urheber; der Export enthält die Angaben. Die Nutzung für maschinelles Lernen ist untersagt.
 - **Eigene Bibliotheken:** unter «Bibliotheken» anlegen, im Symboleditor zeichnen oder SVG einlesen, als Datei weitergeben.
 - **Gerätekasten:** in der Symbolpalette, für beliebige Geräte mit frei benannten Anschlüssen.
+
+## Prüfung und Freigabe
+
+| Rolle | Darf |
+|---|---|
+| Admin | alles, auch Mitglieder verwalten |
+| Bearbeiter | bearbeiten, kommentieren, Versionsstände sichern, einreichen, neue Revision eröffnen, wiederherstellen |
+| Prüfer | kommentieren, freigeben, zurückweisen |
+| Leser | ansehen und exportieren |
+
+- **Kommentare:** zur Seite oder zum ausgewählten Element, offen oder erledigt. Offline verfasste werden später gesendet.
+- **Freigabe** unter «Prüfung»: Ein Bearbeiter reicht einen Schrank mit Revisionsindex und Änderungstext ein, ein Prüfer oder Admin gibt frei. Hat sich der Schrank seit dem Einreichen geändert, ist neu einzureichen.
+- Eine freigegebene Revision ist unveränderlich und als Projektdatei und PDF abrufbar. Seiten und Betriebsmittel des Schranks sind gesperrt, bis jemand eine neue Revision eröffnet.
+- Potenziale, Kabel, Projektdaten und Verweise aus anderen Schränken bleiben änderbar. «Abweichung prüfen» zeigt, was sich dadurch am freigegebenen Schrank unterscheidet.
+- **Versionsstände** sind benannte Sicherungen des ganzen Projekts. Vergleichen zeigt Unterschiede je Objekt und je Seite; Wiederherstellen schreibt den alten Stand als neue Änderung und sichert vorher den aktuellen.
+- Kommentare, Versionsstände und Revisionen liegen in der Datenbank und sind **nicht** Teil der exportierten Projektdatei.
+
+## Anmeldung über authentik
+
+Einrichtung: [docs/anmeldung-authentik.md](docs/anmeldung-authentik.md).
 
 ## Betrieb
 

@@ -30,6 +30,20 @@ export async function startProvider(options: { clientId: string; clientSecret: s
         response_types_supported: ['code'], subject_types_supported: ['public'], id_token_signing_alg_values_supported: ['RS256'], code_challenge_methods_supported: ['S256'],
       });
     if (url.pathname === '/jwks') return json(200, { keys: [jwk] });
+    // Anmeldeseite für Browser-Tests.
+    if (url.pathname === '/authorize') {
+      const hidden = [...url.searchParams].map(([k, v]) => `<input type="hidden" name="${k}" value="${v.replaceAll('"', '&quot;')}">`).join('');
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+      return res.end(`<!doctype html><meta charset="utf-8"><title>Testanbieter</title><link rel="icon" href="data:,"><form action="/login">${hidden}<label>Adresse beim Anbieter <input name="email"></label><button>Weiter</button></form>`);
+    }
+    if (url.pathname === '/login') {
+      const email = url.searchParams.get('email') ?? '';
+      const back = new URL(url.searchParams.get('redirect_uri')!);
+      back.searchParams.set('code', issue(url, { sub: email, email, email_verified: true }));
+      back.searchParams.set('state', url.searchParams.get('state')!);
+      res.writeHead(302, { location: back.href });
+      return res.end();
+    }
     if (url.pathname !== '/token') return json(404, {});
     let body = '';
     req.on('data', (c: Buffer) => { body += c.toString(); });

@@ -42,3 +42,20 @@ fieldset { border: 1px solid var(--line); border-radius: 4px; margin: .6rem 0; }
 .issues button { width: 100%; text-align: left; white-space: normal; border: 0; border-left: 3px solid var(--warn); border-radius: 0; margin-bottom: .3rem; background: var(--warn-bg); } .issues .over button { border-color: var(--line); background: none; color: var(--muted); }
 dialog { border: 1px solid var(--line); border-radius: 6px; width: min(44rem, 94vw); max-height: 80vh; padding: 1.2rem; } dialog::backdrop { background: rgb(0 0 0 / .35); } .history li { padding: .5rem 0; border-bottom: 1px solid var(--line); } .check { display: block; margin-top: 1rem; }
 @media (max-width: 900px) { .page:has(> .drawing-open) { height: auto; } .work, .work.drawing-open { grid-template-columns: 1fr; flex: none; grid-template-rows: none; } .canvas { min-height: 60vh; } }
+
+/* Prüfung, Kommentare, Vergleich */
+.tag.released { background: #e7efe9; color: #14342b; }
+.comments ul, ul.comments { list-style: none; margin: 0; padding: 0; }
+.comment { border-top: 1px solid #d8dcd6; padding: .4rem 0; }
+.comment p { margin: .2rem 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.comment.done p { color: #5b625e; text-decoration: line-through; }
+.comments textarea { width: 100%; box-sizing: border-box; }
+button.link { background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; color: inherit; }
+.comment-mark { fill: #f2b33d; stroke: #7a5200; stroke-width: 30; pointer-events: none; }
+.review table { width: 100%; }
+.review input.short { width: 5rem; }
+.compare figure { margin: 1rem 0; }
+.compare svg { width: 100%; height: auto; border: 1px solid #c5cac2; background: white; color: #222; }
+.diff-same { color: #a7ada9; stroke: #a7ada9; }
+.diff-removed { color: #b3261e; stroke: #b3261e; }
+.diff-added { color: #1a6b3c; stroke: #1a6b3c; }

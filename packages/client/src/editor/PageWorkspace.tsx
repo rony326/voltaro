@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import { fieldValues, issueText, readLogo, T, titleTemplate, type CheckIssue, type Page } from '@voltaro/shared';
 import { Checks } from '../Checks';
+import { PageComments } from '../Comments';
 import { Details } from '../Details';
 import type { ProjectSession, Snapshot } from '../session';
 import { Canvas, type Navigation } from './Canvas';
@@ -14,7 +15,10 @@ interface Props {
   focus: string | null; onFocused: () => void;
 }
 
-export function PageWorkspace({ session, snap, page, nav, onIssue, focus, onFocused }: Props) {
+export function PageWorkspace({ session, snap: current, page, nav, onIssue, focus, onFocused }: Props) {
+  // Auf freigegebenen Seiten verhält sich der Editor wie ohne Schreibrecht.
+  const lock = current.locks.get(page.locationId) ?? [...current.locks.values()].find((l) => l.docs.includes(`page/${page.id}`));
+  const snap = useMemo(() => (lock ? { ...current, readOnly: true, canUndo: false, canRedo: false } : current), [current, lock]);
   const state = usePage(session, snap, page);
   const location = snap.index.locations.get(page.locationId);
   const plant = location && snap.index.plants.get(location.plantId);
@@ -37,6 +41,7 @@ export function PageWorkspace({ session, snap, page, nav, onIssue, focus, onFocu
     <>
       <section className="pane editor" aria-label={T.editor}>
         <div className="toolbar" role="toolbar">
+          {lock && <span className="tag released">{T.releasedPage(lock.label)}</span>}
           {!snap.readOnly && tools.map(([name, label, tool]) => <button key={name} aria-pressed={state.tool.name === name} onClick={() => state.setTool(tool)}>{label}</button>)}
           {state.tool.name === 'place' && <span className="tag">{state.tool.label} · {T.placeHint}</span>}
           {nav.picking && <span className="tag">{T.pickHint} <button onClick={nav.cancelPick}>{T.cancel}</button></span>}
@@ -53,6 +58,7 @@ export function PageWorkspace({ session, snap, page, nav, onIssue, focus, onFocu
         <section aria-label={T.properties}><h2>{T.properties}</h2>
           {state.selection.size > 0 ? <ElementDetails key={[...state.selection].join()} session={session} snap={snap} state={state} nav={nav} /> : <Details key={page.id} session={session} snap={snap} selected={page.id} />}
         </section>
+        <PageComments session={session} snap={snap} pageId={page.id} element={state.selection.size === 1 ? [...state.selection][0] : undefined} />
         <Checks issues={[...state.issues.map((i) => ({ ...i, pageId: page.id })), ...snap.project.issues]} onSelect={onIssue} text={issueText} />
       </div>
     </>

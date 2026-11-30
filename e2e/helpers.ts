@@ -11,7 +11,7 @@ export const test = base.extend<{ open: () => Promise<{ context: BrowserContext;
     await use(async () => {
       const context = await browser.newContext();
       contexts.push(context);
-      context.on('request', (r) => { const u = new URL(r.url()); if (!['data:', 'blob:'].includes(u.protocol) && u.host !== 'localhost:4173') problems.push(`Fremder Host: ${r.url()}`); });
+      context.on('request', (r) => { const u = new URL(r.url()); if (!['data:', 'blob:'].includes(u.protocol) && u.host !== 'localhost:4173' && u.host !== '127.0.0.1:4179') problems.push(`Fremder Host: ${r.url()}`); });
       context.on('console', (m) => { if (/Content Security Policy/i.test(m.text())) problems.push(m.text()); });
       context.on('weberror', (e) => problems.push(String(e.error())));
       const page = await context.newPage();

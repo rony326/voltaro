@@ -10,15 +10,18 @@ export function Details({ session, snap, selected }: { session: ProjectSession; 
   const item = selected ? (snap.index.plants.get(selected) ?? snap.index.locations.get(selected) ?? snap.index.pages.get(selected)) : undefined;
   if (!item || item.deleted) return <p className="muted">{T.select}</p>;
   const orphan = snap.tree.orphans.find((o) => o.id === item.id);
+  const released = item.kind === 'pages' ? snap.locks.get(item.locationId) : item.kind === 'locations' ? snap.locks.get(item.id) : undefined;
+  const readOnly = snap.readOnly || released !== undefined;
   const fields: [string, MvValue][] = item.kind === 'pages' ? [['number', item.number], ['name', item.name]] : [['tag', item.tag], ['name', item.name]];
   return (
     <div className="details">
       <h3>{KIND_NAMES[item.kind]}</h3>
-      {orphan && !snap.readOnly && <button onClick={() => { const parentId = firstParent(session.doc, orphan.kind); if (parentId) session.run(() => moveEntity(session.doc, session.ctx, orphan.kind, orphan.id, { parentId })); }}>{T.reattach}</button>}
-      {fields.map(([field, value]) => <MvField key={field} session={session} handle={session.main} peers={snap.peers} issues={snap.issues} readOnly={snap.readOnly} kind={item.kind} id={item.id} field={field} value={value} />)}
+      {released && <p className="tag released">{T.releasedPage(released.label)}</p>}
+      {orphan && !readOnly && <button onClick={() => { const parentId = firstParent(session.doc, orphan.kind); if (parentId) session.run(() => moveEntity(session.doc, session.ctx, orphan.kind, orphan.id, { parentId })); }}>{T.reattach}</button>}
+      {fields.map(([field, value]) => <MvField key={field} session={session} handle={session.main} peers={snap.peers} issues={snap.issues} readOnly={readOnly} kind={item.kind} id={item.id} field={field} value={value} />)}
       {item.kind === 'pages' && <>
         <label className="plain">{T.format}
-          <select value={item.format} disabled={snap.readOnly} onChange={(e) => session.run(() => setPlain(session.doc, session.ctx, { kind: 'pages', id: item.id, field: 'format' }, e.target.value))}>
+          <select value={item.format} disabled={readOnly} onChange={(e) => session.run(() => setPlain(session.doc, session.ctx, { kind: 'pages', id: item.id, field: 'format' }, e.target.value))}>
             {PAGE_FORMATS.map((f) => <option key={f} value={f}>{PAGE_FORMAT_NAMES[f]}</option>)}
           </select>
         </label>
@@ -28,14 +31,14 @@ export function Details({ session, snap, selected }: { session: ProjectSession; 
         <h3>{T.paths}</h3>
         {PAGE_FORMATS.map((f) => (
           <label className="plain" key={f}>{PAGE_FORMAT_NAMES[f]}
-            <select aria-label={`${T.paths} ${PAGE_FORMAT_NAMES[f]}`} value={item.paths[f] ?? ''} disabled={snap.readOnly}
+            <select aria-label={`${T.paths} ${PAGE_FORMAT_NAMES[f]}`} value={item.paths[f] ?? ''} disabled={readOnly}
               onChange={(e) => { if (confirm(T.confirmPaths)) session.run(() => setPlain(session.doc, session.ctx, { kind: 'locations', id: item.id, field: `paths${f}` }, e.target.value ? Number(e.target.value) : null)); }}>
               <option value="">{T.projectValue(pathCount(session.doc, undefined, f))}</option>
               {Array.from({ length: MAX_PATHS }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}
             </select>
           </label>))}
         <h3>{T.numbering}</h3>
-        <NumberingFields key={item.id} readOnly={snap.readOnly} format={(session.doc.getMap<Y.Map<unknown>>('locations').get(item.id)?.get('numberFormat') as string | undefined) ?? ''}
+        <NumberingFields key={item.id} readOnly={readOnly} format={(session.doc.getMap<Y.Map<unknown>>('locations').get(item.id)?.get('numberFormat') as string | undefined) ?? ''}
           start={(session.doc.getMap<Y.Map<unknown>>('locations').get(item.id)?.get('numberStart') as number | undefined) ?? null} fallback={T.projectSetting}
           onFormat={(v) => { if (!v || validFormat(v)) session.run(() => setPlain(session.doc, session.ctx, { kind: 'locations', id: item.id, field: 'numberFormat' }, v || null)); }}
           onStart={(v) => session.run(() => setPlain(session.doc, session.ctx, { kind: 'locations', id: item.id, field: 'numberStart' }, v))} />

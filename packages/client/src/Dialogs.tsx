@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { FIELD_NAMES, KIND_NAMES, ROLE_NAMES, ROLES, T, type EntityKind, type Role } from '@voltaro/shared';
 import { api, errorText, type ChangeEntry, type ChangeRow, type Member, type ProjectInfo, type User } from './api';
 import type { ProjectSession } from './session';
@@ -9,19 +9,26 @@ import { ExportDialog } from './ExportDialog';
 import { Legends, Lists } from './Lists';
 import { Libraries } from './Libraries';
 import { ProjectData } from './ProjectData';
+import { AllComments } from './Comments';
+import { Review } from './Review';
 import { Tables } from './Tables';
 import { Terminals } from './Terminals';
 
-export type DialogName = 'members' | 'history' | 'settings' | 'tables' | 'renumber' | 'terminals' | 'cables' | 'export' | 'data' | 'legends' | 'lists' | 'libraries';
-interface Props { user: User; selected: string | null; name: DialogName; project: ProjectInfo; session: ProjectSession; onClose: () => void; onRefresh: () => Promise<void> }
+export type DialogName = 'review' | 'comments' | 'members' | 'history' | 'settings' | 'tables' | 'renumber' | 'terminals' | 'cables' | 'export' | 'data' | 'legends' | 'lists' | 'libraries';
+interface Props {
+  user: User; selected: string | null; name: DialogName; project: ProjectInfo; session: ProjectSession; onClose: () => void; onRefresh: () => Promise<void>;
+  onShowComment: (pageId: string, element: string | null) => void;
+}
 
 export function Dialogs(props: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => { ref.current?.showModal(); }, []);
   return (
-    <dialog ref={ref} onClose={props.onClose} className={['tables', 'terminals', 'cables', 'data', 'legends', 'lists', 'libraries'].includes(props.name) ? 'wide' : ''}>
+    <dialog ref={ref} onClose={props.onClose} className={['review', 'tables', 'terminals', 'cables', 'data', 'legends', 'lists', 'libraries'].includes(props.name) ? 'wide' : ''}>
       <h2>{T[props.name]} <button onClick={() => ref.current?.close()}>{T.back}</button></h2>
-      {props.name === 'libraries' ? <Libraries project={props.project} session={props.session} user={props.user} />
+      {props.name === 'review' ? <Review session={props.session} />
+        : props.name === 'comments' ? <Comments {...props} />
+        : props.name === 'libraries' ? <Libraries project={props.project} session={props.session} user={props.user} />
         : props.name === 'export' ? <ExportDialog session={props.session} selected={props.selected} /> : props.name === 'data' ? <ProjectData session={props.session} />
         : props.name === 'legends' ? <Legends session={props.session} selected={props.selected} /> : props.name === 'lists' ? <Lists session={props.session} selected={props.selected} />
         : props.name === 'members' ? <Members {...props} /> : props.name === 'settings' ? <Settings session={props.session} />
@@ -29,6 +36,11 @@ export function Dialogs(props: Props) {
         : props.name === 'tables' ? <Tables session={props.session} /> : props.name === 'renumber' ? <Renumber session={props.session} selected={props.selected} /> : <History project={props.project} />}
     </dialog>
   );
+}
+
+function Comments({ session, onShowComment, onClose }: Props) {
+  const snap = useSyncExternalStore(session.subscribe, session.getSnapshot);
+  return <AllComments session={session} snap={snap} onShow={(pageId, element) => { onShowComment(pageId, element); onClose(); }} />;
 }
 
 function Members({ project, onRefresh }: Props) {

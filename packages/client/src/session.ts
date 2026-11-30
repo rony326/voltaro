@@ -2,11 +2,12 @@ import { HocuspocusProvider, HocuspocusProviderWebsocket, WebSocketStatus } from
 import { IndexeddbPersistence } from 'y-indexeddb';
 import * as Y from 'yjs';
 import {
-  buildTree, can, checkIndex, CommandHistory, ProjectResolver, readTerminals, type ProjectTerminal, derivedDocName, extractPage, indexDocName, initDoc, parseDocName, readDevices, readExtracts, readIndex, readPage, readSymbols,
+  buildTree, can, checkIndex, CommandHistory, LockedError, lockedDocs, readLocks, type EntityKind, type Lock, ProjectResolver, readTerminals, type ProjectTerminal, derivedDocName, extractPage, indexDocName, initDoc, parseDocName, readDevices, readExtracts, readIndex, readPage, readSymbols,
   type AppliedCommand, type SymbolDef, type CheckIssue, type CommandContext, type Id, type PageExtract, type Project, type ProjectDevice, type ProjectIndex,
   type ProjectTree, type Role,
 } from '@voltaro/shared';
 import type { ProjectInfo, User } from './api';
+import { CommentStore, type Comment } from './comments';
 import { clearLocalDoc, clearLocalProject, localDocName } from './local';
 
 export interface Peer {
@@ -19,6 +20,13 @@ export interface Snapshot {
   /** Projektweite Auswertung: Betriebsmittel, Verweise, Prüfungen. */
   project: Project;
   unsynced: number; denied: boolean; readOnly: boolean; rejected: boolean; peers: Peer[]; canUndo: boolean; canRedo: boolean; notice: string | null;
+  /** Freigegebene Schränke. */
+  locks: Map<Id, Lock>;
+  /** Änderungen an Freigegebenem, die der Server nicht annimmt. */
+  lockedPending: boolean;
+  comments: Comment[]; commentError: string | null;
+  /** Zählt, wenn sich Versionsstände oder Revisionen ändern. */
+  reviewRevision: number;
 }
 
 const REJECT_AFTER_MS = 3000;
@@ -42,7 +50,7 @@ export class DocHandle extends Store {
   private scheduled = false;
   private peerCache: Peer[] = [];
 
-  constructor(name: string, socket: HocuspocusProviderWebsocket, localName: string | null, hooks: { changed: () => void; synced?: () => void; denied?: () => void; peers?: () => void }) {
+  constructor(name: string, socket: HocuspocusProviderWebsocket, localName: string | null, hooks: { changed: () => void; synced?: () => void; denied?: () => void; peers?: () => void; message?: (payload: string) => void }) {
     super();
     this.local = localName ? new IndexeddbPersistence(localName, this.doc) : null;
     this.provider = new HocuspocusProvider({
@@ -50,6 +58,7 @@ export class DocHandle extends Store {
       onSynced: () => { this.ready = true; hooks.synced?.(); this.bump(); hooks.changed(); },
       onUnsyncedChanges: () => hooks.changed(),
       onAuthenticationFailed: () => hooks.denied?.(),
+      onStateless: ({ payload }) => hooks.message?.(payload),
       onAwarenessChange: () => { this.readPeers(); this.emit(); hooks.peers?.(); },
     });
     this.doc.on('update', () => { this.bump(); hooks.changed(); });
@@ -111,9 +120,15 @@ export class ProjectSession extends Store {
   private status: Snapshot['status'] = 'connecting';
   private denied = false;
   private notice: string | null = null;
-  private role: Role;
+  private warning: string | null = null;
+  role: Role;
   private scheduled = false;
   private rejectedSince: number | null = null;
+  private lockedSince: number | null = null;
+  private reviewRevision = 0;
+  readonly comments: CommentStore;
+  private lockCache: { version: number; main: number; locks: Map<Id, Lock>; docs: Set<string> } | null = null;
+  private lockVersion = 0;
   private derived: { revision: number; index: ProjectIndex; tree: ProjectTree; issues: CheckIssue[] } | null = null;
   private readonly cleared: Promise<void>;
   private resolved: { key: string; project: Project } | null = null;
@@ -127,7 +142,8 @@ export class ProjectSession extends Store {
   constructor(readonly project: ProjectInfo, private readonly user: User, private readonly onReconnect: () => void) {
     super();
     this.role = project.role;
-    this.ctx = { userId: user.id, now: Date.now };
+    this.ctx = { userId: user.id, now: Date.now, guard: (doc, kind, id, plain) => this.guard(doc, kind, id, plain) };
+    this.comments = new CommentStore(project.id, user, project.offlineAllowed, () => this.refresh());
     this.history = new CommandHistory(this.ctx);
     this.cleared = project.offlineAllowed ? Promise.resolve() : clearLocalProject(user.id, project.id);
     this.socket = new HocuspocusProviderWebsocket({ url: `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`, minDelay: 500, delay: 1000, maxDelay: 10_000 });
@@ -135,22 +151,28 @@ export class ProjectSession extends Store {
     // erfährt vergangene Wechsel nicht; deshalb wird die Verbindung selbst beobachtet.
     this.socket.on('status', ({ status }: { status: WebSocketStatus }) => this.setStatus(status));
     this.main = this.create(indexDocName(project.id), {
-      synced: () => { this.denied = false; this.onReconnect(); },
+      synced: () => { this.denied = false; this.reviewRevision++; void this.comments.refresh(); this.onReconnect(); },
+      message: (payload) => {
+        if (payload === 'comments') void this.comments.refresh();
+        if (payload === 'review') { this.reviewRevision++; this.refresh(); }
+      },
       denied: () => { this.denied = true; this.onReconnect(); this.refresh(); },
       peers: () => this.refresh(),
     });
     this.derivedHandle = this.create(derivedDocName(project.id));
+    this.derivedHandle.doc.getMap('locks').observe(() => { this.lockVersion++; this.refresh(); });
     window.addEventListener('offline', this.goOffline);
     window.addEventListener('online', this.goOnline);
     this.snapshot = this.compute();
   }
 
   private setStatus(status: WebSocketStatus): void {
+    if (status === WebSocketStatus.Connected) queueMicrotask(() => void this.comments.refresh());
     this.status = status === WebSocketStatus.Connected ? 'connected' : status === WebSocketStatus.Connecting && this.status !== 'offline' ? 'connecting' : 'offline';
     this.refresh();
   }
 
-  private create(name: string, hooks: { synced?: () => void; denied?: () => void; peers?: () => void } = {}): DocHandle {
+  private create(name: string, hooks: { synced?: () => void; denied?: () => void; peers?: () => void; message?: (payload: string) => void } = {}): DocHandle {
     if (!this.project.offlineAllowed) void this.cleared.then(() => clearLocalDoc(this.user.id, name));
     const handle = new DocHandle(name, this.socket, this.project.offlineAllowed ? localDocName(this.user.id, name) : null, { ...hooks, changed: () => this.refresh() });
     this.docs.set(name, handle);
@@ -219,6 +241,32 @@ export class ProjectSession extends Store {
   private goOnline = () => { void this.socket.connect(); };
 
   setRole(role: Role): void { this.role = role; this.refresh(); }
+
+  /** Sperren aus dem abgeleiteten Dokument, mit den Namen der gesperrten Dokumente. */
+  private locked(): { locks: Map<Id, Lock>; docs: Set<string> } {
+    // Das abgeleitete Dokument ändert sich bei jeder Seitenänderung; neu gerechnet wird nur bei neuen Sperren oder neuer Struktur.
+    if (this.lockCache?.version !== this.lockVersion) this.lockCache = { version: this.lockVersion, main: -1, locks: readLocks(this.derivedHandle.doc), docs: new Set() };
+    const cache = this.lockCache;
+    if (cache.locks.size && this.derived && cache.main !== this.derived.revision) {
+      cache.main = this.derived.revision;
+      cache.docs = new Set([...lockedDocs(this.derived.index, cache.locks)].map((d) => `p/${this.project.id}/${d}`));
+    }
+    return cache;
+  }
+
+  /** Verhindert Änderungen an Freigegebenem schon hier; verbindlich ist die Prüfung im Server. */
+  private guard(doc: Y.Doc, kind: EntityKind | 'setting', id: string | null, plain?: Record<string, unknown>): void {
+    const { locks, docs } = this.locked();
+    if (locks.size === 0) return;
+    if (doc !== this.main.doc) {
+      for (const [name, handle] of this.docs) if (handle.doc === doc && docs.has(name)) throw new LockedError();
+      return;
+    }
+    const entry = (map: string) => (id ? (doc.getMap(map).get(id) as Y.Map<unknown> | undefined) : undefined);
+    if (kind === 'locations' && id && locks.has(id)) throw new LockedError();
+    if (kind === 'pages' && locks.has((plain?.locationId ?? entry('pages')?.get('locationId')) as Id)) throw new LockedError();
+    if (kind === 'setting' && [...locks.keys()].some((l) => id?.startsWith(`loc:${l}:`))) throw new LockedError();
+  }
   get unsynced(): number { return [...this.docs.values()].reduce((sum, h) => sum + h.provider.unsyncedChanges, 0); }
   get doc(): Y.Doc { return this.main.doc; }
   getSnapshot = () => this.snapshot;
@@ -240,6 +288,10 @@ export class ProjectSession extends Store {
     const scopeReadOnly = this.status === 'connected' && this.main.provider.authorizedScope === 'readonly';
     const readOnly = !can(this.role, 'edit') || scopeReadOnly;
     const unsynced = this.unsynced;
+    const { locks, docs } = this.locked();
+    const stuck = this.status === 'connected' && [...this.docs].some(([name, h]) => docs.has(name) && h.provider.unsyncedChanges > 0);
+    if (!stuck) this.lockedSince = null;
+    else if (this.lockedSince === null) { this.lockedSince = Date.now(); setTimeout(this.refresh, REJECT_AFTER_MS + 50); }
     // Während des Verbindungsaufbaus zählt der Provider kurz eine Änderung. Erst was bleibt, wurde abgelehnt.
     if (!(readOnly && this.status === 'connected' && unsynced > 0)) this.rejectedSince = null;
     else if (this.rejectedSince === null) { this.rejectedSince = Date.now(); setTimeout(this.refresh, REJECT_AFTER_MS + 50); }
@@ -247,28 +299,43 @@ export class ProjectSession extends Store {
       ...this.derived, project: this.resolve(this.derived.index), ready: this.main.ready, status: this.status, unsynced, denied: this.denied, readOnly,
       rejected: this.rejectedSince !== null && Date.now() - this.rejectedSince >= REJECT_AFTER_MS, peers: this.main.peers,
       canUndo: this.history.canUndo && !readOnly, canRedo: this.history.canRedo && !readOnly, notice: this.notice,
+      locks, lockedPending: this.lockedSince !== null && Date.now() - this.lockedSince >= REJECT_AFTER_MS,
+      comments: this.comments.list, commentError: this.comments.error, reviewRevision: this.reviewRevision,
     };
   }
 
+  /** Führt eine Änderung aus; trifft sie Freigegebenes, bleibt sie aus und wird gemeldet. */
+  private attempt<R>(change: () => R): R | null {
+    try { return change(); } catch (error) {
+      if (!(error instanceof LockedError)) throw error;
+      this.notice = error.message;
+      return null;
+    } finally { this.refresh(); }
+  }
+
+  /** Hinweis, der die nächste Änderung überdauert. */
+  warn(text: string): void { this.warning = text; this.refresh(); }
+
   run(command: () => AppliedCommand): void {
     if (this.snapshot.readOnly) return;
-    this.notice = null;
-    this.history.push(command());
-    this.refresh();
+    this.notice = this.warning;
+    this.warning = null;
+    this.attempt(() => this.history.push(command()));
   }
   insert<R extends { applied: AppliedCommand }>(command: () => R): R | null {
     if (this.snapshot.readOnly) return null;
-    const result = command();
     this.notice = null;
-    this.history.push(result.applied);
-    this.refresh();
-    return result;
+    return this.attempt(() => { const result = command(); this.history.push(result.applied); return result; });
   }
   step(direction: 'undo' | 'redo', partialText: string): void {
     if (this.snapshot.readOnly) return;
-    const result = this.history[direction]();
-    this.notice = result && result.skipped > 0 ? partialText : null;
-    this.refresh();
+    this.notice = null;
+    this.attempt(() => {
+      // Erst alles prüfen: Ein halb ausgeführter Schritt wäre nicht mehr umkehrbar.
+      for (const c of this.history.next(direction)?.changes ?? []) this.guard(c.doc, c.type === 'setting' ? 'setting' : c.kind, c.type === 'setting' ? c.key : c.id);
+      const result = this.history[direction]();
+      if (result && result.skipped > 0) this.notice = partialText;
+    });
   }
   present(field: 'selection' | 'editing', value: string | null): void { this.main.present(field, value); }
 

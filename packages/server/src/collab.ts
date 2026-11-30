@@ -140,18 +140,16 @@ export class Collab {
    * sie verbinden sich neu und erhalten die geltenden Rechte.
    */
   async setLock(projectId: Id, locationId: Id, lock: Lock | null): Promise<void> {
+    const open = [...this.hocuspocus.documents.keys()].filter((n) => parseDocName(n)?.projectId === projectId);
+    // Betroffen ist, was vorher oder nachher gesperrt ist.
+    const affected = new Set<string>();
+    const collect = async () => { for (const name of open) if (await this.isLocked(name)) affected.add(name); };
+    await collect();
     const locks = new Map(await this.locksOf(projectId));
-    const previous = locks.get(locationId);
     if (lock) locks.set(locationId, lock); else locks.delete(locationId);
     this.locks.set(projectId, Promise.resolve(locks));
-    const affected: string[] = [];
-    for (const document of this.hocuspocus.documents.values()) {
-      const name = parseDocName(document.name);
-      if (name?.projectId !== projectId || (name.type !== 'loc' && name.type !== 'page')) continue;
-      const short = `${name.type}/${name.entityId}`;
-      if ((lock ?? previous)?.docs.includes(short) || (await this.isLocked(document.name))) affected.push(document.name);
-    }
-    this.disconnect((_c, p, documentName) => p === projectId && affected.includes(documentName));
+    await collect();
+    this.disconnect((_c, p, documentName) => p === projectId && affected.has(documentName));
     await this.transact(derivedDocName(projectId), null, (derived) => publishLocks(derived, locks));
   }
 

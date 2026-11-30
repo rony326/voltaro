@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export POSTGRES_PASSWORD="pruefung$RANDOM$RANDOM" APP_PORT="${APP_PORT:-18080}" COOKIE_SECURE=false BIND_ADDRESS=127.0.0.1
-export PUBLIC_ORIGIN="http://localhost:$APP_PORT" QET_AUTO_IMPORT=false
+export PUBLIC_ORIGIN="http://localhost:$APP_PORT" QET_AUTO_IMPORT=false OIDC_ISSUER= OIDC_CLIENT_ID= OIDC_CLIENT_SECRET=
 dc() { docker compose -p voltaro-pruefung "$@"; }
 trap 'dc down -v --remove-orphans >/dev/null 2>&1 || true' EXIT
 fail() { echo "FEHLER: $1"; dc logs --tail 40; exit 1; }

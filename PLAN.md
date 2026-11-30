@@ -535,6 +535,20 @@ Abweichungen innerhalb der vorgegebenen Reihenfolge [Vorschlag]: Das Format der 
 - Symboleditor: Zeichnen, SVG-Import, Anschlüsse, Gerätekasten. Kein Verschieben oder Verformen einzelner Formen; man entfernt und zeichnet neu.
 - Offen: Bibliotheken je Makro und Vorlage über Projekte hinweg.
 
+**Phase 7, Stand 30.11.2026: umgesetzt, wartet auf Abnahme.** Entscheide, Abweichungen, offene Punkte:
+
+- Sperre bei Freigabe: Schrankdokument und alle Seiten des Schranks (F-12), serverseitig je Verbindung und je Nachricht. Eine Datenbankregel verbietet Ändern und Löschen freigegebener Revisionen. Das gilt für das Programm; wer Verwaltungsrechte auf der Datenbank hat, kann die Regel entfernen.
+- Struktureinträge (Name, Nummer, Reihenfolge der Seiten, Löschen im Projektbaum) liegen im gemeinsamen Strukturdokument. Die Oberfläche sperrt sie, **der Server kann das nicht erzwingen** (5.5). Die Revision bleibt davon unberührt, der Vergleich zeigt die Abweichung. Abschnitt 6.5 ist damit so umgesetzt wie beschrieben.
+- Offline-Änderungen an einem inzwischen freigegebenen Schrank nimmt der Server nicht an; die Oberfläche meldet es. Sie bleiben auf dem Gerät und **werden eingespielt, wenn dort wieder verbunden wird, nachdem eine neue Revision eröffnet ist**. Eine Sicherung als eigene Kopie (6.6) folgt in Phase 8.
+- Neue Revision eröffnen und Wiederherstellen dürfen Bearbeiter und Admin [Vorschlag, bitte bestätigen].
+- Bei der Freigabe schreibt der Server Revisionseintrag, Revisionsindex und Prüfername ins Projekt; sie erscheinen im PDF.
+- Kommentare ohne Antworten und ohne Löschen; erledigen darf, wer kommentieren darf.
+- Vergleich strukturell und grafisch je Seite; angezeigt werden höchstens 2000 Änderungen und 100 Seiten. Verbindungspunkte nur grafisch.
+- Das Änderungsprotokoll gab es schon («Protokoll»); Freigaben stehen zusätzlich im Sicherheitsprotokoll der Datenbank.
+- OIDC: Zuordnung beim ersten Mal über die bestätigte E-Mail-Adresse, danach über `iss` und `sub`. Nur gegen einen eigenen Testanbieter geprüft, **nicht gegen authentik**. Abmelden in Voltaro beendet nicht die Sitzung beim Anbieter; eine Sperre dort wirkt erst bei der nächsten Anmeldung (Sitzungsdauer `SESSION_TTL_HOURS`).
+- Gemessen (künstlich, 40 Symbole je Seite, 2000 Seiten): Versionsstand 24 s, Einreichen 23 s, Freigabe 35 bis 45 s, Vergleich eines Schranks 38 s, Wiederherstellen 47 s. Währenddessen antwortet der Server meist unter 0,2 s, bei der Freigabe bis 0,8 s, beim ersten Öffnen nach einem Import einmalig bis 7 s. 500 Seiten: 5 bis 11 s.
+- Jeder Stand speichert das ganze Projekt (2000 Seiten rund 7 MB). Eine Aufräumfunktion gibt es nicht.
+
 ### Abnahmekriterien und ihr Nachweis
 
 | Kriterium | Nachweis | Phase |

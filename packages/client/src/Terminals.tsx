@@ -11,12 +11,13 @@ const KIND_LABEL: Record<TerminalKind, string> = { standard: 'Standard', pe: 'PE
 
 export function Terminals({ session, selected }: { session: ProjectSession; selected: string | null }) {
   const snap = useSyncExternalStore(session.subscribe, session.getSnapshot);
-  const { project, readOnly } = snap;
+  const { project } = snap;
   const strips = project.strips().sort((a, b) => project.designation(a.id).localeCompare(project.designation(b.id), 'de-CH', { numeric: true }));
   const [chosen, setChosen] = useState<Id | null>(null);
   const [marked, setMarked] = useState<ReadonlySet<Id>>(new Set());
   const [renumber, setRenumber] = useState(false);
   const strip = strips.find((s) => s.id === chosen) ?? strips[0];
+  const readOnly = snap.readOnly || (strip ? snap.locks.has(strip.locationId) : false);
   const here = selected ? (snap.index.pages.get(selected)?.locationId ?? (snap.index.locations.has(selected) ? selected : undefined)) : undefined;
   const location = here ?? snap.tree.plants.flatMap((p) => p.locations)[0]?.id;
 

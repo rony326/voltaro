@@ -73,11 +73,23 @@ export function App() {
   );
 }
 
+/** Grund eines gescheiterten Rücksprungs vom Anmeldedienst. */
+function signInFailure(): string | null {
+  const reason = new URLSearchParams(location.search).get('anmeldung');
+  const texts: Record<string, string> = T.signInFailure;
+  return reason && Object.hasOwn(texts, reason) ? texts[reason]! : null;
+}
+
 function Login({ onDone, initialError }: { onDone: () => void; initialError: string | null }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState<string | null>(initialError);
+  const [error, setError] = useState<string | null>(() => signInFailure() ?? initialError);
   const [busy, setBusy] = useState(false);
+  const [oidc, setOidc] = useState<string | null>(null);
+  useEffect(() => {
+    if (location.search) history.replaceState(null, '', location.pathname + location.hash);
+    api<{ oidc: { name: string } | null }>('GET', '/auth/options').then((o) => setOidc(o.oidc?.name ?? null), () => undefined);
+  }, []);
   async function submit() {
     setBusy(true);
     try {
@@ -94,6 +106,7 @@ function Login({ onDone, initialError }: { onDone: () => void; initialError: str
         <label>{T.password}<input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></label>
         {error && <p className="alert" role="alert">{error}</p>}
         <button className="primary" disabled={busy}>{T.login}</button>
+        {oidc && <a className="button" href="/api/oidc/start">{T.signInWith(oidc)}</a>}
       </form>
     </main>
   );

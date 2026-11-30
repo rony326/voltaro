@@ -79,7 +79,13 @@ describe('Versionsstände', () => {
     expect(list[0]).toMatchObject({ id: made.json.id, label: 'Vor Umbau', note: 'Stand Kunde', createdBy: expect.stringContaining('editor') });
     const file = await reader.req('GET', `${p.url}/snapshots/${made.json.id}/file`);
     expect(tag(S.readProjectFile(new Uint8Array(file.buffer)).docs.locations.get(p.s1.id)!, p.s1.deviceId)).toBe('-F1');
-    expect((await (await project(ctx)).admin.req('GET', `${p.url}/snapshots/${made.json.id}/file`)).status).toBe(404);
+    const outsider = (await project(ctx)).admin;
+    for (const path of [`snapshots/${made.json.id}/file`, `snapshots/${made.json.id}/pdf`, 'review']) expect((await outsider.req('GET', `${p.url}/${path}`)).status).toBe(404);
+    for (const path of ['versions', `snapshots/${made.json.id}/restore`, `locations/${p.s1.id}/reopen`, `revisions/${made.json.id}/approve`])
+      expect((await outsider.req('POST', `${p.url}/${path}`, {})).status).toBe(404);
+    // Ein eigener Stand lässt sich nicht über ein fremdes Projekt erreichen.
+    const other = await project(ctx);
+    expect((await other.admin.req('GET', `/api/projects/${other.id}/snapshots/${made.json.id}/file`)).status).toBe(404);
   });
 });
 
@@ -242,6 +248,11 @@ describe('Freigabe', () => {
     S.createText(s.doc, cmd('e'), [200, 200], 'nachher');
     await pause(500);
     expect(texts(await p.server(name))).not.toContain('nachher');
+    // Nach dem Aufheben ist auch diese Seite ohne Neustart wieder beschreibbar.
+    expect((await editor.req('POST', `${p.url}/locations/${p.s1.id}/reopen`)).status).toBe(200);
+    await pause(600);
+    S.createText(s.doc, cmd('e'), [300, 300], 'offen');
+    await until(async () => texts(await p.server(name)).includes('offen'));
     index.close(); s.close();
   });
 });

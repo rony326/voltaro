@@ -13,7 +13,7 @@ function suggest(prefix: string, used: MvValue[]): string {
 }
 
 export const Tree = memo(TreeView, (a, b) => a.session === b.session && a.selected === b.selected && a.onSelect === b.onSelect
-  && a.snap.tree === b.snap.tree && a.snap.issues === b.snap.issues && a.snap.peers === b.snap.peers && a.snap.readOnly === b.snap.readOnly);
+  && a.snap.tree === b.snap.tree && a.snap.issues === b.snap.issues && a.snap.peers === b.snap.peers && a.snap.readOnly === b.snap.readOnly && a.snap.locks === b.snap.locks);
 
 function TreeView({ session, snap, selected, onSelect }: Props) {
   const { doc, ctx } = session;
@@ -24,6 +24,7 @@ function TreeView({ session, snap, selected, onSelect }: Props) {
     if (type) session.prepare(type, made.id);
     onSelect(made.id);
   };
+  const released = (kind: IndexKind, id: string) => (kind === 'locations' ? snap.locks.has(id) : kind === 'pages' && snap.locks.has(snap.index.pages.get(id)?.locationId ?? ''));
   const flagged = new Map(snap.issues.filter((i) => !i.overridden).map((i) => [i.id, i.code]));
 
   const node = (kind: IndexKind, item: { id: string }, siblings: { id: string }[], label: ReactNode, children?: ReactNode, add?: ReactNode) => {
@@ -35,8 +36,9 @@ function TreeView({ session, snap, selected, onSelect }: Props) {
         <div className={`node ${kind} ${selected === item.id ? 'selected' : ''}`}>
           <button className="label" aria-current={selected === item.id} onClick={() => onSelect(item.id)}>{label}</button>
           {flagged.has(item.id) && <span className={`flag ${flagged.get(item.id)}`} title={T.checks}>!</span>}
+          {kind === 'locations' && snap.locks.has(item.id) && <span className="tag released" title={T.releasedPage(snap.locks.get(item.id)!.label)}>{T.releasedMark} {snap.locks.get(item.id)!.label}</span>}
           {watchers.map((p) => <span key={p.clientId} className="dot" title={p.name} style={{ background: p.color }} />)}
-          {!readOnly && <span className="tools">
+          {!readOnly && !released(kind, item.id) && <span className="tools">
             {add}
             <button title={T.up} aria-label={T.up} disabled={!before} onClick={() => before && session.run(() => moveEntity(doc, ctx, kind, item.id, { beforeId: before.id }))}>↑</button>
             <button title={T.down} aria-label={T.down} disabled={at < 0 || at === siblings.length - 1} onClick={() => session.run(() => moveEntity(doc, ctx, kind, item.id, afterNext ? { beforeId: afterNext.id } : {}))}>↓</button>

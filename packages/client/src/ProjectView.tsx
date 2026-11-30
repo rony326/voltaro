@@ -75,6 +75,7 @@ function Workspace({ project, user, session, onLeave, onRefresh, onLogout }: Pro
   const status = snap.status === 'connected' ? (pending ? T.pending(snap.unsynced) : T.connected) : snap.status === 'connecting' ? T.connecting : project.offlineAllowed ? T.offline : T.offlineNoStore;
   const peers = [...new Map(snap.peers.map((p) => [p.id, p])).values()];
   const page = selected ? snap.index.pages.get(selected) : undefined;
+  const openComments = snap.comments.filter((c) => !c.doneAt).length;
 
   return (
     <div className="page">
@@ -87,6 +88,8 @@ function Workspace({ project, user, session, onLeave, onRefresh, onLogout }: Pro
         <button disabled={!snap.canUndo} onClick={() => session.step('undo', T.partialUndo)}>{T.undo}</button>
         <button disabled={!snap.canRedo} onClick={() => session.step('redo', T.partialUndo)}>{T.redo}</button>
         <button onClick={() => setDialog('history')}>{T.history}</button>
+        <button onClick={() => setDialog('review')}>{T.review}</button>
+        <button onClick={() => setDialog('comments')}>{T.comments}{openComments > 0 && ` (${openComments})`}</button>
         <button onClick={() => setDialog('data')}>{T.projectData}</button>
         <button onClick={() => setDialog('libraries')}>{T.libraries}</button>
         <button onClick={() => setDialog('legends')}>{T.legends}</button>
@@ -106,6 +109,7 @@ function Workspace({ project, user, session, onLeave, onRefresh, onLogout }: Pro
       {snap.denied && <p className="alert" role="alert">{T.denied}</p>}
       {snap.rejected && <p className="alert" role="alert">{T.rejected}</p>}
       {snap.notice && <p className="alert" role="alert">{snap.notice}</p>}
+      {snap.lockedPending && <p className="alert" role="alert">{T.lockedPending}</p>}
       {!snap.ready ? <main className="center">{T.loading}</main> : (
         <main className={page && !page.deleted ? 'work drawing-open' : 'work'}>
           <section className="pane" aria-label={T.tree}><Tree session={session} snap={snap} selected={selected} onSelect={select} /></section>
@@ -115,7 +119,8 @@ function Workspace({ project, user, session, onLeave, onRefresh, onLogout }: Pro
           </>}
         </main>
       )}
-      {dialog && <Dialogs name={dialog} user={user} selected={selected} session={session} project={project} onClose={() => setDialog(null)} onRefresh={onRefresh} />}
+      {dialog && <Dialogs name={dialog} user={user} selected={selected} session={session} project={project} onClose={() => setDialog(null)} onRefresh={onRefresh}
+        onShowComment={(pageId, element) => { if (element) jump(pageId, element); else select(pageId); }} />}
     </div>
   );
 }

@@ -74,6 +74,9 @@ Der Produktname kommt ausschliesslich aus `app.config.json`.
 - Kein rohes SVG oder HTML aus Benutzerdaten rendern. Importe haben Grenzen und werden validiert.
 - Keine CDNs, keine Telemetrie, keine fremden Hosts. Keine Geheimnisse im Repo.
 - Freigegebene Revisionen haben keinen Änderungspfad.
+- Sperren setzt nur der Server (`location_lock`, veröffentlicht im abgeleiteten Dokument). Wer Dokumente serverseitig ändert, prüft die Sperre selbst: `openDirectConnection` umgeht sie.
+- Rechenarbeit an ganzen Projektständen gehört in `review-job.ts` (eigener Thread).
+- OIDC legt keine Konten an und vergibt keine Rollen. Gruppenzuordnung erst nach Freigabe (PLAN F-17).
 
 **Lizenzen und Normen**
 - Nichts aus der IEC-60617-Datenbank kopieren.

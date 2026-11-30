@@ -251,6 +251,14 @@ export function Canvas({ session, snap, state, title, nav }: Props) {
   const marks = new Map<Id, string>();
   for (const peer of peers) for (const id of peer.selected ?? []) marks.set(id, peer.color);
   const degrees = junctionDegrees(shown);
+  // Offene Kommentare am Element.
+  const marked = [...new Set(snap.comments.flatMap((c) => (c.pageId === page.id && !c.doneAt && c.elementId ? [c.elementId] : [])))].flatMap((id): [Id, Pt][] => {
+    const element = shown.placements.get(id) ?? shown.texts.get(id) ?? shown.junctions.get(id);
+    if (element) return [[id, element.pos]];
+    const connection = shown.connections.get(id);
+    const path = connection && connectionRoute(shown, symbols, connection);
+    return path ? [[id, path[Math.floor(path.length / 2)]!]] : [];
+  });
   const area = drawingArea(page.format);
   const hover = tool.name === 'wire' ? targetAt(cursor) : null;
   const ghostShapes = ghost ? [
@@ -292,6 +300,7 @@ export function Canvas({ session, snap, state, title, nav }: Props) {
           return <Element key={p.id} id={p.id} kind="placement" shapes={shapes} selected={selection.has(p.id)} peer={marks.get(p.id)} hit={null} box={bounds((symbol ?? UNKNOWN_SYMBOL).geometry.length ? placementShapes(p, symbol, '') : shapes)} />;
         })}
         {[...shown.texts.values()].map((t) => <Element key={t.id} id={t.id} kind="text" shapes={[{ t: 'text', at: t.pos, text: t.text, size: t.size, anchor: 'start' }]} selected={selection.has(t.id)} peer={marks.get(t.id)} hit={null} box={[t.pos[0] - 50, t.pos[1] - t.size, Math.max(500, t.text.length * t.size * 0.55), t.size * 1.3]} />)}
+        {marked.map(([id, at]) => <circle key={id} className="comment-mark" data-testid="comment-mark" cx={at[0] + 400} cy={at[1] - 400} r={180}><title>{T.comments}</title></circle>)}
         <g className="annotations">
           {[...shown.placements.keys()].flatMap((id) => (snap.project.annotations.get(id) ?? []).map((a, i) => (
             <g key={`${id}${i}`} className={a.jump ? `note ${a.kind} link` : `note ${a.kind}`} data-testid="note"

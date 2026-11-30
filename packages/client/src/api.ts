@@ -4,7 +4,10 @@ export interface User { id: string; email: string; displayName: string; color: s
 export interface Me { user: User; csrf: string; passwordMinLength: number }
 export interface ProjectInfo { id: string; name: string; offlineAllowed: boolean; role: Role }
 export interface Member { id: string; displayName: string; email: string; role: Role }
-export interface Account { id: string; email: string; displayName: string; isSystemAdmin: boolean; disabledAt: string | null }
+export interface Account { id: string; email: string; displayName: string; isSystemAdmin: boolean; disabledAt: string | null; oidcLinked: boolean }
+export interface Version { id: string; label: string; note: string; createdAt: string; createdBy: string }
+export interface Revision extends Version { locationId: string; status: 'submitted' | 'approved' | 'rejected'; reason: string | null; decidedAt: string | null; decidedBy: string | null }
+export interface ReviewOverview { versions: Version[]; revisions: Revision[]; locks: { locationId: string; snapshotId: string; label: string }[] }
 export interface ChangeEntry { kind: string; id: string; field: string; before?: unknown; after?: unknown }
 export interface ChangeRow { id: string; at: string; userName: string | null; entries: ChangeEntry[] }
 

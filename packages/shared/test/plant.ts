@@ -52,5 +52,7 @@ export function plant() {
   /** Schiene in 1/100 mm; ohne Enden über die ganze Zeichenfläche. */
   const rail = (page: { doc: Y.Doc }, potentialName: string, y: number, x1 = S.drawingArea('A3L').x, x2 = S.drawingArea('A3L').right) =>
     S.createRail(page.doc, A, { potentialId: potential(potentialName), y, x1, x2 }).id;
-  return { index, plantId, s1, s2, page, project, texts, codes, potential, rail };
+  /** Alle Dokumente für Vergleich und Export. */
+  const docs = (): S.ProjectDocs => ({ index, locations: new Map([[s1.id, s1.doc], [s2.id, s2.doc]]), pages });
+  return { index, plantId, s1, s2, page, project, texts, codes, potential, rail, docs };
 }

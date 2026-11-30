@@ -191,6 +191,17 @@ export function pathCount(indexDoc: Y.Doc, location: Location | undefined, forma
   return Number.isInteger(value) && value >= 1 && value <= MAX_PATHS ? value : MAX_PATHS;
 }
 
+/** Vorgabe der Zeilen A.. je Format. */
+export const DEFAULT_ROWS: Record<PageFormat, number> = { A3L: 6, A4P: 6, A4L: 4 };
+export const MAX_ROWS = 10;
+
+/** Zeilen im Heftrand: Schrank übersteuert Projekt, sonst die Vorgabe; 0 = aus. */
+export function rowCount(indexDoc: Y.Doc, location: Location | undefined, format: PageFormat): number {
+  const valid = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= MAX_ROWS;
+  const own = location?.rows[format], project: unknown = indexDoc.getMap('settings').get(`rows${format}`);
+  return valid(own) ? own : valid(project) ? project : DEFAULT_ROWS[format];
+}
+
 /** Pfad (1-basiert) zur waagrechten Lage; wird berechnet, nie gespeichert. */
 export function pathAt(x: number, format: PageFormat, count: number): number {
   const width = SHEETS[format].width - FRAME.left - FRAME.right;

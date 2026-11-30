@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { arcPath, FONT_FAMILY, LINE_WIDTH, type Shape } from '@voltaro/shared';
+import { arcPath, dashPattern, FONT_FAMILY, LINE_WIDTH, type Shape } from '@voltaro/shared';
 
 export function Shapes({ shapes }: { shapes: Shape[] }) {
   return <>{shapes.map((s, i) => {
@@ -7,7 +7,8 @@ export function Shapes({ shapes }: { shapes: Shape[] }) {
     if (s.t === 'circle') return <circle key={i} cx={s.c[0]} cy={s.c[1]} r={s.r} strokeWidth={LINE_WIDTH} fill={s.fill ? 'currentColor' : 'none'} />;
     if (s.t === 'arc') return <path key={i} d={arcPath(s)} strokeWidth={LINE_WIDTH} fill="none" />;
     const points = s.pts.map((p) => p.join(',')).join(' ');
-    const props = { points, strokeWidth: s.w ?? LINE_WIDTH, fill: s.fill ? 'currentColor' : 'none', ...(s.dash ? { strokeDasharray: '150 100' } : {}) };
+    const pattern = dashPattern(s.dash);
+    const props = { points, strokeWidth: s.w ?? LINE_WIDTH, fill: s.fill ? 'currentColor' : 'none', ...(pattern ? { strokeDasharray: pattern.join(' ') } : {}) };
     return s.closed ? <polygon key={i} {...props} /> : <polyline key={i} {...props} />;
   })}</>;
 }

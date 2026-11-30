@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { checkPage, pathCount, readPage, readSymbols, type CheckIssue, type Fragment, type Id, type Page, type PageModel, type ProjectDevice, type SymbolDef } from '@voltaro/shared';
+import { checkPage, pathCount, readPage, rowCount, readSymbols, type CheckIssue, type Fragment, type Id, type Page, type PageModel, type ProjectDevice, type SymbolDef } from '@voltaro/shared';
 import type { DocHandle, Peer, ProjectSession, Snapshot } from '../session';
 
 export type Tool = { name: 'select' } | { name: 'wire' } | { name: 'text' } | { name: 'place'; fragment: Fragment; label: string };
@@ -7,7 +7,9 @@ export type Tool = { name: 'select' } | { name: 'wire' } | { name: 'text' } | { 
 export interface PageState {
   page: Page; handle: DocHandle; location: DocHandle; ready: boolean; model: PageModel; symbols: Map<string, SymbolDef>;
   /** Betriebsmittel des ganzen Projekts. */
-  devices: Map<Id, ProjectDevice>; deviceHandle: (deviceId: Id) => DocHandle; paths: number; peers: Peer[]; issues: CheckIssue[];
+  devices: Map<Id, ProjectDevice>; deviceHandle: (deviceId: Id) => DocHandle; paths: number;
+  /** Zeilen A.. im Heftrand, 0 = keine. */
+  rows: number; peers: Peer[]; issues: CheckIssue[];
   selection: ReadonlySet<Id>; select: (ids: Iterable<Id>) => void; tool: Tool; setTool: (tool: Tool) => void;
 }
 
@@ -46,7 +48,8 @@ export function usePage(session: ProjectSession, snap: Snapshot, page: Page): Pa
 
   return {
     page, handle, location, ready, model, symbols, devices, deviceHandle: (id) => { const d = devices.get(id); return d ? session.open('loc', d.locationId) : location; },
-    paths: pathCount(session.doc, snap.index.locations.get(page.locationId), page.format), peers: handle.peers, issues,
+    paths: pathCount(session.doc, snap.index.locations.get(page.locationId), page.format),
+    rows: rowCount(session.doc, snap.index.locations.get(page.locationId), page.format), peers: handle.peers, issues,
     selection, select, tool: snap.readOnly ? { name: 'select' } : tool, setTool,
   };
 }

@@ -281,3 +281,32 @@ describe('Vollständige Dokumentation', () => {
     index.close(); x.close();
   });
 });
+
+describe('Schienen im PDF', () => {
+  it('zeichnen Zeilen und die Fortsetzung mit Verweistext und internem Link auf die Nachbarseite', async () => {
+    const d = await drawn();
+    const index = d.p.admin.open(d.p.id);
+    const first = d.p.admin.open(d.p.id, new Y.Doc(), `p/${d.p.id}/page/${d.page}`);
+    const second = d.p.admin.open(d.p.id, new Y.Doc(), `p/${d.p.id}/page/${d.second}`);
+    await until(() => [index, first, second].every((s) => s.state.synced));
+    const potentialId = S.createPotential(index.doc, cmd, 'L1').id;
+    S.createRail(first.doc, cmd, { potentialId, y: 3000, x1: 3500, x2: 40000 });
+    S.createRail(second.doc, cmd, { potentialId, y: 3000, x1: 3500, x2: 19000 });
+    for (const id of [d.page, d.second]) await until(async () => S.readPage(await ctx.app.collab.snapshot(`p/${d.p.id}/page/${id}`)).rails.size === 1);
+    await until(async () => S.readIndex(await ctx.app.collab.snapshot(S.indexDocName(d.p.id))).potentials.has(potentialId));
+    const res = await d.p.admin.req('GET', `/api/projects/${d.p.id}/pdf?location=${d.location}&parts=schematics`);
+    expect(res.status).toBe(200);
+    const pdf = await getDocument({ data: new Uint8Array(res.buffer), verbosity: 0 }).promise;
+    expect(pdf.numPages).toBe(2);
+    const pages = await Promise.all([1, 2].map(async (n) => {
+      const page = await pdf.getPage(n);
+      return { text: (await page.getTextContent()).items.map((x) => ('str' in x ? x.str : '')), links: await page.getAnnotations() };
+    }));
+    expect(pages[0]!.text).toEqual(expect.arrayContaining(['2.1', 'L1', 'A', 'F']));
+    expect(pages[1]!.text).toEqual(expect.arrayContaining(['1.10', 'L1']));
+    const target = async (dest: unknown) => pdf.getPageIndex((await pdf.getDestination(dest as string))![0] as never);
+    expect(await Promise.all(pages[0]!.links.map((l) => target(l.dest)))).toEqual([1]);
+    expect(await Promise.all(pages[1]!.links.map((l) => target(l.dest)))).toEqual([0]);
+    [index, first, second].forEach((s) => s.close()); d.close();
+  });
+});

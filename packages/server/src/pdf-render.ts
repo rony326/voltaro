@@ -1,5 +1,5 @@
 import PDFDocument from 'pdfkit';
-import { arcPath, LINE_WIDTH, SHEETS, type Image, type PageFormat, type Shape } from '@voltaro/shared';
+import { arcPath, dashPattern, LINE_WIDTH, SHEETS, type Image, type PageFormat, type Shape } from '@voltaro/shared';
 
 export interface PdfPage { format: PageFormat; bookmark: string; section: string; pageId?: string; shapes: Shape[]; images: Image[] }
 export interface PdfInput { title: string; fontPath: string; pages: Iterable<PdfPage>; destinations: ReadonlySet<string> }
@@ -48,13 +48,14 @@ export function renderPdf({ title, fontPath, pages, destinations }: PdfInput): P
       } else if (s.t === 'arc') doc.lineWidth(LINE_WIDTH).path(arcPath(s)).stroke();
       else {
         doc.lineWidth(s.w ?? LINE_WIDTH);
-        if (s.dash) doc.dash(150, { space: 100 });
+        const pattern = dashPattern(s.dash);
+        if (pattern) doc.dash(pattern);
         const [first, ...rest] = s.pts;
         doc.moveTo(first![0], first![1]);
         for (const p of rest) doc.lineTo(p[0], p[1]);
         if (s.closed) doc.closePath();
         if (s.fill) doc.fillAndStroke(); else doc.stroke();
-        if (s.dash) doc.undash();
+        if (pattern) doc.undash();
       }
     }
     for (const image of page.images) {

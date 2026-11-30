@@ -272,7 +272,7 @@ describe('Schrittweise Auswertung', () => {
     S.initDoc(index);
     const plantId = S.createPlant(index, A, { tag: '=A', name: '' }).id;
     const base = S.readIndex(index);
-    const location = { kind: 'locations' as const, id: S.newId(), plantId, tag: S.EMPTY_MV, name: S.EMPTY_MV, order: 'a0', deleted: false, paths: {} };
+    const location = { kind: 'locations' as const, id: S.newId(), plantId, tag: S.EMPTY_MV, name: S.EMPTY_MV, order: 'a0', deleted: false, paths: {}, rows: {} };
     base.locations.set(location.id, location);
     const symbols = new Map(S.LIBRARY.map((s) => [S.symbolKey(s), s]));
     const devices = new Map<string, S.ProjectDevice>(), extracts = new Map<string, S.PageExtract>();

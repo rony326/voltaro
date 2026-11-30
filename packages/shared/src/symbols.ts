@@ -11,7 +11,11 @@ export const shapeSchema = z.discriminatedUnion('t', [
   z.object({ t: z.literal('arc'), c: point, r: z.number().int().min(1).max(100_000), from: z.number(), to: z.number() }),
   z.object({ t: z.literal('text'), at: point, text: z.string().max(200), size, anchor, vertical: z.boolean().optional(), /* Sprungziel im PDF */ to: z.string().max(80).optional() }),
 ]);
-export type Shape = z.infer<typeof shapeSchema>;
+/** Form, wie sie ein Symbol speichert. */
+export type SymbolShape = z.infer<typeof shapeSchema>;
+type StoredLine = Extract<SymbolShape, { t: 'line' }>;
+/** Wie im Symbolformat; Linien dürfen zur Laufzeit zusätzlich strichpunktiert sein (Schienen, Leitungen). */
+export type Shape = Exclude<SymbolShape, { t: 'line' }> | (Omit<StoredLine, 'dash'> & { dash?: boolean | 'dashdot' | undefined });
 
 export const pinSchema = z.object({ id: z.string().min(1).max(40), name: z.string().max(40), x: coord, y: coord, dir: z.enum(['up', 'right', 'down', 'left']), required: z.boolean().default(false) });
 export type Pin = z.infer<typeof pinSchema>;

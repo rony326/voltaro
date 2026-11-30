@@ -750,3 +750,116 @@ describe('Abgreifen, Kopieren und Löschen', () => {
     for (const doc of [s.page.doc, other]) expect(S.readPage(doc).junctions.get(tap)!.pos).toEqual([10000, 3750]);
   });
 });
+
+describe('Darstellung', () => {
+  const TITLE = { project: '', plant: '', location: '', pageNumber: '1', pageName: '' };
+  const shapes = (p: ReturnType<typeof plant>, page: { id: string; model: () => S.PageModel }, rows = 0) => {
+    const project = p.project();
+    return S.pageShapes({
+      model: page.model(), symbols: S.readSymbols(p.index), devices: project.devices, format: 'A3L', paths: 10, rows, title: TITLE,
+      potentials: S.readIndex(p.index).potentials, continuation: project.continuation, annotations: project.annotations,
+    });
+  };
+  type Line = Extract<S.Shape, { t: 'line' }>;
+  const lines = (list: S.Shape[]) => list.filter((s): s is Line => s.t === 'line');
+  const through = (list: S.Shape[], pt: S.Pt) => lines(list).filter((s) => s.pts.some((q) => q[0] === pt[0] && q[1] === pt[1]));
+  const dots = (list: S.Shape[], at: S.Pt) => list.filter((s) => s.t === 'circle' && s.fill && s.c[0] === at[0] && s.c[1] === at[1]);
+
+  it('Zeilen A bis F im Heftrand links vom Rahmen', () => {
+    const letters = S.sheetShapes('A3L', 10, TITLE, 6).filter((s) => s.t === 'text' && /^[A-J]$/.test(s.text)) as Extract<S.Shape, { t: 'text' }>[];
+    expect(letters.map((s) => s.text)).toEqual(['A', 'B', 'C', 'D', 'E', 'F']);
+    for (const l of letters) expect(l.at[0]).toBeLessThan(2000);
+    expect(letters.map((l) => l.at[0])).toEqual(Array(6).fill(1750));
+    const ys = letters.map((l) => l.at[1]);
+    expect(ys).toEqual([...ys].sort((a, b) => a - b));
+    expect(Math.min(...ys)).toBeGreaterThan(1500);
+    expect(Math.max(...ys)).toBeLessThan(29700 - 3000);
+    expect(S.sheetShapes('A3L', 10, TITLE, 0)).toEqual(S.sheetShapes('A3L', 10, TITLE));
+    expect(S.sheetShapes('A4P', 10, TITLE, 10).filter((s) => s.t === 'text' && /^[A-J]$/.test(s.text))).toHaveLength(10);
+  });
+  it('Zeilenzahl: Vorgaben, Projekt und Schrank', () => {
+    const p = plant();
+    const count = (f: S.PageFormat) => S.rowCount(p.index, S.readIndex(p.index).locations.get(p.s1.id), f);
+    expect(S.PAGE_FORMATS.map(count)).toEqual([6, 6, 4]);
+    S.setSetting(p.index, A, 'rowsA3L', 0);
+    S.setSetting(p.index, A, 'rowsA4L', 8);
+    expect(S.PAGE_FORMATS.map(count)).toEqual([0, 6, 8]);
+    S.setPlain(p.index, A, { kind: 'locations', id: p.s1.id, field: 'rowsA3L' }, 5);
+    expect(S.PAGE_FORMATS.map(count)).toEqual([5, 6, 8]);
+    expect(S.rowCount(p.index, S.readIndex(p.index).locations.get(p.s2.id), 'A3L')).toBe(0);
+    S.setSetting(p.index, A, 'rowsA4P', 11);
+    expect(count('A4P')).toBe(6);
+  });
+  it('Seite zeigt die Zeilen nur mit rows', () => {
+    const p = plant(), page = p.page(p.s1, '1');
+    const letters = (rows: number) => shapes(p, page, rows).filter((s) => s.t === 'text' && s.at[0] === 1750).length;
+    expect([letters(0), letters(6)]).toEqual([0, 6]);
+  });
+  it('N-Abgriff bis zum ersten Gerät gestrichelt, dahinter durchgezogen', () => {
+    const p = plant(), page = p.page(p.s1, '1');
+    S.createPotential(p.index, A, 'N', { style: 'dash' });
+    const r = p.rail(page, 'N', 3000);
+    const fuse = page.place('sicherung', 90, 60);
+    page.tap(r, 9000, fuse);
+    const free = S.createJunction(page.doc, A, [9000, 9000]).id;
+    S.connect(page.doc, A, S.readSymbols(p.index), { type: 'pin', placement: fuse, pin: '2' }, { type: 'junction', id: free });
+    const list = shapes(p, page);
+    const rail = lines(list).find((s) => s.pts[0]![1] === 3000 && s.pts[1]![1] === 3000 && s.pts[0]![0] !== s.pts[1]![0])!;
+    expect(rail.dash).toBe(true);
+    expect(through(list, [9000, 3000]).filter((s) => s !== rail).map((s) => s.dash)).toEqual([true]);
+    expect(through(list, [9000, 9000]).map((s) => s.dash ?? false)).toEqual([false]);
+    // PE strichpunktiert.
+    S.createPotential(p.index, A, 'PE', { style: 'dashdot' });
+    p.rail(page, 'PE', 3750);
+    expect(lines(shapes(p, page)).filter((s) => s.dash === 'dashdot')).toHaveLength(1);
+    expect(S.dashPattern('dashdot')).toEqual([400, 100, 50, 100]);
+  });
+  it('Abgriff «Punkt» mit Punkt, «durchgeschlauft» schräg ohne Punkt', () => {
+    const p = plant(), page = p.page(p.s1, '1');
+    S.createPotential(p.index, A, 'LoxLink +', { tap: 'loop' });
+    const l1 = p.rail(page, 'L1', 3000), lox = p.rail(page, 'LoxLink +', 3750);
+    const a = page.place('sicherung', 90, 60), b = page.place('sicherung', 130, 60);
+    page.tap(l1, 9000, a);
+    page.tap(lox, 13000, b);
+    const list = shapes(p, page);
+    expect([dots(list, [9000, 3000]).length, dots(list, [13000, 3750]).length]).toEqual([1, 0]);
+    // Die letzten 2,5 mm laufen schräg nach rechts.
+    const wire = through(list, [13000, 5250])[0]!;
+    expect(wire.pts.slice(-2)).toEqual([[13000, 4000], [13250, 3750]]);
+    expect(S.tapPath([[0, 0], [0, 1000]])).toEqual([[0, 0], [0, 750], [250, 1000]]);
+    expect(S.tapPath([[0, 1000], [0, 0]])).toEqual([[0, 1000], [0, 250], [250, 0]]);
+    expect(S.tapPath([[0, 0], [0, 250]])).toEqual([[0, 0], [250, 250]]);
+  });
+  it('widersprüchliches Netz bleibt durchgezogen', () => {
+    const p = plant(), page = p.page(p.s1, '1');
+    S.createPotential(p.index, A, 'N', { style: 'dash' });
+    const l1 = p.rail(page, 'L1', 3000), n = p.rail(page, 'N', 3750);
+    page.join(page.tap(l1, 5000), page.tap(n, 5000));
+    expect(through(shapes(p, page), [5000, 3000]).filter((s) => s.pts.length === 2 && s.pts[1]![0] === 5000).map((s) => s.dash ?? false)).toEqual([false]);
+  });
+  it('Fortsetzung: Pfeil und Verweis mit Sprungziel an der äussersten Schiene', () => {
+    const p = plant();
+    const [a, b, c] = ['10', '11', '12'].map((n) => p.page(p.s1, n));
+    p.rail(a!, 'L1', 3000); const rb = p.rail(b!, 'L1', 3000); p.rail(c!, 'L1', 3000);
+    const texts = shapes(p, b!).filter((s): s is Extract<S.Shape, { t: 'text' }> => s.t === 'text' && Boolean(s.to));
+    expect(texts.map((t) => [t.text, t.to])).toEqual([['10.10', a!.id], ['12.1', c!.id]]);
+    const rail = S.readPage(b!.doc).rails.get(rb)!;
+    expect(texts[0]!.at[0]).toBeLessThan(rail.x1);
+    expect(texts[1]!.at[0]).toBeGreaterThan(rail.x2);
+    // Ohne Nachbar kein Pfeil.
+    const alone = S.railShapes(rail, undefined, {});
+    expect([alone.length, alone.filter((s) => s.t === 'line' && s.fill).length]).toEqual([2, 0]);
+    expect(S.railShapes(rail, undefined, p.project().continuation(rb)).filter((s) => s.t === 'line' && s.fill)).toHaveLength(2);
+  });
+  it('Seitenvergleich zeigt die geänderte Schiene', () => {
+    const p = plant(), page = p.page(p.s1, '1');
+    const r = p.rail(page, 'L1', 3000);
+    const before = S.readProjectFile(S.writeProjectFile(p.docs(), 'P', new Date(Date.UTC(2026, 0, 1)))).docs;
+    S.moveRails(page.doc, A, [r], 750);
+    const result = S.compareStates(before, p.docs());
+    expect(result.changes.find((c) => c.kind === 'rails')?.fields.map((f) => f.field)).toEqual(['y']);
+    expect(result.pages).toHaveLength(1);
+    const at = (list: S.Shape[], y: number) => lines(list).some((s) => s.pts.length === 2 && s.pts.every((q) => q[1] === y));
+    expect([at(result.pages[0]!.removed, 3000), at(result.pages[0]!.added, 3750)]).toEqual([true, true]);
+  });
+});

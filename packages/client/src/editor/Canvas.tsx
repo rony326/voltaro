@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  symbolFunction, placementTag, coreLabel, sheetImages, add, branchPoints, connect, connectionRoute, connectionShapes, createText, drawingArea, extractFragment, GRID, insertFragment, junctionDegrees, moveElements, nearestOnPolyline,
-  orientElements, placementShapes, removeElements, resolveEndpoint, route, SHEETS, sheetShapes, snap as toGrid, snapPoint, T, transform, UNKNOWN_SYMBOL,
+  symbolFunction, placementTag, coreLabel, sheetImages, add, branchPoints, connect, connectionRoute, connectionShapes, createText, drawingArea, extractFragment, GRID, insertFragment, junctionDegrees, junctionShapes, moveElements, nearestOnPolyline,
+  orientElements, placementShapes, railShapes, removeElements, resolveEndpoint, route, SHEETS, sheetShapes, snap as toGrid, snapPoint, T, transform, UNKNOWN_SYMBOL, wirePath, wireStyles,
   type Fragment, type Id, type PageModel, type Pt, type Rot, type Shape, type TitleInfo, type WireTarget,
 } from '@voltaro/shared';
 import type { ProjectSession, Snapshot } from '../session';
@@ -246,11 +246,20 @@ export function Canvas({ session, snap, state, title, nav }: Props) {
   useEffect(() => { if (tool.name !== 'wire') setWire(null); }, [tool.name]);
 
   const sheet = SHEETS[page.format];
-  const frame = useMemo(() => sheetShapes(page.format, state.paths, title), [page.format, state.paths, title]);
+  const frame = useMemo(() => sheetShapes(page.format, state.paths, title, state.rows), [page.format, state.paths, title, state.rows]);
   const images = useMemo(() => sheetImages(page.format, title), [page.format, title]);
   const marks = new Map<Id, string>();
   for (const peer of peers) for (const id of peer.selected ?? []) marks.set(id, peer.color);
   const degrees = junctionDegrees(shown);
+  const potentials = snap.index.potentials;
+  const styles = useMemo(() => wireStyles(shown, potentials), [shown, potentials]);
+  // Schienen mit Fortsetzung; die Verweise springen wie Querverweise zur Nachbarseite.
+  const rails = [...shown.rails.values()].map((rail) => {
+    const next = snap.project.continuation(rail.id);
+    const shapes = railShapes(rail, potentials.get(rail.potentialId), next);
+    const jumps = shapes.flatMap((s) => (s.t === 'text' && s.to ? [{ shape: s, to: s.to === next.left?.pageId ? next.left : next.right! }] : []));
+    return { rail, shapes: shapes.filter((s) => !(s.t === 'text' && s.to)), jumps };
+  });
   // Offene Kommentare am Element.
   const marked = [...new Set(snap.comments.flatMap((c) => (c.pageId === page.id && !c.doneAt && c.elementId ? [c.elementId] : [])))].flatMap((id): [Id, Pt][] => {
     const element = shown.placements.get(id) ?? shown.texts.get(id) ?? shown.junctions.get(id);
@@ -284,13 +293,13 @@ export function Canvas({ session, snap, state, title, nav }: Props) {
         <rect className="paper" width={sheet.width} height={sheet.height} />
         <rect x={area.x} y={area.y} width={area.right - area.x} height={area.bottom - area.y} fill="url(#grid)" stroke="none" />
         <g className="frame"><Shapes shapes={frame} />{images.map((m, i) => <image key={i} x={m.x} y={m.y} width={m.w} height={m.h} href={m.data} preserveAspectRatio="none" />)}</g>
+        {rails.map(({ rail, shapes }) => <Element key={rail.id} id={rail.id} kind="rail" shapes={shapes} selected={selection.has(rail.id)} peer={marks.get(rail.id)} hit={[[rail.x1, rail.y], [rail.x2, rail.y]]} box={null} />)}
         {[...shown.connections.values()].map((c) => {
-          const path = connectionRoute(shown, symbols, c);
-          return path && <Element key={c.id} id={c.id} kind="connection" shapes={connectionShapes(c, path, (c.potentialId && snap.index.potentials.get(c.potentialId)?.name.value) || '', coreLabel(c.coreId, snap.index))} selected={selection.has(c.id)} peer={marks.get(c.id)} hit={path} box={null} />;
+          const path = wirePath(shown, symbols, potentials, c);
+          return path && <Element key={c.id} id={c.id} kind="connection" shapes={connectionShapes(c, path, (c.potentialId && potentials.get(c.potentialId)?.name.value) || '', coreLabel(c.coreId, snap.index), styles.get(c.id))} selected={selection.has(c.id)} peer={marks.get(c.id)} hit={path} box={null} />;
         })}
         {[...shown.junctions.values()].map((j) => {
-          const degree = degrees.get(j.id) ?? 0;
-          const shapes: Shape[] = degree === 1 ? [{ t: 'circle', c: j.pos, r: 70 }] : [];
+          const shapes = junctionShapes(shown, potentials, j, degrees.get(j.id) === 1);
           return <Element key={j.id} id={j.id} kind="junction" shapes={shapes} selected={selection.has(j.id)} peer={marks.get(j.id)} hit={null} box={[j.pos[0] - 120, j.pos[1] - 120, 240, 240]} />;
         })}
         <g className="branches"><Shapes shapes={branchPoints(shown, symbols).map((c): Shape => ({ t: 'circle', c, r: 70, fill: true }))} /></g>
@@ -306,6 +315,11 @@ export function Canvas({ session, snap, state, title, nav }: Props) {
             <g key={`${id}${i}`} className={a.jump ? `note ${a.kind} link` : `note ${a.kind}`} data-testid="note"
               onPointerDown={a.jump ? (e) => { e.stopPropagation(); if (e.button === 0) nav.jump(a.jump!.pageId, a.jump!.placementId); } : undefined}>
               <Shapes shapes={[a.shape]} />
+            </g>)))}
+          {rails.flatMap(({ rail, jumps }) => jumps.map(({ shape, to }) => (
+            <g key={`${rail.id}${to.pageId}`} className="note ref link" data-testid="rail-ref"
+              onPointerDown={(e) => { e.stopPropagation(); if (e.button === 0) nav.jump(to.pageId, to.railId); }}>
+              <Shapes shapes={[shape]} />
             </g>)))}
         </g>
         <g className="overlay">

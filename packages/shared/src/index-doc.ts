@@ -18,6 +18,8 @@ export interface Location {
   kind: 'locations'; id: Id; plantId: Id; tag: MvValue; name: MvValue; order: string; deleted: boolean;
   /** Übersteuerte Pfadanzahl je Format; fehlt ein Format, gilt der Projektwert. */
   paths: Partial<Record<PageFormat, number>>;
+  /** Übersteuerte Zeilenzahl je Format (0 = aus); fehlt ein Format, gilt der Projektwert. */
+  rows: Partial<Record<PageFormat, number>>;
 }
 export interface Page {
   kind: 'pages'; id: Id; locationId: Id; number: MvValue; name: MvValue; order: string; deleted: boolean; type: PageType; format: PageFormat;
@@ -90,9 +92,12 @@ export function readIndex(doc: Y.Doc): ProjectIndex {
       else if (kind === 'cores') result.cores.set(id, { kind, ...common, cableId: plain.cableId as Id, name: mv('name'), color: plain.color as string, crossSection: plain.crossSection as string });
       else if (kind === 'plants') result.plants.set(id, { kind, ...common, tag: mv('tag'), name: mv('name') });
       else if (kind === 'locations') {
-        const paths: Location['paths'] = {};
-        for (const f of ['A3L', 'A4P', 'A4L'] as const) if (typeof plain[`paths${f}`] === 'number') paths[f] = plain[`paths${f}`] as number;
-        result.locations.set(id, { kind, ...common, plantId: plain.plantId as Id, tag: mv('tag'), name: mv('name'), paths });
+        const paths: Location['paths'] = {}, rows: Location['rows'] = {};
+        for (const f of ['A3L', 'A4P', 'A4L'] as const) {
+          if (typeof plain[`paths${f}`] === 'number') paths[f] = plain[`paths${f}`] as number;
+          if (typeof plain[`rows${f}`] === 'number') rows[f] = plain[`rows${f}`] as number;
+        }
+        result.locations.set(id, { kind, ...common, plantId: plain.plantId as Id, tag: mv('tag'), name: mv('name'), paths, rows });
       } else
         result.pages.set(id, {
           kind, ...common, locationId: plain.locationId as Id, number: mv('number'), name: mv('name'),

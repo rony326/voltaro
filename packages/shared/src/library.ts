@@ -1,4 +1,4 @@
-import type { Pin, Shape, SymbolDef } from './symbols';
+import type { Pin, SymbolShape as Shape, SymbolDef } from './symbols';
 import type { Dir, Pt } from './geometry';
 
 /**

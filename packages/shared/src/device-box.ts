@@ -1,7 +1,7 @@
 import { GRID } from './entities';
 import { textWidth } from './layout';
 import type { Pt } from './geometry';
-import type { Pin, Shape, SymbolDef } from './symbols';
+import type { Pin, SymbolShape as Shape, SymbolDef } from './symbols';
 
 export interface BoxInput {
   id: string; name: string; category: string; letter: string;

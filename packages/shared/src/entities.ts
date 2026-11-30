@@ -17,6 +17,8 @@ export const endpoint = z.union([
   z.object({ junction: z.uuid() }),
 ]);
 export const pathCountValue = z.number().int().min(1).max(10);
+/** Zeilen A.. im Heftrand; 0 = aus. */
+export const rowCountValue = z.number().int().min(0).max(10);
 
 const deletedAt = z.number().nullish();
 const order = z.string().min(1).max(200);
@@ -34,7 +36,7 @@ export const KINDS = {
   plants: { doc: 'index', mv: ['tag', 'name'], plain: z.looseObject({ order, deletedAt }) },
   locations: {
     doc: 'index', mv: ['tag', 'name'],
-    plain: z.looseObject({ order, deletedAt, plantId: z.uuid(), numberFormat: z.string().max(60).nullish(), numberStart: z.number().int().min(0).nullish(), pathsA3L: pathCountValue.nullish(), pathsA4P: pathCountValue.nullish(), pathsA4L: pathCountValue.nullish() }),
+    plain: z.looseObject({ order, deletedAt, plantId: z.uuid(), numberFormat: z.string().max(60).nullish(), numberStart: z.number().int().min(0).nullish(), pathsA3L: pathCountValue.nullish(), pathsA4P: pathCountValue.nullish(), pathsA4L: pathCountValue.nullish(), rowsA3L: rowCountValue.nullish(), rowsA4P: rowCountValue.nullish(), rowsA4L: rowCountValue.nullish() }),
   },
   pages: { doc: 'index', mv: ['number', 'name'], plain: z.looseObject({ order, deletedAt, locationId: z.uuid(), type: z.enum(PAGE_TYPES), format: z.enum(PAGE_FORMATS) }) },
   potentials: { doc: 'index', mv: ['name'], plain: z.looseObject({ order, deletedAt, style: z.enum(LINE_STYLES).nullish(), tap: z.enum(TAP_STYLES).nullish() }) },

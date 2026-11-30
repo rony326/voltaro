@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import {
-  deviceBox, hash, importSvg, LIBRARY, newId, snap, symbolFunction, symbolSchema, T, type Dir, type Pin, type Pt, type Shape, type SymbolDef, type SymbolFunction,
+  deviceBox, hash, importSvg, LIBRARY, newId, snap, symbolFunction, symbolSchema, T, type Dir, type Pin, type Pt, type SymbolShape as Shape, type SymbolDef, type SymbolFunction,
 } from '@voltaro/shared';
 import { api, errorText } from './api';
 import { Shapes } from './editor/elements';

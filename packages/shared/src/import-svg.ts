@@ -1,6 +1,6 @@
 import { snap, type Pt } from './geometry';
 import { ImportError, parseXml, type XmlElement } from './import-qet';
-import type { Shape } from './symbols';
+import type { SymbolShape as Shape } from './symbols';
 
 /**
  * Übernimmt nur Geometrie aus SVG (Linien, Rechtecke, Kreise, Pfade, Texte). Skripte, Verweise, Stile und

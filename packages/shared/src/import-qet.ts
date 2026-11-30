@@ -1,7 +1,7 @@
 import { XMLParser } from 'fast-xml-parser';
 import { GRID } from './entities';
 import { snap, type Dir, type Pt } from './geometry';
-import { symbolSchema, type Pin, type Shape, type SymbolDef, type SymbolFunction } from './symbols';
+import { symbolSchema, type Pin, type SymbolShape as Shape, type SymbolDef, type SymbolFunction } from './symbols';
 
 /**
  * Importer für QElectroTech-Elemente (.elmt). Massstab: 10 Einheiten = 2,5 mm. Entstanden nach Kenntnis des

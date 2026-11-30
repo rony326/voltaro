@@ -4,7 +4,7 @@ import { isMvField, kindsOf, type EntityKind, type PageFormat } from './entities
 import type { Id } from './ids';
 import { entityMap, mvSource, readIndex, type ProjectIndex } from './index-doc';
 import { resolveMv } from './mv';
-import { emptyPage, pathCount, readDevices, readPage, type PageModel } from './page';
+import { emptyPage, pathCount, readDevices, rowCount, readPage, type PageModel } from './page';
 import type { ProjectDocs } from './project-file';
 import { extractPage, resolveProject, type Project, type ProjectDevice, type ProjectTerminal } from './refs';
 import { pageShapes } from './scene';
@@ -160,9 +160,10 @@ function drawing(state: ProjectState, pageId: Id): Shape[] | null {
   if (!page || page.deleted || page.type !== 'schematic') return null;
   const model = state.pages.get(pageId) ?? emptyPage();
   const { project } = state;
+  const location = state.index.locations.get(page.locationId);
   return pageShapes({
-    model, symbols: state.symbols, devices: project.devices, format: page.format, paths: pathCount(state.indexDoc, state.index.locations.get(page.locationId), page.format),
-    title: NEUTRAL, annotations: project.annotations, potentials: state.index.potentials, terminals: project.terminals, cables: state.index,
+    model, symbols: state.symbols, devices: project.devices, format: page.format, paths: pathCount(state.indexDoc, location, page.format),
+    rows: rowCount(state.indexDoc, location, page.format), continuation: project.continuation, title: NEUTRAL, annotations: project.annotations, potentials: state.index.potentials, terminals: project.terminals, cables: state.index,
   });
 }
 

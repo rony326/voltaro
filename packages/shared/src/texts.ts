@@ -59,6 +59,8 @@ export const T = {
   confirmDeleteLocal: 'Die lokale Kopie samt nicht übertragener Änderungen wird endgültig gelöscht.',
   localHint: 'Die Sicherung enthält nur, was auf diesem Gerät geöffnet war. Sie lässt sich in der Projektliste als eigenes Projekt einlesen.',
   outdated: 'Es gibt eine neue Programmversion. Bitte neu laden.', reload: 'Neu laden',
+  changePassword: 'Passwort ändern', currentPassword: 'Bisheriges Passwort', newPassword: 'Neues Passwort', passwordChanged: 'Passwort geändert. Andere Sitzungen wurden beendet.',
+  setPassword: 'Passwort setzen', newPasswordFor: (email: string) => `Neues Passwort für ${email}`,
   signInWith: (name: string) => `Mit ${name} anmelden`,
   signInFailure: {
     'nicht-erreichbar': 'Der Anmeldedienst ist nicht erreichbar.', abgelaufen: 'Die Anmeldung ist abgelaufen. Bitte erneut versuchen.', fehlgeschlagen: 'Die Anmeldung ist fehlgeschlagen.',

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import type { Download, Page } from '@playwright/test';
 import { strFromU8, unzipSync } from 'fflate';
-import { addCabinet, api, expect, team, test, tree } from './helpers';
+import { addCabinet, api, expect, login, PASSWORD, team, test, tree } from './helpers';
 import { canvas, elements, openPage, place } from './editor';
 
 type Open = Parameters<typeof team>[0];
@@ -95,4 +95,35 @@ test('Ausschluss während der Offline-Zeit: lokaler Stand sichern und löschen',
   await expect(e.getByText('Auf diesem Gerät liegt noch eine lokale Kopie')).toHaveCount(0);
   await expect.poll(() => e.evaluate(async (p) => (await indexedDB.databases()).filter((d) => d.name?.includes(p)).length, id)).toBe(0);
   await expect(elements(a, 'placement')).toHaveCount(1);
+});
+
+test('Passwort selbst ändern und als Admin neu setzen', async ({ open }) => {
+  const admin = await open();
+  await login(admin.page, 'admin@e2e.test');
+  const email = `pw-${Date.now()}-${process.pid}-${test.info().repeatEachIndex}@e2e.test`;
+  await api(admin.page, 'POST', '/users', { email, displayName: 'Petra Passwort', password: PASSWORD });
+  const { page } = await open();
+  await login(page, email);
+  await page.getByRole('link', { name: 'Passwort ändern' }).click();
+  await page.getByLabel('Bisheriges Passwort').fill('falsches passwort');
+  await page.getByLabel('Neues Passwort').fill('ganz neues passwort');
+  await page.getByRole('button', { name: 'Speichern' }).click();
+  await expect(page.getByRole('alert')).toContainText('bisherige Passwort ist falsch');
+  await page.getByLabel('Bisheriges Passwort').fill(PASSWORD);
+  await page.getByRole('button', { name: 'Speichern' }).click();
+  await expect(page.getByRole('status')).toContainText('Passwort geändert');
+
+  await admin.page.goto('/#/konten');
+  const row = admin.page.locator('li', { hasText: email });
+  await row.getByRole('button', { name: 'Passwort setzen' }).click();
+  await row.getByLabel(`Neues Passwort für ${email}`).fill('vom admin gesetzt');
+  await row.getByRole('button', { name: 'Speichern' }).click();
+  await expect(row.getByLabel(`Neues Passwort für ${email}`)).toHaveCount(0);
+  // Die offene Sitzung endet, das neue Passwort gilt.
+  await page.reload();
+  await page.getByLabel('E-Mail').fill(email);
+  await page.getByLabel('Passwort').fill('vom admin gesetzt');
+  await page.getByRole('button', { name: 'Anmelden' }).click();
+  await page.getByRole('link', { name: 'Projekte' }).click();
+  await expect(page.getByRole('heading', { name: 'Projekte' })).toBeVisible();
 });

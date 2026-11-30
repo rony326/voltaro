@@ -3,16 +3,18 @@ import { APP, T } from '@voltaro/shared';
 import { api, ApiError, errorText, NetworkError, setCsrf, type Me, type ProjectInfo, type User } from './api';
 import { clearLocalData, readCached, writeCached } from './local';
 import { LeftBehind } from './LocalCopy';
+import { Password } from './Password';
 import { Projects } from './Projects';
 import { ProjectView } from './ProjectView';
 import { Users } from './Users';
 
 type Auth = { state: 'loading' } | { state: 'out' } | { state: 'in'; user: User; minLength: number };
-type View = { name: 'projects' } | { name: 'users' } | { name: 'project'; id: string };
+type View = { name: 'projects' } | { name: 'users' } | { name: 'password' } | { name: 'project'; id: string };
 
 function readView(): View {
   const [, name, id] = location.hash.split('/');
   if (name === 'projekt' && id) return { name: 'project', id };
+  if (name === 'passwort') return { name: 'password' };
   return name === 'konten' ? { name: 'users' } : { name: 'projects' };
 }
 
@@ -65,11 +67,11 @@ export function App() {
     <div className="page">
       <header className="bar">
         <strong className="brand">{APP.displayName}</strong>
-        <nav><a href="#/projekte">{T.projects}</a>{auth.user.isSystemAdmin && <a href="#/konten">{T.users}</a>}</nav>
+        <nav><a href="#/projekte">{T.projects}</a>{auth.user.isSystemAdmin && <a href="#/konten">{T.users}</a>}<a href="#/passwort">{T.changePassword}</a></nav>
         <span className="spacer" /><span>{auth.user.displayName}</span><button onClick={() => void logout()}>{T.logout}</button>
       </header>
       {error && <p className="alert" role="alert">{error}</p>}
-      {view.name === 'users' && auth.user.isSystemAdmin ? <Users minLength={auth.minLength} ownId={auth.user.id} /> : view.name === 'project' && projects ? <main className="sheet"><p>{T.denied}</p><LeftBehind key={view.id} userId={auth.user.id} projectId={view.id} /><p><a href="#/projekte">{T.back}</a></p></main> : <Projects projects={projects ?? []} onChange={refresh} />}
+      {view.name === 'password' ? <Password minLength={auth.minLength} /> : view.name === 'users' && auth.user.isSystemAdmin ? <Users minLength={auth.minLength} ownId={auth.user.id} /> : view.name === 'project' && projects ? <main className="sheet"><p>{T.denied}</p><LeftBehind key={view.id} userId={auth.user.id} projectId={view.id} /><p><a href="#/projekte">{T.back}</a></p></main> : <Projects projects={projects ?? []} onChange={refresh} />}
     </div>
   );
 }

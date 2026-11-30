@@ -461,7 +461,7 @@ Umfang ab Phase 1: Anmeldung, Rollenprüfung auf REST und WebSocket, Nachweistes
 
 ### Entwicklungsumgebung: Einschränkungen
 
-- **Docker fehlt hier.** Ich kann Compose und Images schreiben, aber nicht starten [F-11].
+- **Docker fehlt hier.** Ich kann Compose und Images schreiben, aber nicht starten. Geprüft wird mit `deploy/check-compose.sh` auf einem anderen Rechner [F-11].
 - PostgreSQL läuft über `embedded-postgres` ohne Root (Start und Stopp getestet). Das Paket trägt Beta-Versionsnummern und ist nur Entwicklungsabhängigkeit.
 - Chromium braucht Systembibliotheken, die lokal unter `~/.cache/pw-libs` bereitliegen. Das funktioniert.
 
@@ -486,7 +486,7 @@ Das Beispielprojekt wächst ab Phase 2 mit und dient als Testgrundlage.
 
 Abweichungen innerhalb der vorgegebenen Reihenfolge [Vorschlag]: Das Format der Projektdatei entsteht in Phase 1, weil es Schema und Migrationen früh absichert. Das Änderungsprotokoll wird ab Phase 1 geschrieben, seine Anzeige folgt in Phase 7.
 
-**Phase 1, Stand 30.11.2026: umgesetzt, wartet auf Abnahme.** Compose ist geschrieben, aber nie gestartet (F-11). Bewusst offen: Anzeige abgelehnter Offline-Änderungen hat noch keinen Test und keinen lokalen Export (Phase 8), Typ und Format einer Seite sind noch nicht änderbar (Phase 2).
+**Phase 1, Stand 30.11.2026: umgesetzt, wartet auf Abnahme.** Compose ist auf einem separaten Docker-Rechner geprüft (F-11). Bewusst offen: Anzeige abgelehnter Offline-Änderungen hat noch keinen Test und keinen lokalen Export (Phase 8), Typ und Format einer Seite sind noch nicht änderbar (Phase 2).
 
 **Phase 2, Stand 30.11.2026: umgesetzt, wartet auf Abnahme.** Abweichungen und offene Punkte:
 
@@ -551,7 +551,7 @@ Abweichungen innerhalb der vorgegebenen Reihenfolge [Vorschlag]: Das Format der 
 
 **Phase 8, Stand 30.11.2026: umgesetzt, wartet auf Abnahme.** Entscheide, Abweichungen, offene Punkte:
 
-- Sicherung mit `pg_dump` in eine Datei mit Prüfsumme, Rückspielen nur in eine leere Datenbank. Test gegen PostgreSQL 18.7 mit direkten Client-Programmen, **nicht** über `docker compose exec`.
+- Sicherung mit `pg_dump` in eine Datei mit Prüfsumme, Rückspielen nur in eine leere Datenbank. Test gegen PostgreSQL 18.7 mit direkten Client-Programmen; über `docker compose exec` einmal mit `deploy/check-compose.sh` durchgespielt (F-11).
 - Nach einem Rückspielen übertragen Browser mit lokaler Kopie neuere Änderungen wieder (Eigenschaft des CRDT, beschrieben in `docs/betrieb.md`). Kein technischer Schutz.
 - Abgelehnte Offline-Änderungen: sichern oder verwerfen. Abweichung von 6.6: Die Kopie entsteht auf Wunsch als Projektdatei, nicht selbsttätig als Projekt auf dem Server. Wer nicht verwirft, bei dem fliessen die Änderungen ein, sobald der Server sie wieder annimmt.
 - Alte Programmstände werden abgewiesen. Getrennte lokale Speicher für eine künftige brechende Änderung sind nicht gebaut (es gibt noch keine).
@@ -568,7 +568,7 @@ Abweichungen innerhalb der vorgegebenen Reihenfolge [Vorschlag]: Das Format der 
 - Nicht übernommen: Antennen, Einbauhalterung, zwei Datenblätter fremder Hersteller. Die früheren Platzhalter ohne Datenblatt (u. a. Motion Sensor Tree, AC Control, Hörmann Tree, Door Lock Air, Wallbox 22 kW, Modbus Tree) sind entfernt.
 - Symbolversion 2; Projekte behalten ihre eingefrorenen Platzhalter, bis man sie ersetzt.
 
-**Offen über alle Phasen:** Compose, Images und nginx nie ausgeführt (F-11). Keine unabhängige Code- oder Sicherheitsprüfung. QElectroTech-Import nie mit der echten Sammlung (F-05), Loxone nicht gegengeprüft, KNX ungeprüft (F-06), Symbole fachlich ungeprüft, Schriftfeld und Klemmenplan nicht gegen Normen geprüft (F-04). authentik nur gegen einen Testanbieter. F-08, F-10 und die Bestätigung von F-11, F-13, F-14 stehen aus. Nicht gebaut: grafischer Vorlageneditor, automatische Adernummern, Beschriftungsstreifen, Gesamt-Stückliste, Verschieben einzelner Formen im Symboleditor, Bibliotheken für Makros über Projekte hinweg.
+**Offen über alle Phasen:** Compose, Images und nginx einmal mit `deploy/check-compose.sh` geprüft (F-11); Proxy-Beispiele, TLS und Anmeldung über OIDC im Container nie ausgeführt. Keine unabhängige Code- oder Sicherheitsprüfung. QElectroTech-Import nie mit der echten Sammlung (F-05), Loxone nicht gegengeprüft, KNX ungeprüft (F-06), Symbole fachlich ungeprüft, Schriftfeld und Klemmenplan nicht gegen Normen geprüft (F-04). authentik nur gegen einen Testanbieter. F-08, F-10 und die Bestätigung von F-13, F-14 stehen aus. Nicht gebaut: grafischer Vorlageneditor, automatische Adernummern, Beschriftungsstreifen, Gesamt-Stückliste, Verschieben einzelner Formen im Symboleditor, Bibliotheken für Makros über Projekte hinweg.
 
 ### Abnahmekriterien und ihr Nachweis
 
@@ -599,7 +599,7 @@ Abweichungen innerhalb der vorgegebenen Reihenfolge [Vorschlag]: Das Format der 
 
 - **F-01:** vorläufig proprietär, alle Rechte vorbehalten.
 - **F-02:** 20 gleichzeitige Benutzer. Mehr Seiten und Schränke als vorgeschlagen: Auslegung auf **50 Schränke und 2000 Seiten** je Projekt. Das sind Auslegungswerte, keine Sperren.
-- **F-11, F-13, F-14: vorläufig gemäss Vorschlag** umgesetzt («Mach weiter»), noch nicht einzeln bestätigt. Alle drei sind ohne Datenverlust änderbar.
+- **F-13, F-14: vorläufig gemäss Vorschlag** umgesetzt («Mach weiter»), noch nicht einzeln bestätigt. Beide sind ohne Datenverlust änderbar.
 
 - **F-12 (30.11.2026):** Freigaben sperren die Seiten **und die Betriebsmittel** (Schrankdokument) des Schranks; die Revision selbst ist unveränderlich. Die eigene Arbeit darf man freigeben.
 - **F-17, teilweise (30.11.2026):** OIDC-Anbieter ist **authentik**. Zur Gruppenzuordnung keine Antwort. Umgesetzt ist die strengste Variante: Anmeldung nur für Konten, die ein Admin angelegt hat; keine Rollen aus Gruppen. Am 30.11.2026 bestätigt: Es bleibt dabei, Gruppen vergeben keine Rollen.
@@ -610,7 +610,7 @@ Abweichungen innerhalb der vorgegebenen Reihenfolge [Vorschlag]: Das Format der 
 |---|---|---|
 | F-01 | Unter welcher Lizenz steht Voltaro (proprietär, Open Source)? Wird es weitergegeben oder nur intern genutzt? | Vorläufig proprietär, «alle Rechte vorbehalten» |
 | F-02 | Grössenordnung: gleichzeitige Benutzer, Seiten und Schränke je Projekt? | Auslegung auf 20 Benutzer, 300 Seiten, 10 Schränke je Projekt |
-| F-11 | Docker fehlt hier. Wo soll ich Compose prüfen: Docker hier bereitstellen, Test durch dich oder eine CI? | Test durch dich mit Prüfskript am Ende von Phase 1 |
+| F-11 | Docker fehlt hier. Wo soll ich Compose prüfen: Docker hier bereitstellen, Test durch dich oder eine CI? | **Erledigt:** Test durch dich mit `deploy/check-compose.sh`, gemeldet am 30.11.2026, alle Punkte in Ordnung. Programmstand nicht festgehalten. |
 | F-13 | Konten nur durch Admins? Mindestlänge für Passwörter, zweiter Faktor für lokale Konten? | Nur Admins, mindestens 12 Zeichen, kein zweiter Faktor (über OIDC möglich) |
 | F-14 | Lokale Kopien in IndexedDB sind unverschlüsselt. Nach Rechteentzug bleibt auf dem Gerät, was dort schon liegt. Akzeptabel? | Ja, Daten beim Abmelden löschen, Offline-Nutzung je Projekt abschaltbar |
 

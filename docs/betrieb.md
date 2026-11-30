@@ -1,6 +1,6 @@
 # Betrieb
 
-**Stand der Prüfung:** Server, Oberfläche, Datenbank und die Sicherungsskripte sind getestet. **Docker, Compose, der mitgelieferte nginx und die Proxy-Beispiele hier wurden nie ausgeführt.** Vor dem Einsatz `deploy/check-compose.sh` laufen lassen.
+**Stand der Prüfung:** Server, Oberfläche, Datenbank und die Sicherungsskripte sind getestet. `deploy/check-compose.sh` lief am 30.11.2026 auf einem Docker-Rechner fehlerfrei durch: Bau, Healthchecks, Header und Zugriffsschutz über den mitgelieferten nginx, Anmeldung, WebSocket-Verbindungsaufbau, Server ohne Root, Demo-Umgebung, Sicherung und Wiederherstellung, Neustart. **Nie ausgeführt wurden die Proxy-Beispiele hier, der Betrieb mit TLS und sicheren Cookies sowie OIDC im Container.** Vor dem Einsatz `deploy/check-compose.sh` auf dem eigenen Rechner laufen lassen.
 
 ## Voraussetzungen
 

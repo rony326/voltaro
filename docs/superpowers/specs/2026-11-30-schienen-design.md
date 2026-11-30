@@ -121,6 +121,14 @@ Vom Auftraggeber am 30.11.2026 bestätigt. [A] Fehler heute: Jeder Kontakt behä
 
 Vom Auftraggeber am 30.11.2026 bestätigt. [A] Der vorhandene «Verwendungszweck» dient als Freitext: Er steht ohne Aufklappen direkt unter dem Kennzeichen, erscheint in der Betriebsmittelauswahl (`-105K3 · Audio ELA`) und wird bei der Suche gefunden. Kein neues Feld, nicht auf dem Schema.
 
+### Abschlaufen an Anschlüssen
+
+Vom Auftraggeber am 30.11.2026 bestätigt. [A] Hängen zwei Leitungen am selben Anschluss oder an derselben Klemme, läuft die zweite standardmässig schräg weg, ohne Punkt. Ein Abzweig mitten auf einer Leitung bleibt ein Punkt. Je Leitung zwischen «Punkt» und «durchgeschlauft» umschaltbar. Nur Darstellung; Netzliste und Klemmenplan bleiben gleich.
+
+### Einrasten auf die Felder
+
+Vom Auftraggeber am 30.11.2026 bestätigt. [A] Zwei getrennte Schalter «Zeile mittig» und «Spalte mittig», anfangs aus. Beim Platzieren und Verschieben rastet der Einfügepunkt (bei mehrpoligen Geräten der erste Pol) auf die Mitte der Zeile bzw. Spalte, auf 2,5 mm gerundet.
+
 ### Fortsetzung
 
 - Nachbar ist die nächste bzw. vorherige Seite **desselben Schranks** mit einer Schiene desselben Potenzials; Seiten dazwischen dürfen fehlen. [A]

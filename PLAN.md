@@ -549,16 +549,29 @@ Abweichungen innerhalb der vorgegebenen Reihenfolge [Vorschlag]: Das Format der 
 - Gemessen (künstlich, 40 Symbole je Seite, 2000 Seiten): Versionsstand 24 s, Einreichen 23 s, Freigabe 35 bis 45 s, Vergleich eines Schranks 38 s, Wiederherstellen 47 s. Währenddessen antwortet der Server meist unter 0,2 s, bei der Freigabe bis 0,8 s, beim ersten Öffnen nach einem Import einmalig bis 7 s. 500 Seiten: 5 bis 11 s.
 - Jeder Stand speichert das ganze Projekt (2000 Seiten rund 7 MB). Eine Aufräumfunktion gibt es nicht.
 
+**Phase 8, Stand 30.11.2026: umgesetzt, wartet auf Abnahme.** Entscheide, Abweichungen, offene Punkte:
+
+- Sicherung mit `pg_dump` in eine Datei mit Prüfsumme, Rückspielen nur in eine leere Datenbank. Test gegen PostgreSQL 18.7 mit direkten Client-Programmen, **nicht** über `docker compose exec`.
+- Nach einem Rückspielen übertragen Browser mit lokaler Kopie neuere Änderungen wieder (Eigenschaft des CRDT, beschrieben in `docs/betrieb.md`). Kein technischer Schutz.
+- Abgelehnte Offline-Änderungen: sichern oder verwerfen. Abweichung von 6.6: Die Kopie entsteht auf Wunsch als Projektdatei, nicht selbsttätig als Projekt auf dem Server. Wer nicht verwirft, bei dem fliessen die Änderungen ein, sobald der Server sie wieder annimmt.
+- Alte Programmstände werden abgewiesen. Getrennte lokale Speicher für eine künftige brechende Änderung sind nicht gebaut (es gibt noch keine).
+- Zusätzlich: Passwort selbst ändern und als Admin neu setzen (fehlte in der Oberfläche), Befehl `cli demo`.
+- Behoben: Ein Abbruch einer belegten Datenbankverbindung konnte den Server beenden.
+- Beispielprojekt um KNX und Loxone ergänzt.
+- Leistung: siehe `docs/betrieb.md`. **20 Benutzer auf 2000 Seiten nicht gemessen** (Speicher des Testrechners), gemessen sind 20 auf 500 und 8 auf 2000 Seiten.
+
+**Offen über alle Phasen:** Compose, Images und nginx nie ausgeführt (F-11). Keine unabhängige Code- oder Sicherheitsprüfung. QElectroTech-Import nie mit der echten Sammlung (F-05), Loxone und KNX ungeprüft (F-06), Symbole fachlich ungeprüft, Schriftfeld und Klemmenplan nicht gegen Normen geprüft (F-04). authentik nur gegen einen Testanbieter. F-08, F-10 und die Bestätigung von F-11, F-13, F-14 stehen aus. Nicht gebaut: grafischer Vorlageneditor, automatische Adernummern, Beschriftungsstreifen, Gesamt-Stückliste, Verschieben einzelner Formen im Symboleditor, Bibliotheken für Makros über Projekte hinweg.
+
 ### Abnahmekriterien und ihr Nachweis
 
-| Kriterium | Nachweis | Phase |
+| Kriterium | Nachweis | Ergebnis |
 |---|---|---|
-| Beispielprojekt, 2 Schränke, KNX und Loxone | `examples/`, Import im Test | 2–6 |
-| Zwei Browser ohne Datenverlust, auch nach Offline | Playwright und Zufallstest | 1, 2, 8 |
-| Leser kann nichts ändern | Test mit manipuliertem WebSocket-Client | 1, 7 |
-| Manuelle Werte überleben Neunummerierung, Sync, Export/Import | Eigenschaftsbasierter Test | 3 |
-| Schrank-PDF allein verständlich | PDF-Test und deine Sichtprüfung | 5 |
-| Umbenennen aktualisiert alles | Test über alle Auswertungen | 3–5 |
+| Beispielprojekt, 2 Schränke, Querverweise, Klemmenleisten, KNX und Loxone | `shared/test/acceptance.test.ts`, `example.test.ts`, Import in `server/test/demo.test.ts` | erfüllt; KNX und Loxone ungeprüft |
+| Zwei Browser ohne Datenverlust, auch nach Offline | `e2e/phase1.spec.ts`, `phase8.spec.ts`, Zufallstest `shared/test/random.test.ts` (40 Startwerte) | erfüllt |
+| Leser kann nichts ändern | `server/test/collab.test.ts` (manipulierter Client), `matrix.test.ts` (jede Route, jede Rolle) | erfüllt |
+| Manuelle Werte überleben Neunummerierung, Sync, Export und Import | `random.test.ts`, `shared/test/refs.test.ts`, `e2e/phase3.spec.ts` | erfüllt |
+| Schrank-PDF allein verständlich | `shared/test/documentation.test.ts`, `e2e/phase5.spec.ts` | automatisch geprüft; **deine Sichtprüfung fehlt** |
+| Umbenennen aktualisiert alles | `shared/test/acceptance.test.ts` | erfüllt |
 
 ### Risiken
 

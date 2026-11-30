@@ -1,0 +1,99 @@
+# Benutzerhandbuch
+
+## Anmelden und Projekte
+
+Mit E-Mail und Passwort anmelden, oder über den Knopf «Mit … anmelden», falls eingerichtet. Das eigene Passwort ändert man oben unter «Passwort ändern».
+
+In der Projektliste entsteht ein neues Projekt, oder man liest eine Projektdatei ein. Eine Projektdatei wird immer zu einem **neuen** Projekt.
+
+## Rollen
+
+| Rolle | Darf |
+|---|---|
+| Admin | alles, auch Mitglieder verwalten |
+| Bearbeiter | zeichnen, kommentieren, Versionsstände sichern, einreichen, neue Revision eröffnen, wiederherstellen |
+| Prüfer | kommentieren, freigeben, zurückweisen |
+| Leser | ansehen und exportieren |
+
+## Aufbau eines Projekts
+
+Anlage (`=A1`) → Schrank (`+S1`) → Seiten. Links im Projektbaum anlegen, umsortieren und löschen. Rechts stehen die Eigenschaften des gewählten Objekts, darunter die Prüfungen. Ein Klick auf einen Hinweis führt zur Stelle.
+
+## Zeichnen
+
+| Taste | Wirkung |
+|---|---|
+| V, W, T | Auswählen, Verbinden, Text |
+| R, X | Drehen, Spiegeln |
+| Entf, Pfeile | Löschen, Verschieben um 2,5 mm |
+| Strg+C, Strg+V, Strg+A | Kopieren, Einfügen, alles auswählen |
+| Strg+Z, Strg+Y | Eigene Änderung rückgängig, wiederholen |
+| Mausrad, Leertaste+Ziehen, F | Zoomen, Verschieben, Blatt einpassen |
+
+- Symbol links wählen oder suchen, auf das Blatt klicken.
+- **Verbinden:** Anschluss oder Leitung anklicken, bei Bedarf Zwischenpunkte setzen, Ziel anklicken. Doppelklick oder Eingabetaste endet frei.
+- Eine markierte Gruppe lässt sich als Makro speichern.
+- **Gerätekasten** für beliebige Geräte mit frei benannten Anschlüssen.
+
+## Bezeichnungen und Verweise
+
+- Kennzeichen entstehen selbsttätig (Standard `-{page}{letter}{path}`, unter «Einstellungen» oder je Schrank änderbar). Von Hand Gesetztes ist **fixiert** und wird beim Neunummerieren nicht verändert. «Fixierung aufheben» gibt es wieder frei.
+- **Spule und Kontakt:** beim Kontakt unter «Betriebsmittel» das Schütz oder Relais wählen. Der Kontaktspiegel erscheint selbst.
+- **Abbruchstellen:** Symbol setzen, «Ziel suchen», «Ziel anklicken» oder Freitext. Ein Klick auf den blauen Verweis springt zum Ziel.
+- **Tabellen:** Werte gesammelt bearbeiten, suchen und ersetzen, CSV ein- und ausgeben.
+
+## Klemmen und Kabel
+
+- Ein Klemmensymbol legt eine Klemme in der zuletzt angelegten Leiste des Schranks an.
+- **Anschluss 2 (unten) ist extern, Anschluss 1 intern.**
+- «Klemmen»: Reihenfolge, Nummern, PE/N, Stockwerke, Brücken, Reserve, Klemmenplan als PDF.
+- «Kabel»: Kabel und Adern verwalten. Belegt wird eine Ader in den Eigenschaften der Verbindung.
+
+## Dokumentation und Drucken
+
+- «Projektdaten»: Angaben für Deckblatt und Schriftfeld, Logo, Revisionen, Schriftfeldvorlage.
+- «Legenden»: Schrank und Legende wählen, Angaben direkt in der Tabelle ergänzen, Spalten anpassen, als PDF oder CSV ausgeben.
+- «Listen»: Stückliste und Kabelliste.
+- «Drucken / PDF»: Schränke und Bestandteile wählen. Massstabsgetreu mit «Tatsächliche Grösse» (100 %) drucken.
+
+## Zusammenarbeit
+
+- Alle sehen Änderungen sofort, dazu Zeiger und Auswahl der anderen.
+- Setzen zwei Personen gleichzeitig denselben Wert, bleiben **beide** erhalten. Der Hinweis «gleichzeitig gesetzt» fragt, welcher gilt.
+- «Protokoll» zeigt, wer wann was geändert hat.
+
+## Ohne Netz arbeiten
+
+Die Oberfläche startet auch ohne Netz (nur über HTTPS), sofern das Projekt die lokale Kopie erlaubt. Verfügbar ist, was auf diesem Gerät schon geöffnet war. Oben steht «Offline»; Änderungen werden beim nächsten Verbinden übertragen.
+
+Nimmt der Server Änderungen nicht an (Schrank inzwischen freigegeben, Schreibrecht entzogen), erscheint eine Meldung:
+
+1. **«Lokalen Stand sichern»** speichert, was auf dem Gerät vorliegt, als Projektdatei. Eingelesen wird daraus ein eigenes Projekt zum Vergleichen.
+2. **«Lokale Änderungen verwerfen»** löscht sie auf dem Gerät. Wer das nicht tut, behält sie; sie werden eingespielt, sobald der Server sie wieder annimmt.
+
+**Abmelden löscht alle lokalen Kopien**, auch nicht übertragene Änderungen (mit Rückfrage).
+
+## Kommentare
+
+Zur Seite oder zum ausgewählten Element, im rechten Bereich. Offene Kommentare erscheinen als Marke in der Zeichnung; «Kommentare» zeigt alle mit Sprung zur Stelle. Offline verfasste werden später gesendet.
+
+## Prüfung und Freigabe
+
+1. Bearbeiter: «Prüfung», beim Schrank Index und Änderungstext angeben, «Zur Prüfung einreichen».
+2. Prüfer oder Admin: «Freigeben» oder mit Grund «Zurückweisen». Hat sich der Schrank inzwischen geändert, ist neu einzureichen.
+3. Danach sind Seiten und Betriebsmittel des Schranks gesperrt. Die Revision ist unveränderlich und als PDF und Projektdatei abrufbar.
+4. Weiterarbeiten: «Neue Revision eröffnen».
+
+Potenziale, Kabel, Projektdaten und Verweise aus anderen Schränken bleiben änderbar. «Abweichung prüfen» zeigt, was sich dadurch unterscheidet.
+
+**Versionsstände** sichern jederzeit das ganze Projekt. «Vergleichen» zeigt Unterschiede je Objekt und je Seite, «Wiederherstellen» schreibt den alten Stand als neue Änderung und sichert vorher den jetzigen.
+
+## Bibliotheken
+
+- Eingebaut: Grundbibliothek, KNX, Loxone. **Alle Darstellungen sind fachlich ungeprüft**; bei KNX und Loxone sind auch die Anschlüsse ungeprüft, bei Loxone meist Platzhalter.
+- QElectroTech-Symbole erscheinen als eigene Bibliothek, wenn die Administration sie geladen hat.
+- Eigene Bibliotheken: Symbole zeichnen oder aus SVG übernehmen, als Datei weitergeben. Die Suche in Serverbibliotheken braucht eine Verbindung.
+
+## Projektdatei
+
+«Projektdatei exportieren» sichert das Projekt samt verwendeten Symbolen. **Nicht** enthalten sind Mitglieder, Kommentare, Versionsstände und Revisionen.

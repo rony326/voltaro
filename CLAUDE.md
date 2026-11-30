@@ -25,6 +25,8 @@ npm run check           # Typen und Lint
 npm test                # Vitest
 npm run test:e2e        # Playwright
 npm run admin -- <E-Mail> "<Name>"   # Admin in der Entwicklungsdatenbank
+npm run demo            # Demo-Konten und Beispielprojekt
+npx tsx scripts/load-test.ts <Datei>   # Lasttest, vorher npm run build
 npm run rename -- <kennung> "<Name>"  # Projektname überall umstellen
 docker compose up -d
 ```
@@ -36,7 +38,9 @@ R=~/.cache/pw-libs/root
 export LD_LIBRARY_PATH=$(find $R/usr/lib -type d | tr '\n' ':') FONTCONFIG_FILE=$R/fonts.conf
 ```
 
-Docker und psql sind hier nicht installiert. Nicht behaupten, Compose sei geprüft, wenn es nicht lief.
+Der Backup-Test braucht PostgreSQL-18-Client-Programme (`PG_BIN` oder `~/.cache/pg-client`), sonst wird er mit Hinweis übersprungen.
+
+Docker ist hier nicht installiert. Nicht behaupten, Compose sei geprüft, wenn es nicht lief.
 
 ## Struktur
 
@@ -67,6 +71,8 @@ Der Produktname kommt ausschliesslich aus `app.config.json`.
 - Neue Objektarten in `shared/src/entities.ts` eintragen. Bildschirm und PDF zeichnen aus `scene.ts`.
 - Änderungen nur über Befehle aus `shared`. Undo ist der geprüfte Umkehrbefehl, kein `Y.UndoManager`.
 - Schemaänderung = neue Version, Migration und Testdatei der alten Version.
+- Vor dem Erhöhen von `MIN_CLIENT_SCHEMA` (brechende Änderung) getrennte Namen für die lokalen Speicher bauen, sonst fliessen alte Offline-Daten ein.
+- Neue HTTP-Route in `server/test/matrix.test.ts` eintragen; eine neue Tabelle auch in der Zählung von `deploy/restore.sh` bedenken.
 
 **Sicherheit**
 - Rechte serverseitig auf REST **und** WebSocket, Standard ist «verweigert». Jeder neue Endpunkt braucht einen Rollentest.

@@ -1,6 +1,8 @@
 # Voltaro
 
-Elektroplanung im Browser mit Live-Zusammenarbeit. Stand: **Phase 7** (Stromlaufplan-Editor mit Live-Zusammenarbeit, Querverweise, Klemmen und Kabel, Dokumentation als PDF, Legenden, Symbolbibliotheken, Prüfung und Freigabe, Anmeldung über authentik). Konzept und Phasen: [PLAN.md](PLAN.md).
+Elektroplanung im Browser mit Live-Zusammenarbeit. Stand: **Phase 8** (alle geplanten Phasen). Stromlaufplan-Editor mit Live-Zusammenarbeit, Querverweise, Klemmen und Kabel, Dokumentation als PDF, Legenden, Symbolbibliotheken, Prüfung und Freigabe, Offline-Arbeit.
+
+[Benutzerhandbuch](docs/benutzerhandbuch.md) · [Betrieb](docs/betrieb.md) · [authentik](docs/anmeldung-authentik.md) · [Symbolformat](docs/symbolformat.md) Konzept und Phasen: [PLAN.md](PLAN.md).
 
 Proprietär, alle Rechte vorbehalten.
 
@@ -94,10 +96,10 @@ TRUST_PROXY_HOPS=1
 
 ```bash
 docker compose up -d --build
-docker compose exec server node dist/cli.js create-admin demo@example.ch "Demo Admin"   # fragt nach dem Passwort
+docker compose exec server node dist/cli.js demo   # fragt nach einem Passwort
 ```
 
-Weitere Konten legt der Admin unter «Konten» an, die Rollen im Projekt unter «Mitglieder».
+Das legt vier Konten mit diesem Passwort an (`demo-admin@demo.test`, `demo-bearbeiter@…`, `demo-pruefer@…`, `demo-leser@…`) und das Beispielprojekt mit den passenden Rollen. In der Entwicklung: `npm run demo`. **Nicht für den produktiven Betrieb.**
 
 Für Zugriff von anderen Geräten `BIND_ADDRESS=0.0.0.0` und `PUBLIC_ORIGIN=http://<IP des Rechners>:8080` setzen. **Nur im eigenen, vertrauenswürdigen Netz:** Ohne HTTPS gehen Passwörter unverschlüsselt über die Leitung. Ausserdem fehlt dann der Offline-Start, weil Browser ihn nur mit HTTPS (oder auf `localhost`) erlauben.
 
@@ -111,10 +113,7 @@ Einrichtung: [docs/anmeldung-authentik.md](docs/anmeldung-authentik.md).
 cp .env.example .env      # anpassen
 docker compose up -d --build
 docker compose exec server node dist/cli.js create-admin anna@example.ch "Anna Muster"
+deploy/backup.sh /sicherer/ordner
 ```
 
-Der Dienst `app` lauscht auf `127.0.0.1:8080`. Davor gehört ein Reverse Proxy mit TLS, der `X-Forwarded-For` setzt und für `/ws` WebSocket-Upgrades weiterleitet. `PUBLIC_ORIGIN` muss genau der Adresse im Browser entsprechen.
-
-`deploy/check-compose.sh` baut alles in einem getrennten Projekt, prüft Health, Anmeldung, WebSocket und Zugriffsschutz und räumt wieder auf.
-
-Systemadministratoren verwalten Konten, sehen Projekte aber nur als Mitglied. Backup und Restore folgen in Phase 8.
+Installation, Reverse Proxy, Sicherung und Wiederherstellung: [docs/betrieb.md](docs/betrieb.md). `deploy/check-compose.sh` baut alles in einem getrennten Projekt, prüft Health, Anmeldung, WebSocket und Zugriffsschutz und räumt wieder auf.

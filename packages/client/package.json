@@ -1,0 +1,1 @@
+{"name":"@voltaro/client","version":"0.1.0","private":true,"license":"UNLICENSED","type":"module","scripts":{"dev":"vite","build":"vite build","preview":"vite preview"},"dependencies":{"@hocuspocus/provider":"^4.9.0","react":"^19.3.1","react-dom":"^19.3.1","y-indexeddb":"^9.0.12","yjs":"^13.6.33"}}

@@ -350,6 +350,23 @@ Seite (eigenes Dokument)
 - Freigegebene Revisionen bleiben unverändert.
 - Gespeichert im Strukturdokument (Projekt und Schrank) als rein ergänzende Schemaerweiterung, Umsetzung in Phase 2.
 
+### 7.2 Schienen, mehrpolige Leitung, Zeilen und Verweisformat (freigegeben am 30.11.2026)
+
+Entwurf: `docs/superpowers/specs/2026-11-30-schienen-design.md`. Weg «Schiene als eigenes Objekt» am 30.11.2026 vom Auftraggeber gewählt.
+
+- Neue Objektart `rails` im Seitendokument; Abgriffe sind Verbindungspunkte mit `railId`. Fortsetzungen und Verweise werden je Schrank und Potenzial abgeleitet.
+- Potenziale erhalten Linien- und Abgriffart, dazu Schienensätze je Projekt. Rein ergänzend, Dateiformat Version 7.
+- Mehrpolige Leitung: 1 bis 5 Pole in einem Zug, als einzelne Verbindungen gespeichert.
+- Zeilen A–F im Heftrand, Anzahl je Projekt und Schrank. Verweise `13.1` oder `13/1` je Projekt.
+
+Danach, je mit eigenem Entwurf: Klemmenblöcke, Loxone-Darstellung, WAGO und Netzwerk.
+
+**Loxone-Darstellung:** Muster am 30.11.2026 vom Auftraggeber angenommen (`docs/superpowers/specs/2026-11-30-loxone-muster.svg`, 1:1, 5-mm-Raster). Die Annahme gilt für das Aussehen, nicht für die Anschlüsse. Vor der Umsetzung zu klären:
+
+- Zuordnung `LINK+`/`LINK-` zu `BU`/`WH`.
+- Relay Extension: Versorgung einfach (bisherige Bibliothek) oder doppelt (Schema des Auftraggebers).
+- Tree Extension: Klemmen und Lage von Left/Right.
+
 ### Projektdatei
 
 ZIP mit `manifest.json` (Formatversion, Prüfsummen), `project.json`, `pages/*.json`, `symbols/`, `assets/` und optional Versionsständen. Import prüft Grösse, Anzahl, Pfade und Schema vor dem Schreiben. Ältere Versionen durchlaufen Migrationen, jede mit Testdatei. Konten und Rollen sind nicht enthalten.

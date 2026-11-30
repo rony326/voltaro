@@ -171,6 +171,44 @@ describe('Anschlussnummern der Kontakte', () => {
     expect(p.codes('contact-duplicate')).toEqual([]);
     expect(S.planContactRenumber(p.project(), k)).toEqual([]);
   });
+  it('Spule mit Kontakten kopiert oder als Makro eingefügt: eigene fortlaufende Nummern, ein Rückgängig', () => {
+    const { p, page, coil, contacts } = example();
+    const manual = page.place('schliesser', 260, 60);
+    assign(p, page, manual, deviceOf(page, coil));
+    S.setValue(page.doc, A, { kind: 'placements', id: manual, field: 'pin:13' }, '13');
+    S.setValue(page.doc, A, { kind: 'placements', id: manual, field: 'pin:14' }, '14');
+    const fragment = S.extractFragment(page.model(), S.readSymbols(p.index), [coil, ...contacts, manual]);
+    S.saveMacro(p.index, 'Relais', fragment);
+    for (const [source, y] of [[fragment, 12000], [S.readMacros(p.index)[0]!.fragment, 18000]] as const) {
+      const history = new S.CommandHistory(A);
+      const made = S.insertFragment(page.target, A, source, [0, y]);
+      history.push(made.applied);
+      const copies = made.ids.filter((id) => S.contactDigits(page.model().placements.get(id)?.symbol ?? ''));
+      // Der von Hand gesetzte 13/14 behält seine Ziffer, die automatischen weichen aus.
+      expect(copies.map((c) => names(p, page, c))).toEqual([['21', '22'], ['31', '32'], ['43', '44'], ['52', '54', '51'], ['13', '14']]);
+      expect(new Set(copies.map((c) => deviceOf(page, c))).size).toBe(1);
+      expect(p.codes('contact-duplicate')).toEqual([]);
+      expect(page.model().placements.get(copies[0]!)!.pinNames!['21']!.mode).toBe('auto');
+      history.undo();
+      expect(copies.some((c) => page.model().placements.has(c))).toBe(false);
+    }
+  });
+  it('ein einzeln eingefügter Kontakt behält wie ein neu gesetzter die Namen seines Symbols', () => {
+    const { p, page, contacts } = example();
+    const copy = S.insertFragment(page.target, A, S.extractFragment(page.model(), S.readSymbols(p.index), [contacts[0]!]), [0, 12000]).ids[0]!;
+    expect(page.model().placements.get(copy)!.pinNames).toEqual({});
+  });
+  it('widersprüchliche automatische Namen werden nicht mitkopiert', () => {
+    const p = plant(), page = p.page(p.s1, '1');
+    const c = page.place('oeffner', 100, 60);
+    const other = new Y.Doc();
+    sync(page.doc, other);
+    S.assignContactNames(page.doc, A, c, { '21': '31', '22': '32' });
+    S.assignContactNames(other, B, c, { '21': '41', '22': '42' });
+    sync(page.doc, other);
+    expect(page.model().placements.get(c)!.pinNames!['21']!.conflict).toBe(true);
+    expect(S.extractFragment(page.model(), S.readSymbols(p.index), [c]).placements[0]!.pins).toBeUndefined();
+  });
   it('von Hand gesetzte Namen werden mitkopiert', () => {
     const p = plant(), page = p.page(p.s1, '1');
     const c = page.place('oeffner', 100, 60);

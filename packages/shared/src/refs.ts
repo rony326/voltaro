@@ -262,6 +262,9 @@ export class ProjectResolver {
   /** Schlüssel, aus denen beim laufenden Aufruf Seiten entfernt wurden. */
   private railTouched = new Set<string>();
   private indexIssues: { index: ProjectIndex; issues: CheckIssue[] } | null = null;
+  /** Doppelte Anschlussnummern je Gerät; neu bestimmt nur für Geräte, deren Kontakte auf neu aufgebauten Seiten liegen. */
+  private contactDirty = new Set<Id>();
+  private contactFound = new Map<Id, { at: Located; names: string[] }>();
   private candidates: { devices: Map<Id, ProjectDevice>; conflicts: ProjectDevice[]; groups: ProjectDevice[][] } | null = null;
 
   /** Hängt nur an den Betriebsmitteln: Wird neu bestimmt, wenn eine andere Sammlung übergeben wird. */
@@ -311,6 +314,8 @@ export class ProjectResolver {
       this.rank = new Map(this.order.map((id, i) => [id, i]));
       this.railSorted.clear();
       this.orderedFor = index;
+      // Die Blattreihenfolge bestimmt, an welchem Kontakt ein Doppel gemeldet wird.
+      for (const d of this.contactFound.keys()) this.contactDirty.add(d);
     }
     this.rebuilt = 0;
     const live = new Set<Id>();
@@ -371,6 +376,7 @@ export class ProjectResolver {
 
   private add(pageId: Id, entry: PageEntry): void {
     this.pages.set(pageId, entry);
+    for (const l of entry.contacts) this.contactDirty.add(l.placement.d!);
     for (const rail of entry.rails) {
       const key = railKey(entry.locationId, rail.potentialId);
       let pages = this.railDir.get(key);
@@ -405,6 +411,7 @@ export class ProjectResolver {
 
   private remove(pageId: Id, entry: PageEntry): void {
     this.pages.delete(pageId);
+    for (const l of entry.contacts) this.contactDirty.add(l.placement.d!);
     for (const rail of entry.rails) {
       const key = railKey(entry.locationId, rail.potentialId);
       const pages = this.railDir.get(key);
@@ -739,11 +746,13 @@ export class ProjectResolver {
         if (drawn.length > 1) for (const d of drawn) issue('duplicate', 'devices', d.id, [d.tag.value], { field: 'tag', pageId: pageOf(d.id), overridden: Boolean(d.tag.candidates[0]?.reason) });
       }
       // Doppelte Anschlussnummern je Gerät; nur Geräte mit Hilfskontakten werden angesehen.
-      const withContacts = new Set(ordered.flatMap((id) => pages.get(id)!.contacts.map((l) => l.placement.d!)));
-      for (const d of withContacts) {
-        const found = contactDuplicates(byDeviceGet(d)!.filter(isContact));
-        if (found) issue('contact-duplicate', 'placements', found.at.placement.id, [tagOf(found.at) ?? '?', ...found.names], { pageId: found.at.pageId });
+      for (const d of this.contactDirty) {
+        const found = contactDuplicates((byDeviceGet(d) ?? []).filter(isContact));
+        if (found) this.contactFound.set(d, found); else this.contactFound.delete(d);
       }
+      this.contactDirty.clear();
+      for (const found of this.contactFound.values())
+        issue('contact-duplicate', 'placements', found.at.placement.id, [tagOf(found.at) ?? '?', ...found.names], { pageId: found.at.pageId });
       const numbers = this.terminalCandidates(terminals);
       const stripPage = (t: ProjectTerminal) => { const l = byDeviceGet(t.stripId)?.find((x) => x.placement.t === t.id); return l ? { pageId: l.pageId } : {}; };
       for (const t of numbers.conflicts) issue('conflict', 'terminals', t.id, t.number.candidates.map((c) => c.v), { field: 'number', ...stripPage(t) });

@@ -4,11 +4,12 @@ import { combine, run, type AppliedCommand, type CommandContext } from './comman
 import { DEVICE_DATA, point, rotation } from './entities';
 import { add, snapPoint, type Pt } from './geometry';
 import { newId, type Id } from './ids';
+import type { MvValue } from './mv';
 import { endpointKey, readDevices, readPage, type Device, type Endpoint, type PageModel } from './page';
 import { namingFor, RUNNING, suggestTag, takenTags } from './naming';
-import { freezeSymbol, readSymbols, symbolFunction, symbolKey, symbolSchema, type SymbolDef } from './symbols';
+import { freezeSymbol, keyFunction, readSymbols, symbolFunction, symbolKey, symbolSchema, type SymbolDef } from './symbols';
 import { createTerminal, readTerminals } from './terminals';
-import { contactDigits } from './contacts';
+import { contactDigits, contactNames, contactOrdinal, nextOrdinal } from './contacts';
 
 /** Ausschnitt einer Seite: für Kopieren, Einfügen und Makros. */
 const ref = z.string().max(60);
@@ -50,7 +51,8 @@ export function extractFragment(model: PageModel, symbols: Map<string, SymbolDef
   // Automatische Anschlussnummern eines Kontakts folgen aus der Zuordnung zum Gerät und kommen nicht mit; der Ausschnitt kennt keinen Modus.
   const copiedPins = (p: (typeof placements)[number]) => {
     const digits = contactDigits(p.symbol);
-    return Object.entries(p.pinNames ?? {}).filter(([k, v]) => !(digits && k in digits && v.mode === 'auto' && !v.conflict)).map(([k, v]) => [k, v.value] as const);
+    const automatic = (v: MvValue) => v.mode === 'auto' && !v.candidates.some((c) => c.mode === 'manual');
+    return Object.entries(p.pinNames ?? {}).filter(([k, v]) => !(digits && k in digits && automatic(v))).map(([k, v]) => [k, v.value] as const);
   };
   const data = Object.fromEntries(placements.flatMap((p) => {
     const device = p.deviceId ? deviceMap?.get(p.deviceId) : undefined;
@@ -130,11 +132,13 @@ export function insertFragment(target: InsertTarget, ctx: CommandContext, input:
     terminalIds.set(p.ref, made.id);
     return made.applied;
   });
+  const auto = contactNumbers(fragment);
   const pageCommand = run(target.pageDoc, ctx, 'Einfügen', (r) => {
     const move = (p: Pt) => add(p, at);
     for (const p of fragment.placements) {
       const deviceId = p.device ? devices.get(p.device) : undefined;
-      const pins = Object.fromEntries(Object.entries(p.pins ?? {}).map(([pin, name]) => [`pin:${pin}`, name]));
+      const pins: Record<string, string | { value: string; mode: 'auto' }> = Object.fromEntries(Object.entries(p.pins ?? {}).map(([pin, name]) => [`pin:${pin}`, name]));
+      for (const [pin, name] of Object.entries(auto.get(p) ?? {})) pins[`pin:${pin}`] = { value: name, mode: 'auto' };
       const terminalId = terminalIds.get(p.ref);
       const owner = terminalId ? strip : deviceId;
       const id = r.create('placements', { terminalId, pos: move(p.pos), rot: p.rot, mirror: p.mirror, symbol: p.symbol, deviceId: owner, locationId: owner ? target.locationId : undefined, potentialId: p.potential }, pins);
@@ -170,6 +174,29 @@ export function insertFragment(target: InsertTarget, ctx: CommandContext, input:
     for (const t of fragment.texts) ids.push(r.create('texts', { pos: move(t.pos), text: t.text, size: t.size }));
   });
   return { applied: combine('Einfügen', deviceCommand, stripCommand, ...terminalCommands, pageCommand), ids };
+}
+
+/**
+ * Automatische Anschlussnummern der Kontakte eines Geräts im Ausschnitt, das mit Spule oder mehreren Kontakten eingefügt
+ * wird; in Blattreihenfolge. Kontakte mit mitkopierten (von Hand gesetzten) Namen bleiben und belegen ihre Ziffer.
+ * Ein einzelner Kontakt behält wie ein neu gesetzter die Namen seines Symbols.
+ */
+function contactNumbers(fragment: Fragment): Map<Fragment['placements'][number], Record<string, string>> {
+  const result = new Map<Fragment['placements'][number], Record<string, string>>();
+  const groups = new Map<string, Fragment['placements']>();
+  for (const p of fragment.placements) if (p.device) groups.set(p.device, [...(groups.get(p.device) ?? []), p]);
+  for (const group of groups.values()) {
+    const contacts = group.filter((p) => contactDigits(p.symbol)).sort((a, b) => a.pos[1] - b.pos[1] || a.pos[0] - b.pos[0]);
+    if (contacts.length < 2 && !group.some((p) => keyFunction(p.symbol) === 'coil')) continue;
+    const named = (p: Fragment['placements'][number]) => Object.keys(contactDigits(p.symbol)!).some((pin) => p.pins?.[pin] !== undefined);
+    const used = new Set(contacts.filter(named).flatMap((p) => contactOrdinal(Object.keys(contactDigits(p.symbol)!).map((pin) => p.pins?.[pin] ?? pin)) ?? []));
+    for (const p of contacts.filter((c) => !named(c))) {
+      const ordinal = nextOrdinal(used);
+      used.add(ordinal);
+      result.set(p, contactNames(p.symbol, ordinal));
+    }
+  }
+  return result;
 }
 
 export const symbolFragment = (symbol: SymbolDef): Fragment => ({

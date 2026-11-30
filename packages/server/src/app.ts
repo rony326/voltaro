@@ -26,7 +26,11 @@ declare module 'fastify' {
   interface FastifyRequest { auth: AuthSession | null }
 }
 
-export interface App { http: FastifyInstance; collab: Collab; auth: AuthService; close: () => Promise<void> }
+export interface App {
+  http: FastifyInstance; collab: Collab; auth: AuthService; close: () => Promise<void>; databaseUrl: string;
+  /** Alle Endpunkte als `VERB /pfad`, für den Nachweis der Rollenprüfung. */
+  routes: string[];
+}
 
 export async function buildApp(config: Config, db: Db, options: { storeDebounce?: number } = {}): Promise<App> {
   const http = Fastify({ logger: { level: config.LOG_LEVEL }, trustProxy: (_address: string, hop: number) => hop < config.TRUST_PROXY_HOPS, bodyLimit: 1024 * 1024 });
@@ -35,6 +39,8 @@ export async function buildApp(config: Config, db: Db, options: { storeDebounce?
   const pdf = new PdfService(collab);
   const libraries = new LibraryService(db);
   const cookieName = `${APP.id}_session`;
+  const routes: string[] = [];
+  http.addHook('onRoute', (route) => { for (const method of [route.method].flat()) if (method !== 'HEAD') routes.push(`${method} ${route.url}`); });
   const password = z.string().min(config.PASSWORD_MIN_LENGTH).max(200);
 
   await http.register(cookie);
@@ -359,7 +365,7 @@ export async function buildApp(config: Config, db: Db, options: { storeDebounce?
   });
 
   return {
-    http, collab, auth,
+    http, collab, auth, routes, databaseUrl: config.DATABASE_URL,
     close: async () => {
       await collab.close();
       for (const c of wss.clients) c.terminate();

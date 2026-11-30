@@ -12,19 +12,24 @@ export const ORIGIN = 'http://app.test';
 export const PASSWORD = 'korrektes pferd batterie';
 let counter = 0;
 
-export interface Ctx { app: App; db: Db; url: string; port: number; restart: () => Promise<void>; stop: () => Promise<void> }
+export interface Ctx { app: App; db: Db; databaseUrl: string; url: string; port: number; restart: () => Promise<void>; stop: () => Promise<void> }
 
-export async function start(storeDebounce = 100, env: Record<string, string> = {}): Promise<Ctx> {
+/** Leere Datenbank ohne Tabellen. */
+export async function emptyDatabase(): Promise<string> {
   const base = inject('pgUrl');
   const name = `t_${process.pid}_${Date.now()}_${counter++}`;
   const admin = new pg.Client({ connectionString: `${base}/postgres` });
   await admin.connect();
   await admin.query(`create database ${name}`);
   await admin.end();
-  const config = loadConfig({ DATABASE_URL: `${base}/${name}`, PUBLIC_ORIGIN: ORIGIN, COOKIE_SECURE: 'false', ARGON2_MEMORY_KIB: '8192', ARGON2_TIME_COST: '1', LOGIN_MAX_PER_IP: '1000', LOG_LEVEL: 'silent', ...env });
+  return `${base}/${name}`;
+}
+
+export async function start(storeDebounce = 100, env: Record<string, string> = {}): Promise<Ctx> {
+  const config = loadConfig({ DATABASE_URL: env.DATABASE_URL ?? (await emptyDatabase()), PUBLIC_ORIGIN: ORIGIN, COOKIE_SECURE: 'false', ARGON2_MEMORY_KIB: '8192', ARGON2_TIME_COST: '1', LOGIN_MAX_PER_IP: '1000', LOG_LEVEL: 'silent', ...env });
   const db = createDb(config.DATABASE_URL);
   await migrateDb(db);
-  const ctx = { db } as Ctx;
+  const ctx = { db, databaseUrl: config.DATABASE_URL } as Ctx;
   const boot = async () => {
     ctx.app = await buildApp(config, db, { storeDebounce });
     await ctx.app.http.listen({ host: '127.0.0.1', port: ctx.port ?? 0 });

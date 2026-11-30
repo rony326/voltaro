@@ -45,8 +45,32 @@ describe('Gerätekasten und Herstellerbibliotheken', () => {
       expect([s.review, onGrid(s), /geprüft/.test(s.source)], s.id).toEqual(['unverified', true, true]);
     }
     expect(S.KNX_LIBRARY.map((s) => s.name)).toEqual(['KNX Spannungsversorgung']);
-    expect(S.LOXONE_LIBRARY.find((s) => s.id === 'loxone:relay-extension')!.pins.filter((p) => p.name.startsWith('Q'))).toHaveLength(14);
-    expect(S.LOXONE_LIBRARY.length).toBeGreaterThan(40);
+    expect(S.LOXONE_LIBRARY.length).toBeGreaterThan(90);
+  });
+  it('gibt die Anschlüsse so wieder, wie die Datenblätter sie zeigen', () => {
+    const pins = (slug: string) => S.LOXONE_LIBRARY.find((s) => s.id === `loxone:${slug}`)!.pins.map((p) => p.name);
+    const link = ['+24V', 'GND', 'BU', 'WH'];
+    const numbered = (prefix: string, n: number) => Array.from({ length: n }, (_, i) => `${prefix}${i + 1}`);
+    const pairs = (n: number) => numbered('Q', n).flatMap((q) => [`${q}.1`, `${q}.2`]);
+    expect(pins('relay-extension')).toEqual([...link, ...pairs(14)]);
+    expect(pins('miniserver')).toEqual(['+24V', 'GND', 'BU', 'WH', 'GN', 'WH', 'LAN', ...numbered('I', 8), ...numbered('AI', 4), ...pairs(8)]);
+    expect(pins('dimmer-extension')).toEqual(['+24V', '+24V', 'GND', 'GND', 'BU', 'WH', ...['1', '2', '3', '4'].flatMap((n) => ['L', 'N', 'N', `AQ${n}`]), '+24 out', ...numbered('I', 8), 'GND']);
+    expect(pins('knx-extension')).toEqual([...link, 'KNX+', 'KNX-']);
+    expect(pins('rs232-extension')).toEqual([...link, 'Rx', 'GND', 'Tx']);
+    expect(pins('wallbox-11kw-tree')).toEqual(['PE', 'N', 'L1', 'L2', 'L3', '+24V', 'GND', 'GN', 'WH', 'A', 'B']);
+    expect(pins('energy-meter-3-phase-tree')).toEqual(['L1', 'L2', 'L3', 'N', '+24V', 'GND', 'GN', 'WH', 'L1', 'L2', 'L3', 'N']);
+    expect(pins('remote-air')).toEqual([]);
+  });
+  it('nennt je Gerät Datenblatt und Prüfstand und hebt die Version über die früheren Platzhalter', () => {
+    for (const s of S.LOXONE_LIBRARY) {
+      expect(s.source, s.id).toMatch(/^Datenblatt [\d, ]+/);
+      expect(s.source, s.id).toMatch(/nicht gegengeprüft|ohne Anschlussangaben, ungeprüft/);
+      expect(s.version, s.id).toBe(2);
+      if (s.pins.length === 0) expect(s.source, s.id).toContain('ohne Anschlussangaben');
+    }
+    // Jede Artikelnummer gehört zu genau einem Symbol.
+    const parts = S.LOXONE_LIBRARY.flatMap((s) => /^Datenblatt ([\d, ]+)/.exec(s.source)![1]!.trim().split(', '));
+    expect(new Set(parts).size).toBe(parts.length);
   });
   it('dreht senkrechte Anschlussnamen mit', () => {
     const box = S.deviceBox({ id: 'box:y', name: 'G', category: 'K', letter: 'K', top: ['L1'], left: ['A'] });

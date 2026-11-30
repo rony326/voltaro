@@ -105,7 +105,7 @@ export const T = {
   pdfPage: 'PDF der Seite', pdfLocation: 'PDF des Schranks', pdfAll: 'PDF', settings: 'Einstellungen', letters: 'Kennbuchstabe',
   lettersHint: 'Startbelegung zu IEC 81346-2:2019. Gilt für neu platzierte Symbole.',
   editor: 'Zeichnung', sheet: 'Blatt', symbols: 'Symbole', searchSymbols: 'Symbol suchen', macros: 'Makros', macroName: 'Name des Makros', saveMacro: 'Als Makro speichern',
-  unverified: 'Darstellung fachlich ungeprüft', toolSelect: 'Auswählen (V)', toolWire: 'Verbinden (W)', toolText: 'Text (T)', placeHint: 'Klicken setzt, R dreht, Esc beendet', paste: 'Einfügen', newText: 'Text',
+  unverified: 'Darstellung fachlich ungeprüft', symbolSource: 'Quelle', toolSelect: 'Auswählen (V)', toolWire: 'Verbinden (W)', toolText: 'Text (T)', placeHint: 'Klicken setzt, R dreht, Esc beendet', paste: 'Einfügen', newText: 'Text',
   rotate: 'Drehen (R)', mirror: 'Spiegeln (X)', selected: (n: number) => `${n} Elemente ausgewählt`, editingElement: (name: string) => `${name} bearbeitet dieses Element gerade.`,
   deviceTag: 'Betriebsmittelkennzeichen', device: 'Betriebsmittel', coreNumber: 'Adernummer', coreColor: 'Aderfarbe (IEC 60757)', crossSection: 'Querschnitt in mm²', net: 'Netz', openNet: 'offen', moved: 'verschoben',
   pageNotLocal: 'Diese Seite ist nicht lokal gespeichert. Sie erscheint, sobald wieder eine Verbindung besteht.',

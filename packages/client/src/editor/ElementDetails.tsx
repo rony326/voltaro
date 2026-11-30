@@ -90,7 +90,7 @@ export function ElementDetails({ session, snap, state, nav }: { session: Project
             value={placement.pinNames?.[p.id] ?? { ...EMPTY_MV, value: p.name }} label={`${T.pin} ${p.name || p.id}`} />)}
         </details>}
         <ul className="pins">{symbol?.pins.map((p) => { const net = nets.find((n) => n.pins.some((x) => x.placement === id && x.pin === p.id)); return <li key={p.id}><b>{p.name}</b> <span className="muted">{net ? netText(net.pins.filter((x) => !(x.placement === id && x.pin === p.id))) || T.openNet : '–'}</span></li>; })}</ul>
-        {symbol?.review === 'unverified' && <p className="muted">{T.unverified}</p>}
+        {symbol?.review === 'unverified' && <p className="muted">{T.unverified}<br /><small>{T.symbolSource}: {symbol.source}</small></p>}
       </>}
       {connection && <>
         <MvField key={id} session={session} handle={handle} peers={peers} issues={state.issues} readOnly={readOnly} kind="connections" id={id} field="number" value={connection.number} label={T.coreNumber} />

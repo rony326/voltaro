@@ -90,7 +90,9 @@ Potenziale, Kabel, Projektdaten und Verweise aus anderen Schränken bleiben änd
 
 ## Bibliotheken
 
-- Eingebaut: Grundbibliothek, KNX, Loxone. **Alle Darstellungen sind fachlich ungeprüft**; bei KNX und Loxone sind auch die Anschlüsse ungeprüft, bei Loxone meist Platzhalter.
+- Eingebaut: Grundbibliothek, KNX, Loxone. **Alle Darstellungen sind fachlich ungeprüft.**
+- **Loxone:** Anschlüsse aus den Datenblättern abgelesen, **nicht gegengeprüft**. Beim ausgewählten Symbol steht unter «Quelle» die Artikelnummer des Datenblatts und wie sicher die Angaben sind. «Nach Aderfarbe oder Foto» heisst: Im Datenblatt stehen keine Klemmennamen. Vor dem Verdrahten mit dem Datenblatt vergleichen. `.1`/`.2` und `+`/`-` unterscheiden zwei Klemmen eines Paars. Funk- und Steckergeräte haben keine Anschlüsse.
+- **KNX:** nur die Spannungsversorgung, Anschlüsse Platzhalter.
 - QElectroTech-Symbole erscheinen als eigene Bibliothek, wenn die Administration sie geladen hat.
 - Eigene Bibliotheken: Symbole zeichnen oder aus SVG übernehmen, als Datei weitergeben. Die Suche in Serverbibliotheken braucht eine Verbindung.
 

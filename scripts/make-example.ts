@@ -100,7 +100,7 @@ const main = cabinet('+S1', 'Hauptschrank');
   // Speisung vom Hauptschalter über Abbruchstellen.
   p.stub(knx, 'L', 85, 55, l1);
   p.stub(knx, 'N', 90, 55, neutral);
-  p.stub(relays, '24V', 230, 55, p24);
+  p.stub(relays, '+24V', 230, 55, p24);
 }
 const field = cabinet('+S2', 'Feldverteiler');
 {

@@ -560,7 +560,15 @@ Abweichungen innerhalb der vorgegebenen Reihenfolge [Vorschlag]: Das Format der 
 - Beispielprojekt um KNX und Loxone ergänzt.
 - Leistung: siehe `docs/betrieb.md`. **20 Benutzer auf 2000 Seiten nicht gemessen** (Speicher des Testrechners), gemessen sind 20 auf 500 und 8 auf 2000 Seiten.
 
-**Offen über alle Phasen:** Compose, Images und nginx nie ausgeführt (F-11). Keine unabhängige Code- oder Sicherheitsprüfung. QElectroTech-Import nie mit der echten Sammlung (F-05), Loxone und KNX ungeprüft (F-06), Symbole fachlich ungeprüft, Schriftfeld und Klemmenplan nicht gegen Normen geprüft (F-04). authentik nur gegen einen Testanbieter. F-08, F-10 und die Bestätigung von F-11, F-13, F-14 stehen aus. Nicht gebaut: grafischer Vorlageneditor, automatische Adernummern, Beschriftungsstreifen, Gesamt-Stückliste, Verschieben einzelner Formen im Symboleditor, Bibliotheken für Makros über Projekte hinweg.
+**Loxone-Bibliothek, Stand 30.11.2026** (ersetzt die Angaben zu Loxone in Phase 6): 102 Symbole zu 143 Artikelnummern aus 142 bereitgestellten Datenblättern (`shared/src/vendor-loxone.ts`). Datenblätter nicht im Repo.
+
+- 70 aus dem Anschlussplan abgelesen, 16 nach Aderfarbe oder Foto, 16 Funk- und Steckergeräte ohne Anschlüsse. Ein Durchgang durch Claude, **nicht gegengeprüft**: alle `unverified`.
+- Eigene Zusätze: `.1`/`.2`, `+`/`-` für Klemmenpaare; «Dim 1/2» (Nano Dimmer Air), «Ab»/«Auf» (Beschattungsaktor Air, am Gerät Pfeile).
+- Kennbuchstaben von mir vorgeschlagen (K Steuern, S Bedienen, B Messen, E Leuchten, M Antriebe, P Melden).
+- Nicht übernommen: Antennen, Einbauhalterung, zwei Datenblätter fremder Hersteller. Die früheren Platzhalter ohne Datenblatt (u. a. Motion Sensor Tree, AC Control, Hörmann Tree, Door Lock Air, Wallbox 22 kW, Modbus Tree) sind entfernt.
+- Symbolversion 2; Projekte behalten ihre eingefrorenen Platzhalter, bis man sie ersetzt.
+
+**Offen über alle Phasen:** Compose, Images und nginx nie ausgeführt (F-11). Keine unabhängige Code- oder Sicherheitsprüfung. QElectroTech-Import nie mit der echten Sammlung (F-05), Loxone nicht gegengeprüft, KNX ungeprüft (F-06), Symbole fachlich ungeprüft, Schriftfeld und Klemmenplan nicht gegen Normen geprüft (F-04). authentik nur gegen einen Testanbieter. F-08, F-10 und die Bestätigung von F-11, F-13, F-14 stehen aus. Nicht gebaut: grafischer Vorlageneditor, automatische Adernummern, Beschriftungsstreifen, Gesamt-Stückliste, Verschieben einzelner Formen im Symboleditor, Bibliotheken für Makros über Projekte hinweg.
 
 ### Abnahmekriterien und ihr Nachweis
 

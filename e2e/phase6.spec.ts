@@ -52,7 +52,9 @@ test('KNX-Netzteil und Loxone-Gerät platzieren und verdrahten', async ({ open }
   await place(page, 'Relay Extension', 220, 100);
   await expect(elements(page, 'placement')).toHaveCount(2);
   await expect(canvas(page).getByText('KNX Spannungsversorgung')).toBeVisible();
-  await expect(canvas(page).getByText('Q14')).toBeVisible();
+  await expect(canvas(page).getByText('Q14.2')).toBeVisible();
+  await click(page, 220, 100);
+  await expect(page.getByRole('region', { name: 'Eigenschaften' })).toContainText('Quelle: Datenblatt 100038');
   await click(page, 80, 100);
   await page.getByText('Angaben zum Betriebsmittel').click();
   await setField(page, 'Physikalische Adresse', '1.1.1');

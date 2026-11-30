@@ -539,7 +539,9 @@ Abweichungen innerhalb der vorgegebenen Reihenfolge [Vorschlag]: Das Format der 
 
 - **F-07, Pfade (30.11.2026):** auch A4 mit bis zu 10 Pfaden, konfigurierbar je Projekt und je Schrank. Details in 7.1.
 
-- **F-03 (30.11.2026):** Kennbuchstaben nach **IEC 81346-2:2019**, je Projekt änderbar. Die Startbelegung der Grundbibliothek ist gegen diese Ausgabe noch nicht geprüft.
+- **F-03 (30.11.2026):** Kennbuchstaben nach **IEC 81346-2:2019**, je Projekt änderbar. Die Startbelegung der Grundbibliothek wurde am 30.11.2026 vom Auftraggeber bestätigt.
+- **Nummerierung (30.11.2026):** Standardschema **Seite und Pfad**, Format `-12Q3` (Seite 12, Kennbuchstabe Q, Pfad 3). Je Projekt und Schrank konfigurierbar, Umsetzung in Phase 3. Offen: Zusatz bei zwei gleichen Betriebsmitteln im selben Pfad (Vorschlag `-12Q3`, `-12Q3.1`).
+- **Querverweise (30.11.2026):** `4.3` innerhalb des Schranks, `+S2/4.3` in einen anderen Schrank. Gehört die Zielseite zu einer anderen Anlage, wird deren Kennzeichen vorangestellt (`=A2+S2/4.3`) [Vorschlag].
 - **F-04, teilweise (30.11.2026):** Zugang zu Normen ist vorhanden. Normtexte, Tabellen und Grafiken kommen trotzdem nicht ins Repo, weil der Zugang kein Recht zur Weitergabe belegt.
 
 **Vor Phase 2 nötig**

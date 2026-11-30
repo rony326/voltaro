@@ -40,7 +40,6 @@ const RULES: Record<string, Rule> = {
   'POST /api/projects/:id/snapshots/:snapshotId/restore': 'edit',
   'GET /api/projects/:id/compare': 'read',
   'PATCH /api/projects/:id': 'manage',
-  'DELETE /api/projects/:id': 'manage',
   // Bibliotheken eines Projekts; globale prüft libraries.test.ts.
   'GET /api/libraries': 'read',
   'POST /api/libraries': 'edit',
@@ -52,6 +51,8 @@ const RULES: Record<string, Rule> = {
   'PUT /api/libraries/:id/symbols': 'edit',
   'DELETE /api/libraries/:id/symbols': 'edit',
   'DELETE /api/libraries/:id': 'edit',
+  // Zuletzt: Danach gibt es das Projekt nicht mehr.
+  'DELETE /api/projects/:id': 'manage',
 };
 
 let ctx: Ctx;

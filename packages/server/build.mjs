@@ -5,3 +5,4 @@ await build({ entryPoints: ['src/main.ts', 'src/cli.ts', 'src/pdf-worker.ts', 's
   external: ['@node-rs/argon2', 'pg-native', 'pdfkit'],
   banner: { js: "import{createRequire as __cr}from'node:module';const require=__cr(import.meta.url);" } });
 fs.cpSync('../shared/fonts', 'dist/fonts', { recursive: true });
+fs.cpSync('../../examples', 'dist/examples', { recursive: true });

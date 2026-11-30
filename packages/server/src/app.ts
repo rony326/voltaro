@@ -6,8 +6,8 @@ import * as Y from 'yjs';
 import { sql } from 'kysely';
 import { z } from 'zod';
 import {
-  APP, can, CSP, DOC_PARTS, libraryFile, libraryFileSchema, symbolSchema, emptyProjectDocs, FILE_LIMITS, indexDocName, initDoc, isId, newId, ProjectFileError, readProjectFile, ROLES, writeProjectFile,
-  type Permission, type ProjectDocs, type Role,
+  APP, can, CSP, DOC_PARTS, libraryFile, libraryFileSchema, symbolSchema, emptyProjectDocs, FILE_LIMITS, initDoc, isId, ProjectFileError, readProjectFile, ROLES, writeProjectFile,
+  type Permission, type Role,
 } from '@voltaro/shared';
 import { AuthService, csrfMatches, type AuthSession } from './auth';
 import { Collab } from './collab';
@@ -16,6 +16,7 @@ import { LibraryService } from './libraries';
 import { oidcRoutes } from './oidc';
 import { MAX_SHEETS } from './pdf-document';
 import { PdfService } from './pdf-service';
+import { createProject } from './projects';
 import { audit, type Db } from './db';
 import { forbidden, HttpError, notFound } from './errors';
 import { ReviewService } from './review';
@@ -161,22 +162,6 @@ export async function buildApp(config: Config, db: Db, options: { storeDebounce?
       .select(['project.id', 'project.name', 'project.offline_allowed as offlineAllowed', 'project_member.role'])
       .where('project_member.user_id', '=', user(req).id).where('project.deleted_at', 'is', null).orderBy('project.name').execute());
 
-  async function createProject(name: string, userId: string, docs: ProjectDocs): Promise<string> {
-    const id = newId();
-    await db.transaction().execute(async (tx) => {
-      await tx.insertInto('project').values({ id, name, created_by: userId, deleted_at: null }).execute();
-      await tx.insertInto('project_member').values({ project_id: id, user_id: userId, role: 'admin' }).execute();
-      const entries: [string, Y.Doc][] = [
-        [indexDocName(id), docs.index],
-        ...[...docs.locations].map(([e, d]): [string, Y.Doc] => [`p/${id}/loc/${e}`, d]),
-        ...[...docs.pages].map(([e, d]): [string, Y.Doc] => [`p/${id}/page/${e}`, d]),
-      ];
-      for (const [docName, doc] of entries)
-        await tx.insertInto('doc_state').values({ doc_name: docName, project_id: id, data: Buffer.from(Y.encodeStateAsUpdate(doc)) }).execute();
-    });
-    await audit(db, userId, 'project.created', { id });
-    return id;
-  }
   const projectName = z.string().trim().min(1).max(200);
   const attachment = (name: string, extension: string) =>
     `attachment; filename*=UTF-8''${encodeURIComponent(name.replace(/[^\p{L}\p{N} ._-]/gu, '_'))}.${extension}`;
@@ -184,12 +169,12 @@ export async function buildApp(config: Config, db: Db, options: { storeDebounce?
     const body = z.object({ name: projectName }).parse(req.body);
     const doc = new Y.Doc();
     initDoc(doc);
-    return reply.code(201).send({ id: await createProject(body.name, user(req).id, emptyProjectDocs(doc)) });
+    return reply.code(201).send({ id: await createProject(db, body.name, user(req).id, emptyProjectDocs(doc)) });
   });
   http.post('/api/projects/import', { bodyLimit: FILE_LIMITS.zipBytes }, async (req, reply) => {
     if (!Buffer.isBuffer(req.body)) throw new HttpError(415, 'type', 'Erwartet wird eine Projektdatei.');
     const file = readProjectFile(new Uint8Array(req.body));
-    return reply.code(201).send({ id: await createProject(file.projectName, user(req).id, file.docs) });
+    return reply.code(201).send({ id: await createProject(db, file.projectName, user(req).id, file.docs) });
   });
   http.patch('/api/projects/:id', async (req) => {
     const { projectId } = await requireProject(req, 'manage');

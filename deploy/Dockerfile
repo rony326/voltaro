@@ -8,6 +8,7 @@ COPY packages/client/package.json packages/client/
 RUN npm ci --no-audit --no-fund
 COPY tsconfig.json ./
 COPY packages packages
+COPY examples examples
 RUN npm run build
 
 # Nur die zur Laufzeit nicht gebündelten Pakete, in den Versionen des Lockfiles.

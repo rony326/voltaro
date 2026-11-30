@@ -71,7 +71,7 @@ describe('PDF', () => {
     expect(res.headers.get('content-type')).toBe('application/pdf');
     const pdf = await getDocument({ data: new Uint8Array(res.buffer), verbosity: 0 }).promise;
     expect(pdf.numPages).toBe(2);
-    const mm = async (n: number) => (await pdf.getPage(n)).view.slice(2).map((v) => Math.round((v! / 72) * 25.4 * 100) / 100);
+    const mm = async (n: number) => (await pdf.getPage(n)).view.slice(2).map((v) => Math.round((v / 72) * 25.4 * 100) / 100);
     expect([await mm(1), await mm(2)]).toEqual([[420, 297], [210, 297]]);
     const page = await pdf.getPage(1);
     const items = (await page.getTextContent()).items as { str: string; transform: number[] }[];
@@ -84,7 +84,7 @@ describe('PDF', () => {
     expect((tag.transform[4]! / 72) * 25.4).toBeGreaterThan(40);
     expect(res.buffer.toString('latin1')).toContain('LiberationSans');
     expect(res.buffer.toString('latin1')).not.toContain('/Helvetica');
-    expect((await pdf.getOutline())![0]!.items).toHaveLength(2);
+    expect((await pdf.getOutline())[0]!.items).toHaveLength(2);
     d.close();
   });
   it('exportiert einzelne Seiten und Schränke und meldet leere Auswahl', async () => {

@@ -32,6 +32,14 @@ export const T = {
   pending: (n: number) => `${n} ${n === 1 ? 'Änderung' : 'Änderungen'} ausstehend`,
   denied: 'Kein Zugriff mehr auf dieses Projekt.', rejected: 'Du hast kein Schreibrecht mehr. Lokale Änderungen wurden vom Server nicht übernommen.', readOnly: 'Nur lesen',
   undo: 'Rückgängig', redo: 'Wiederholen', partialUndo: 'Teilweise rückgängig gemacht: Jemand anderes hat den Wert inzwischen geändert.',
+  paths: 'Pfade je Blatt', projectValue: (n: number) => `Projektwert (${n})`, confirmPaths: 'Eine andere Pfadanzahl verschiebt keine Elemente, ändert aber alle Querverweise (Seite.Pfad). Ändern?',
+  pdfPage: 'PDF der Seite', pdfLocation: 'PDF des Schranks', pdfAll: 'PDF', settings: 'Einstellungen', letters: 'Kennbuchstabe',
+  lettersHint: 'Vorschlag nach IEC 81346-2, ungeprüft. Gilt für neu platzierte Symbole.',
+  editor: 'Zeichnung', sheet: 'Blatt', symbols: 'Symbole', searchSymbols: 'Symbol suchen', macros: 'Makros', macroName: 'Name des Makros', saveMacro: 'Als Makro speichern',
+  unverified: 'Darstellung fachlich ungeprüft', toolSelect: 'Auswählen (V)', toolWire: 'Verbinden (W)', toolText: 'Text (T)', placeHint: 'Klicken setzt, R dreht, Esc beendet', paste: 'Einfügen', newText: 'Text',
+  rotate: 'Drehen (R)', mirror: 'Spiegeln (X)', selected: (n: number) => `${n} Elemente ausgewählt`, editingElement: (name: string) => `${name} bearbeitet dieses Element gerade.`,
+  deviceTag: 'Betriebsmittelkennzeichen', device: 'Betriebsmittel', coreNumber: 'Adernummer', coreColor: 'Aderfarbe (IEC 60757)', crossSection: 'Querschnitt in mm²', net: 'Netz', openNet: 'offen', moved: 'verschoben',
+  pageNotLocal: 'Diese Seite ist nicht lokal gespeichert. Sie erscheint, sobald wieder eine Verbindung besteht.',
   addPlant: 'Anlage', addLocation: 'Schrank', addPage: 'Seite', delete: 'Löschen', up: 'Nach oben', down: 'Nach unten', emptyTree: 'Noch keine Anlage. Lege die erste an.',
   select: 'Wähle links ein Objekt aus.', tree: 'Projektbaum', properties: 'Eigenschaften', checks: 'Prüfungen', noIssues: 'Keine Hinweise.', online: 'Online',
   pinned: 'Von Hand gesetzt und fixiert', unlock: 'Fixierung aufheben', automatic: 'Automatischer Vorschlag', conflict: 'Gleichzeitig gesetzt. Welcher Wert gilt?', use: 'Übernehmen',
@@ -44,3 +52,6 @@ export const T = {
 } as const;
 
 export const DEFAULTS = { plantTag: '=A', locationTag: '+S', plantName: 'Neue Anlage', locationName: 'Neuer Schrank', pageName: 'Neue Seite' } as const;
+
+/** Farbkürzel nach IEC 60757. */
+export const CORE_COLORS = ['BK', 'BN', 'RD', 'OG', 'YE', 'GN', 'BU', 'VT', 'GY', 'WH', 'PK', 'TQ', 'GNYE'] as const;

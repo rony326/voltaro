@@ -4,7 +4,7 @@ import { combine, run, type AppliedCommand, type CommandContext } from './comman
 import { point, rotation } from './entities';
 import { add, snapPoint, type Pt } from './geometry';
 import { newId, type Id } from './ids';
-import { readDevices, readPage, type Device, type Endpoint, type PageModel } from './page';
+import { readDevices, type Device, type Endpoint, type PageModel } from './page';
 import { freezeSymbol, readSymbols, symbolKey, symbolSchema, type SymbolDef } from './symbols';
 
 /** Ausschnitt einer Seite: für Kopieren, Einfügen und Makros. */

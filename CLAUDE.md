@@ -43,7 +43,8 @@ Docker und psql sind hier nicht installiert. Nicht behaupten, Compose sei geprü
 - `packages/shared`: Modell, Schemas (Zod), Befehle, Netzliste, Auswertung, Szenenmodell. Kein DOM, kein Node.
 - `packages/client`: React, SVG-Editor, PWA.
 - `packages/server`: Fastify, Hocuspocus, PostgreSQL, PDF.
-- `libraries/`, `examples/`, `e2e/`, `deploy/`, `docs/`.
+- `examples/`, `e2e/`, `deploy/`, `docs/`. Symbole: `packages/shared/src/library.ts`, Format in `docs/symbolformat.md`.
+- Beispielprojekt neu erzeugen: `npx tsx scripts/make-example.ts`.
 
 Der Produktname kommt ausschliesslich aus `app.config.json`.
 
@@ -56,6 +57,7 @@ Der Produktname kommt ausschliesslich aus `app.config.json`.
 - Werte mit Modus `manuell` verändert keine Automatik.
 - Löschen ist weich. Unaufgelöstes wird angezeigt, nicht bereinigt.
 - Koordinaten: ganze Zahlen in 1/100 mm.
+- Neue Objektarten in `shared/src/entities.ts` eintragen. Bildschirm und PDF zeichnen aus `scene.ts`.
 - Änderungen nur über Befehle aus `shared`. Undo ist der geprüfte Umkehrbefehl, kein `Y.UndoManager`.
 - Schemaänderung = neue Version, Migration und Testdatei der alten Version.
 

@@ -1,6 +1,6 @@
 import type * as Y from 'yjs';
 import { run, type AppliedCommand, type CommandContext, type Recorder } from './commands';
-import { nearestOnPolyline, simplify, eq, type Pt, type Rot } from './geometry';
+import { nearestOnPolyline, simplify, eq, type Pt } from './geometry';
 import type { Id } from './ids';
 import { connectionRoute, endpointKey, readPage, type Connection, type Endpoint, type PageModel } from './page';
 import type { SymbolDef } from './symbols';
@@ -100,12 +100,18 @@ export function orientElements(doc: Y.Doc, ctx: CommandContext, ids: Selection, 
     for (const id of ids) {
       const p = model.placements.get(id);
       if (!p) continue;
-      if (change === 'rotate') r.plain('placements', id, 'rot', ((p.rot + 90) % 360) as Rot);
+      if (change === 'rotate') r.plain('placements', id, 'rot', ((p.rot + 90) % 360));
       else {
         r.plain('placements', id, 'mirror', !p.mirror);
         // Spiegeln wirkt an der senkrechten Achse des Blatts, auch bei gedrehten Symbolen.
-        r.plain('placements', id, 'rot', ((360 - p.rot) % 360) as Rot);
+        r.plain('placements', id, 'rot', ((360 - p.rot) % 360));
       }
     }
   });
+}
+
+export function createText(doc: Y.Doc, ctx: CommandContext, pos: Pt, text: string): { id: Id; applied: AppliedCommand } {
+  let id = '';
+  const applied = run(doc, ctx, 'Text einfügen', (r) => { id = r.create('texts', { pos, text, size: 350 }); });
+  return { id, applied };
 }

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { createLocation, createPage, createPlant, DEFAULTS, deleteEntity, KIND_NAMES, moveEntity, T, type EntityKind, type MvValue } from '@voltaro/shared';
+import { createLocation, createPage, createPlant, DEFAULTS, deleteEntity, KIND_NAMES, moveEntity, T, type IndexKind, type MvValue } from '@voltaro/shared';
 import type { ProjectSession, Snapshot } from './session';
 
 interface Props { session: ProjectSession; snap: Snapshot; selected: string | null; onSelect: (id: string | null) => void }
@@ -15,10 +15,15 @@ function suggest(prefix: string, used: MvValue[]): string {
 export function Tree({ session, snap, selected, onSelect }: Props) {
   const { doc, ctx } = session;
   const { tree, readOnly } = snap;
-  const create = (fn: () => ReturnType<typeof createPlant>) => { const id = session.create(fn); if (id) onSelect(id); };
+  const create = (fn: () => ReturnType<typeof createPlant>, type?: 'loc' | 'page') => {
+    const made = session.insert(fn);
+    if (!made) return;
+    if (type) session.prepare(type, made.id);
+    onSelect(made.id);
+  };
   const flagged = new Map(snap.issues.filter((i) => !i.overridden).map((i) => [i.id, i.code]));
 
-  const node = (kind: EntityKind, item: { id: string }, siblings: { id: string }[], label: ReactNode, children?: ReactNode, add?: ReactNode) => {
+  const node = (kind: IndexKind, item: { id: string }, siblings: { id: string }[], label: ReactNode, children?: ReactNode, add?: ReactNode) => {
     const at = siblings.findIndex((s) => s.id === item.id);
     const before = siblings[at - 1], afterNext = siblings[at + 2];
     const watchers = snap.peers.filter((p) => p.selection === item.id);
@@ -49,8 +54,8 @@ export function Tree({ session, snap, selected, onSelect }: Props) {
         {tree.plants.map((plant) => node('plants', plant, tree.plants, text(plant.tag, plant.name),
           plant.locations.map((loc) => node('locations', loc, plant.locations, text(loc.tag, loc.name),
             loc.pages.map((page) => node('pages', page, loc.pages, text(page.number, page.name))),
-            <button onClick={() => create(() => createPage(doc, ctx, { locationId: loc.id, name: DEFAULTS.pageName }, 'auto'))}>+ {T.addPage}</button>)),
-          <button onClick={() => create(() => createLocation(doc, ctx, { plantId: plant.id, tag: suggest(DEFAULTS.locationTag, plant.locations.map((l) => l.tag)), name: DEFAULTS.locationName }, 'auto'))}>+ {T.addLocation}</button>))}
+            <button onClick={() => create(() => createPage(doc, ctx, { locationId: loc.id, name: DEFAULTS.pageName }, 'auto'), 'page')}>+ {T.addPage}</button>)),
+          <button onClick={() => create(() => createLocation(doc, ctx, { plantId: plant.id, tag: suggest(DEFAULTS.locationTag, plant.locations.map((l) => l.tag)), name: DEFAULTS.locationName }, 'auto'), 'loc')}>+ {T.addLocation}</button>))}
       </ul>
       {tree.orphans.length > 0 && <><h3>{T.orphans}</h3><ul className="tree">{tree.orphans.map((o) => <li key={o.id}><div className={`node ${selected === o.id ? 'selected' : ''}`}><button className="label" onClick={() => onSelect(o.id)}>{KIND_NAMES[o.kind]} {(o.kind === 'pages' ? o.number : o.tag).value} {o.name.value}</button></div></li>)}</ul></>}
     </>

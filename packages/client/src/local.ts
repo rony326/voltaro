@@ -22,9 +22,13 @@ function drop(name: string): Promise<void> {
   });
 }
 export const clearLocalDoc = (userId: string, docName: string) => drop(localDocName(userId, docName));
+async function dropAll(prefix: string): Promise<void> {
+  const names = (await indexedDB.databases()).map((d) => d.name).filter((n) => n !== undefined);
+  await Promise.all(names.filter((n) => n.startsWith(prefix)).map(drop));
+}
+export const clearLocalProject = (userId: string, projectId: string) => dropAll(localDocName(userId, `p/${projectId}/`));
 
 export async function clearLocalData(): Promise<void> {
   localStorage.removeItem(KEY);
-  const names = (await indexedDB.databases()).map((d) => d.name).filter((n) => n !== undefined);
-  await Promise.all(names.filter((n) => n.startsWith(PREFIX)).map(drop));
+  await dropAll(PREFIX);
 }

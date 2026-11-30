@@ -2,12 +2,17 @@ import { HocuspocusProvider, HocuspocusProviderWebsocket, WebSocketStatus } from
 import { IndexeddbPersistence } from 'y-indexeddb';
 import * as Y from 'yjs';
 import {
-  buildTree, can, checkIndex, CommandHistory, indexDocName, readIndex, type AppliedCommand, type CheckIssue, type CommandContext, type ProjectIndex, type ProjectTree, type Role,
+  buildTree, can, checkIndex, CommandHistory, indexDocName, initDoc, readIndex, type AppliedCommand, type CheckIssue, type CommandContext, type Id,
+  type ProjectIndex, type ProjectTree, type Role,
 } from '@voltaro/shared';
 import type { ProjectInfo, User } from './api';
-import { clearLocalDoc, localDocName } from './local';
+import { clearLocalDoc, clearLocalProject, localDocName } from './local';
 
-export interface Peer { clientId: number; id: string; name: string; color: string; selection?: string; editing?: string }
+export interface Peer {
+  clientId: number; id: string; name: string; color: string; selection?: string; editing?: string;
+  /** Nur auf Seitendokumenten. */
+  cursor?: [number, number]; selected?: string[]; drag?: [number, number];
+}
 export interface Snapshot {
   index: ProjectIndex; tree: ProjectTree; issues: CheckIssue[]; ready: boolean; status: 'connected' | 'connecting' | 'offline';
   unsynced: number; denied: boolean; readOnly: boolean; rejected: boolean; peers: Peer[]; canUndo: boolean; canRedo: boolean; notice: string | null;
@@ -15,91 +20,170 @@ export interface Snapshot {
 
 const REJECT_AFTER_MS = 3000;
 
-/** Ein geöffnetes Projekt: Dokument, Verbindung, lokale Kopie, Undo-Stapel. */
-export class ProjectSession {
-  readonly doc = new Y.Doc();
-  readonly ctx: CommandContext;
-  readonly history: CommandHistory;
-  private readonly socket: HocuspocusProviderWebsocket;
-  private readonly provider: HocuspocusProvider;
-  private readonly local: IndexeddbPersistence | null;
+class Store {
   private listeners = new Set<() => void>();
-  private snapshot: Snapshot;
-  private status: Snapshot['status'] = 'connecting';
-  private ready = false;
-  private denied = false;
-  private notice: string | null = null;
-  private role: Role;
-  private scheduled = false;
-  private destroyed = false;
-  private rejectedSince: number | null = null;
+  subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; };
+  protected emit() { for (const l of this.listeners) l(); }
+}
 
-  constructor(readonly project: ProjectInfo, user: User, private readonly onReconnect: () => void) {
-    this.role = project.role;
-    this.ctx = { userId: user.id, now: Date.now };
-    this.history = new CommandHistory(this.doc, this.ctx);
-    const name = indexDocName(project.id);
-    this.local = project.offlineAllowed ? new IndexeddbPersistence(localDocName(user.id, name), this.doc) : null;
-    if (!this.local) void clearLocalDoc(user.id, name);
-    this.socket = new HocuspocusProviderWebsocket({ url: `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`, minDelay: 500, delay: 1000, maxDelay: 10_000 });
+/** Ein geöffnetes Yjs-Dokument mit Verbindung und lokaler Kopie. */
+export class DocHandle extends Store {
+  readonly doc = new Y.Doc();
+  readonly provider: HocuspocusProvider;
+  private readonly local: IndexeddbPersistence | null;
+  /** Inhalt ist bekannt: lokal vorhanden oder vom Server abgeglichen. */
+  ready = false;
+  revision = 0;
+  peerRevision = 0;
+  private destroyed = false;
+  private scheduled = false;
+  private peerCache: Peer[] = [];
+
+  constructor(name: string, socket: HocuspocusProviderWebsocket, localName: string | null, hooks: { changed: () => void; synced?: () => void; denied?: () => void; status?: (s: WebSocketStatus) => void; peers?: () => void }) {
+    super();
+    this.local = localName ? new IndexeddbPersistence(localName, this.doc) : null;
     this.provider = new HocuspocusProvider({
-      websocketProvider: this.socket, name, document: this.doc, token: 'session',
-      onStatus: ({ status }) => {
-        this.status = status === WebSocketStatus.Connected ? 'connected' : status === WebSocketStatus.Connecting && this.status !== 'offline' ? 'connecting' : 'offline';
-        this.refresh();
-      },
-      onSynced: () => { this.ready = true; this.denied = false; this.onReconnect(); this.refresh(); },
-      onUnsyncedChanges: () => this.refresh(),
-      onAuthenticationFailed: () => { this.denied = true; this.onReconnect(); this.refresh(); },
-      onAwarenessChange: () => this.refresh(),
+      websocketProvider: socket, name, document: this.doc, token: 'session',
+      onStatus: ({ status }) => hooks.status?.(status),
+      onSynced: () => { this.ready = true; hooks.synced?.(); this.bump(); hooks.changed(); },
+      onUnsyncedChanges: () => hooks.changed(),
+      onAuthenticationFailed: () => hooks.denied?.(),
+      onAwarenessChange: () => { this.readPeers(); this.emit(); hooks.peers?.(); },
     });
+    this.doc.on('update', () => { this.bump(); hooks.changed(); });
     // Erst die lokale Kopie laden, dann verbinden: Sonst ginge sie als Änderung an den Server,
     // die er bei Lesern nie bestätigt.
     void (this.local?.whenSynced ?? Promise.resolve()).then(() => {
       if (this.destroyed) return;
       if (this.doc.getMap('meta').size > 0) this.ready = true;
       this.provider.attach();
-      this.refresh();
+      // Ohne eigene Angabe sendet der Client keine Präsenz. Name und Farbe ergänzt der Server.
+      this.provider.setAwarenessField('online', true);
+      this.bump();
+      hooks.changed();
     });
-    // Ohne eigene Angabe sendet der Client keine Präsenz. Name und Farbe ergänzt der Server.
-    this.provider.setAwarenessField('online', true);
-    this.doc.on('update', this.refresh);
+  }
+
+  private bump() {
+    if (this.scheduled) return;
+    this.scheduled = true;
+    queueMicrotask(() => { this.scheduled = false; this.revision++; this.emit(); });
+  }
+
+  private readPeers() {
+    const own = this.provider.awareness?.clientID;
+    this.peerCache = [...(this.provider.awareness?.getStates() ?? [])].flatMap(([clientId, s]): Peer[] => {
+      const user = s.user as { id: string; name: string; color: string } | undefined;
+      if (!user || clientId === own) return [];
+      const pair = (v: unknown): v is [number, number] => Array.isArray(v) && v.length === 2 && v.every((n) => Number.isFinite(n));
+      return [{
+        clientId, ...user,
+        ...(typeof s.selection === 'string' ? { selection: s.selection } : {}), ...(typeof s.editing === 'string' ? { editing: s.editing } : {}),
+        ...(pair(s.cursor) ? { cursor: s.cursor } : {}), ...(pair(s.drag) ? { drag: s.drag } : {}),
+        ...(Array.isArray(s.selected) ? { selected: s.selected.filter((x): x is string => typeof x === 'string').slice(0, 2000) } : {}),
+      }];
+    });
+    this.peerRevision++;
+  }
+  get peers() { return this.peerCache; }
+  present(field: 'selection' | 'editing' | 'cursor' | 'selected' | 'drag', value: unknown): void { this.provider.setAwarenessField(field, value); }
+  getRevision = () => this.revision;
+  getVersion = () => `${this.revision}:${this.peerRevision}`;
+
+  async destroy(): Promise<void> {
+    this.destroyed = true;
+    this.provider.destroy();
+    await this.local?.destroy();
+    this.doc.destroy();
+  }
+}
+
+/** Ein geöffnetes Projekt: Strukturdokument, weitere Dokumente nach Bedarf, ein Undo-Stapel für alle. */
+export class ProjectSession extends Store {
+  readonly ctx: CommandContext;
+  readonly history: CommandHistory;
+  readonly main: DocHandle;
+  private readonly socket: HocuspocusProviderWebsocket;
+  private readonly docs = new Map<string, DocHandle>();
+  private snapshot: Snapshot;
+  private status: Snapshot['status'] = 'connecting';
+  private denied = false;
+  private notice: string | null = null;
+  private role: Role;
+  private scheduled = false;
+  private rejectedSince: number | null = null;
+  private derived: { revision: number; index: ProjectIndex; tree: ProjectTree; issues: CheckIssue[] } | null = null;
+  private readonly cleared: Promise<void>;
+
+  constructor(readonly project: ProjectInfo, private readonly user: User, private readonly onReconnect: () => void) {
+    super();
+    this.role = project.role;
+    this.ctx = { userId: user.id, now: Date.now };
+    this.history = new CommandHistory(this.ctx);
+    this.cleared = project.offlineAllowed ? Promise.resolve() : clearLocalProject(user.id, project.id);
+    this.socket = new HocuspocusProviderWebsocket({ url: `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`, minDelay: 500, delay: 1000, maxDelay: 10_000 });
+    this.main = this.create(indexDocName(project.id), {
+      status: (status) => {
+        this.status = status === WebSocketStatus.Connected ? 'connected' : status === WebSocketStatus.Connecting && this.status !== 'offline' ? 'connecting' : 'offline';
+        this.refresh();
+      },
+      synced: () => { this.denied = false; this.onReconnect(); },
+      denied: () => { this.denied = true; this.onReconnect(); this.refresh(); },
+      peers: () => this.refresh(),
+    });
     window.addEventListener('offline', this.goOffline);
     this.snapshot = this.compute();
+  }
+
+  private create(name: string, hooks: { synced?: () => void; denied?: () => void; status?: (s: WebSocketStatus) => void; peers?: () => void } = {}): DocHandle {
+    if (!this.project.offlineAllowed) void this.cleared.then(() => clearLocalDoc(this.user.id, name));
+    const handle = new DocHandle(name, this.socket, this.project.offlineAllowed ? localDocName(this.user.id, name) : null, { ...hooks, changed: () => this.refresh() });
+    this.docs.set(name, handle);
+    return handle;
+  }
+  /** Dokumente bleiben bis zum Verlassen des Projekts offen, damit Undo auf sie wirken kann. */
+  open(type: 'loc' | 'page', id: Id): DocHandle {
+    const name = `p/${this.project.id}/${type}/${id}`;
+    return this.docs.get(name) ?? this.create(name);
+  }
+  /** Für neu angelegte Objekte: Das Dokument gilt sofort als bekannt, auch ohne Verbindung. */
+  prepare(type: 'loc' | 'page', id: Id): void {
+    const handle = this.open(type, id);
+    initDoc(handle.doc);
+    handle.ready = true;
   }
 
   private goOffline = () => { this.status = 'offline'; this.refresh(); };
 
   setRole(role: Role): void { this.role = role; this.refresh(); }
-  get unsynced(): number { return this.provider.unsyncedChanges; }
-
-  subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; };
+  get unsynced(): number { return [...this.docs.values()].reduce((sum, h) => sum + h.provider.unsyncedChanges, 0); }
+  get doc(): Y.Doc { return this.main.doc; }
   getSnapshot = () => this.snapshot;
 
   /** Mehrere Änderungen innerhalb eines Ticks ergeben eine Neuberechnung. */
   private refresh = () => {
-    if (this.scheduled) return;
+    if (this.scheduled || !this.main) return;
     this.scheduled = true;
-    queueMicrotask(() => { this.scheduled = false; this.snapshot = this.compute(); for (const l of this.listeners) l(); });
+    queueMicrotask(() => { this.scheduled = false; this.snapshot = this.compute(); this.emit(); });
   };
 
   private compute(): Snapshot {
-    const index = readIndex(this.doc);
-    const scopeReadOnly = this.status === 'connected' && this.provider.authorizedScope === 'readonly';
+    // `revision` zählt erst nach dem Microtask hoch; der Zustandsvektor ändert sich sofort.
+    const revision = this.main.revision;
+    if (!this.derived || this.derived.revision !== revision) {
+      const index = readIndex(this.main.doc);
+      this.derived = { revision, index, tree: buildTree(index), issues: checkIndex(index) };
+    }
+    const scopeReadOnly = this.status === 'connected' && this.main.provider.authorizedScope === 'readonly';
     const readOnly = !can(this.role, 'edit') || scopeReadOnly;
+    const unsynced = this.unsynced;
     // Während des Verbindungsaufbaus zählt der Provider kurz eine Änderung. Erst was bleibt, wurde abgelehnt.
-    if (!(readOnly && this.status === 'connected' && this.provider.unsyncedChanges > 0)) this.rejectedSince = null;
+    if (!(readOnly && this.status === 'connected' && unsynced > 0)) this.rejectedSince = null;
     else if (this.rejectedSince === null) { this.rejectedSince = Date.now(); setTimeout(this.refresh, REJECT_AFTER_MS + 50); }
-    const rejected = this.rejectedSince !== null && Date.now() - this.rejectedSince >= REJECT_AFTER_MS;
-    const own = this.provider.awareness?.clientID;
-    const peers = [...(this.provider.awareness?.getStates() ?? [])].flatMap(([clientId, s]): Peer[] => {
-      const user = s.user as { id: string; name: string; color: string } | undefined;
-      if (!user || clientId === own) return [];
-      return [{ clientId, ...user, ...(typeof s.selection === 'string' ? { selection: s.selection } : {}), ...(typeof s.editing === 'string' ? { editing: s.editing } : {}) }];
-    });
     return {
-      index, tree: buildTree(index), issues: checkIndex(index), ready: this.ready, status: this.status, unsynced: this.provider.unsyncedChanges, denied: this.denied, readOnly,
-      rejected, peers, canUndo: this.history.canUndo && !readOnly, canRedo: this.history.canRedo && !readOnly, notice: this.notice,
+      ...this.derived, ready: this.main.ready, status: this.status, unsynced, denied: this.denied, readOnly,
+      rejected: this.rejectedSince !== null && Date.now() - this.rejectedSince >= REJECT_AFTER_MS, peers: this.main.peers,
+      canUndo: this.history.canUndo && !readOnly, canRedo: this.history.canRedo && !readOnly, notice: this.notice,
     };
   }
 
@@ -109,13 +193,13 @@ export class ProjectSession {
     this.history.push(command());
     this.refresh();
   }
-  create(command: () => { id: string; applied: AppliedCommand }): string | null {
+  insert<R extends { applied: AppliedCommand }>(command: () => R): R | null {
     if (this.snapshot.readOnly) return null;
     const result = command();
     this.notice = null;
     this.history.push(result.applied);
     this.refresh();
-    return result.id;
+    return result;
   }
   step(direction: 'undo' | 'redo', partialText: string): void {
     if (this.snapshot.readOnly) return;
@@ -123,14 +207,13 @@ export class ProjectSession {
     this.notice = result && result.skipped > 0 ? partialText : null;
     this.refresh();
   }
-  present(field: 'selection' | 'editing', value: string | null): void { this.provider.setAwarenessField(field, value); }
+  present(field: 'selection' | 'editing', value: string | null): void { this.main.present(field, value); }
 
   async destroy(): Promise<void> {
-    this.destroyed = true;
     window.removeEventListener('offline', this.goOffline);
-    this.provider.destroy();
+    const handles = [...this.docs.values()];
+    const done = Promise.all(handles.map((h) => h.destroy()));
     this.socket.destroy();
-    await this.local?.destroy();
-    this.doc.destroy();
+    await done;
   }
 }

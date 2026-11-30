@@ -44,7 +44,14 @@ export function route(a: Pt, aDir: Dir | null, b: Pt, bDir: Dir | null, via: Pt[
   for (let i = 1; i < stops.length; i++) {
     const from = stops[i - 1]!, to = stops[i]!;
     const [x1, y1] = from.p, [x2, y2] = to.p;
-    if (x1 !== x2 && y1 !== y2) {
+    const same = from.dir !== null && from.dir === to.dir && (vertical(from.dir) ? x1 !== x2 : y1 !== y2);
+    if (same) {
+      // Beide Anschlüsse zeigen gleich: aussen herum, mit zwei Rasterschritten Abstand.
+      const sign = from.dir === 'up' || from.dir === 'left' ? -1 : 1;
+      const beyond = (a: number, b: number) => (sign < 0 ? Math.min(a, b) : Math.max(a, b)) + sign * 2 * GRID;
+      if (vertical(from.dir)) { const y = beyond(y1, y2); out.push([x1, y], [x2, y]); }
+      else { const x = beyond(x1, x2); out.push([x, y1], [x, y2]); }
+    } else if (x1 !== x2 && y1 !== y2) {
       if (from.dir && to.dir && vertical(from.dir) === vertical(to.dir)) {
         if (vertical(from.dir)) { const my = snap((y1 + y2) / 2); out.push([x1, my], [x2, my]); }
         else { const mx = snap((x1 + x2) / 2); out.push([mx, y1], [mx, y2]); }

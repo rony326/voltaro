@@ -5,5 +5,5 @@
     "noFallthroughCasesInSwitch": true, "verbatimModuleSyntax": true, "isolatedModules": true, "resolveJsonModule": true,
     "jsx": "react-jsx", "skipLibCheck": true, "noEmit": true, "allowImportingTsExtensions": true, "types": ["node", "vite/client"]
   },
-  "include": ["packages/*/src", "packages/*/test", "packages/*/*.ts", "e2e", "*.ts"]
+  "include": ["packages/*/src", "packages/*/test", "packages/*/*.ts", "e2e", "scripts/*.ts", "*.ts"]
 }

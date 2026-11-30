@@ -235,3 +235,32 @@ describe('Projektdatei Version 2', () => {
     expect(back.index.getMap('settings').get('pathsA3L')).toBe(8);
   });
 });
+
+describe('Aderbeschriftung', () => {
+  const connection = { id: 'c', a: { junction: 'a' }, b: { junction: 'b' }, via: [], color: 'BK', crossSection: '2.5', splitFrom: null, number: { value: '1', mode: 'manual' as const, conflict: false, candidates: [] } };
+  const label = (path: S.Pt[]) => S.connectionShapes(connection, path).find((s) => s.t === 'text')!;
+  it('läuft an senkrechten Leitungen mit, damit benachbarte sich nicht überdecken', () => {
+    expect(label([[1000, 0], [1000, 4000]])).toMatchObject({ vertical: true, at: [940, 2000], anchor: 'middle' });
+    expect(label([[0, 1000], [4000, 1000]])).not.toHaveProperty('vertical');
+  });
+});
+
+describe('Verbindungspunkte', () => {
+  const dots = (s: ReturnType<typeof sheet>) => S.branchPoints(s.model(), s.symbols()).map((p) => p.join(',')).sort();
+  it('markiert Verzweigungen ab einem Anschluss, nicht aber Ecken oder Kreuzungen fremder Netze', () => {
+    const s = sheet();
+    const top = s.place('sicherung', 5000, 5000), under = s.place('schliesser', 5000, 15000), side = s.place('schliesser', 10000, 15000);
+    s.wire(s.pin(top, '2'), s.pin(under, '13'));
+    expect(dots(s)).toEqual([]);
+    s.wire(s.pin(top, '2'), s.pin(side, '13'));
+    expect(dots(s)).toEqual(['5000,10000']);
+    const left = s.place('klemme', 2500, 8000), right = s.place('klemme', 7500, 8000);
+    s.wire({ type: 'pin', placement: left, pin: '2' }, { type: 'pin', placement: right, pin: '1' });
+    expect(dots(s)).toEqual(['5000,10000']);
+  });
+  it('führt zwei gleich gerichtete Anschlüsse mit Abstand an den Symbolen vorbei', () => {
+    expect(S.route([0, 1000], 'up', [4000, 1000], 'up')).toEqual([[0, 1000], [0, 500], [4000, 500], [4000, 1000]]);
+    expect(S.route([0, 1000], 'down', [4000, 2000], 'down')).toEqual([[0, 1000], [0, 2500], [4000, 2500], [4000, 2000]]);
+    expect(S.route([1000, 0], 'right', [1000, 4000], 'right')).toEqual([[1000, 0], [1500, 0], [1500, 4000], [1000, 4000]]);
+  });
+});

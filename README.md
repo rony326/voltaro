@@ -1,6 +1,6 @@
 # Voltaro
 
-Elektroplanung im Browser mit Live-Zusammenarbeit. Stand: **Phase 1** (Konten, Projekte, gemeinsamer Projektbaum). Konzept und Phasen: [PLAN.md](PLAN.md).
+Elektroplanung im Browser mit Live-Zusammenarbeit. Stand: **Phase 2** (Projektbaum, Stromlaufplan-Editor mit Grundbibliothek, Live-Zusammenarbeit, erster PDF-Export). Konzept und Phasen: [PLAN.md](PLAN.md).
 
 Proprietär, alle Rechte vorbehalten.
 
@@ -14,6 +14,21 @@ npm run dev                                      # http://localhost:5173
 npm run admin -- anna@example.ch "Anna Muster"   # zweites Terminal, fragt nach dem Passwort
 npm run check && npm test && npm run test:e2e
 ```
+
+## Zeichnen
+
+Beispiel: In der Projektliste `examples/beispiel.voltaro` einlesen.
+
+| Taste | Wirkung |
+|---|---|
+| V, W, T | Auswählen, Verbinden, Text |
+| R, X | Drehen, Spiegeln |
+| Entf, Pfeile | Löschen, Verschieben um 2,5 mm |
+| Strg+C, Strg+V, Strg+A | Kopieren, Einfügen, alles auswählen |
+| Strg+Z, Strg+Y | Eigene Änderung rückgängig, wiederholen |
+| Mausrad, Leertaste+Ziehen, F | Zoomen, Verschieben, Blatt einpassen |
+
+Verbinden: Anschluss oder Leitung anklicken, optional Zwischenpunkte setzen, Ziel anklicken. Doppelklick oder Eingabetaste endet frei.
 
 ## Betrieb
 

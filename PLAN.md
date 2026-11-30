@@ -126,7 +126,6 @@ voltaro/
                           Auswertung, Nummerierung, Szenenmodell, Texte
     client/               React, Vite, PWA
     server/               Fastify, Hocuspocus, Persistenz, PDF
-  libraries/              Symbolbibliotheken (eigene, mit Quelle und Lizenz)
   examples/               Beispielprojekt
   e2e/                    Playwright
   deploy/                 Dockerfiles, Compose, Backup/Restore
@@ -152,6 +151,8 @@ voltaro/
 | PDF | pdfkit | MIT |
 | ZIP | fflate | MIT |
 | PWA | eigener Service Worker, y-indexeddb | MIT |
+| Schrift | Liberation Sans, Lizenztext in `packages/shared/fonts` | SIL OFL 1.1 |
+| Tests PDF | pdfjs-dist (nur Entwicklung) | Apache-2.0 |
 | Modell | uuid, fractional-indexing | MIT, CC0-1.0 |
 | Tests | Vitest 5, Playwright 1.65 | MIT, Apache-2.0 |
 
@@ -485,6 +486,15 @@ Das Beispielprojekt wächst ab Phase 2 mit und dient als Testgrundlage.
 Abweichungen innerhalb der vorgegebenen Reihenfolge [Vorschlag]: Das Format der Projektdatei entsteht in Phase 1, weil es Schema und Migrationen früh absichert. Das Änderungsprotokoll wird ab Phase 1 geschrieben, seine Anzeige folgt in Phase 7.
 
 **Phase 1, Stand 30.11.2026: umgesetzt, wartet auf Abnahme.** Compose ist geschrieben, aber nie gestartet (F-11). Bewusst offen: Anzeige abgelehnter Offline-Änderungen hat noch keinen Test und keinen lokalen Export (Phase 8), Typ und Format einer Seite sind noch nicht änderbar (Phase 2).
+
+**Phase 2, Stand 30.11.2026: umgesetzt, wartet auf Abnahme.** Abweichungen und offene Punkte:
+
+- Die Grundbibliothek liegt in `packages/shared/src/library.ts`, nicht in einem eigenen Ordner.
+- Potenziale an Verbindungen folgen in Phase 3. Makros gelten je Projekt, globale Bibliotheken folgen in Phase 6.
+- Leitungsführung ohne Hindernisvermeidung; Zwischenpunkte setzt man selbst.
+- Seitenöffnung mit 500 Symbolen einschliesslich Laden: 0,7 bis 0,9 s (Software-Rendering). Das Budget aus 4.2 (Erstaufbau ≤ 500 ms) ist so gemessen nicht eingehalten; reiner Aufbau wurde nicht getrennt gemessen. Ziehen und Zoomen: 60 Bilder/s im Median.
+- Die Projektdatei enthält noch keine Prüfsummen im Manifest (nur die CRC des ZIP).
+- PDF: Stromlaufpläne mit Lesezeichen, noch ohne Querverweis-Links, Deckblatt und Listen (Phase 5).
 
 ### Abnahmekriterien und ihr Nachweis
 

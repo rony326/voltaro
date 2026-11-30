@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FIELD_NAMES, KIND_NAMES, ROLE_NAMES, ROLES, T, type EntityKind, type Role } from '@voltaro/shared';
 import { api, errorText, type ChangeEntry, type ChangeRow, type Member, type ProjectInfo } from './api';
+import type { ProjectSession } from './session';
+import { Settings } from './Settings';
 
-export type DialogName = 'members' | 'history';
-interface Props { name: DialogName; project: ProjectInfo; onClose: () => void; onRefresh: () => Promise<void> }
+export type DialogName = 'members' | 'history' | 'settings';
+interface Props { name: DialogName; project: ProjectInfo; session: ProjectSession; onClose: () => void; onRefresh: () => Promise<void> }
 
 export function Dialogs(props: Props) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -11,7 +13,7 @@ export function Dialogs(props: Props) {
   return (
     <dialog ref={ref} onClose={props.onClose}>
       <h2>{T[props.name]} <button onClick={() => ref.current?.close()}>{T.back}</button></h2>
-      {props.name === 'members' ? <Members {...props} /> : <History project={props.project} />}
+      {props.name === 'members' ? <Members {...props} /> : props.name === 'settings' ? <Settings session={props.session} /> : <History project={props.project} />}
     </dialog>
   );
 }
@@ -50,6 +52,7 @@ const show = (value: unknown): string => {
 };
 const line = (e: ChangeEntry) => {
   const kind = KIND_NAMES[e.kind as EntityKind] ?? e.kind;
+  if (e.field === 'pos' || e.field === 'via') return `${kind}: ${T.moved}`;
   if (e.field === '*') return `${kind}: ${T.new}`;
   if (e.field === 'deletedAt') return `${kind}: ${e.after == null ? 'wiederhergestellt' : 'gelöscht'}`;
   return `${kind}, ${FIELD_NAMES[e.field] ?? e.field}: ${show(e.before)} → ${show(e.after)}`;

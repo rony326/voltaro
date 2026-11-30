@@ -1,6 +1,6 @@
 import { transform, type Pt } from './geometry';
 import type { PageFormat } from './entities';
-import { connectionRoute, FRAME, junctionDegrees, SHEETS, UNKNOWN_SYMBOL, type Connection, type Device, type PageModel, type Placement } from './page';
+import { branchPoints, connectionRoute, FRAME, SHEETS, UNKNOWN_SYMBOL, type Connection, type Device, type PageModel, type Placement } from './page';
 import type { Id } from './ids';
 import type { Shape, SymbolDef } from './symbols';
 
@@ -49,7 +49,10 @@ export function connectionShapes(c: Connection, path: Pt[]): Shape[] {
       if (l > length) [best, length] = [i, l];
     }
     const a = path[best]!, b = path[best + 1]!;
-    shapes.push({ t: 'text', at: [Math.round((a[0] + b[0]) / 2) + 80, Math.round((a[1] + b[1]) / 2) - 60], text: label, size: 180, anchor: 'start' });
+    const mx = Math.round((a[0] + b[0]) / 2), my = Math.round((a[1] + b[1]) / 2);
+    shapes.push(a[0] === b[0]
+      ? { t: 'text', at: [mx - 60, my], text: label, size: 180, anchor: 'middle', vertical: true } // von unten nach oben lesbar
+      : { t: 'text', at: [mx, my - 60], text: label, size: 180, anchor: 'middle' });
   }
   return shapes;
 }
@@ -90,8 +93,7 @@ export function pageShapes({ model, symbols, devices, format, paths, title }: Pa
     const path = connectionRoute(model, symbols, c);
     if (path) shapes.push(...connectionShapes(c, path));
   }
-  const degrees = junctionDegrees(model);
-  for (const j of model.junctions.values()) if ((degrees.get(j.id) ?? 0) >= 3) shapes.push({ t: 'circle', c: j.pos, r: 70, fill: true });
+  for (const c of branchPoints(model, symbols)) shapes.push({ t: 'circle', c, r: 70, fill: true });
   for (const p of model.placements.values()) shapes.push(...placementShapes(p, symbols.get(p.symbol), p.deviceId ? (devices.get(p.deviceId)?.tag.value ?? '?') : ''));
   for (const t of model.texts.values()) shapes.push({ t: 'text', at: t.pos, text: t.text, size: t.size, anchor: 'start' });
   return shapes;

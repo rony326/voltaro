@@ -31,7 +31,9 @@ export function renderPdf({ title, fontPath, pages }: PdfInput): Promise<Buffer>
         const w = doc.widthOfString(s.text);
         const x = s.at[0] - (s.anchor === 'middle' ? w / 2 : s.anchor === 'end' ? w : 0);
         // Die y-Angabe ist wie in SVG die Grundlinie.
+        if (s.vertical) doc.save().rotate(-90, { origin: s.at });
         doc.text(s.text, x, s.at[1], { lineBreak: false, baseline: 'alphabetic' });
+        if (s.vertical) doc.restore();
       } else if (s.t === 'circle') {
         doc.lineWidth(LINE_WIDTH).circle(s.c[0], s.c[1], s.r);
         if (s.fill) doc.fillAndStroke(); else doc.stroke();

@@ -89,6 +89,42 @@ export function computeNets(model: PageModel, symbols: Map<string, SymbolDef>): 
   return [...nets.values()].map((n) => n.net);
 }
 
+/**
+ * Punkte, an denen sich die Leitungen eines Netzes verzweigen (mindestens drei Richtungen): dort steht ein
+ * Verbindungspunkt, ob an einem eigenen Objekt oder dort, wo sich zwei Leitungen eines Anschlusses trennen.
+ */
+export function branchPoints(model: PageModel, symbols: Map<string, SymbolDef>): Pt[] {
+  const result: Pt[] = [];
+  for (const net of computeNets(model, symbols)) {
+    if (net.connections.length < 2) continue;
+    // Segmente nach ihrer Geraden gruppiert: [Achse][Koordinate] -> Intervalle.
+    type Lines = Map<number, [number, number][]>;
+    const lines: [Lines, Lines] = [new Map<number, [number, number][]>(), new Map<number, [number, number][]>()];
+    const vertices = new Map<string, Pt>();
+    for (const id of net.connections) {
+      const path = connectionRoute(model, symbols, model.connections.get(id)!)!;
+      for (const p of path) vertices.set(p.join(), p);
+      for (let i = 0; i + 1 < path.length; i++) {
+        const [a, b] = [path[i]!, path[i + 1]!];
+        const axis = a[0] === b[0] ? 0 : 1;
+        const other = 1 - axis;
+        const list = lines[axis].get(a[axis]) ?? [];
+        list.push([Math.min(a[other]!, b[other]!), Math.max(a[other]!, b[other]!)]);
+        lines[axis].set(a[axis], list);
+      }
+    }
+    for (const p of vertices.values()) {
+      const directions = [0, 1].reduce((sum, axis) => {
+        const at = p[1 - axis]!;
+        const on = lines[axis as 0 | 1].get(p[axis]!) ?? [];
+        return sum + Number(on.some(([from, to]) => from < at && at <= to)) + Number(on.some(([from, to]) => from <= at && at < to));
+      }, 0);
+      if (directions >= 3) result.push(p);
+    }
+  }
+  return result;
+}
+
 export const SHEETS: Record<PageFormat, { width: number; height: number }> = {
   A3L: { width: 42000, height: 29700 }, A4P: { width: 21000, height: 29700 }, A4L: { width: 29700, height: 21000 },
 };

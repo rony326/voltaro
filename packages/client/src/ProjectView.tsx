@@ -1,8 +1,10 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { APP, can, issueText, ROLE_NAMES, T } from '@voltaro/shared';
 import type { ProjectInfo, User } from './api';
+import { Checks } from './Checks';
 import { Details } from './Details';
 import { Dialogs, type DialogName } from './Dialogs';
+import { PageWorkspace } from './editor/PageWorkspace';
 import { ProjectSession } from './session';
 import { Tree } from './Tree';
 
@@ -44,7 +46,7 @@ function Workspace({ project, user, session, onLeave, onRefresh, onLogout }: Pro
   const pending = snap.unsynced > 0;
   const status = snap.status === 'connected' ? (pending ? T.pending(snap.unsynced) : T.connected) : snap.status === 'connecting' ? T.connecting : project.offlineAllowed ? T.offline : T.offlineNoStore;
   const peers = [...new Map(snap.peers.map((p) => [p.id, p])).values()];
-  const open = snap.issues.filter((i) => !i.overridden);
+  const page = selected ? snap.index.pages.get(selected) : undefined;
 
   return (
     <div className="page">
@@ -57,7 +59,9 @@ function Workspace({ project, user, session, onLeave, onRefresh, onLogout }: Pro
         <button disabled={!snap.canUndo} onClick={() => session.step('undo', T.partialUndo)}>{T.undo}</button>
         <button disabled={!snap.canRedo} onClick={() => session.step('redo', T.partialUndo)}>{T.redo}</button>
         <button onClick={() => setDialog('history')}>{T.history}</button>
+        <button onClick={() => setDialog('settings')}>{T.settings}</button>
         {can(project.role, 'manage') && <button onClick={() => setDialog('members')}>{T.members}</button>}
+        <a className="button" href={`/api/projects/${project.id}/pdf`} download>{T.pdfAll}</a>
         <a className="button" href={`/api/projects/${project.id}/export`} download>{T.exportFile}</a>
         <span className="peers" aria-label={T.online}>{peers.map((p) => <span key={p.id} className="avatar" title={p.name} style={{ background: p.color }}>{p.name.slice(0, 2).toUpperCase()}</span>)}
           <span className="avatar own" title={user.displayName} style={{ background: user.color }}>{user.displayName.slice(0, 2).toUpperCase()}</span></span>
@@ -67,16 +71,15 @@ function Workspace({ project, user, session, onLeave, onRefresh, onLogout }: Pro
       {snap.rejected && <p className="alert" role="alert">{T.rejected}</p>}
       {snap.notice && <p className="alert" role="alert">{snap.notice}</p>}
       {!snap.ready ? <main className="center">{T.loading}</main> : (
-        <main className="work">
+        <main className={page && !page.deleted ? 'work drawing-open' : 'work'}>
           <section className="pane" aria-label={T.tree}><Tree session={session} snap={snap} selected={selected} onSelect={select} /></section>
-          <section className="pane main" aria-label={T.properties}><h2>{T.properties}</h2><Details key={selected} session={session} snap={snap} selected={selected} /></section>
-          <section className="pane" aria-label={T.checks}><h2>{T.checks} {open.length > 0 && <span className="count">{open.length}</span>}</h2>
-            {snap.issues.length === 0 && <p className="muted">{T.noIssues}</p>}
-            <ul className="issues">{snap.issues.map((i) => <li key={`${i.code}${i.id}${i.field}`} className={i.overridden ? 'over' : i.code}><button onClick={() => select(i.id)}>{issueText(i)}{i.overridden && ` (${T.overridden})`}</button></li>)}</ul>
-          </section>
+          {page && !page.deleted ? <PageWorkspace key={page.id} session={session} snap={snap} page={page} onSelect={select} /> : <>
+            <section className="pane main" aria-label={T.properties}><h2>{T.properties}</h2><Details key={selected} session={session} snap={snap} selected={selected} /></section>
+            <div className="pane"><Checks issues={snap.issues} onSelect={(i) => select(i.id)} text={issueText} /></div>
+          </>}
         </main>
       )}
-      {dialog && <Dialogs name={dialog} project={project} onClose={() => setDialog(null)} onRefresh={onRefresh} />}
+      {dialog && <Dialogs name={dialog} session={session} project={project} onClose={() => setDialog(null)} onRefresh={onRefresh} />}
     </div>
   );
 }

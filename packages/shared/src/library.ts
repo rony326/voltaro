@@ -36,6 +36,34 @@ const three: [string, string][] = [['1', '2'], ['3', '4'], ['5', '6']];
 /** Thermisches Element eines Pols. */
 const thermal = (x: number, y: number): Shape => L(x, y, x, y + 1, x + 2, y + 1, x + 2, y + 3.5, x, y + 3.5, x, y + 4.5);
 const coil = () => [L(0, -7.5, 0, -2.5), R(-4, -2.5, 8, 5), L(0, 2.5, 0, 7.5)];
+const coilPins = () => [top('A1', 0, -7.5, true), bottom('A2', 0, 7.5, true)];
+/** Zusatzfelder links der Spule, 3 mm breit, mit linker Kante bei x. */
+const field = (x: number): Shape => R(x, -2.5, 3, 5);
+const crossed = (x: number): Shape[] => [field(x), L(x, -2.5, x + 3, 2.5), L(x, 2.5, x + 3, -2.5)];
+const filled = (x: number): Shape => ({ ...(field(x) as Extract<Shape, { t: 'line' }>), fill: true });
+const pulse = (x: number): Shape[] => [field(x), L(x + 0.4, 1.2, x + 1, 1.2, x + 1, -1.2, x + 2, -1.2, x + 2, 1.2, x + 2.6, 1.2)];
+/**
+ * Verzögerung eines Kontakts: doppelte Verbindungslinie vom Schaltstück (x je Linie) zum Halbbogen. Verzögert wird die
+ * Bewegung zur offenen Seite des Bogens hin: ansprechverzögert nach rechts offen, rückfallverzögert nach links.
+ * Liegt über dem Rückverweis am Kontakt.
+ */
+function delay(kind: 'on' | 'off', blade: (y: number) => number): Shape[] {
+  const y = -0.6, half = 0.4, r = 1.4, left = -5.6;
+  const cx = kind === 'on' ? left + r : left;
+  const reach = Math.sqrt(r * r - half * half);
+  const end = kind === 'on' ? cx - reach : cx + reach;
+  return [
+    ...[y - half, y + half].map((at) => L(end, at, blade(at), at)),
+    kind === 'on' ? A(cx, y, r, 90, 270) : A(cx, y, r, -90, 90),
+  ];
+}
+/** Lage des beweglichen Schaltstücks auf der Höhe y. */
+const makeBlade = (y: number) => -2.5 + ((y + 2) / 4.5) * 2.5;
+const breakBlade = (y: number) => 2 - ((y + 3.5) / 6) * 2;
+const delayedMake = (id: string, name: string, kind: 'on' | 'off') =>
+  sym(id, name, 'Kontakte', 'K', [top('17'), bottom('18')], [...makeContact(0), ...delay(kind, makeBlade)], -6.5);
+const delayedBreak = (id: string, name: string, kind: 'on' | 'off') =>
+  sym(id, name, 'Kontakte', 'K', [top('25'), bottom('26')], [...breakContact(0), ...delay(kind, breakBlade)], -6.5);
 
 export const LIBRARY: SymbolDef[] = [
   sym('ls-1p', 'Leitungsschutzschalter 1-polig', 'Schutzorgane', 'F', polePins([['1', '2']]), breaker(0)),
@@ -54,11 +82,19 @@ export const LIBRARY: SymbolDef[] = [
   ], -5),
   sym('schuetz-spule', 'Schützspule', 'Schütze und Relais', 'Q', [top('A1', 0, -7.5, true), bottom('A2', 0, 7.5, true)], coil(), -5),
   sym('relais-spule', 'Relaisspule', 'Schütze und Relais', 'K', [top('A1', 0, -7.5, true), bottom('A2', 0, 7.5, true)], coil(), -5),
+  sym('relais-ansprech', 'Relais ansprechverzögert', 'Schütze und Relais', 'K', coilPins(), [...coil(), ...crossed(-7)], -8),
+  sym('relais-rueckfall', 'Relais rückfallverzögert', 'Schütze und Relais', 'K', coilPins(), [...coil(), filled(-7)], -8),
+  sym('relais-ansprech-rueckfall', 'Relais ansprech- und rückfallverzögert', 'Schütze und Relais', 'K', coilPins(), [...coil(), filled(-10), ...crossed(-7)], -11),
+  sym('schrittschalter', 'Schrittschalter (Stromstossrelais)', 'Schütze und Relais', 'K', coilPins(), [...coil(), ...pulse(-7)], -8),
   sym('hauptkontakte-3p', 'Hauptkontakte 3-polig', 'Kontakte', 'Q', polePins([['1', '2'], ['3', '4'], ['5', '6']]), [...poles(3, makeContact), ...poles(3, (x) => [A(x, -3.3, 0.8, -90, 90)]), ...link(3)]),
   sym('hauptschalter-3p', 'Hauptschalter 3-polig', 'Taster und Schalter', 'Q', polePins(three), [...poles(3, (x) => [...makeContact(x), C(x, -2.9, 0.4)]), D(-6, 0.3, 13.8, 0.3), L(-6, -2.2, -6, 2.8), L(-7.2, -2.2, -4.8, -2.2)], -9),
   sym('schliesser', 'Schliesser', 'Kontakte', 'K', [top('13'), bottom('14')], makeContact(0)),
   sym('oeffner', 'Öffner', 'Kontakte', 'K', [top('21'), bottom('22')], breakContact(0)),
   sym('wechsler', 'Wechsler', 'Kontakte', 'K', [top('12', -2.5), top('14', 2.5), bottom('11', 0)], [L(-2.5, -7.5, -2.5, -2.5, 0, -2.5), L(2.5, -7.5, 2.5, -2.5), L(-1, -3.5, 0, 2.5, 0, 7.5)], -5),
+  delayedMake('schliesser-ansprech', 'Schliesser ansprechverzögert', 'on'),
+  delayedMake('schliesser-rueckfall', 'Schliesser rückfallverzögert', 'off'),
+  delayedBreak('oeffner-ansprech', 'Öffner ansprechverzögert', 'on'),
+  delayedBreak('oeffner-rueckfall', 'Öffner rückfallverzögert', 'off'),
   sym('taster-s', 'Taster Schliesser', 'Taster und Schalter', 'S', [top('13'), bottom('14')], [...makeContact(0), D(-6, 0.3, -1.2, 0.3), L(-6, -1.5, -6, 2.1)], -8),
   sym('taster-oe', 'Taster Öffner', 'Taster und Schalter', 'S', [top('21'), bottom('22')], [...breakContact(0), D(-6, 0, 0.5, 0), L(-6, -1.8, -6, 1.8)], -8),
   sym('schalter', 'Schalter rastend', 'Taster und Schalter', 'S', [top('13'), bottom('14')], [...makeContact(0), D(-6, 0.3, -1.2, 0.3), L(-6, -1.5, -6, 2.1), L(-4.5, 0.3, -3.75, 1.5, -3, 0.3)], -8),

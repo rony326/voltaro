@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 import * as S from '../src';
 
-import { A, B, plant, sync } from './plant';
+import { A, B, lib, plant, sync } from './plant';
 
 type Page = ReturnType<ReturnType<typeof plant>['page']>;
 
@@ -25,6 +25,10 @@ describe('Bausteine', () => {
     expect(S.contactDigits('basis:wechsler@1')).toEqual({ '11': 1, '12': 2, '14': 4 });
     expect(S.contactDigits('basis:hauptkontakte-3p@1')).toBeNull();
     expect(S.contactDigits('qet:schliesser-contact:abc@1')).toBeNull();
+  });
+  it('kennt die Funktionsziffern 7/8 und 5/6 der verzögerten Kontakte', () => {
+    for (const id of ['schliesser-ansprech', 'schliesser-rueckfall']) expect(S.contactDigits(`basis:${id}@1`), id).toEqual({ '17': 7, '18': 8 });
+    for (const id of ['oeffner-ansprech', 'oeffner-rueckfall']) expect(S.contactDigits(`basis:${id}@1`), id).toEqual({ '25': 5, '26': 6 });
   });
   it('liest die Ordnungsziffer und vergibt die kleinste freie', () => {
     expect(S.contactOrdinal(['21', '22'])).toBe(2);
@@ -254,5 +258,55 @@ describe('Anschlussnummern der Kontakte', () => {
     S.setValue(page.doc, A, { kind: 'placements', id: c, field: 'pin:21' }, '51');
     expect(S.extractPage(page.model()).p[0]![7]).toMatchObject({ pn: { '21': '51' }, pf: ['21'] });
     expect(S.EXTRACT_VERSION).toBe(5);
+  });
+});
+
+describe('Zeitrelais, Schrittschalter und verzögerte Kontakte', () => {
+  const coils = [
+    ['relais-ansprech', 'Relais ansprechverzögert'], ['relais-rueckfall', 'Relais rückfallverzögert'],
+    ['relais-ansprech-rueckfall', 'Relais ansprech- und rückfallverzögert'], ['schrittschalter', 'Schrittschalter (Stromstossrelais)'],
+  ] as const;
+  const delayed = [
+    ['schliesser-ansprech', 'Schliesser ansprechverzögert', 'schliesser', ['17', '18']], ['schliesser-rueckfall', 'Schliesser rückfallverzögert', 'schliesser', ['17', '18']],
+    ['oeffner-ansprech', 'Öffner ansprechverzögert', 'oeffner', ['25', '26']], ['oeffner-rueckfall', 'Öffner rückfallverzögert', 'oeffner', ['25', '26']],
+  ] as const;
+  /** Lage und Richtung der Anschlüsse. */
+  const layout = (s: S.SymbolDef) => s.pins.map((pin) => [pin.x, pin.y, pin.dir]);
+  const check = (s: S.SymbolDef, name: string, like: string, pins: readonly string[], role: S.SymbolFunction) => {
+    expect(S.symbolSchema.safeParse(s).error, s.id).toBeUndefined();
+    expect([s.name, s.letter, s.review, s.version, S.symbolFunction(s), S.keyFunction(S.symbolKey(s))], s.id).toEqual([name, 'K', 'unverified', 1, role, role]);
+    expect(s.pins.map((pin) => [pin.id, pin.name]), s.id).toEqual(pins.map((n) => [n, n]));
+    expect(layout(s), s.id).toEqual(layout(lib(like)));
+    expect(s.pins.every((pin) => pin.x % S.GRID === 0 && pin.y % S.GRID === 0), s.id).toBe(true);
+  };
+
+  it('Spulen: Anschlüsse und Lage wie die Relaisspule', () => {
+    for (const [id, name] of coils) check(lib(id), name, 'relais-spule', ['A1', 'A2'], 'coil');
+  });
+  it('Kontakte: Anschlusslage wie Schliesser und Öffner', () => {
+    for (const [id, name, like, pins] of delayed) check(lib(id), name, like, pins, 'contact');
+  });
+  it('jedes Symbol hat eine eigene Zeichnung', () => {
+    const ids = ['relais-spule', 'schliesser', 'oeffner', ...coils.map((c) => c[0]), ...delayed.map((c) => c[0])];
+    expect(new Set(ids.map((id) => JSON.stringify(lib(id).geometry))).size).toBe(ids.length);
+  });
+  it('jede neue Spule führt einen Kontaktspiegel', () => {
+    for (const [id] of coils) {
+      const p = plant(), page = p.page(p.s1, '1');
+      const coil = page.place(id, 50, 60), contact = page.place('schliesser-ansprech', 100, 60);
+      assign(p, page, contact, deviceOf(page, coil));
+      expect(p.texts(coil).join(), id).toContain('17/18');
+      expect(p.texts(contact), id).toHaveLength(1);
+      expect(p.project().annotations.get(contact)![0]!.jump, id).toEqual({ pageId: page.id, placementId: coil });
+    }
+  });
+  it('Öffner, ansprechverzögerter Schliesser, rückfallverzögerter Öffner: 11/12, 27/28, 35/36', () => {
+    const p = plant(), page = p.page(p.s1, '1');
+    const k = deviceOf(page, page.place('relais-ansprech', 50, 60));
+    const contacts = ['oeffner', 'schliesser-ansprech', 'oeffner-rueckfall'].map((s, i) => page.place(s, 100 + i * 40, 60));
+    for (const c of contacts) assign(p, page, c, k);
+    expect(contacts.map((c) => names(p, page, c))).toEqual([['11', '12'], ['27', '28'], ['35', '36']]);
+    expect(p.codes('contact-duplicate')).toEqual([]);
+    expect(S.planContactRenumber(p.project(), k)).toEqual([]);
   });
 });

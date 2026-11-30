@@ -8,12 +8,16 @@ import type { Located, Project } from './refs';
 
 /**
  * Anschlussnummern der Hilfskontakte: Ordnungsziffer des Kontakts am Gerät, dahinter die Funktionsziffer des Symbols
- * (Öffner 1/2, Schliesser 3/4, Wechsler 1/2/4). Hauptkontakte und fremde Symbole bleiben unberührt.
+ * (Öffner 1/2, Schliesser 3/4, Wechsler 1/2/4, verzögert: Öffner 5/6, Schliesser 7/8). Hauptkontakte und fremde Symbole bleiben unberührt.
  */
 const DIGITS: Record<string, Record<string, number>> = {
   'basis:oeffner': { '21': 1, '22': 2 },
   'basis:schliesser': { '13': 3, '14': 4 },
   'basis:wechsler': { '11': 1, '12': 2, '14': 4 },
+  'basis:schliesser-ansprech': { '17': 7, '18': 8 },
+  'basis:schliesser-rueckfall': { '17': 7, '18': 8 },
+  'basis:oeffner-ansprech': { '25': 5, '26': 6 },
+  'basis:oeffner-rueckfall': { '25': 5, '26': 6 },
 };
 
 /** Funktionsziffer je Anschluss-ID; `null` für alles, was nicht nummeriert wird. */

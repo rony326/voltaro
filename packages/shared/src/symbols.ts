@@ -40,6 +40,8 @@ export type SymbolFunction = 'coil' | 'contact' | 'link' | 'terminal' | 'other';
 const FUNCTIONS: Record<string, SymbolFunction> = {
   'basis:schuetz-spule': 'coil', 'basis:relais-spule': 'coil', 'basis:hauptkontakte-3p': 'contact', 'basis:schliesser': 'contact', 'basis:oeffner': 'contact',
   'basis:wechsler': 'contact', 'basis:abbruch': 'link', 'basis:klemme': 'terminal',
+  'basis:relais-ansprech': 'coil', 'basis:relais-rueckfall': 'coil', 'basis:relais-ansprech-rueckfall': 'coil', 'basis:schrittschalter': 'coil',
+  'basis:schliesser-ansprech': 'contact', 'basis:schliesser-rueckfall': 'contact', 'basis:oeffner-ansprech': 'contact', 'basis:oeffner-rueckfall': 'contact',
   // Führen wie eine Spule die Hilfskontakte des Geräts im Kontaktspiegel.
   'basis:motorschutz-3p': 'coil', 'basis:ueberlastrelais-3p': 'coil',
 };

@@ -40,6 +40,8 @@ export type SymbolFunction = 'coil' | 'contact' | 'link' | 'terminal' | 'other';
 const FUNCTIONS: Record<string, SymbolFunction> = {
   'basis:schuetz-spule': 'coil', 'basis:relais-spule': 'coil', 'basis:hauptkontakte-3p': 'contact', 'basis:schliesser': 'contact', 'basis:oeffner': 'contact',
   'basis:wechsler': 'contact', 'basis:abbruch': 'link', 'basis:klemme': 'terminal',
+  // Führen wie eine Spule die Hilfskontakte des Geräts im Kontaktspiegel.
+  'basis:motorschutz-3p': 'coil', 'basis:ueberlastrelais-3p': 'coil',
 };
 /**
  * Funktion eines Symbols allein aus seinem Schlüssel: eigene Symbole tragen sie im Bibliotheksteil

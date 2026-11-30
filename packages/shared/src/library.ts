@@ -32,6 +32,11 @@ const poles = (n: number, fn: (x: number) => Shape[]) => Array.from({ length: n 
 const polePins = (names: [string, string][]) => names.flatMap(([a, b], i) => [top(a, i * 7.5, -7.5, true), bottom(b, i * 7.5, 7.5, true)]);
 const breaker = (x: number): Shape[] => [...makeContact(x), L(x - 0.8, -3.3, x + 0.8, -1.7), L(x + 0.8, -3.3, x - 0.8, -1.7), R(x - 2.2, 3.2, 1.4, 2)];
 const link = (n: number, y = 0.3) => (n > 1 ? [D(-1.2, y, (n - 1) * 7.5 - 1.2, y)] : []);
+const three: [string, string][] = [['1', '2'], ['3', '4'], ['5', '6']];
+/** Handantrieb links vom ersten Pol. */
+const handle = [D(-6, 0.3, -1.2, 0.3), L(-6, -1.7, -6, 2.3)];
+/** Thermisches Element eines Pols. */
+const thermal = (x: number, y: number): Shape => L(x, y, x, y + 1, x + 2, y + 1, x + 2, y + 3.5, x, y + 3.5, x, y + 4.5);
 const coil = () => [L(0, -7.5, 0, -2.5), R(-4, -2.5, 8, 5), L(0, 2.5, 0, 7.5)];
 
 export const LIBRARY: SymbolDef[] = [
@@ -40,9 +45,19 @@ export const LIBRARY: SymbolDef[] = [
   sym('fi-4p', 'FI-Schutzschalter 4-polig', 'Schutzorgane', 'F', polePins([['1', '2'], ['3', '4'], ['5', '6'], ['N', 'N2']]), [...poles(4, makeContact), ...link(4), C(11.25, 4.5, 1.5), T(25, 5, 'IΔ', 2.5, 'start')]),
   sym('fils-2p', 'FI/LS-Schalter 2-polig', 'Schutzorgane', 'F', polePins([['1', '2'], ['N', 'N2']]), [...breaker(0), ...makeContact(7.5), ...link(2), C(3.75, 5, 1.2), T(10, 5, 'IΔ', 2.2, 'start')]),
   sym('sicherung', 'Sicherung', 'Schutzorgane', 'F', polePins([['1', '2']]), [L(0, -7.5, 0, 7.5), R(-1.5, -4, 3, 8)]),
+  sym('sicherung-3p', 'Sicherung 3-polig', 'Schutzorgane', 'F', polePins(three), poles(3, (x) => [L(x, -7.5, x, 7.5), R(x - 1.5, -4, 3, 8)])),
+  sym('motorschutz-3p', 'Motorschutzschalter 3-polig', 'Schutzorgane', 'Q', three.flatMap(([a, b], i) => [top(a, i * 7.5, -10, true), bottom(b, i * 7.5, 12.5, true)]), [
+    ...poles(3, (x) => [L(x, -10, x, -5), L(x - 2.5, -4.5, x, 0, x, 3), L(x - 0.8, -5.8, x + 0.8, -4.2), L(x + 0.8, -5.8, x - 0.8, -4.2), thermal(x, 3), L(x, 7.5, x, 12.5)]),
+    D(-6, -2.2, 13.8, -2.2), L(-6, -4.2, -6, -0.2), R(-3, 3, 21, 5.5), T(19.5, 6.8, 'I>', 2.5, 'start'),
+  ], -8),
+  sym('ueberlastrelais-3p', 'Überlastrelais 3-polig', 'Schutzorgane', 'F', polePins(three), [...poles(3, (x) => [L(x, -7.5, x, -2.5), thermal(x, -2.5), L(x, 2, x, 7.5)]), R(-3, -3.5, 21, 6.5)], -5),
+  sym('ueberspannung-4p', 'Überspannungsableiter 3P+N', 'Schutzorgane', 'F', [...['L1', 'L2', 'L3', 'N'].map((n, i) => top(n, i * 7.5, -7.5, true)), bottom('PE', 10, 10, true)], [
+    ...poles(4, (x) => [L(x, -7.5, x, -4), R(x - 1.5, -4, 3, 6), L(x - 2.5, 1.5, x + 2.5, -3.5), L(x, 2, x, 5)]), L(0, 5, 22.5, 5), L(10, 5, 10, 10),
+  ], -5),
   sym('schuetz-spule', 'Schützspule', 'Schütze und Relais', 'Q', [top('A1', 0, -7.5, true), bottom('A2', 0, 7.5, true)], coil(), -5),
   sym('relais-spule', 'Relaisspule', 'Schütze und Relais', 'K', [top('A1', 0, -7.5, true), bottom('A2', 0, 7.5, true)], coil(), -5),
   sym('hauptkontakte-3p', 'Hauptkontakte 3-polig', 'Kontakte', 'Q', polePins([['1', '2'], ['3', '4'], ['5', '6']]), [...poles(3, makeContact), ...poles(3, (x) => [A(x, -3.3, 0.8, -90, 90)]), ...link(3)]),
+  sym('hauptschalter-3p', 'Hauptschalter 3-polig', 'Taster und Schalter', 'Q', polePins(three), [...poles(3, (x) => [...makeContact(x), C(x, -2.9, 0.4)]), D(-6, 0.3, 13.8, 0.3), L(-6, -2.2, -6, 2.8), L(-7.2, -2.2, -4.8, -2.2)], -9),
   sym('schliesser', 'Schliesser', 'Kontakte', 'K', [top('13'), bottom('14')], makeContact(0)),
   sym('oeffner', 'Öffner', 'Kontakte', 'K', [top('21'), bottom('22')], breakContact(0)),
   sym('wechsler', 'Wechsler', 'Kontakte', 'K', [top('12', -2.5), top('14', 2.5), bottom('11', 0)], [L(-2.5, -7.5, -2.5, -2.5, 0, -2.5), L(2.5, -7.5, 2.5, -2.5), L(-1, -3.5, 0, 2.5, 0, 7.5)], -5),
@@ -55,6 +70,18 @@ export const LIBRARY: SymbolDef[] = [
   sym('trafo', 'Transformator', 'Stromversorgung', 'T', [top('1.1', 0, -10, true), bottom('2.1', 0, 10, true), top('1.2', 7.5, -10), bottom('2.2', 7.5, 10)], [L(0, -10, 0, -7, 3.75, -7, 3.75, -6), L(7.5, -10, 7.5, -7, 3.75, -7), C(3.75, -2.5, 3.5), C(3.75, 2.5, 3.5), L(3.75, 6, 3.75, 7, 0, 7, 0, 10), L(3.75, 7, 7.5, 7, 7.5, 10)]),
   sym('motor-3ph', 'Drehstrommotor', 'Motoren', 'M', [top('U1', -7.5, -10, true), top('V1', 0, -10, true), top('W1', 7.5, -10, true), pin('PE', 15, 0, 'right')], [L(-7.5, -10, -7.5, -7.5, -4, -4), L(0, -10, 0, -6), L(7.5, -10, 7.5, -7.5, 4, -4), D(6, 0, 15, 0), C(0, 0, 6), T(0, 0.5, 'M', 4), T(0, 4.5, '3~', 2.5)], -10),
   sym('motor-1ph', 'Wechselstrommotor', 'Motoren', 'M', [top('U1', -2.5, -10, true), top('U2', 2.5, -10, true)], [L(-2.5, -10, -2.5, -5.4), L(2.5, -10, 2.5, -5.4), C(0, 0, 6), T(0, 0.5, 'M', 4), T(0, 4.5, '1~', 2.5)], -8),
+  sym('motor-3ph-6', 'Drehstrommotor 6 Anschlüsse', 'Motoren', 'M', [
+    ...['U1', 'V1', 'W1'].map((n, i) => top(n, (i - 1) * 7.5, -10, true)), ...['W2', 'U2', 'V2'].map((n, i) => bottom(n, (i - 1) * 7.5, 10, true)), pin('PE', 15, 0, 'right'),
+  ], [
+    L(-7.5, -10, -7.5, -7.5, -4, -4), L(0, -10, 0, -6), L(7.5, -10, 7.5, -7.5, 4, -4), L(-7.5, 10, -7.5, 7.5, -4, 4), L(0, 10, 0, 6), L(7.5, 10, 7.5, 7.5, 4, 4),
+    D(6, 0, 15, 0), C(0, 0, 6), T(0, 0.5, 'M', 4), T(0, 4.5, '3~', 2.5),
+  ], -10),
+  sym('frequenzumrichter', 'Frequenzumrichter', 'Stromversorgung', 'T', [
+    ...['L1', 'L2', 'L3'].map((n, i) => top(n, (i - 1) * 7.5, -12.5, true)), pin('PE', 15, -12.5, 'up'),
+    ...['U', 'V', 'W'].map((n, i) => bottom(n, (i - 1) * 7.5, 12.5, true)), { ...pin('PE', 15, 12.5, 'down'), id: 'PE2' },
+  ], [
+    ...[-7.5, 0, 7.5, 15].flatMap((x) => [L(x, -12.5, x, -8.5), L(x, 8.5, x, 12.5)]), R(-11, -8.5, 30, 17), L(-11, 8.5, 19, -8.5), T(-4, -2, '~ f1', 3.5), T(11, 6, '~ f2', 3.5),
+  ], -13),
   sym('meldeleuchte', 'Meldeleuchte', 'Meldegeräte', 'P', [top('X1', 0, -7.5, true), bottom('X2', 0, 7.5, true)], [L(0, -7.5, 0, -3), C(0, 0, 3), L(-2.1, -2.1, 2.1, 2.1), L(2.1, -2.1, -2.1, 2.1), L(0, 3, 0, 7.5)], -5),
   sym('sensor-3l', 'Sensor 3-Leiter', 'Sensoren', 'B', [top('BN', -5, -10, true), bottom('BU', -5, 10, true), bottom('BK', 5, 10, true)], [L(-5, -10, -5, -5), R(-7.5, -5, 15, 10), L(0, -3, 3, 0, 0, 3, -3, 0, 0, -3), L(-5, 5, -5, 10), L(5, 5, 5, 10)], -9),
   { ...sym('abbruch', 'Abbruchstelle', 'Verweise', '', [bottom('1', 0, 2.5, true)], [L(0, 2.5, 0, -1), L(-1.5, -1, 0, -3.5, 1.5, -1, -1.5, -1)]) },

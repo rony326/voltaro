@@ -154,3 +154,36 @@ describe('Bibliotheksdatei und Projektdatei Version 6', () => {
     expect(S.readProjectFile(new Uint8Array(fs.readFileSync(new URL('./fixtures/v5.voltaro', import.meta.url)))).docs.pages.size).toBe(3);
   });
 });
+
+describe('Drehstromsymbole der Grundbibliothek', () => {
+  const lib = (id: string) => S.LIBRARY.find((s) => s.id === `basis:${id}`)!;
+  const pins = (id: string) => lib(id).pins.map((p) => p.name);
+  it('liegen mit eindeutigen Anschlüssen auf dem Raster und gelten als ungeprüft', () => {
+    expect(pins('motorschutz-3p')).toEqual(['1', '2', '3', '4', '5', '6']);
+    expect(pins('ueberlastrelais-3p')).toEqual(['1', '2', '3', '4', '5', '6']);
+    expect(pins('hauptschalter-3p')).toEqual(['1', '2', '3', '4', '5', '6']);
+    expect(pins('sicherung-3p')).toEqual(['1', '2', '3', '4', '5', '6']);
+    expect(pins('ueberspannung-4p')).toEqual(['L1', 'L2', 'L3', 'N', 'PE']);
+    expect(pins('frequenzumrichter')).toEqual(['L1', 'L2', 'L3', 'PE', 'U', 'V', 'W', 'PE']);
+    expect(pins('motor-3ph-6')).toEqual(['U1', 'V1', 'W1', 'W2', 'U2', 'V2', 'PE']);
+    for (const s of S.LIBRARY) {
+      expect(S.symbolSchema.safeParse(s).error, s.id).toBeUndefined();
+      expect([s.review, new Set(s.pins.map((p) => p.id)).size, s.pins.every((p) => p.x % 250 === 0 && p.y % 250 === 0)], s.id).toEqual(['unverified', s.pins.length, true]);
+      expect(new Set(s.pins.map((p) => `${p.x},${p.y}`)).size, s.id).toBe(s.pins.length);
+    }
+    expect(new Set(S.LIBRARY.map((s) => s.id)).size).toBe(S.LIBRARY.length);
+  });
+  it('zeigen bei Motorschutzschalter und Überlastrelais den Kontaktspiegel der Hilfskontakte', () => {
+    for (const id of ['motorschutz-3p', 'ueberlastrelais-3p']) expect(S.symbolFunction(lib(id)), id).toBe('coil');
+    const index = new Y.Doc(), loc = new Y.Doc(), page = new Y.Doc();
+    S.initDoc(index);
+    const plantId = S.createPlant(index, ctx, { tag: '=A1', name: '' }).id;
+    const locationId = S.createLocation(index, ctx, { plantId, tag: '+S1', name: '' }).id;
+    const pageId = S.createPage(index, ctx, { locationId, name: 'M', number: '1' }).id;
+    const place = (id: string, x: number) => S.insertFragment({ indexDoc: index, locationDoc: loc, pageDoc: page, locationId, pageId }, ctx, S.symbolFragment(lib(id)), [x, 8000]).ids[0]!;
+    const main = place('motorschutz-3p', 6000), aux = place('schliesser', 20000);
+    S.setPlain(page, ctx, { kind: 'placements', id: aux, field: 'deviceId' }, S.readPage(page).placements.get(main)!.deviceId);
+    const project = S.resolveProject({ indexDoc: index, index: S.readIndex(index), symbols: S.readSymbols(index), devices: new Map([...S.readDevices(loc)].map(([d, v]) => [d, { ...v, locationId }])), terminals: new Map(), extracts: new Map([[pageId, S.extractPage(S.readPage(page))]]) });
+    expect(project.annotations.get(main)!.map((a) => a.shape.text).join()).toContain('13/14');
+  });
+});

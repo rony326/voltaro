@@ -136,6 +136,10 @@ Vom Auftraggeber am 30.11.2026 bestätigt. [A] Grundbibliothek, Gruppe «Schütz
 - Spulen A1/A2: ansprechverzögert, rückfallverzögert, ansprech- und rückfallverzögert, Schrittschalter (Stromstossrelais). Verhalten wie die Relaisspule (Kontaktspiegel, Nummerierung).
 - Kontakte: Schliesser und Öffner, je ansprech- und rückfallverzögert. Funktionsziffern verzögerter Schliesser 7/8, verzögerter Öffner 5/6; Ordnungsziffer gerätweit wie bei allen Kontakten.
 
+### Projektbaum nach Standort
+
+Vom Auftraggeber am 30.11.2026 bestätigt. [A] Jeder Schrank hat die freiwilligen Freitextfelder Gebäude, Gebäudeteil und Raum. Der Projektbaum lässt sich zwischen «nach Anlage» (wie bisher) und «nach Standort» umschalten. Kennzeichen und Verweise bleiben unverändert. Die Angaben sind wahlweise in Schriftfeld und Deckblatt verwendbar. Frei anlegbare Ordner sind nicht vorgesehen.
+
 ### Fortsetzung
 
 - Nachbar ist die nächste bzw. vorherige Seite **desselben Schranks** mit einer Schiene desselben Potenzials; Seiten dazwischen dürfen fehlen. [A]

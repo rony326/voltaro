@@ -363,6 +363,7 @@ Entwurf: `docs/superpowers/specs/2026-11-30-schienen-design.md`. Weg «Schiene a
 - Der «Verwendungszweck» steht als Freitext beim Kennzeichen und erscheint in der Betriebsmittelauswahl (Auftraggeber, 30.11.2026).
 - Abschlaufen an Anschlüssen (schräg, ohne Punkt) und zuschaltbares Einrasten auf Zeilen- und Spaltenmitte (Auftraggeber, 30.11.2026).
 - Zeitrelais, Schrittschalter und verzögerte Kontakte in der Grundbibliothek (Auftraggeber, 30.11.2026).
+- Standortfelder je Schrank (Gebäude, Gebäudeteil, Raum) und Baumansicht «nach Standort» (Auftraggeber, 30.11.2026).
 - Zeilen A–F im Heftrand, Anzahl je Projekt und Schrank. Verweise `13.1` oder `13/1` je Projekt.
 
 Danach, je mit eigenem Entwurf: Klemmenblöcke, Loxone-Darstellung, WAGO und Netzwerk.

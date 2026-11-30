@@ -8,6 +8,7 @@ import { endpointKey, readDevices, readPage, type Device, type Endpoint, type Pa
 import { namingFor, RUNNING, suggestTag, takenTags } from './naming';
 import { freezeSymbol, readSymbols, symbolFunction, symbolKey, symbolSchema, type SymbolDef } from './symbols';
 import { createTerminal, readTerminals } from './terminals';
+import { contactDigits } from './contacts';
 
 /** Ausschnitt einer Seite: für Kopieren, Einfügen und Makros. */
 const ref = z.string().max(60);
@@ -46,6 +47,11 @@ export function extractFragment(model: PageModel, symbols: Map<string, SymbolDef
   const origin = snapPoint([Math.min(...all.map((p) => p[0]), Infinity), Math.min(...all.map((p) => p[1]), Infinity)]);
   const rel = ([x, y]: Pt): Pt => [x - origin[0], y - origin[1]];
   const used = new Set(placements.map((p) => p.symbol));
+  // Automatische Anschlussnummern eines Kontakts folgen aus der Zuordnung zum Gerät und kommen nicht mit; der Ausschnitt kennt keinen Modus.
+  const copiedPins = (p: (typeof placements)[number]) => {
+    const digits = contactDigits(p.symbol);
+    return Object.entries(p.pinNames ?? {}).filter(([k, v]) => !(digits && k in digits && v.mode === 'auto' && !v.conflict)).map(([k, v]) => [k, v.value] as const);
+  };
   const data = Object.fromEntries(placements.flatMap((p) => {
     const device = p.deviceId ? deviceMap?.get(p.deviceId) : undefined;
     const entries = Object.entries(device?.data ?? {}).map(([f, v]) => [f, v.value]);
@@ -55,7 +61,7 @@ export function extractFragment(model: PageModel, symbols: Map<string, SymbolDef
     ...(Object.keys(data).length ? { data } : {}),
     symbols: [...used].flatMap((k) => symbols.get(k) ?? []),
     placements: placements.map((p) => ({ ref: p.id, pos: rel(p.pos), rot: p.rot, mirror: p.mirror, symbol: p.symbol, ...(p.deviceId ? { device: p.deviceId } : {}), ...(p.potentialId ? { potential: p.potentialId } : {}),
-      ...(p.pinNames && Object.keys(p.pinNames).length ? { pins: Object.fromEntries(Object.entries(p.pinNames).map(([k, v]) => [k, v.value])) } : {}),
+      ...(copiedPins(p).length ? { pins: Object.fromEntries(copiedPins(p)) } : {}),
     })),
     junctions: junctions.map((j) => {
       const potential = j.railId ? model.rails.get(j.railId)?.potentialId : undefined;

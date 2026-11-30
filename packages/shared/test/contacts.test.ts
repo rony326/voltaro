@@ -155,6 +155,38 @@ describe('Anschlussnummern der Kontakte', () => {
     expect([left, middle, right].map((c) => names(p, page, c))).toEqual([['13', '14'], ['21', '22'], ['33', '34']]);
     expect(S.planContactRenumber(p.project(), k)).toEqual([]);
   });
+  it('ein kopierter Kontakt erhält beim Zuordnen die nächste freie Ordnungsziffer, auch aus einem Makro', () => {
+    const p = plant(), page = p.page(p.s1, '1');
+    const k = deviceOf(page, page.place('relais-spule', 50, 60));
+    const c = page.place('oeffner', 100, 60);
+    assign(p, page, c, k);
+    const fragment = S.extractFragment(page.model(), S.readSymbols(p.index), [c]);
+    const copy = S.insertFragment(page.target, A, fragment, [14000, 6000]).ids[0]!;
+    expect(names(p, page, copy)).toEqual(['21', '22']);
+    assign(p, page, copy, k);
+    S.saveMacro(p.index, 'Öffner', fragment);
+    const fromMacro = S.insertFragment(page.target, A, S.readMacros(p.index)[0]!.fragment, [18000, 6000]).ids[0]!;
+    assign(p, page, fromMacro, k);
+    expect([c, copy, fromMacro].map((x) => names(p, page, x))).toEqual([['11', '12'], ['21', '22'], ['31', '32']]);
+    expect(p.codes('contact-duplicate')).toEqual([]);
+    expect(S.planContactRenumber(p.project(), k)).toEqual([]);
+  });
+  it('von Hand gesetzte Namen werden mitkopiert', () => {
+    const p = plant(), page = p.page(p.s1, '1');
+    const c = page.place('oeffner', 100, 60);
+    S.setValue(page.doc, A, { kind: 'placements', id: c, field: 'pin:21' }, '71');
+    const copy = S.insertFragment(page.target, A, S.extractFragment(page.model(), S.readSymbols(p.index), [c]), [14000, 6000]).ids[0]!;
+    expect(names(p, page, copy)).toEqual(['71', '22']);
+  });
+  it('rasch nacheinander zugeordnet: die Seite zählt mit, auch wenn die Auswertung noch nachhinkt', () => {
+    const p = plant(), page = p.page(p.s1, '1');
+    const k = deviceOf(page, page.place('relais-spule', 50, 60));
+    const [a, b] = [page.place('oeffner', 100, 60), page.place('oeffner', 140, 60)];
+    const stale = p.project();
+    assign(p, page, a, k, A, stale);
+    assign(p, page, b, k, A, stale);
+    expect([a, b].map((x) => names(p, page, x))).toEqual([['11', '12'], ['21', '22']]);
+  });
   it('Rückgängig stellt Gerät und Namen wieder her', () => {
     const p = plant(), page = p.page(p.s1, '1');
     const k = deviceOf(page, page.place('relais-spule', 50, 60));

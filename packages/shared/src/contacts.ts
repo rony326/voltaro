@@ -3,6 +3,7 @@ import { run, setPlain, combine, type AppliedCommand, type CommandContext } from
 import { entityMap } from './index-doc';
 import type { Id } from './ids';
 import { flatEntries, resolveMv } from './mv';
+import { readPage, type PageModel } from './page';
 import type { Located, Project } from './refs';
 
 /**
@@ -48,10 +49,16 @@ const isFixed = (l: Located) => (l.placement.pf ?? []).some((pin) => pin in (con
 /** Lebende Kontakte eines Geräts in Blattreihenfolge, nur aus `byDevice` dieses Geräts. */
 const contactsOf = (project: Project, deviceId: Id): Located[] => (project.byDevice.get(deviceId) ?? []).filter((l) => contactDigits(l.placement.s));
 
-/** Namen für einen Kontakt, der dem Gerät zugeordnet wird; belegt sind die Ziffern aller anderen Kontakte des Geräts. */
-export function contactNamesFor(project: Project, deviceId: Id, placementId: Id, symbolKey: string): Record<string, string> | null {
+/**
+ * Namen für einen Kontakt, der dem Gerät zugeordnet wird; belegt sind die Ziffern aller anderen Kontakte des Geräts.
+ * `page`: aktueller Stand der eigenen Seite. Er gilt vor der Auswertung, die einer raschen Folge von Zuordnungen nachhinkt.
+ */
+export function contactNamesFor(project: Project, deviceId: Id, placementId: Id, symbolKey: string, page?: PageModel): Record<string, string> | null {
   if (!contactDigits(symbolKey)) return null;
-  const used = contactsOf(project, deviceId).filter((l) => l.placement.id !== placementId).flatMap((l) => contactOrdinal(shownNames(l)) ?? []);
+  const onPage = [...(page?.placements.values() ?? [])].filter((p) => p.deviceId === deviceId && p.id !== placementId && contactDigits(p.symbol))
+    .map((p) => Object.keys(contactDigits(p.symbol)!).map((pin) => p.pinNames?.[pin]?.value ?? pin));
+  const used = contactsOf(project, deviceId).filter((l) => l.placement.id !== placementId && !page?.placements.has(l.placement.id))
+    .map(shownNames).concat(onPage).flatMap((n) => contactOrdinal(n) ?? []);
   return contactNames(symbolKey, nextOrdinal(used));
 }
 
@@ -71,7 +78,7 @@ export function assignContactNames(pageDoc: Y.Doc, ctx: CommandContext, placemen
 /** Ordnet eine Darstellung einem Gerät zu; ein Kontakt erhält dabei im selben Schritt seine Anschlussnummern. */
 export function assignToDevice(pageDoc: Y.Doc, ctx: CommandContext, project: Project, placementId: Id, deviceId: Id, locationId: Id): AppliedCommand {
   const symbol = entityMap(pageDoc, 'placements').get(placementId)?.get('symbol');
-  const names = typeof symbol === 'string' ? contactNamesFor(project, deviceId, placementId, symbol) : null;
+  const names = typeof symbol === 'string' && contactDigits(symbol) ? contactNamesFor(project, deviceId, placementId, symbol, readPage(pageDoc)) : null;
   return combine('Betriebsmittel zuordnen',
     setPlain(pageDoc, ctx, { kind: 'placements', id: placementId, field: 'deviceId' }, deviceId),
     setPlain(pageDoc, ctx, { kind: 'placements', id: placementId, field: 'locationId' }, locationId),

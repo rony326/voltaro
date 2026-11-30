@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import fs from 'node:fs';
 import * as Y from 'yjs';
 import { strToU8, zipSync } from 'fflate';
 import * as S from '../src';
@@ -53,5 +54,16 @@ describe('Projektdatei', () => {
     const steps = { 1: (d: Record<string, unknown>) => ({ ...d, a: 1 }), 2: (d: Record<string, unknown>) => ({ ...d, b: (d.a as number) + 1 }) };
     expect(S.migrate({}, 1, 3, steps)).toEqual({ a: 1, b: 2 });
     expect(() => S.migrate({}, 1, 4, steps)).toThrow(/Version 3/);
+  });
+  it('liest Version 6', () => {
+    const { docs } = S.readProjectFile(new Uint8Array(fs.readFileSync(new URL('./fixtures/v6.voltaro', import.meta.url))));
+    expect(S.readIndex(docs.index).invalid).toEqual([]);
+    expect(S.readIndex(docs.index).railSets.size).toBe(0);
+    for (const doc of docs.pages.values()) expect([S.readPage(doc).invalid, S.readPage(doc).rails.size]).toEqual([[], 0]);
+  });
+  it('prüft Schienensätze', () => {
+    const plain = (entries: unknown[]) => S.KINDS.railSets.plain.safeParse({ order: 'a0', entries }).success;
+    expect(plain([{ name: 'L1', style: 'solid', tap: 'dot' }])).toBe(true);
+    expect([plain([]), plain(Array(11).fill({ name: 'L1', style: 'solid', tap: 'dot' })), plain([{ name: 'x'.repeat(101), style: 'solid', tap: 'dot' }]), plain([{ name: 'L1', style: 'wave', tap: 'dot' }])]).toEqual([false, false, false, false]);
   });
 });

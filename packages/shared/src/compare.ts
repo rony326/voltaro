@@ -4,7 +4,7 @@ import { isMvField, kindsOf, type EntityKind, type PageFormat } from './entities
 import type { Id } from './ids';
 import { entityMap, mvSource, readIndex, type ProjectIndex } from './index-doc';
 import { resolveMv } from './mv';
-import { pathCount, readDevices, readPage, type PageModel } from './page';
+import { emptyPage, pathCount, readDevices, readPage, type PageModel } from './page';
 import type { ProjectDocs } from './project-file';
 import { extractPage, resolveProject, type Project, type ProjectDevice, type ProjectTerminal } from './refs';
 import { pageShapes } from './scene';
@@ -89,6 +89,7 @@ function describe(state: ProjectState, kind: EntityKind, id: Id, pageId: Id | un
   if (kind === 'pages') return `Seite ${index.pages.get(id)?.number.value ?? '?'} ${index.pages.get(id)?.name.value ?? ''}`.trim();
   if (kind === 'potentials') return index.potentials.get(id)?.name.value ?? id;
   if (kind === 'cables') return index.cables.get(id)?.tag.value ?? id;
+  if (kind === 'railSets') return index.railSets.get(id)?.name.value ?? id;
   if (kind === 'cores') { const c = index.cores.get(id); return c ? `${index.cables.get(c.cableId)?.tag.value ?? '?'}/${c.name.value}` : id; }
   if (kind === 'devices') return project.devices.get(id)?.tag.value ?? id;
   if (kind === 'terminals') { const t = project.terminals.get(id); return t ? `${project.devices.get(t.stripId)?.tag.value ?? '?'}:${t.number.value}` : id; }
@@ -100,6 +101,7 @@ function describe(state: ProjectState, kind: EntityKind, id: Id, pageId: Id | un
   let text = 'Element';
   if (kind === 'placements') text = element(id);
   if (kind === 'texts') text = `«${model?.texts.get(id)?.text ?? ''}»`;
+  if (kind === 'rails') text = `Schiene ${index.potentials.get(model?.rails.get(id)?.potentialId ?? '')?.name.value ?? ''}`.trim();
   if (kind === 'connections') {
     const c = model?.connections.get(id);
     const end = (e: NonNullable<typeof c>['a']) => {
@@ -120,9 +122,9 @@ function structure(before: ProjectDocs, after: ProjectDocs, a: ProjectState, b: 
   const index: [ProjectIndex, ProjectIndex] = [a.index, b.index];
   const left = places(before, index, location), right = places(after, index, location);
   // Verbindungspunkte tragen nur ihre Lage; sie erscheinen im grafischen Vergleich.
-  const kinds: EntityKind[] = ['plants', 'locations', 'pages', 'devices', 'terminals', 'placements', 'connections', 'texts', 'potentials', 'cables', 'cores'];
+  const kinds: EntityKind[] = ['plants', 'locations', 'pages', 'devices', 'terminals', 'placements', 'connections', 'texts', 'rails', 'potentials', 'cables', 'cores', 'railSets'];
   for (const kind of kinds) {
-    if (location && ['plants', 'potentials', 'cables', 'cores'].includes(kind)) continue;
+    if (location && ['plants', 'potentials', 'cables', 'cores', 'railSets'].includes(kind)) continue;
     const old = collect(kind, left.list(kind)), now = collect(kind, right.list(kind));
     if (location && kind === 'locations') for (const map of [old, now]) for (const id of [...map.keys()]) if (id !== location) map.delete(id);
     if (location && kind === 'pages') for (const map of [old, now]) for (const id of [...map.keys()]) if (!left.wanted!.has(id)) map.delete(id);
@@ -156,7 +158,7 @@ const NEUTRAL = { project: '', plant: '', location: '', pageNumber: '', pageName
 function drawing(state: ProjectState, pageId: Id): Shape[] | null {
   const page = state.index.pages.get(pageId);
   if (!page || page.deleted || page.type !== 'schematic') return null;
-  const model = state.pages.get(pageId) ?? { placements: new Map(), junctions: new Map(), connections: new Map(), texts: new Map(), invalid: [] };
+  const model = state.pages.get(pageId) ?? emptyPage();
   const { project } = state;
   return pageShapes({
     model, symbols: state.symbols, devices: project.devices, format: page.format, paths: pathCount(state.indexDoc, state.index.locations.get(page.locationId), page.format),

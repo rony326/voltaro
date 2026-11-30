@@ -1,9 +1,9 @@
 import * as Y from 'yjs';
-import { isLazyField, KINDS, ENTITY_KINDS, mvFields, plainFields, type EntityKind, type PageFormat, type PageType } from './entities';
+import { isLazyField, KINDS, ENTITY_KINDS, mvFields, plainFields, type EntityKind, type LineStyle, type PageFormat, type PageType, type TapStyle } from './entities';
 import { isId, type Id } from './ids';
 import { flatEntries, resolveMv, type MvValue } from './mv';
 
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 7;
 /**
  * Ältester Programmstand, der sich verbinden darf. Wird nur bei einer brechenden Änderung erhöht; dann müssen
  * auch die lokalen Speichernamen getrennt werden, damit alte Offline-Daten nicht eingespielt werden.
@@ -22,7 +22,9 @@ export interface Location {
 export interface Page {
   kind: 'pages'; id: Id; locationId: Id; number: MvValue; name: MvValue; order: string; deleted: boolean; type: PageType; format: PageFormat;
 }
-export interface Potential { kind: 'potentials'; id: Id; name: MvValue; order: string; deleted: boolean }
+export interface Potential { kind: 'potentials'; id: Id; name: MvValue; order: string; deleted: boolean; style: LineStyle; tap: TapStyle }
+export interface RailSetEntry { name: string; style: LineStyle; tap: TapStyle }
+export interface RailSet { kind: 'railSets'; id: Id; name: MvValue; order: string; deleted: boolean; entries: RailSetEntry[] }
 export interface Cable { kind: 'cables'; id: Id; tag: MvValue; type: string; order: string; deleted: boolean }
 export interface Core { kind: 'cores'; id: Id; cableId: Id; name: MvValue; color: string; crossSection: string; order: string; deleted: boolean }
 export interface InvalidEntity { kind: EntityKind; id: string }
@@ -35,6 +37,7 @@ export interface ProjectIndex {
   potentials: Map<Id, Potential>;
   cables: Map<Id, Cable>;
   cores: Map<Id, Core>;
+  railSets: Map<Id, RailSet>;
   /** Nicht schemakonforme Objekte: werden gemeldet, nicht dargestellt und nicht gelöscht. */
   invalid: InvalidEntity[];
 }
@@ -75,12 +78,13 @@ export function readIndex(doc: Y.Doc): ProjectIndex {
   const version = doc.getMap('meta').get('schemaVersion');
   const result: ProjectIndex = {
     schemaVersion: typeof version === 'number' ? version : 0,
-    plants: new Map(), locations: new Map(), pages: new Map(), potentials: new Map(), cables: new Map(), cores: new Map(), invalid: [],
+    plants: new Map(), locations: new Map(), pages: new Map(), potentials: new Map(), cables: new Map(), cores: new Map(), railSets: new Map(), invalid: [],
   };
   for (const kind of ENTITY_KINDS) {
     for (const { id, plain, mv } of readEntities(doc, kind, result.invalid)) {
       const common = { id, order: plain.order as string, deleted: plain.deletedAt != null };
-      if (kind === 'potentials') result.potentials.set(id, { kind, ...common, name: mv('name') });
+      if (kind === 'potentials') result.potentials.set(id, { kind, ...common, name: mv('name'), style: (plain.style as LineStyle | undefined) ?? 'solid', tap: (plain.tap as TapStyle | undefined) ?? 'dot' });
+      else if (kind === 'railSets') result.railSets.set(id, { kind, ...common, name: mv('name'), entries: plain.entries as RailSetEntry[] });
       else if (kind === 'cables') result.cables.set(id, { kind, ...common, tag: mv('tag'), type: plain.type as string });
       else if (kind === 'cores') result.cores.set(id, { kind, ...common, cableId: plain.cableId as Id, name: mv('name'), color: plain.color as string, crossSection: plain.crossSection as string });
       else if (kind === 'plants') result.plants.set(id, { kind, ...common, tag: mv('tag'), name: mv('name') });

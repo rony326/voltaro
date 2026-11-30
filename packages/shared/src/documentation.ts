@@ -3,7 +3,7 @@ import type { DeviceData, PageFormat } from './entities';
 import { buildTree, byOrder, type LocationNode, type PlantNode } from './index-doc';
 import type { Id } from './ids';
 import { fitImage, textWidth, wrapText, type Image } from './layout';
-import { FRAME, pathCount, SHEETS, type PageModel } from './page';
+import { emptyPage, FRAME, pathCount, SHEETS, type PageModel } from './page';
 import { FIELD_LABELS, fieldValues, legendColumns, readLegends, readLogo, readRevisions, TITLE_HEIGHT, titleTemplate, type Legend, type Logo } from './project-data';
 import type { Project, ProjectDevice } from './refs';
 import { pageShapes, sheetImages, sheetShapes, type TitleInfo } from './scene';
@@ -224,7 +224,7 @@ export function buildDocumentation(context: DocContext, options: DocOptions = {}
       content.push({
         part: 'schematics', format: page.format, name: page.name.value, number: page.number.value, pageId: page.id,
         body: (title) => {
-          const model = context.pages.get(page.id) ?? { placements: new Map(), junctions: new Map(), connections: new Map(), texts: new Map(), invalid: [] };
+          const model = context.pages.get(page.id) ?? emptyPage();
           return {
             shapes: pageShapes({ model, symbols: context.symbols, devices: project.devices, format: page.format, paths, title, annotations: project.annotations, potentials: project.index.potentials, terminals: project.terminals, cables: project.index }),
             images: sheetImages(page.format, title),

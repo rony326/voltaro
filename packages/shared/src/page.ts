@@ -17,12 +17,15 @@ export interface Placement {
   /** Von Hand gesetzte Anschlussbezeichnungen je Anschluss-ID. */
   pinNames?: Record<string, MvValue>;
 }
-export interface Junction { id: Id; pos: Pt }
+/** Mit `railId` ein Abgriff; dessen Höhe kommt aus der Schiene. */
+export interface Junction { id: Id; pos: Pt; railId?: Id | null }
+export interface Rail { id: Id; potentialId: Id; y: number; x1: number; x2: number }
 export interface Connection { id: Id; a: Endpoint; b: Endpoint; via: Pt[]; color: string; crossSection: string; number: MvValue; splitFrom: Id | null; potentialId?: Id | null; coreId?: Id | null }
 export interface PageText { id: Id; pos: Pt; text: string; size: number }
 export interface PageModel {
-  placements: Map<Id, Placement>; junctions: Map<Id, Junction>; connections: Map<Id, Connection>; texts: Map<Id, PageText>; invalid: InvalidEntity[];
+  placements: Map<Id, Placement>; junctions: Map<Id, Junction>; connections: Map<Id, Connection>; texts: Map<Id, PageText>; rails: Map<Id, Rail>; invalid: InvalidEntity[];
 }
+export const emptyPage = (): PageModel => ({ placements: new Map(), junctions: new Map(), connections: new Map(), texts: new Map(), rails: new Map(), invalid: [] });
 
 export function readDevices(doc: Y.Doc): Map<Id, Device> {
   return new Map(readEntities(doc, 'devices', []).map((e) => {
@@ -33,8 +36,14 @@ export function readDevices(doc: Y.Doc): Map<Id, Device> {
 
 /** Nur lebende Objekte. */
 export function readPage(doc: Y.Doc): PageModel {
-  const model: PageModel = { placements: new Map(), junctions: new Map(), connections: new Map(), texts: new Map(), invalid: [] };
+  const model = emptyPage();
   const live = (kind: EntityKind) => readEntities(doc, kind, model.invalid).filter((e) => e.plain.deletedAt == null);
+  // Auch gelöschte Schienen: Ihre letzte Höhe gilt für die Abgriffe weiter.
+  const railY = new Map<Id, number>();
+  for (const { id, plain } of readEntities(doc, 'rails', model.invalid)) {
+    railY.set(id, plain.y as number);
+    if (plain.deletedAt == null) model.rails.set(id, { id, potentialId: plain.potentialId as Id, y: plain.y as number, x1: plain.x1 as number, x2: plain.x2 as number });
+  }
   for (const { id, plain, mv } of live('placements')) {
     const raw = entityMap(doc, 'placements').get(id)!;
     const pins = [...new Set([...raw.keys()].filter((k) => k.startsWith('pin:')).map((k) => k.split('#')[0]!))];
@@ -45,7 +54,10 @@ export function readPage(doc: Y.Doc): PageModel {
       pinNames: Object.fromEntries(pins.map((k) => [k.slice(4), resolveMv(flatEntries(raw, k))])),
     });
   }
-  for (const { id, plain } of live('junctions')) model.junctions.set(id, { id, pos: plain.pos as Pt });
+  for (const { id, plain } of live('junctions')) {
+    const pos = plain.pos as Pt, railId = plain.railId as Id | null | undefined, y = railId ? railY.get(railId) : undefined;
+    model.junctions.set(id, { id, pos: y === undefined ? pos : [pos[0], y], ...(railId ? { railId } : {}) });
+  }
   for (const { id, plain, mv } of live('connections'))
     model.connections.set(id, { id, a: plain.a as Endpoint, b: plain.b as Endpoint, via: plain.via as Pt[], color: plain.color as string, crossSection: plain.crossSection as string, number: mv('number'), splitFrom: (plain.splitFrom as Id | undefined) ?? null, potentialId: (plain.potentialId as Id | undefined) ?? null, coreId: (plain.coreId as Id | undefined) ?? null });
   for (const { id, plain } of live('texts')) model.texts.set(id, { id, pos: plain.pos as Pt, text: plain.text as string, size: plain.size as number });

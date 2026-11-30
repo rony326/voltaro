@@ -21,6 +21,11 @@ export const pathCountValue = z.number().int().min(1).max(10);
 const deletedAt = z.number().nullish();
 const order = z.string().min(1).max(200);
 
+export const LINE_STYLES = ['solid', 'dash', 'dashdot'] as const;
+export const TAP_STYLES = ['dot', 'loop'] as const;
+export type LineStyle = (typeof LINE_STYLES)[number];
+export type TapStyle = (typeof TAP_STYLES)[number];
+
 export const TERMINAL_KINDS = ['standard', 'pe', 'n'] as const;
 export type TerminalKind = (typeof TERMINAL_KINDS)[number];
 
@@ -32,7 +37,12 @@ export const KINDS = {
     plain: z.looseObject({ order, deletedAt, plantId: z.uuid(), numberFormat: z.string().max(60).nullish(), numberStart: z.number().int().min(0).nullish(), pathsA3L: pathCountValue.nullish(), pathsA4P: pathCountValue.nullish(), pathsA4L: pathCountValue.nullish() }),
   },
   pages: { doc: 'index', mv: ['number', 'name'], plain: z.looseObject({ order, deletedAt, locationId: z.uuid(), type: z.enum(PAGE_TYPES), format: z.enum(PAGE_FORMATS) }) },
-  potentials: { doc: 'index', mv: ['name'], plain: z.looseObject({ order, deletedAt }) },
+  potentials: { doc: 'index', mv: ['name'], plain: z.looseObject({ order, deletedAt, style: z.enum(LINE_STYLES).nullish(), tap: z.enum(TAP_STYLES).nullish() }) },
+  /** Vorlagen für mehrere Schienen auf einmal; Potenziale werden beim Platzieren nach Name gesucht. */
+  railSets: {
+    doc: 'index', mv: ['name'],
+    plain: z.looseObject({ order, deletedAt, entries: z.array(z.object({ name: z.string().max(100), style: z.enum(LINE_STYLES), tap: z.enum(TAP_STYLES) })).min(1).max(10) }),
+  },
   cables: { doc: 'index', mv: ['tag'], plain: z.looseObject({ order, deletedAt, type: z.string().max(100) }) },
   cores: { doc: 'index', mv: ['name'], plain: z.looseObject({ order, deletedAt, cableId: z.uuid(), color: z.string().max(20), crossSection: z.string().max(20) }) },
   /** Klemmen einer Leiste; die Leiste selbst ist ein Betriebsmittel. */
@@ -46,7 +56,10 @@ export const KINDS = {
     doc: 'page', mv: ['ref'],
     plain: z.looseObject({ potentialId: z.uuid().nullish(), terminalId: z.uuid().nullish(), deletedAt, pos: point, rot: rotation, mirror: z.boolean(), symbol: z.string().min(1).max(120), deviceId: z.uuid().nullish(), locationId: z.uuid().nullish() }),
   },
-  junctions: { doc: 'page', mv: [], plain: z.looseObject({ deletedAt, pos: point }) },
+  /** Mit `railId` ein Abgriff: Die Höhe gehört der Schiene, `pos` liefert nur x. */
+  junctions: { doc: 'page', mv: [], plain: z.looseObject({ deletedAt, pos: point, railId: z.uuid().nullish() }) },
+  /** Waagrechte Schiene eines Potenzials; `x1 < x2`, alles im Raster (prüfen die Befehle). */
+  rails: { doc: 'page', mv: [], plain: z.looseObject({ deletedAt, potentialId: z.uuid(), y: coord, x1: coord, x2: coord }) },
   connections: {
     doc: 'page', mv: ['number'],
     plain: z.looseObject({ potentialId: z.uuid().nullish(), coreId: z.uuid().nullish(), deletedAt, a: endpoint, b: endpoint, via: z.array(point).max(200), color: z.string().max(20), crossSection: z.string().max(20), splitFrom: z.uuid().nullish() }),
@@ -57,7 +70,7 @@ export const KINDS = {
 export type EntityKind = keyof typeof KINDS;
 export type DocKind = (typeof KINDS)[EntityKind]['doc'];
 export const kindsOf = (doc: DocKind) => (Object.keys(KINDS) as EntityKind[]).filter((k) => KINDS[k].doc === doc);
-export type IndexKind = 'plants' | 'locations' | 'pages' | 'potentials' | 'cables' | 'cores';
+export type IndexKind = 'plants' | 'locations' | 'pages' | 'potentials' | 'cables' | 'cores' | 'railSets';
 export const ENTITY_KINDS = kindsOf('index') as IndexKind[];
 export const plainFields = (kind: EntityKind): string[] => Object.keys(KINDS[kind].plain.shape);
 export const mvFields = (kind: EntityKind): readonly string[] => KINDS[kind].mv;

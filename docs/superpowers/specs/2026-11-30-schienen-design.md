@@ -117,6 +117,10 @@ Vom Auftraggeber am 30.11.2026 bestätigt. [A] Fehler heute: Jeder Kontakt behä
 - Doppelte Anschlussnummern an einem Gerät meldet die Prüfung. «Anschlüsse neu nummerieren» zählt automatische Nummern in Blattreihenfolge neu, mit Vorschau.
 - Hauptkontakte (1 bis 6) bleiben unverändert.
 
+### Freitext am Betriebsmittel
+
+Vom Auftraggeber am 30.11.2026 bestätigt. [A] Der vorhandene «Verwendungszweck» dient als Freitext: Er steht ohne Aufklappen direkt unter dem Kennzeichen, erscheint in der Betriebsmittelauswahl (`-105K3 · Audio ELA`) und wird bei der Suche gefunden. Kein neues Feld, nicht auf dem Schema.
+
 ### Fortsetzung
 
 - Nachbar ist die nächste bzw. vorherige Seite **desselben Schranks** mit einer Schiene desselben Potenzials; Seiten dazwischen dürfen fehlen. [A]

@@ -360,6 +360,7 @@ Entwurf: `docs/superpowers/specs/2026-11-30-schienen-design.md`. Weg «Schiene a
 - Alle Beschriftungen einer Darstellung (Kennzeichen, Anschlüsse, Querverweise, Kontaktspiegel) sind einzeln verschiebbar (Auftraggeber, 30.11.2026).
 - Fadenkreuz, ziehbare Leitungsteilstücke, selbsttätiges N/PE beim Zeichnen und Farben je Potenzial (Auftraggeber, 30.11.2026).
 - Kontakte eines Geräts erhalten fortlaufende Ordnungsziffern (11/12, 21/22, 33/34); Löschen ändert die übrigen nicht (Auftraggeber, 30.11.2026).
+- Der «Verwendungszweck» steht als Freitext beim Kennzeichen und erscheint in der Betriebsmittelauswahl (Auftraggeber, 30.11.2026).
 - Zeilen A–F im Heftrand, Anzahl je Projekt und Schrank. Verweise `13.1` oder `13/1` je Projekt.
 
 Danach, je mit eigenem Entwurf: Klemmenblöcke, Loxone-Darstellung, WAGO und Netzwerk.

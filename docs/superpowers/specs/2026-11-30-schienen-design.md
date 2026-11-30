@@ -129,6 +129,13 @@ Vom Auftraggeber am 30.11.2026 bestätigt. [A] Hängen zwei Leitungen am selben 
 
 Vom Auftraggeber am 30.11.2026 bestätigt. [A] Zwei getrennte Schalter «Zeile mittig» und «Spalte mittig», anfangs aus. Beim Platzieren und Verschieben rastet der Einfügepunkt (bei mehrpoligen Geräten der erste Pol) auf die Mitte der Zeile bzw. Spalte, auf 2,5 mm gerundet.
 
+### Zeitrelais, Schrittschalter, verzögerte Kontakte
+
+Vom Auftraggeber am 30.11.2026 bestätigt. [A] Grundbibliothek, Gruppe «Schütze und Relais», Kennbuchstabe K, selbst gezeichnet, `unverified`.
+
+- Spulen A1/A2: ansprechverzögert, rückfallverzögert, ansprech- und rückfallverzögert, Schrittschalter (Stromstossrelais). Verhalten wie die Relaisspule (Kontaktspiegel, Nummerierung).
+- Kontakte: Schliesser und Öffner, je ansprech- und rückfallverzögert. Funktionsziffern verzögerter Schliesser 7/8, verzögerter Öffner 5/6; Ordnungsziffer gerätweit wie bei allen Kontakten.
+
 ### Fortsetzung
 
 - Nachbar ist die nächste bzw. vorherige Seite **desselben Schranks** mit einer Schiene desselben Potenzials; Seiten dazwischen dürfen fehlen. [A]

@@ -25,7 +25,7 @@ export function Dialogs(props: Props) {
   useEffect(() => { ref.current?.showModal(); }, []);
   return (
     <dialog ref={ref} onClose={props.onClose} className={['review', 'tables', 'terminals', 'cables', 'data', 'legends', 'lists', 'libraries'].includes(props.name) ? 'wide' : ''}>
-      <h2>{T[props.name]} <button onClick={() => ref.current?.close()}>{T.back}</button></h2>
+      <div className="dialog-head"><h2>{T[props.name]}</h2><button onClick={() => ref.current?.close()}>{T.close}</button></div>
       {props.name === 'review' ? <Review session={props.session} />
         : props.name === 'comments' ? <Comments {...props} />
         : props.name === 'libraries' ? <Libraries project={props.project} session={props.session} user={props.user} />

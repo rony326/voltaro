@@ -83,7 +83,7 @@ test('Projektdaten, Logo, Schriftfeld, Revision und vollständige Schrankdokumen
   await dialog.getByText('Schriftfeld', { exact: true }).click();
   await dialog.getByLabel('Beschriftung 2', { exact: true }).fill('Anlagenprojekt');
   await dialog.getByLabel('Beschriftung 2', { exact: true }).press('Enter');
-  await dialog.getByRole('button', { name: 'Zurück', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Schliessen', exact: true }).click();
   await expect(canvas(page).locator('.frame image')).toHaveCount(1);
   await expect(canvas(page).locator('.frame')).toContainText('Anlagenprojekt');
   await expect(canvas(page).locator('.frame')).toContainText('Muster AG');

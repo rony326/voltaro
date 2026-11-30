@@ -3,7 +3,10 @@
 body { margin: 0; background: var(--ground); }
 h1 { font-size: 1.5rem; margin: 0 0 1rem; } h2 { font-size: 1rem; margin: 0 0 .6rem; display: flex; align-items: center; justify-content: space-between; gap: .5rem; } h3 { font-size: .9rem; margin: 1rem 0 .4rem; }
 button, .button, input, select { font: inherit; color: inherit; border: 1px solid var(--line); border-radius: 4px; background: var(--paper); padding: .3rem .6rem; }
-button, .button { cursor: pointer; text-decoration: none; white-space: nowrap; } button:hover:not(:disabled), .button:hover { border-color: var(--accent); } button:disabled { opacity: .45; cursor: default; }
+button, .button { cursor: pointer; text-decoration: none; white-space: nowrap; transition: transform 100ms ease-out, background-color 100ms ease-out, border-color 100ms ease-out; touch-action: manipulation; } button:hover:not(:disabled), .button:hover { border-color: var(--accent); } button:disabled { opacity: .45; cursor: default; }
+/* Rückmeldung schon beim Drücken, nicht erst beim Loslassen. */
+button:active:not(:disabled), .button:active { transform: scale(.97); background-color: var(--sel); }
+.primary:active:not(:disabled), .button.primary:active { background-color: var(--deep); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 a { color: var(--accent); } .muted { color: var(--muted); } .spacer { flex: 1; }
@@ -59,3 +62,41 @@ button.link { background: none; border: 0; padding: 0; text-decoration: underlin
 .diff-same { color: #a7ada9; stroke: #a7ada9; }
 .diff-removed { color: #b3261e; stroke: #b3261e; }
 .diff-added { color: #1a6b3c; stroke: #1a6b3c; }
+
+/* Kopfzeile: Zeile für Ort und Zustand, Zeile für Werkzeuge in Gruppen. */
+.bar.project { flex-direction: column; align-items: stretch; gap: .35rem; }
+.bar-row, .bar-tools, .bar [role=group] { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.bar-tools { row-gap: .35rem; }
+.bar [role=group] { gap: .15rem; padding-right: .6rem; border-right: 1px solid #4a675d; }
+.bar-tools [role=group]:last-child { border-right: 0; padding-right: 0; }
+.bar [role=group] button, .bar [role=group] .button { border-color: transparent; }
+.bar [role=group] button:hover:not(:disabled), .bar [role=group] .button:hover { background: rgb(255 255 255 / .1); }
+.bar button:active:not(:disabled), .bar .button:active { background: rgb(255 255 255 / .22); }
+.project-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 28rem; }
+
+/* Dialoge: aus der Fläche heraus erscheinen, der Hintergrund tritt zurück, Schliessen bleibt erreichbar. */
+dialog { border-radius: 10px; box-shadow: 0 24px 60px rgb(10 25 20 / .28), 0 2px 8px rgb(10 25 20 / .14); padding-top: 0; transition: opacity 220ms cubic-bezier(.2, .8, .2, 1), transform 220ms cubic-bezier(.2, .8, .2, 1); }
+dialog::backdrop { background: rgb(10 25 20 / .28); backdrop-filter: blur(6px) saturate(140%); transition: opacity 220ms ease-out; }
+@starting-style { dialog[open] { opacity: 0; transform: translateY(8px) scale(.98); } dialog[open]::backdrop { opacity: 0; } }
+.dialog-head { position: sticky; top: -1.2rem; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 0 -1.2rem .8rem; padding: .9rem 1.2rem .7rem; background: rgb(255 255 255 / .86); backdrop-filter: blur(14px) saturate(180%); border-bottom: 1px solid rgb(0 0 0 / .06); }
+.dialog-head h2 { margin: 0; font-size: 1.15rem; letter-spacing: -.01em; }
+.columns-editor td:last-child { width: 1%; white-space: nowrap; }
+
+/* Schrift und Zahlen */
+body { line-height: 1.4; -webkit-font-smoothing: antialiased; }
+h1 { letter-spacing: -.015em; line-height: 1.2; }
+.grid td, .terminal-table td, .history { font-variant-numeric: tabular-nums; }
+
+/* Zielflächen */
+.tools button { min-width: 1.6rem; min-height: 1.6rem; }
+.symbol { min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
+.palette { overflow-x: hidden; }
+@media (pointer: coarse) { button, .button, input, select { min-height: 2.75rem; } .tools button { min-width: 2.75rem; } }
+
+/* Schmale Fenster: Die Zeichnung behält eine feste Höhe, die Palette scrollt darin. */
+@media (max-width: 900px) { .drawing { flex: none; height: 70vh; } .canvas { min-height: 0; } .bar [role=group] { border-right: 0; padding-right: 0; } }
+
+/* Bedienungshilfen */
+@media (prefers-reduced-motion: reduce) { button, .button { transition: background-color 100ms ease-out; } button:active:not(:disabled), .button:active { transform: none; } dialog { transition: opacity 150ms ease; } @starting-style { dialog[open] { transform: none; } } }
+@media (prefers-reduced-transparency: reduce) { dialog::backdrop { background: rgb(10 25 20 / .55); backdrop-filter: none; } .dialog-head { background: var(--paper); backdrop-filter: none; } }
+@media (prefers-contrast: more) { :root { --line: #6b766f; --muted: #33403a; } .dialog-head { background: var(--paper); } }

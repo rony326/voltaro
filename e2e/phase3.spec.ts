@@ -73,11 +73,11 @@ test('Nummerierung nach Seite und Pfad, Zusatz, fixierte Werte überleben Neunum
   await page.getByRole('button', { name: 'Einstellungen' }).click();
   await page.getByRole('dialog').getByLabel('Format', { exact: true }).fill('-{letter}{n}');
   await page.getByRole('dialog').getByLabel('Format', { exact: true }).press('Enter');
-  await page.getByRole('dialog').getByRole('button', { name: 'Zurück' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Schliessen' }).click();
   await page.getByRole('button', { name: 'Neu nummerieren' }).click();
   await expect(page.getByRole('dialog').getByRole('row')).toHaveCount(3);
   await page.getByRole('button', { name: '2 Änderungen übernehmen' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Zurück' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Schliessen' }).click();
   await expect.poll(tags).toEqual(['-S1', '-S2', '-S99']);
   await page.getByRole('button', { name: 'Rückgängig' }).click();
   await expect.poll(tags).toEqual(['-1S3', '-1S5', '-S99']);
@@ -150,7 +150,7 @@ test('Tabelle: Suchen und Ersetzen mit Vorschau, CSV-Rundlauf, Leser nur lesend'
   expect(csv).toContain(";'-F3;");
   await dialog.locator('input[type=file]').setInputFiles({ name: 'x.csv', mimeType: 'text/csv', buffer: Buffer.from(csv.replace(";'-F3;", ';-F30;')) });
   await dialog.getByRole('button', { name: '1 Änderung übernehmen' }).click();
-  await dialog.getByRole('button', { name: 'Zurück' }).click();
+  await dialog.getByRole('button', { name: 'Schliessen' }).click();
   await expect(canvas(a).getByText('-F30')).toBeVisible();
   await openPage(reader!.page, 0);
   await expect(canvas(reader!.page).getByText('-F30')).toBeVisible();

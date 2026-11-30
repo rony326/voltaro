@@ -140,7 +140,7 @@ test('Pfadanzahl je Projekt und je Schrank, PDF massgenau', async ({ open }) => 
   await expect.poll(numbers).toBe(10);
   await page.getByRole('button', { name: 'Einstellungen' }).click();
   await page.getByRole('dialog').getByLabel('A3 quer').selectOption('8');
-  await page.getByRole('dialog').getByRole('button', { name: 'Zurück' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Schliessen' }).click();
   await expect.poll(numbers).toBe(8);
   await tree(page).locator('.node.locations .label').click();
   await page.getByLabel('Pfade je Blatt A3 quer').selectOption('5');

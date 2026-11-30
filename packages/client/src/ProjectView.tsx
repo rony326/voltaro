@@ -80,32 +80,47 @@ function Workspace({ project, user, session, onLeave, onRefresh, onLogout }: Pro
 
   return (
     <div className="page">
-      <header className="bar">
-        <button onClick={() => { if (!pending || project.offlineAllowed || confirm(T.confirmLeave)) onLeave(); }}>{T.back}</button>
-        <strong className="brand">{APP.displayName}</strong><span>{project.name}</span>
-        <span className={`status ${snap.status}`} role="status" data-testid="status">{status}</span>
-        {snap.readOnly && <span className="tag">{T.readOnly}, {ROLE_NAMES[project.role]}</span>}
-        <span className="spacer" />
-        <button disabled={!snap.canUndo} onClick={() => session.step('undo', T.partialUndo)}>{T.undo}</button>
-        <button disabled={!snap.canRedo} onClick={() => session.step('redo', T.partialUndo)}>{T.redo}</button>
-        <button onClick={() => setDialog('history')}>{T.history}</button>
-        <button onClick={() => setDialog('review')}>{T.review}</button>
-        <button onClick={() => setDialog('comments')}>{T.comments}{openComments > 0 && ` (${openComments})`}</button>
-        <button onClick={() => setDialog('data')}>{T.projectData}</button>
-        <button onClick={() => setDialog('libraries')}>{T.libraries}</button>
-        <button onClick={() => setDialog('legends')}>{T.legends}</button>
-        <button onClick={() => setDialog('lists')}>{T.lists}</button>
-        <button onClick={() => setDialog('terminals')}>{T.terminals}</button>
-        <button onClick={() => setDialog('cables')}>{T.cables}</button>
-        <button onClick={() => setDialog('tables')}>{T.tables}</button>
-        {!snap.readOnly && <button onClick={() => setDialog('renumber')}>{T.renumber}</button>}
-        <button onClick={() => setDialog('settings')}>{T.settings}</button>
-        {can(project.role, 'manage') && <button onClick={() => setDialog('members')}>{T.members}</button>}
-        <button onClick={() => setDialog('export')}>{T.export}</button>
-        <a className="button" href={`/api/projects/${project.id}/export`} download>{T.exportFile}</a>
-        <span className="peers" aria-label={T.online}>{peers.map((p) => <span key={p.id} className="avatar" title={p.name} style={{ background: p.color }}>{p.name.slice(0, 2).toUpperCase()}</span>)}
-          <span className="avatar own" title={user.displayName} style={{ background: user.color }}>{user.displayName.slice(0, 2).toUpperCase()}</span></span>
-        <button onClick={() => { if (!pending || confirm(T.confirmLogout)) onLogout(); }}>{T.logout}</button>
+      <header className="bar project">
+        <div className="bar-row">
+          <button onClick={() => { if (!pending || project.offlineAllowed || confirm(T.confirmLeave)) onLeave(); }}>{T.back}</button>
+          <strong className="brand">{APP.displayName}</strong><span className="project-name">{project.name}</span>
+          <span className={`status ${snap.status}`} role="status" data-testid="status">{status}</span>
+          {snap.readOnly && <span className="tag">{T.readOnly}, {ROLE_NAMES[project.role]}</span>}
+          <span className="spacer" />
+          <div role="group" aria-label={T.groupOutput}>
+            <button onClick={() => setDialog('export')}>{T.export}</button>
+            <a className="button" href={`/api/projects/${project.id}/export`} download>{T.exportFile}</a>
+          </div>
+          <span className="peers" aria-label={T.online}>{peers.map((p) => <span key={p.id} className="avatar" title={p.name} style={{ background: p.color }}>{p.name.slice(0, 2).toUpperCase()}</span>)}
+            <span className="avatar own" title={user.displayName} style={{ background: user.color }}>{user.displayName.slice(0, 2).toUpperCase()}</span></span>
+          <button onClick={() => { if (!pending || confirm(T.confirmLogout)) onLogout(); }}>{T.logout}</button>
+        </div>
+        {/* Zusammengehöriges steht beieinander; die Reihenfolge folgt dem Arbeitsablauf. */}
+        <div className="bar-tools">
+          <div role="group" aria-label={T.groupEdit}>
+            <button disabled={!snap.canUndo} onClick={() => session.step('undo', T.partialUndo)}>{T.undo}</button>
+            <button disabled={!snap.canRedo} onClick={() => session.step('redo', T.partialUndo)}>{T.redo}</button>
+            <button onClick={() => setDialog('tables')}>{T.tables}</button>
+            {!snap.readOnly && <button onClick={() => setDialog('renumber')}>{T.renumber}</button>}
+          </div>
+          <div role="group" aria-label={T.groupWiring}>
+            <button onClick={() => setDialog('terminals')}>{T.terminals}</button>
+            <button onClick={() => setDialog('cables')}>{T.cables}</button>
+            <button onClick={() => setDialog('legends')}>{T.legends}</button>
+            <button onClick={() => setDialog('lists')}>{T.lists}</button>
+          </div>
+          <div role="group" aria-label={T.groupReview}>
+            <button onClick={() => setDialog('review')}>{T.review}</button>
+            <button onClick={() => setDialog('comments')}>{T.comments}{openComments > 0 && ` (${openComments})`}</button>
+            <button onClick={() => setDialog('history')}>{T.history}</button>
+          </div>
+          <div role="group" aria-label={T.groupSetup}>
+            <button onClick={() => setDialog('data')}>{T.projectData}</button>
+            <button onClick={() => setDialog('libraries')}>{T.libraries}</button>
+            <button onClick={() => setDialog('settings')}>{T.settings}</button>
+            {can(project.role, 'manage') && <button onClick={() => setDialog('members')}>{T.members}</button>}
+          </div>
+        </div>
       </header>
       {snap.denied && <p className="alert" role="alert">{T.denied}</p>}
       {snap.notice && <p className="alert" role="alert">{snap.notice}</p>}

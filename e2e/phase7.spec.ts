@@ -18,7 +18,7 @@ const review = async (page: Page) => {
   await page.getByRole('button', { name: 'Prüfung', exact: true }).click();
   return page.getByRole('dialog');
 };
-const close = (page: Page) => page.getByRole('dialog').getByRole('button', { name: 'Zurück' }).click();
+const close = (page: Page) => page.getByRole('dialog').getByRole('button', { name: 'Schliessen' }).click();
 const saved = (page: Page) => expect(page.getByTestId('status')).toHaveText('Verbunden');
 const tag = (page: Page) => canvas(page).locator('[data-kind="placement"] text').filter({ hasText: /^-/ });
 

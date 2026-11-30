@@ -76,7 +76,7 @@ test('Kabel anlegen, Ader belegen, Doppelbelegung wird gemeldet', async ({ open 
   await dialog.getByLabel('Typ', { exact: true }).fill('NYY-J');
   await dialog.getByRole('button', { name: 'Neues Kabel' }).click();
   await expect(dialog.getByText('NYY-J · 3 × Ader')).toBeVisible();
-  await dialog.getByRole('button', { name: 'Zurück' }).click();
+  await dialog.getByRole('button', { name: 'Schliessen' }).click();
   const connections = elements(page, 'connection');
   for (const i of [0, 1]) {
     const id = await connections.nth(i).getAttribute('data-id');

@@ -33,6 +33,7 @@ const ISSUES: Record<CheckIssue['code'], (i: CheckIssue) => string> = {
 export const issueText = (issue: CheckIssue): string => ISSUES[issue.code](issue);
 
 export const T = {
+  groupEdit: 'Bearbeiten', groupWiring: 'Verdrahtung', groupReview: 'Abstimmung', groupSetup: 'Vorhaben', groupOutput: 'Ausgabe',
   review: 'Prüfung', comments: 'Kommentare',
   commentAdd: 'Kommentieren', commentDone: 'Erledigt', commentReopen: 'Wieder öffnen', commentShowDone: 'Auch Erledigte zeigen', commentNone: 'Keine offenen Kommentare.',
   commentOnPage: 'Kommentar zur Seite', commentOnElement: 'Kommentar zur Auswahl', commentPending: 'wartet auf Verbindung', commentNoPage: 'Seite nicht mehr vorhanden',
@@ -68,7 +69,7 @@ export const T = {
   },
   oidcLinked: 'mit Anmeldedienst verknüpft', oidcUnlink: 'Verknüpfung lösen',
   login: 'Anmelden', logout: 'Abmelden', email: 'E-Mail', password: 'Passwort', projects: 'Projekte', users: 'Konten', members: 'Mitglieder', history: 'Protokoll',
-  newProject: 'Neues Projekt', create: 'Anlegen', cancel: 'Abbrechen', remove: 'Entfernen', save: 'Speichern', back: 'Zurück', rename: 'Umbenennen',
+  newProject: 'Neues Projekt', create: 'Anlegen', cancel: 'Abbrechen', remove: 'Entfernen', save: 'Speichern', back: 'Zurück', close: 'Schliessen', rename: 'Umbenennen',
   importFile: 'Projektdatei einlesen', exportFile: 'Projektdatei exportieren', noProjects: 'Noch keine Projekte. Lege eines an oder lies eine Projektdatei ein.',
   projectName: 'Projektname', displayName: 'Anzeigename', systemAdmin: 'Systemadministrator', disable: 'Sperren', enable: 'Entsperren', disabled: 'gesperrt',
   connected: 'Verbunden', connecting: 'Verbinde …', offline: 'Offline – Änderungen werden lokal gespeichert', offlineNoStore: 'Offline – lokale Kopie ist für dieses Projekt abgeschaltet, Änderungen gehen beim Schliessen verloren',

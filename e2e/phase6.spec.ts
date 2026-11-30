@@ -109,7 +109,7 @@ test('eigene Bibliothek: Symbol zeichnen, speichern, platzieren, exportieren und
   await a.getByLabel('Bibliothek').selectOption('basis');
   await place(a, 'Sicherung', 150, 50);
   await wire(a, [150, 57.5], [150, 92.5]);
-  await dialog.getByRole('button', { name: 'Zurück', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Schliessen', exact: true }).click();
   await openPage(b);
   await expect(elements(b, 'connection')).toHaveCount(1);
   await expect(canvas(b).getByText('-1E4')).toBeVisible();

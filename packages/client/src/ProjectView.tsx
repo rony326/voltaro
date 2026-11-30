@@ -6,6 +6,7 @@ import { Checks } from './Checks';
 import { Details } from './Details';
 import { Dialogs, type DialogName } from './Dialogs';
 import { PageWorkspace } from './editor/PageWorkspace';
+import { Rejected } from './LocalCopy';
 import { ProjectSession } from './session';
 import { Tree } from './Tree';
 
@@ -107,9 +108,8 @@ function Workspace({ project, user, session, onLeave, onRefresh, onLogout }: Pro
         <button onClick={() => { if (!pending || confirm(T.confirmLogout)) onLogout(); }}>{T.logout}</button>
       </header>
       {snap.denied && <p className="alert" role="alert">{T.denied}</p>}
-      {snap.rejected && <p className="alert" role="alert">{T.rejected}</p>}
       {snap.notice && <p className="alert" role="alert">{snap.notice}</p>}
-      {snap.lockedPending && <p className="alert" role="alert">{T.lockedPending}</p>}
+      <Rejected session={session} snap={snap} />
       {!snap.ready ? <main className="center">{T.loading}</main> : (
         <main className={page && !page.deleted ? 'work drawing-open' : 'work'}>
           <section className="pane" aria-label={T.tree}><Tree session={session} snap={snap} selected={selected} onSelect={select} /></section>

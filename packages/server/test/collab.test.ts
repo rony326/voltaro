@@ -73,6 +73,20 @@ describe('Rechte am WebSocket', () => {
     await until(() => s.state.denied);
     s.close();
   });
+  it('weist veraltete Programmstände mit «Bitte neu laden» ab', async () => {
+    const p = await project(ctx);
+    for (const token of ['session', `schema:${S.MIN_CLIENT_SCHEMA - 1}`, 'schema:abc']) {
+      const s = p.admin.open(p.id, new Y.Doc(), S.indexDocName(p.id), ORIGIN, token);
+      await until(() => s.state.denied);
+      expect(s.state.reason).toBe('reload');
+      expect(s.state.synced).toBe(false);
+      s.close();
+    }
+    // Ein neuerer Client wird nicht abgewiesen.
+    const newer = p.admin.open(p.id, new Y.Doc(), S.indexDocName(p.id), ORIGIN, `schema:${S.SCHEMA_VERSION + 1}`);
+    await until(() => newer.state.synced);
+    newer.close();
+  });
   it('trennt beim Abmelden', async () => {
     const p = await project(ctx);
     const s = p.admin.open(p.id);

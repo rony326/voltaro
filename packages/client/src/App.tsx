@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { APP, T } from '@voltaro/shared';
 import { api, ApiError, errorText, NetworkError, setCsrf, type Me, type ProjectInfo, type User } from './api';
 import { clearLocalData, readCached, writeCached } from './local';
+import { LeftBehind } from './LocalCopy';
 import { Projects } from './Projects';
 import { ProjectView } from './ProjectView';
 import { Users } from './Users';
@@ -68,7 +69,7 @@ export function App() {
         <span className="spacer" /><span>{auth.user.displayName}</span><button onClick={() => void logout()}>{T.logout}</button>
       </header>
       {error && <p className="alert" role="alert">{error}</p>}
-      {view.name === 'users' && auth.user.isSystemAdmin ? <Users minLength={auth.minLength} ownId={auth.user.id} /> : view.name === 'project' && projects ? <main className="sheet"><p>{T.denied}</p><a href="#/projekte">{T.back}</a></main> : <Projects projects={projects ?? []} onChange={refresh} />}
+      {view.name === 'users' && auth.user.isSystemAdmin ? <Users minLength={auth.minLength} ownId={auth.user.id} /> : view.name === 'project' && projects ? <main className="sheet"><p>{T.denied}</p><LeftBehind key={view.id} userId={auth.user.id} projectId={view.id} /><p><a href="#/projekte">{T.back}</a></p></main> : <Projects projects={projects ?? []} onChange={refresh} />}
     </div>
   );
 }

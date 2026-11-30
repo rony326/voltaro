@@ -3,7 +3,7 @@ import pg from 'pg';
 import { inject } from 'vitest';
 import WebSocket from 'ws';
 import * as Y from 'yjs';
-import { indexDocName, type Role } from '@voltaro/shared';
+import { clientToken, indexDocName, type Role } from '@voltaro/shared';
 import { buildApp, type App } from '../src/app';
 import { loadConfig } from '../src/config';
 import { createDb, migrateDb, type Db } from '../src/db';
@@ -65,12 +65,12 @@ export class Client {
     if (r.status === 200) { this.csrf = r.json.csrf; this.userId = r.json.user.id; }
     return r;
   }
-  open(projectId: string, doc = new Y.Doc(), name = indexDocName(projectId), origin = ORIGIN) {
+  open(projectId: string, doc = new Y.Doc(), name = indexDocName(projectId), origin = ORIGIN, token = clientToken()) {
     const { cookie } = this;
     class Socket extends WebSocket { constructor(url: string) { super(url, { headers: { cookie, origin } }); } }
     const socket = new HocuspocusProviderWebsocket({ url: this.ctx.url.replace('http', 'ws') + '/ws', WebSocketPolyfill: Socket, delay: 100, minDelay: 50, maxDelay: 300 });
-    const state = { denied: false, synced: false };
-    const provider = new HocuspocusProvider({ websocketProvider: socket, name, document: doc, token: 'session', onAuthenticationFailed: () => { state.denied = true; }, onSynced: () => { state.synced = true; } });
+    const state = { denied: false, synced: false, reason: '' };
+    const provider = new HocuspocusProvider({ websocketProvider: socket, name, document: doc, token, onAuthenticationFailed: ({ reason }) => { state.denied = true; state.reason = reason; }, onSynced: () => { state.synced = true; } });
     provider.attach();
     return { doc, provider, socket, state, close: () => { provider.destroy(); socket.destroy(); } };
   }

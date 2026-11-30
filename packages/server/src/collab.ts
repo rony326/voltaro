@@ -1,6 +1,6 @@
 import { Hocuspocus, type Document } from '@hocuspocus/server';
 import * as Y from 'yjs';
-import { can, derivedDocName, EXTRACT_VERSION, extractPage, indexDocName, kindsOf, parseDocName, readLocks, readMvEntries, readPage, type Id, type Lock } from '@voltaro/shared';
+import { can, derivedDocName, EXTRACT_VERSION, extractPage, indexDocName, isCurrentClient, kindsOf, parseDocName, readLocks, readMvEntries, readPage, type Id, type Lock } from '@voltaro/shared';
 import type { AuthService, AuthSession, AuthUser } from './auth';
 import type { Db } from './db';
 import { DocStore } from './doc-store';
@@ -42,7 +42,8 @@ export class Collab {
     this.store = new DocStore(db, log);
     this.hocuspocus = new Hocuspocus<CollabContext>({
       quiet: true, debounce: storeDebounce, maxDebounce: 10_000, unloadImmediately: true,
-      onAuthenticate: async ({ documentName, context, connectionConfig }) => {
+      onAuthenticate: async ({ documentName, context, connectionConfig, token }) => {
+        if (!isCurrentClient(token)) throw Object.assign(new Error('reload'), { reason: 'reload' });
         const name = parseDocName(documentName);
         // Sitzung und Rolle werden bei jedem Öffnen eines Dokuments neu gelesen.
         const session = context.idHash ? await this.auth.sessionByHash(context.idHash) : null;

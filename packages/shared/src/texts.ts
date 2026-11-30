@@ -53,6 +53,12 @@ export const T = {
   lockedSkipped: (n: number) => `${n} Werte in freigegebenen Schränken wurden nicht geändert.`,
   releasedPage: (label: string) => `Freigegeben (Revision ${label}), schreibgeschützt`, releasedMark: 'Rev.',
   lockedPending: 'Änderungen an einem freigegebenen Schrank wurden nicht übernommen. Sie liegen nur auf diesem Gerät.',
+  localCopy: 'lokaler Stand', saveLocal: 'Lokalen Stand sichern', discardLocal: 'Lokale Änderungen verwerfen',
+  confirmDiscard: 'Die nicht angenommenen Änderungen auf diesem Gerät werden endgültig gelöscht. Vorher gesichert?',
+  localLeft: 'Auf diesem Gerät liegt noch eine lokale Kopie dieses Projekts.', deleteLocal: 'Lokale Kopie löschen',
+  confirmDeleteLocal: 'Die lokale Kopie samt nicht übertragener Änderungen wird endgültig gelöscht.',
+  localHint: 'Die Sicherung enthält nur, was auf diesem Gerät geöffnet war. Sie lässt sich in der Projektliste als eigenes Projekt einlesen.',
+  outdated: 'Es gibt eine neue Programmversion. Bitte neu laden.', reload: 'Neu laden',
   signInWith: (name: string) => `Mit ${name} anmelden`,
   signInFailure: {
     'nicht-erreichbar': 'Der Anmeldedienst ist nicht erreichbar.', abgelaufen: 'Die Anmeldung ist abgelaufen. Bitte erneut versuchen.', fehlgeschlagen: 'Die Anmeldung ist fehlgeschlagen.',

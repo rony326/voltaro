@@ -1,4 +1,6 @@
-import { APP } from '@voltaro/shared';
+import { IndexeddbPersistence } from 'y-indexeddb';
+import * as Y from 'yjs';
+import { APP, emptyProjectDocs, indexDocName, initDoc, parseDocName, T, writeProjectFile } from '@voltaro/shared';
 import type { ProjectInfo, User } from './api';
 
 const KEY = `${APP.id}:session`;
@@ -31,6 +33,45 @@ async function dropAll(prefix: string): Promise<void> {
 export function clearLocalProject(userId: string, projectId: string): Promise<void> {
   localStorage.removeItem(commentKey(userId, projectId));
   return dropAll(localDocName(userId, `p/${projectId}/`));
+}
+
+/** Namen der auf diesem Gerät gespeicherten Dokumente eines Projekts. */
+export async function localDocs(userId: string, projectId: string): Promise<string[]> {
+  const prefix = localDocName(userId, '');
+  const wanted = `${prefix}p/${projectId}/`;
+  return (await indexedDB.databases()).flatMap((d) => (d.name?.startsWith(wanted) ? [d.name.slice(prefix.length)] : []));
+}
+
+async function load(userId: string, docName: string): Promise<Y.Doc> {
+  const doc = new Y.Doc();
+  const store = new IndexeddbPersistence(localDocName(userId, docName), doc);
+  await store.whenSynced;
+  await store.destroy();
+  return doc;
+}
+
+/**
+ * Alles, was dieses Gerät vom Projekt kennt, als Projektdatei. Nie geöffnete Seiten fehlen darin. Offene
+ * Dokumente haben Vorrang vor der gespeicherten Kopie.
+ */
+export async function saveLocalCopy(userId: string, project: { id: string; name: string }, open = new Map<string, Y.Doc>()): Promise<void> {
+  const documents = new Map(open);
+  for (const name of await localDocs(userId, project.id)) if (!documents.has(name)) documents.set(name, await load(userId, name));
+  const index = documents.get(indexDocName(project.id)) ?? new Y.Doc();
+  if (index.getMap('meta').size === 0) initDoc(index);
+  const docs = emptyProjectDocs(index);
+  for (const [docName, doc] of documents) {
+    const name = parseDocName(docName);
+    if (name?.type === 'loc') docs.locations.set(name.entityId, doc);
+    if (name?.type === 'page' && doc.getMap('meta').size + doc.getMap('placements').size > 0) docs.pages.set(name.entityId, doc);
+  }
+  const title = `${project.name} (${T.localCopy})`.slice(0, 200);
+  const url = URL.createObjectURL(new Blob([writeProjectFile(docs, title, new Date()) as Uint8Array<ArrayBuffer>], { type: 'application/zip' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `${title}.${APP.fileExtension}`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 export async function clearLocalData(): Promise<void> {

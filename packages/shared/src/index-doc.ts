@@ -4,6 +4,14 @@ import { isId, type Id } from './ids';
 import { flatEntries, resolveMv, type MvValue } from './mv';
 
 export const SCHEMA_VERSION = 6;
+/**
+ * Ältester Programmstand, der sich verbinden darf. Wird nur bei einer brechenden Änderung erhöht; dann müssen
+ * auch die lokalen Speichernamen getrennt werden, damit alte Offline-Daten nicht eingespielt werden.
+ */
+export const MIN_CLIENT_SCHEMA = 6;
+/** Der Client nennt beim Verbinden seinen Stand. */
+export const clientToken = (version = SCHEMA_VERSION) => `schema:${version}`;
+export const isCurrentClient = (token: string) => { const match = /^schema:(\d{1,6})$/.exec(token); return match !== null && Number(match[1]) >= MIN_CLIENT_SCHEMA; };
 
 export interface Plant { kind: 'plants'; id: Id; tag: MvValue; name: MvValue; order: string; deleted: boolean }
 export interface Location {

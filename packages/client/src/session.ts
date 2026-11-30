@@ -2,13 +2,13 @@ import { HocuspocusProvider, HocuspocusProviderWebsocket, WebSocketStatus } from
 import { IndexeddbPersistence } from 'y-indexeddb';
 import * as Y from 'yjs';
 import {
-  buildTree, can, checkIndex, CommandHistory, LockedError, lockedDocs, readLocks, type EntityKind, type Lock, ProjectResolver, readTerminals, type ProjectTerminal, derivedDocName, extractPage, indexDocName, initDoc, parseDocName, readDevices, readExtracts, readIndex, readPage, readSymbols,
+  buildTree, can, clientToken, checkIndex, CommandHistory, LockedError, lockedDocs, readLocks, type EntityKind, type Lock, ProjectResolver, readTerminals, type ProjectTerminal, derivedDocName, extractPage, indexDocName, initDoc, parseDocName, readDevices, readExtracts, readIndex, readPage, readSymbols,
   type AppliedCommand, type SymbolDef, type CheckIssue, type CommandContext, type Id, type PageExtract, type Project, type ProjectDevice, type ProjectIndex,
   type ProjectTree, type Role,
 } from '@voltaro/shared';
 import type { ProjectInfo, User } from './api';
 import { CommentStore, type Comment } from './comments';
-import { clearLocalDoc, clearLocalProject, localDocName } from './local';
+import { clearLocalDoc, clearLocalProject, localDocName, saveLocalCopy } from './local';
 
 export interface Peer {
   clientId: number; id: string; name: string; color: string; selection?: string; editing?: string;
@@ -24,6 +24,8 @@ export interface Snapshot {
   locks: Map<Id, Lock>;
   /** Änderungen an Freigegebenem, die der Server nicht annimmt. */
   lockedPending: boolean;
+  /** Der Server verlangt einen neueren Programmstand. */
+  outdated: boolean;
   comments: Comment[]; commentError: string | null;
   /** Zählt, wenn sich Versionsstände oder Revisionen ändern. */
   reviewRevision: number;
@@ -50,14 +52,14 @@ export class DocHandle extends Store {
   private scheduled = false;
   private peerCache: Peer[] = [];
 
-  constructor(name: string, socket: HocuspocusProviderWebsocket, localName: string | null, hooks: { changed: () => void; synced?: () => void; denied?: () => void; peers?: () => void; message?: (payload: string) => void }) {
+  constructor(name: string, socket: HocuspocusProviderWebsocket, localName: string | null, hooks: { changed: () => void; synced?: () => void; denied?: (reason: string) => void; peers?: () => void; message?: (payload: string) => void }) {
     super();
     this.local = localName ? new IndexeddbPersistence(localName, this.doc) : null;
     this.provider = new HocuspocusProvider({
-      websocketProvider: socket, name, document: this.doc, token: 'session',
+      websocketProvider: socket, name, document: this.doc, token: clientToken(),
       onSynced: () => { this.ready = true; hooks.synced?.(); this.bump(); hooks.changed(); },
       onUnsyncedChanges: () => hooks.changed(),
-      onAuthenticationFailed: () => hooks.denied?.(),
+      onAuthenticationFailed: ({ reason }) => hooks.denied?.(reason),
       onStateless: ({ payload }) => hooks.message?.(payload),
       onAwarenessChange: () => { this.readPeers(); this.emit(); hooks.peers?.(); },
     });
@@ -119,6 +121,7 @@ export class ProjectSession extends Store {
   private snapshot: Snapshot;
   private status: Snapshot['status'] = 'connecting';
   private denied = false;
+  private outdated = false;
   private notice: string | null = null;
   private warning: string | null = null;
   role: Role;
@@ -156,7 +159,7 @@ export class ProjectSession extends Store {
         if (payload === 'comments') void this.comments.refresh();
         if (payload === 'review') { this.reviewRevision++; this.refresh(); }
       },
-      denied: () => { this.denied = true; this.onReconnect(); this.refresh(); },
+      denied: (reason) => { if (reason === 'reload') this.outdated = true; else this.denied = true; this.onReconnect(); this.refresh(); },
       peers: () => this.refresh(),
     });
     this.derivedHandle = this.create(derivedDocName(project.id));
@@ -172,7 +175,7 @@ export class ProjectSession extends Store {
     this.refresh();
   }
 
-  private create(name: string, hooks: { synced?: () => void; denied?: () => void; peers?: () => void; message?: (payload: string) => void } = {}): DocHandle {
+  private create(name: string, hooks: { synced?: () => void; denied?: (reason: string) => void; peers?: () => void; message?: (payload: string) => void } = {}): DocHandle {
     if (!this.project.offlineAllowed) void this.cleared.then(() => clearLocalDoc(this.user.id, name));
     const handle = new DocHandle(name, this.socket, this.project.offlineAllowed ? localDocName(this.user.id, name) : null, { ...hooks, changed: () => this.refresh() });
     this.docs.set(name, handle);
@@ -300,7 +303,7 @@ export class ProjectSession extends Store {
       rejected: this.rejectedSince !== null && Date.now() - this.rejectedSince >= REJECT_AFTER_MS, peers: this.main.peers,
       canUndo: this.history.canUndo && !readOnly, canRedo: this.history.canRedo && !readOnly, notice: this.notice,
       locks, lockedPending: this.lockedSince !== null && Date.now() - this.lockedSince >= REJECT_AFTER_MS,
-      comments: this.comments.list, commentError: this.comments.error, reviewRevision: this.reviewRevision,
+      comments: this.comments.list, commentError: this.comments.error, reviewRevision: this.reviewRevision, outdated: this.outdated,
     };
   }
 
@@ -338,6 +341,21 @@ export class ProjectSession extends Store {
     });
   }
   present(field: 'selection' | 'editing', value: string | null): void { this.main.present(field, value); }
+
+  /** Sichert, was auf diesem Gerät vorliegt, als Projektdatei. */
+  saveLocalCopy(): Promise<void> {
+    return saveLocalCopy(this.user.id, this.project, new Map([...this.docs].map(([name, h]) => [name, h.doc])));
+  }
+  /**
+   * Verwirft die lokalen Kopien aller Dokumente mit nicht angenommenen Änderungen und lädt neu; danach gilt dort
+   * der Stand des Servers.
+   */
+  async discardPending(): Promise<void> {
+    const pending = [...this.docs].filter(([, h]) => h.provider.unsyncedChanges > 0).map(([name]) => name);
+    await this.destroy();
+    await Promise.all(pending.map((name) => clearLocalDoc(this.user.id, name)));
+    location.reload();
+  }
 
   async destroy(): Promise<void> {
     window.removeEventListener('offline', this.goOffline);

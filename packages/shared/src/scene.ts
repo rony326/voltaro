@@ -89,7 +89,7 @@ export function sheetShapes(format: PageFormat, paths: number, title: TitleInfo)
 export interface PageContent {
   model: PageModel; symbols: Map<string, SymbolDef>; devices: Map<Id, Device>; format: PageFormat; paths: number; title: TitleInfo;
   /** Querverweise und Beschriftungen aus der projektweiten Auswertung. */
-  annotations?: Map<Id, { shape: Shape }[]>;
+  annotations?: { get(id: Id): { shape: Shape }[] | undefined };
   potentials?: Map<Id, Potential>;
 }
 

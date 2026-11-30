@@ -34,12 +34,12 @@ export const KINDS = {
   placements: {
     // Zusätzlich je Anschluss ein Mehrwertfeld `pin:<id>`.
     doc: 'page', mv: ['ref'],
-    plain: z.looseObject({ potentialId: z.uuid().nullish(), deletedAt, pos: point, rot: rotation, mirror: z.boolean(), symbol: z.string().min(1).max(120), deviceId: z.uuid().nullish(), locationId: z.uuid().nullish() }),
+    plain: z.looseObject({ potentialId: z.uuid().nullish(), terminalId: z.uuid().nullish(), deletedAt, pos: point, rot: rotation, mirror: z.boolean(), symbol: z.string().min(1).max(120), deviceId: z.uuid().nullish(), locationId: z.uuid().nullish() }),
   },
   junctions: { doc: 'page', mv: [], plain: z.looseObject({ deletedAt, pos: point }) },
   connections: {
     doc: 'page', mv: ['number'],
-    plain: z.looseObject({ potentialId: z.uuid().nullish(), deletedAt, a: endpoint, b: endpoint, via: z.array(point).max(200), color: z.string().max(20), crossSection: z.string().max(20), splitFrom: z.uuid().nullish() }),
+    plain: z.looseObject({ potentialId: z.uuid().nullish(), coreId: z.uuid().nullish(), deletedAt, a: endpoint, b: endpoint, via: z.array(point).max(200), color: z.string().max(20), crossSection: z.string().max(20), splitFrom: z.uuid().nullish() }),
   },
   texts: { doc: 'page', mv: [], plain: z.looseObject({ deletedAt, pos: point, text: z.string().max(500), size: z.number().int().min(100).max(2000) }) },
 } as const;

@@ -11,13 +11,14 @@ export interface Device { id: Id; tag: MvValue; deleted: boolean }
 export interface Placement {
   id: Id; pos: Pt; rot: Rot; mirror: boolean; symbol: string; deviceId: Id | null; locationId: Id | null;
   potentialId?: Id | null;
+  terminalId?: Id | null;
   /** Verweis: `@Seite/Element` oder Freitext. */
   ref?: MvValue;
   /** Von Hand gesetzte Anschlussbezeichnungen je Anschluss-ID. */
   pinNames?: Record<string, MvValue>;
 }
 export interface Junction { id: Id; pos: Pt }
-export interface Connection { id: Id; a: Endpoint; b: Endpoint; via: Pt[]; color: string; crossSection: string; number: MvValue; splitFrom: Id | null; potentialId?: Id | null }
+export interface Connection { id: Id; a: Endpoint; b: Endpoint; via: Pt[]; color: string; crossSection: string; number: MvValue; splitFrom: Id | null; potentialId?: Id | null; coreId?: Id | null }
 export interface PageText { id: Id; pos: Pt; text: string; size: number }
 export interface PageModel {
   placements: Map<Id, Placement>; junctions: Map<Id, Junction>; connections: Map<Id, Connection>; texts: Map<Id, PageText>; invalid: InvalidEntity[];
@@ -37,13 +38,13 @@ export function readPage(doc: Y.Doc): PageModel {
     model.placements.set(id, {
       id, pos: plain.pos as Pt, rot: plain.rot as Rot, mirror: plain.mirror as boolean, symbol: plain.symbol as string,
       deviceId: (plain.deviceId as Id | undefined) ?? null, locationId: (plain.locationId as Id | undefined) ?? null,
-      potentialId: (plain.potentialId as Id | undefined) ?? null, ref: mv('ref'),
+      potentialId: (plain.potentialId as Id | undefined) ?? null, terminalId: (plain.terminalId as Id | undefined) ?? null, ref: mv('ref'),
       pinNames: Object.fromEntries(pins.map((k) => [k.slice(4), resolveMv(flatEntries(raw, k))])),
     });
   }
   for (const { id, plain } of live('junctions')) model.junctions.set(id, { id, pos: plain.pos as Pt });
   for (const { id, plain, mv } of live('connections'))
-    model.connections.set(id, { id, a: plain.a as Endpoint, b: plain.b as Endpoint, via: plain.via as Pt[], color: plain.color as string, crossSection: plain.crossSection as string, number: mv('number'), splitFrom: (plain.splitFrom as Id | undefined) ?? null, potentialId: (plain.potentialId as Id | undefined) ?? null });
+    model.connections.set(id, { id, a: plain.a as Endpoint, b: plain.b as Endpoint, via: plain.via as Pt[], color: plain.color as string, crossSection: plain.crossSection as string, number: mv('number'), splitFrom: (plain.splitFrom as Id | undefined) ?? null, potentialId: (plain.potentialId as Id | undefined) ?? null, coreId: (plain.coreId as Id | undefined) ?? null });
   for (const { id, plain } of live('texts')) model.texts.set(id, { id, pos: plain.pos as Pt, text: plain.text as string, size: plain.size as number });
   return model;
 }

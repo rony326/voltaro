@@ -2,8 +2,8 @@ import { HocuspocusProvider, HocuspocusProviderWebsocket, WebSocketStatus } from
 import { IndexeddbPersistence } from 'y-indexeddb';
 import * as Y from 'yjs';
 import {
-  buildTree, can, checkIndex, CommandHistory, derivedDocName, extractPage, indexDocName, initDoc, parseDocName, readDevices, readExtracts, readIndex, readPage, readSymbols,
-  resolveProject, type AppliedCommand, type CheckIssue, type CommandContext, type Id, type PageExtract, type Project, type ProjectDevice, type ProjectIndex,
+  buildTree, can, checkIndex, CommandHistory, ProjectResolver, derivedDocName, extractPage, indexDocName, initDoc, parseDocName, readDevices, readExtracts, readIndex, readPage, readSymbols,
+  type AppliedCommand, type SymbolDef, type CheckIssue, type CommandContext, type Id, type PageExtract, type Project, type ProjectDevice, type ProjectIndex,
   type ProjectTree, type Role,
 } from '@voltaro/shared';
 import type { ProjectInfo, User } from './api';
@@ -119,6 +119,11 @@ export class ProjectSession extends Store {
   private readonly cleared: Promise<void>;
   private resolved: { key: string; project: Project } | null = null;
   private readonly extracts = new WeakMap<DocHandle, { revision: number; extract: PageExtract }>();
+  private readonly deviceCache = new WeakMap<DocHandle, { revision: number; devices: Map<Id, ProjectDevice> }>();
+  private devices: { key: string; devices: Map<Id, ProjectDevice> } | null = null;
+  private readonly resolver = new ProjectResolver();
+  private derivedCache: { revision: number; extracts: Map<Id, PageExtract> } | null = null;
+  private symbolCache: { revision: number; symbols: Map<string, SymbolDef> } | null = null;
 
   constructor(readonly project: ProjectInfo, private readonly user: User, private readonly onReconnect: () => void) {
     super();
@@ -168,18 +173,32 @@ export class ProjectSession extends Store {
     const handles = [...this.docs.entries()];
     const key = handles.map(([, h]) => `${h.revision}${h.ready ? '+' : ''}`).join();
     if (this.resolved?.key === key) return this.resolved.project;
-    const devices = new Map<Id, ProjectDevice>();
-    const extracts = readExtracts(this.derivedHandle.doc);
+    const deviceKey = handles.map(([n, h]) => (parseDocName(n)?.type === 'loc' ? `${n}:${h.revision}` : '')).join();
+    if (this.devices?.key !== deviceKey) {
+      const devices = new Map<Id, ProjectDevice>();
+      for (const [docName, handle] of handles) {
+        const name = parseDocName(docName);
+        if (name?.type !== 'loc') continue;
+        let cached = this.deviceCache.get(handle);
+        if (cached?.revision !== handle.revision)
+          this.deviceCache.set(handle, (cached = { revision: handle.revision, devices: new Map([...readDevices(handle.doc)].map(([id, d]) => [id, { ...d, locationId: name.entityId }])) }));
+        for (const [id, d] of cached.devices) devices.set(id, d);
+      }
+      this.devices = { key: deviceKey, devices };
+    }
+    const devices = this.devices.devices;
+    if (this.derivedCache?.revision !== this.derivedHandle.revision) this.derivedCache = { revision: this.derivedHandle.revision, extracts: readExtracts(this.derivedHandle.doc) };
+    const extracts = new Map(this.derivedCache.extracts);
     for (const [docName, handle] of handles) {
       const name = parseDocName(docName);
-      if (name?.type === 'loc') for (const [id, d] of readDevices(handle.doc)) devices.set(id, { ...d, locationId: name.entityId });
       if (name?.type === 'page' && handle.ready) {
         let cached = this.extracts.get(handle);
         if (cached?.revision !== handle.revision) this.extracts.set(handle, (cached = { revision: handle.revision, extract: extractPage(readPage(handle.doc)) }));
         extracts.set(name.entityId, cached.extract);
       }
     }
-    const project = resolveProject({ indexDoc: this.main.doc, index, symbols: readSymbols(this.main.doc), devices, extracts });
+    if (this.symbolCache?.revision !== this.main.revision) this.symbolCache = { revision: this.main.revision, symbols: readSymbols(this.main.doc) };
+    const project = this.resolver.resolve({ indexDoc: this.main.doc, index, symbols: this.symbolCache.symbols, devices, extracts });
     this.resolved = { key, project };
     return project;
   }

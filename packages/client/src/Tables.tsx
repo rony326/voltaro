@@ -57,7 +57,8 @@ export function Tables({ session }: { session: ProjectSession }) {
       {preview && <section className="preview-box" aria-label={T.preview}>
         <h3>{T.preview}</h3>
         {preview.unknown > 0 && <p className="hint">{T.unknownRows(preview.unknown)}</p>}
-        {preview.changes.length === 0 ? <p>{T.nothingToChange}</p> : <table className="grid"><tbody>{preview.changes.map((c) => <tr key={`${c.row.id}${c.row.field}`}><td>{KIND_NAMES[c.row.kind]}, {FIELD_NAMES[c.row.field]}</td><td>{c.row.value}</td><td>→ {c.to}</td></tr>)}</tbody></table>}
+        {preview.changes.length === 0 ? <p>{T.nothingToChange}</p> : <table className="grid"><tbody>{preview.changes.slice(0, 200).map((c) => <tr key={`${c.row.id}${c.row.field}`}><td>{KIND_NAMES[c.row.kind]}, {FIELD_NAMES[c.row.field]}</td><td>{c.row.value}</td><td>→ {c.to}</td></tr>)}</tbody></table>}
+        {preview.changes.length > 200 && <p className="muted">{T.andMore(preview.changes.length - 200)}</p>}
         <button className="primary" disabled={preview.changes.length === 0} onClick={() => { applyValues(session, preview.changes); setPreview(null); }}>{T.applyCount(preview.changes.length)}</button>
         <button onClick={() => setPreview(null)}>{T.cancel}</button>
       </section>}

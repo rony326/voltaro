@@ -17,7 +17,8 @@ export function Renumber({ session, selected }: { session: ProjectSession; selec
         {page && <option value="page">{T.scopePage}</option>}{location && <option value="location">{T.scopeLocation}</option>}<option value="all">{T.scopeAll}</option>
       </select></label>
       {list.length === 0 ? <p>{T.nothingToChange}</p> : <table className="grid"><thead><tr><th>{T.location}</th><th>{T.before}</th><th>{T.after}</th></tr></thead>
-        <tbody>{list.map((r) => <tr key={r.deviceId}><td>{snap.index.locations.get(r.locationId)?.tag.value}</td><td>{r.from}</td><td>{r.to}</td></tr>)}</tbody></table>}
+        <tbody>{list.slice(0, 200).map((r) => <tr key={r.deviceId}><td>{snap.index.locations.get(r.locationId)?.tag.value}</td><td>{r.from}</td><td>{r.to}</td></tr>)}</tbody></table>}
+      {list.length > 200 && <p className="muted">{T.andMore(list.length - 200)}</p>}
       <button className="primary" disabled={list.length === 0 || snap.readOnly} onClick={() => applyRenumbering(session, list)}>{T.applyCount(list.length)}</button>
     </>
   );

@@ -38,6 +38,7 @@ export const T = {
   pending: (n: number) => `${n} ${n === 1 ? 'Änderung' : 'Änderungen'} ausstehend`,
   denied: 'Kein Zugriff mehr auf dieses Projekt.', rejected: 'Du hast kein Schreibrecht mehr. Lokale Änderungen wurden vom Server nicht übernommen.', readOnly: 'Nur lesen',
   undo: 'Rückgängig', redo: 'Wiederholen', partialUndo: 'Teilweise rückgängig gemacht: Jemand anderes hat den Wert inzwischen geändert.',
+  andMore: (n: number) => `… und ${n} weitere`, searchDevice: 'Betriebsmittel suchen',
   tables: 'Tabellen', renumber: 'Neu nummerieren', renumberHint: 'Nur automatisch vergebene Kennzeichen ändern sich. Von Hand gesetzte bleiben.', scope: 'Bereich', scopePage: 'Diese Seite', scopeLocation: 'Dieser Schrank', scopeAll: 'Ganzes Projekt',
   nothingToChange: 'Nichts zu ändern.', location: 'Schrank', before: 'Bisher', after: 'Neu', applyCount: (n: number) => `${n} ${n === 1 ? 'Änderung' : 'Änderungen'} übernehmen`, preview: 'Vorschau',
   table: 'Tabelle', search: 'Suchen', replaceWith: 'Ersetzen durch', replacePreview: 'Ersetzen: Vorschau', csvExport: 'CSV exportieren', csvImport: 'CSV einlesen', csvProtect: 'Formelschutz',

@@ -1,0 +1,41 @@
+// Erzeugt ein grosses Projekt für Leistungsmessungen: npx tsx scripts/make-large.ts <Datei> [Seiten] [Symbole je Seite]
+import fs from 'node:fs';
+import * as Y from 'yjs';
+import * as S from '../packages/shared/src/index';
+
+const [file = 'gross.voltaro', pageCount = '2000', perPage = '40'] = process.argv.slice(2);
+const ctx: S.CommandContext = { userId: 'x', now: () => 1 };
+const index = new Y.Doc();
+S.initDoc(index);
+const docs = S.emptyProjectDocs(index);
+const symbol = S.LIBRARY.find((s) => s.id === 'basis:schliesser')!;
+const key = S.freezeSymbol(index, symbol);
+const plant = S.createPlant(index, ctx, { tag: '=A', name: 'Gross' }).id;
+const cabinets = Array.from({ length: 50 }, (_, i) => {
+  const id = S.createLocation(index, ctx, { plantId: plant, tag: `+S${i + 1}`, name: '' }).id;
+  const doc = new Y.Doc();
+  S.initDoc(doc);
+  docs.locations.set(id, doc);
+  return { id, doc };
+});
+const pages = index.getMap<Y.Map<unknown>>('pages');
+for (let n = 0; n < Number(pageCount); n++) {
+  const cabinet = cabinets[n % 50]!, pageId = S.newId();
+  // Direkt geschrieben: Die Befehle suchen je Aufruf die Geschwister und wären hier zu langsam.
+  const page = new Y.Map<unknown>();
+  for (const [k, v] of Object.entries({ locationId: cabinet.id, order: `a${String(n).padStart(5, '0')}V`, type: 'schematic', format: 'A3L' })) page.set(k, v);
+  for (const [k, v] of [['number', String(Math.floor(n / 50) + 1)], ['name', `Seite ${n}`]] as const) page.set(k, Y.Array.from([{ id: S.newId(), v, mode: 'auto', by: 'x', at: 1 }]));
+  pages.set(pageId, page);
+  const doc = new Y.Doc();
+  S.initDoc(doc);
+  docs.pages.set(pageId, doc);
+  const ids: string[] = [];
+  S.run(cabinet.doc, ctx, '', (r) => { for (let i = 0; i < Number(perPage); i++) ids.push(r.create('devices', {}, { tag: `-${Math.floor(n / 50) + 1}K${i}` }, 'auto')); });
+  S.run(doc, ctx, '', (r) => {
+    const placed = ids.map((deviceId, i) => r.create('placements', { pos: [4000 + (i % 10) * 3500, 4000 + Math.floor(i / 10) * 3500], rot: 0, mirror: false, symbol: key, deviceId, locationId: cabinet.id }));
+    placed.slice(1).forEach((p, i) => r.create('connections', { a: { placement: placed[i]!, pin: '14' }, b: { placement: p, pin: '13' }, via: [], color: '', crossSection: '' }, { number: '' }));
+  });
+}
+const bytes = S.writeProjectFile(docs, `Gross ${pageCount}`, new Date());
+fs.writeFileSync(file, bytes);
+console.log(`${file}: ${(bytes.length / 1e6).toFixed(1)} MB`);

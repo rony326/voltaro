@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { memo, type ReactNode } from 'react';
 import { createLocation, createPage, createPlant, DEFAULTS, deleteEntity, KIND_NAMES, moveEntity, T, type IndexKind, type MvValue } from '@voltaro/shared';
 import type { ProjectSession, Snapshot } from './session';
 
@@ -12,7 +12,10 @@ function suggest(prefix: string, used: MvValue[]): string {
   return `${prefix}${n}`;
 }
 
-export function Tree({ session, snap, selected, onSelect }: Props) {
+export const Tree = memo(TreeView, (a, b) => a.session === b.session && a.selected === b.selected && a.onSelect === b.onSelect
+  && a.snap.tree === b.snap.tree && a.snap.issues === b.snap.issues && a.snap.peers === b.snap.peers && a.snap.readOnly === b.snap.readOnly);
+
+function TreeView({ session, snap, selected, onSelect }: Props) {
   const { doc, ctx } = session;
   const { tree, readOnly } = snap;
   const create = (fn: () => ReturnType<typeof createPlant>, type?: 'loc' | 'page') => {

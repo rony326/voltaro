@@ -39,7 +39,7 @@ export function References({ session, snap, state, nav, id }: { session: Project
     const potential = l.placement.p ? snap.index.potentials.get(l.placement.p)?.name.value : '';
     return `${location?.tag.value ?? ''}/${snap.index.pages.get(l.pageId)!.number.value}.${l.path}${potential ? ` · ${potential}` : ''}`;
   };
-  const candidates = query === null ? [] : [...project.placements.values()].filter((l) => l.placement.id !== id && symbolFunction(l.symbol) === 'link' && label(l.placement.id).toLowerCase().includes(query.toLowerCase())).slice(0, 50);
+  const candidates = query === null ? [] : project.links().filter((l) => l.placement.id !== id && label(l.placement.id).toLowerCase().includes(query.toLowerCase())).slice(0, 50);
   const value = (v: string) => { const r = parseRef(v); return r.type === 'link' ? label(r.placementId) : r.type === 'text' ? r.text : '–'; };
 
   return (

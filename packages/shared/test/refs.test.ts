@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
+import fc from 'fast-check';
 import * as Y from 'yjs';
 import * as S from '../src';
 
@@ -256,5 +257,79 @@ describe('Lage der Beschriftungen', () => {
     S.setPlain(a.doc, A, { kind: 'placements', id: contact, field: 'deviceId' }, a.model().placements.get(coil)!.deviceId);
     const mirror = p.project().annotations.get(coil)![0]!.shape;
     expect([mirror.anchor, mirror.at[0] < 9000]).toEqual(['end', true]);
+  });
+});
+
+describe('Schrittweise Auswertung', () => {
+  const comparable = (p: S.Project) => JSON.stringify({
+    issues: p.issues.map((i) => JSON.stringify(i)).sort(),
+    notes: [...p.placements.values()].map((l) => [l.placement.id, l.path, p.annotations.get(l.placement.id) ?? null]),
+    devices: [...p.byDevice].map(([id, list]) => [id, list.map((l) => l.placement.id)]).sort(),
+    links: p.links().map((l) => l.placement.id),
+    incoming: p.links().map((l) => p.incoming.get(l.placement.id)?.map((s) => s.placement.id) ?? null),
+  });
+  it('baut nur geänderte Seiten neu und liefert dasselbe wie eine vollständige Auswertung', () => {
+    const op = fc.record({ page: fc.nat(2), what: fc.nat(6), n: fc.nat(30) });
+    fc.assert(fc.property(fc.array(op, { maxLength: 25 }), (ops) => {
+      const p = plant();
+      const pages = [p.page(p.s1, '1'), p.page(p.s1, '2'), p.page(p.s2, '3')];
+      for (const page of pages) { page.place('abbruch', 60, 60); page.place('schuetz-spule', 100, 60); page.place('schliesser', 140, 60); }
+      const resolver = new S.ProjectResolver();
+      const cache = new Map<string, S.PageExtract>();
+      const input = (changed: number[]) => {
+        for (const i of changed) cache.set(pages[i]!.id, S.extractPage(pages[i]!.model()));
+        const devices = new Map([p.s1, p.s2].flatMap((c) => [...S.readDevices(c.doc)].map(([id, d]) => [id, { ...d, locationId: c.id }] as const)));
+        return { indexDoc: p.index, index: S.readIndex(p.index), symbols: S.readSymbols(p.index), devices, extracts: new Map(cache) };
+      };
+      resolver.resolve(input([0, 1, 2]));
+      for (const o of ops) {
+        const page = pages[o.page]!;
+        const all = pages.flatMap((q) => [...q.model().placements.values()].map((e) => ({ q, e })));
+        const mine = [...page.model().placements.keys()];
+        const id = mine[o.n % Math.max(1, mine.length)];
+        const other = all[o.n % Math.max(1, all.length)];
+        let symbolsChanged = false;
+        if (o.what === 0) { const before = S.readSymbols(p.index).size; page.place(['abbruch', 'schliesser', 'sicherung'][o.n % 3]!, 60 + o.n * 5, 100); symbolsChanged = before !== S.readSymbols(p.index).size; }
+        else if (o.what === 1 && id) S.removeElements(page.doc, A, [id]);
+        else if (o.what === 2 && id) S.moveElements(page.doc, A, [id], [o.n * 250, 0]);
+        else if (o.what === 3 && id && other) page.link(id, S.linkValue(other.q.id, other.e.id));
+        else if (o.what === 4 && id) page.link(id, o.n % 2 ? 'extern' : '');
+        else if (o.what === 5 && id && other?.e.deviceId) S.setPlain(page.doc, A, { kind: 'placements', id, field: 'deviceId' }, other.e.deviceId);
+        else if (o.what === 6) S.setSetting(p.index, A, 'pathsA3L', 1 + (o.n % 10));
+        const next = input([o.page]);
+        const result = resolver.resolve(next);
+        if (!symbolsChanged && o.what !== 6) expect(resolver.rebuilt).toBeLessThanOrEqual(1);
+        expect(comparable(result)).toBe(comparable(S.resolveProject(next)));
+      }
+    }), { numRuns: 40 });
+  });
+  it('bleibt bei 500 Seiten nach einer Änderung schnell', () => {
+    const index = new Y.Doc();
+    S.initDoc(index);
+    const plantId = S.createPlant(index, A, { tag: '=A', name: '' }).id;
+    const base = S.readIndex(index);
+    const location = { kind: 'locations' as const, id: S.newId(), plantId, tag: S.EMPTY_MV, name: S.EMPTY_MV, order: 'a0', deleted: false, paths: {} };
+    base.locations.set(location.id, location);
+    const symbols = new Map(S.LIBRARY.map((s) => [S.symbolKey(s), s]));
+    const devices = new Map<string, S.ProjectDevice>(), extracts = new Map<string, S.PageExtract>();
+    const make = () => ({ p: Array.from({ length: 40 }, (_, i) => { const d = S.newId(); devices.set(d, { id: d, locationId: location.id, tag: { ...S.EMPTY_MV, value: d }, deleted: false }); return [S.newId(), 'basis:schliesser@1', d, 3000 + i * 500, 3000, 0, 0] as S.PageExtract['p'][number]; }), w: [], m: [], n: [] });
+    for (let i = 0; i < 500; i++) {
+      const id = S.newId();
+      base.pages.set(id, { kind: 'pages', id, locationId: location.id, number: { ...S.EMPTY_MV, value: `${i}` }, name: S.EMPTY_MV, order: `a${String(i).padStart(4, '0')}`, deleted: false, type: 'schematic', format: 'A3L' });
+      extracts.set(id, make());
+    }
+    const resolver = new S.ProjectResolver();
+    const input = { indexDoc: index, index: base, symbols, devices, extracts };
+    expect(resolver.resolve(input).issues.length).toBeGreaterThanOrEqual(0);
+    const first = [...extracts.keys()][0]!;
+    const times = [0, 1, 2, 3, 4].map(() => {
+      extracts.set(first, make());
+      const t = performance.now();
+      const result = resolver.resolve(input);
+      void result.issues.length;
+      return performance.now() - t;
+    }).sort((a, b) => a - b);
+    expect(resolver.rebuilt).toBe(1);
+    expect(times[2]!).toBeLessThan(80);
   });
 });

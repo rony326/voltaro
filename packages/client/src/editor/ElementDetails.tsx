@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   combine, computeNets, CORE_COLORS, createDevice, extractFragment, KIND_NAMES, namingFor, orientElements, pathAt, removeElements, saveMacro, setPlain, suggestTag, symbolLetter, T, takenTags,
   EMPTY_MV, type Connection, type EntityKind, type Id,
@@ -30,7 +30,24 @@ export function ElementDetails({ session, snap, state, nav }: { session: Project
   const symbol = placement && symbols.get(placement.symbol);
   const device = placement?.deviceId ? devices.get(placement.deviceId) : undefined;
   const nets = placement || connection ? computeNets(model, symbols) : [];
-  const allDevices = [...devices.values()].filter((d) => !d.deleted && snap.project.byDevice.has(d.id)).sort((a, b) => snap.project.designation(a.id).localeCompare(snap.project.designation(b.id), 'de-CH', { numeric: true }));
+  const [deviceQuery, setDeviceQuery] = useState('');
+  // Höchstens so viele Einträge, wie sich in einer Auswahlliste überblicken lassen; der Rest über die Suche.
+  const currentDevice = ids.length === 1 ? model.placements.get(id)?.deviceId : undefined;
+  const { project } = snap;
+  const { options: allDevices, truncated } = useMemo(() => {
+    const found = currentDevice ? [project.devices.get(currentDevice)].filter((d) => d !== undefined) : [];
+    const needle = deviceQuery.toLowerCase();
+    let truncated = false;
+    if (currentDevice) for (const d of project.devices.values()) {
+      if (d.id === currentDevice || d.deleted || !project.byDevice.has(d.id) || (needle && !project.designation(d.id).toLowerCase().includes(needle))) continue;
+      if (found.length > 100) { truncated = true; break; }
+      found.push(d);
+    }
+    const label = new Map(found.map((d) => [d.id, project.designation(d.id)]));
+    return { options: found.sort((a, b) => label.get(a.id)!.localeCompare(label.get(b.id)!, 'de-CH', { numeric: true })), truncated };
+    // Betriebsmittel und Struktur bestimmen die Liste; die übrige Auswertung ändert sie nicht.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [project.devices, project.index, currentDevice, deviceQuery]);
   const assign = (placementId: Id, deviceId: Id, locationId: Id) => [
     setPlain(handle.doc, session.ctx, { kind: 'placements', id: placementId, field: 'deviceId' }, deviceId),
     setPlain(handle.doc, session.ctx, { kind: 'placements', id: placementId, field: 'locationId' }, locationId),
@@ -53,6 +70,7 @@ export function ElementDetails({ session, snap, state, nav }: { session: Project
         {device && <MvField key={device.id} session={session} handle={state.deviceHandle(device.id)} peers={state.deviceHandle(device.id).peers} issues={state.issues} readOnly={readOnly} kind="devices" id={device.id} field="tag" value={device.tag} label={T.deviceTag} />}
         {device && <>
           <p className="designation" data-testid="designation">{snap.project.designation(device.id)}</p>
+          {(truncated || deviceQuery) && <input type="search" aria-label={T.searchDevice} placeholder={T.searchDevice} value={deviceQuery} onChange={(e) => setDeviceQuery(e.target.value)} />}
           <label className="plain">{T.device}<select aria-label={T.device} value={device.id} disabled={readOnly}
             onChange={(e) => { const d = devices.get(e.target.value)!; session.run(() => combine('Betriebsmittel zuordnen', ...assign(id, d.id, d.locationId))); }}>
             {allDevices.map((d) => <option key={d.id} value={d.id}>{snap.project.designation(d.id)}</option>)}

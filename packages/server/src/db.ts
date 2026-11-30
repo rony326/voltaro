@@ -27,8 +27,10 @@ export type Db = Kysely<Database>;
 
 export function createDb(url: string): Db {
   const pool = new pg.Pool({ connectionString: url, max: 20 });
-  // Ohne Listener würde ein Verbindungsabbruch im Leerlauf den Prozess beenden.
-  pool.on('error', (error) => console.error('Datenbankverbindung verloren:', error.message));
+  // Ohne Listener beendet ein Verbindungsabbruch den Prozess: im Leerlauf am Pool, belegt an der Verbindung selbst.
+  const lost = (error: Error) => console.error('Datenbankverbindung verloren:', error.message);
+  pool.on('error', lost);
+  pool.on('connect', (client) => client.on('error', lost));
   return new Kysely<Database>({ dialect: new PostgresDialect({ pool }) });
 }
 

@@ -3,9 +3,11 @@ import type * as Y from 'yjs';
 import { combine, undoCommand, type AppliedCommand, type CommandContext } from './commands';
 import { GRID } from './entities';
 import { route, simplify, snap, type Dir, type Pt } from './geometry';
+import type { Id } from './ids';
 import type { ProjectIndex } from './index-doc';
 import { netPotentials, resolveEndpoint, type PageModel } from './page';
 import type { SymbolDef } from './symbols';
+import type { Terminal } from './terminals';
 import { connect, type WireTarget } from './wiring';
 
 export type PoleRole = 'n' | 'pe' | 'phase';
@@ -43,7 +45,7 @@ function normalized(model: PageModel, t: WireTarget): WireTarget {
 }
 
 /** Alle Pole ab dem angeklickten in Reihenfolge, danach N und PE, die davor liegen. */
-function candidates(model: PageModel, symbols: Map<string, SymbolDef>, index: ProjectIndex, target: WireTarget): Candidate[] {
+function candidates(model: PageModel, symbols: Map<string, SymbolDef>, index: ProjectIndex, terminals: Map<Id, Terminal>, target: WireTarget): Candidate[] {
   const t = normalized(model, target);
   const potentialName = (id: string | null | undefined) => (id ? index.potentials.get(id)?.name.value : undefined);
   const ordered = (list: Candidate[], start: number) => (start < 0 ? [] : [...list.slice(start), ...list.slice(0, start).filter((c) => c.role !== 'phase')]);
@@ -66,7 +68,11 @@ function candidates(model: PageModel, symbols: Map<string, SymbolDef>, index: Pr
       const make = (placement: string, pin: string): Candidate | null => {
         const e = resolveEndpoint(model, symbols, { placement, pin });
         if (!e || e.dir !== at.dir) return null;
-        const role = poleRole(pinName(placement, pin), potentialName(model.placements.get(placement)!.potentialId));
+        const q = model.placements.get(placement)!;
+        // Klemmen: die Klemmenart, sonst die Klemmennummer.
+        const terminal = q.terminalId ? terminals.get(q.terminalId) : undefined;
+        const role = terminal && terminal.kind !== 'standard' ? terminal.kind
+          : poleRole(pinName(placement, pin), potentialName(q.potentialId), terminal?.number.value);
         return { target: { type: 'pin', placement, pin }, at: e.pos, role, dir: e.dir };
       };
       const list: Candidate[] = p.terminalId && p.deviceId
@@ -92,8 +98,10 @@ function candidates(model: PageModel, symbols: Map<string, SymbolDef>, index: Pr
 const plain = ({ target, at, role }: Candidate): Pole => ({ target, at, role });
 
 /** Die ersten `count` Pole ab dem angeklickten. */
-export function poles(model: PageModel, symbols: Map<string, SymbolDef>, index: ProjectIndex, t: WireTarget, count: number): Pole[] {
-  return candidates(model, symbols, index, t).slice(0, Math.max(1, count)).map(plain);
+export function poles(
+  model: PageModel, symbols: Map<string, SymbolDef>, index: ProjectIndex, terminals: Map<Id, Terminal>, t: WireTarget, count: number,
+): Pole[] {
+  return candidates(model, symbols, index, terminals, t).slice(0, Math.max(1, count)).map(plain);
 }
 
 type Vec = [number, number];
@@ -148,9 +156,10 @@ function pairUp(a: Candidate[], b: Candidate[], count: number): { pairs: [Candid
  * Versatz quer zur Laufrichtung verschoben. Abgriffe an Schienen rücken so, dass ihre Leitung gerade weiterläuft.
  */
 export function planPoles(
-  model: PageModel, symbols: Map<string, SymbolDef>, index: ProjectIndex, from: WireTarget, to: WireTarget, count: number, via: Pt[],
+  model: PageModel, symbols: Map<string, SymbolDef>, index: ProjectIndex, terminals: Map<Id, Terminal>,
+  from: WireTarget, to: WireTarget, count: number, via: Pt[],
 ): PolePlan {
-  const { pairs, missing } = pairUp(candidates(model, symbols, index, from), candidates(model, symbols, index, to), count);
+  const { pairs, missing } = pairUp(candidates(model, symbols, index, terminals, from), candidates(model, symbols, index, terminals, to), count);
   if (!pairs.length) return { pairs: [], missing: missing.map(plain) };
   let [refFrom, refTo] = pairs[0]!;
   let path = cleaned(route(refFrom.at, refFrom.dir, refTo.at, refTo.dir, via));

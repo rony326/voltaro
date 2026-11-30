@@ -9,6 +9,10 @@ function setup(rails: string[] = ['L1', 'L2', 'L3', 'N']) {
   const ids = Object.fromEntries(rails.map((name, i) => [name, p.rail(page, name, 3000 + i * 750)]));
   const symbols = () => S.readSymbols(p.index);
   const index = () => S.readIndex(p.index);
+  const terminals = () => S.readTerminals(p.s1.doc);
+  /** Setzt die Klemmenart der Darstellung. */
+  const kind = (placement: string, value: S.TerminalKind) =>
+    S.setPlain(p.s1.doc, A, { kind: 'terminals', id: page.model().placements.get(placement)!.terminalId!, field: 'kind' }, value);
   const name = (pole: S.Pole) => {
     const t = pole.target;
     if (t.type === 'pin') return t.pin;
@@ -16,11 +20,11 @@ function setup(rails: string[] = ['L1', 'L2', 'L3', 'N']) {
     return t.type;
   };
   const plan = (from: S.WireTarget, to: S.WireTarget, count: number, via: S.Pt[] = []) =>
-    S.planPoles(page.model(), symbols(), index(), from, to, count, via);
+    S.planPoles(page.model(), symbols(), index(), terminals(), from, to, count, via);
   const names = (pl: S.PolePlan) => pl.pairs.map(({ from, to }) => `${name(from)}>${name(to)}`);
   const rail = (n: string, x: number): S.WireTarget => ({ type: 'rail', rail: ids[n]!, x });
   const pin = (placement: string, id: string): S.WireTarget => ({ type: 'pin', placement, pin: id });
-  return { p, page, symbols, index, plan, names, name, rail, pin };
+  return { p, page, symbols, index, terminals, kind, plan, names, name, rail, pin };
 }
 
 /** Zwei Wege überdecken sich, wenn zwei Teilstücke auf derselben Geraden ein Stück gemeinsam haben. */
@@ -89,20 +93,50 @@ describe('Mehrpolige Leitung', () => {
     S.orientElements(t.page.doc, A, [fi], 'rotate');
     const plan = t.plan(t.rail('L1', 10000), t.pin(fi, '6'), 4);
     expect(t.names(plan)).toEqual(['L1>6', 'L2>4', 'L3>2', 'N>N2']);
-    expect(S.poles(t.page.model(), t.symbols(), t.index(), t.pin(fi, '6'), 4).map(t.name)).toEqual(['6', '4', '2', 'N2']);
+    expect(S.poles(t.page.model(), t.symbols(), t.index(), t.terminals(), t.pin(fi, '6'), 4).map(t.name)).toEqual(['6', '4', '2', 'N2']);
   });
 
   it('Klemmen derselben Leiste auf gleicher Höhe nach x', () => {
     const t = setup();
     const ks = [130, 100, 115, 145].map((x) => t.page.place('klemme', x, 100));
     t.page.place('klemme', 160, 120);
-    const list = S.poles(t.page.model(), t.symbols(), t.index(), t.pin(ks[1]!, '1'), 5);
+    const list = S.poles(t.page.model(), t.symbols(), t.index(), t.terminals(), t.pin(ks[1]!, '1'), 5);
     expect(list.map((pole) => (pole.target as { placement: string }).placement)).toEqual([ks[1], ks[2], ks[0], ks[3]]);
+  });
+
+  it('Schienen L1..PE an fünf Klemmen (standard×3, n, pe) → 5 Paare', () => {
+    const t = setup(['L1', 'L2', 'L3', 'N', 'PE']);
+    const ks = Array.from({ length: 5 }, (_, i) => t.page.place('klemme', 100 + i * 7.5, 100));
+    t.kind(ks[3]!, 'n');
+    t.kind(ks[4]!, 'pe');
+    const plan = t.plan(t.rail('L1', 10000), t.pin(ks[0]!, '1'), 5);
+    const at = (pole: S.Pole) => ks.indexOf((pole.target as { placement: string }).placement);
+    expect(plan.pairs.map((pair) => `${t.name(pair.from)}>${at(pair.to)}`)).toEqual(['L1>0', 'L2>1', 'L3>2', 'N>3', 'PE>4']);
+    expect(plan.missing).toEqual([]);
+  });
+
+  it('Gerät an Klemmen: N geht an die N-Klemme', () => {
+    const t = setup([]);
+    const fi = t.page.place('fi-4p', 100, 50);
+    const ks = Array.from({ length: 4 }, (_, i) => t.page.place('klemme', 100 + i * 7.5, 100));
+    t.kind(ks[3]!, 'n');
+    const plan = t.plan(t.pin(fi, '2'), t.pin(ks[0]!, '1'), 4);
+    const at = (pole: S.Pole) => ks.indexOf((pole.target as { placement: string }).placement);
+    expect(plan.pairs.map((pair) => `${t.name(pair.from)}>${at(pair.to)}`)).toEqual(['2>0', '4>1', '6>2', 'N2>3']);
+    expect(plan.pairs.map((pair) => pair.to.role)).toEqual(['phase', 'phase', 'phase', 'n']);
+    expect(plan.missing).toEqual([]);
+  });
+
+  it('Klemme ohne Art: Rolle aus der Klemmennummer', () => {
+    const t = setup([]);
+    const k = t.page.place('klemme', 100, 100);
+    S.setValue(t.p.s1.doc, A, { kind: 'terminals', id: t.page.model().placements.get(k)!.terminalId!, field: 'number' }, 'PE1');
+    expect(S.poles(t.page.model(), t.symbols(), t.index(), t.terminals(), t.pin(k, '1'), 1).map((pole) => pole.role)).toEqual(['pe']);
   });
 
   it('Rolle aus Anschluss- oder Potenzialname', () => {
     const t = setup(['L1', 'PE', 'N1', 'Nord']);
-    const roles = S.poles(t.page.model(), t.symbols(), t.index(), t.rail('L1', 10000), 4).map((pole) => pole.role);
+    const roles = S.poles(t.page.model(), t.symbols(), t.index(), t.terminals(), t.rail('L1', 10000), 4).map((pole) => pole.role);
     expect(roles).toEqual(['phase', 'pe', 'n', 'phase']);
   });
 

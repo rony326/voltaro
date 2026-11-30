@@ -34,6 +34,7 @@ const ISSUES: Record<CheckIssue['code'], (i: CheckIssue) => string> = {
   'rail-potential': () => 'Schiene ohne gültiges Potenzial',
   'rail-overlap': () => 'Schiene überlappt eine andere Schiene auf gleicher Höhe',
   'rail-length': () => 'Schiene ohne Länge: linkes Ende liegt nicht vor dem rechten',
+  'contact-duplicate': (i) => `Anschlussnummern an ${i.values[0]} mehrfach vergeben: ${i.values.slice(1).join(', ')}`,
 };
 export const issueText = (issue: CheckIssue): string => ISSUES[issue.code](issue);
 
@@ -102,6 +103,7 @@ export const T = {
   importSvgFile: 'SVG einlesen', svgScale: 'Massstab (mm je SVG-Einheit)', skipped: 'Nicht übernommen', drawnParts: 'Bestandteile', undoLast: 'Letzten entfernen', saveSymbol: 'Symbol speichern', savedVersion: (v: number) => `Gespeichert als Version ${v}.`, chooseLibrary: 'Zuerst eine eigene Bibliothek anlegen.', pinsTop: 'Anschlüsse oben', pinsBottom: 'Anschlüsse unten', pinsLeft: 'Anschlüsse links', pinsRight: 'Anschlüsse rechts', onePerLine: 'ein Name je Zeile', placeSymbol: 'Platzieren',
   andMore: (n: number) => `… und ${n} weitere`, searchDevice: 'Betriebsmittel suchen',
   tables: 'Tabellen', renumber: 'Neu nummerieren', renumberHint: 'Nur automatisch vergebene Kennzeichen ändern sich. Von Hand gesetzte bleiben.', scope: 'Bereich', scopePage: 'Diese Seite', scopeLocation: 'Dieser Schrank', scopeAll: 'Ganzes Projekt',
+  renumberContacts: 'Anschlüsse neu nummerieren', renumberContactsHint: 'Nur automatisch vergebene Anschlussnummern der Kontakte ändern sich, in Blattreihenfolge. Von Hand gesetzte bleiben.',
   nothingToChange: 'Nichts zu ändern.', location: 'Schrank', before: 'Bisher', after: 'Neu', applyCount: (n: number) => `${n} ${n === 1 ? 'Änderung' : 'Änderungen'} übernehmen`, preview: 'Vorschau',
   table: 'Tabelle', search: 'Suchen', replaceWith: 'Ersetzen durch', replacePreview: 'Ersetzen: Vorschau', csvExport: 'CSV exportieren', csvImport: 'CSV einlesen', csvProtect: 'Formelschutz',
   csvRawWarning: 'Ohne Formelschutz führen Tabellenprogramme Werte, die mit = + - oder @ beginnen, als Formel aus.', unknownRows: (n: number) => `${n} ${n === 1 ? 'Zeile passt' : 'Zeilen passen'} zu keinem Objekt und ${n === 1 ? 'wird' : 'werden'} nicht übernommen.`,

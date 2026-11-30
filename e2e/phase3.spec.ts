@@ -108,6 +108,26 @@ test('Kontaktspiegel über Schränke und Potenzialkonflikt', async ({ open }) =>
   await expect(page.getByText('Widersprüchliche Potenziale in einem Netz: L1 / N')).toBeVisible();
 });
 
+test('zwei Öffner einem Relais zuordnen: fortlaufende Anschlussnummern', async ({ open }) => {
+  const { admin: { page } } = await twoCabinets(open, []);
+  await openPage(page, 0);
+  await place(page, 'Relaisspule', 60, 100);
+  await place(page, 'Öffner', 140, 100);
+  await place(page, 'Öffner', 180, 100);
+  await click(page, 60, 100);
+  const relay = await page.getByTestId('designation').textContent();
+  for (const x of [140, 180]) {
+    await canvas(page).focus();
+    await page.keyboard.press('Escape');
+    await click(page, x, 100);
+    await page.getByLabel('Betriebsmittel', { exact: true }).selectOption({ label: relay! });
+    await expect(page.getByTestId('designation')).toHaveText(relay!);
+  }
+  // Kontaktspiegel unter der Spule zeigt die vergebenen Nummern.
+  await expect.poll(async () => (await noteTexts(page)).map((t) => t.split(' ')[0])).toEqual(expect.arrayContaining(['11/12', '21/22']));
+  await expect(page.getByText(/Anschlussnummern an .* mehrfach vergeben/)).toHaveCount(0);
+});
+
 test('gleichzeitig offline gesetzte Verweisziele werden angezeigt und aufgelöst', async ({ open }) => {
   const { admin, members: [editor] } = await twoCabinets(open, ['editor']);
   const a = admin.page, b = editor!.page;

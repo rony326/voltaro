@@ -10,15 +10,17 @@ import { endpointKey, pathAt, pathCount, type Connection, type Device, type Endp
 import { keyFunction, symbolFunction, type Shape, type SymbolDef } from './symbols';
 import type { Terminal } from './terminals';
 import { symbolLetter } from './fragment';
+import { contactDuplicates, isContact } from './contacts';
 
 /** Wird erhöht, wenn sich der Aufbau der Auszüge ändert: Der Server baut sie dann neu. */
-export const EXTRACT_VERSION = 4;
+export const EXTRACT_VERSION = 5;
 const str = z.string().max(200);
 const int = z.number().int();
-const extra = z.object({ p: str.optional(), r: str.optional(), rc: z.array(str).optional(), pn: z.record(z.string(), str).optional(), t: str.optional() });
+const extra = z.object({ p: str.optional(), r: str.optional(), rc: z.array(str).optional(), pn: z.record(z.string(), str).optional(), pf: z.array(str).optional(), t: str.optional() });
 /**
  * Kompakter Seitenauszug, Elemente werden über ihren Platz in `p` angesprochen.
  * p: [id, Symbol, Betriebsmittel, x, y, Drehung, gespiegelt, Zusatz?]
+ *    Zusatz: p Potenzial, r Verweis, rc widersprüchliche Verweise, pn Anschlussnamen, pf fixierte oder widersprüchliche Anschlussnamen, t Klemme
  * w: je Anschluss alle über Verbindungspunkte erreichbaren Gegenstellen [von, Anschluss, nach (-1 = offen, -2 = Schiene), Anschluss oder Schiene, Adernummer, Ader].
  *    Die Suche endet am Abgriff einer lebenden Schiene.
  * m: Anschlüsse mit mehr als einer direkten Verbindung
@@ -43,9 +45,11 @@ export function extractPage(model: PageModel): PageExtract {
   const list = [...model.placements.values()];
   const index = new Map(list.map((p, i) => [p.id, i]));
   const p: PageExtract['p'] = list.map((e) => {
+    const fixed = Object.entries(e.pinNames ?? {}).filter(([, v]) => v.mode === 'manual' || v.conflict).map(([k]) => k);
     const more = {
       ...(e.potentialId ? { p: e.potentialId } : {}), ...(e.ref?.value ? { r: e.ref.value } : {}), ...(e.ref?.conflict ? { rc: e.ref.candidates.map((c) => c.v) } : {}),
       ...(e.pinNames && Object.keys(e.pinNames).length ? { pn: Object.fromEntries(Object.entries(e.pinNames).map(([k, v]) => [k, v.value])) } : {}),
+      ...(fixed.length ? { pf: fixed } : {}),
       ...(e.terminalId ? { t: e.terminalId } : {}),
     };
     const base = [e.id, e.symbol, e.deviceId ?? '', e.pos[0], e.pos[1], e.rot, Number(e.mirror)] as const;
@@ -148,7 +152,7 @@ export function parseRef(value: string): { type: 'none' } | { type: 'link'; page
 
 export interface Located {
   pageId: Id; locationId: Id; path: number; symbol: SymbolDef | undefined;
-  placement: { id: Id; s: string; d: Id | null; x: number; y: number; rot: number; mirror: boolean; p?: string | undefined; r?: string | undefined; rc?: string[] | undefined; pn?: Record<string, string> | undefined; t?: string | undefined };
+  placement: { id: Id; s: string; d: Id | null; x: number; y: number; rot: number; mirror: boolean; p?: string | undefined; r?: string | undefined; rc?: string[] | undefined; pn?: Record<string, string> | undefined; pf?: string[] | undefined; t?: string | undefined };
 }
 export interface ProjectDevice extends Device { locationId: Id }
 export interface ProjectTerminal extends Terminal { locationId: Id }
@@ -233,7 +237,7 @@ interface LocalIssue { code: 'pin-open'; located: Located; pin: string }
 interface PageEntry {
   extract: PageExtract; locationId: Id; format: PageFormat; paths: number; symbolCount: number;
   list: Located[]; wires: Map<string, Wire[]>; local: LocalIssue[];
-  links: Located[]; special: Located[]; terminals: Located[]; multi: Set<string>; rails: RailRow[];
+  links: Located[]; special: Located[]; terminals: Located[]; contacts: Located[]; multi: Set<string>; rails: RailRow[];
 }
 const NO_TERMINALS = new Map<Id, ProjectTerminal>();
 const wireKey = (placementId: Id, pin: string) => `${placementId}:${pin}`;
@@ -360,6 +364,7 @@ export class ProjectResolver {
       links: list.filter((l) => symbolFunction(l.symbol) === 'link'),
       special: list.filter((l) => l.placement.r !== undefined || l.placement.rc !== undefined),
       terminals: list.filter((l) => symbolFunction(l.symbol) === 'terminal'), multi,
+      contacts: list.filter((l) => l.placement.d && isContact(l)),
       rails,
     };
   }
@@ -732,6 +737,12 @@ export class ProjectResolver {
       for (const group of groups) {
         const drawn = group.filter((d) => devicePages.has(d.id));
         if (drawn.length > 1) for (const d of drawn) issue('duplicate', 'devices', d.id, [d.tag.value], { field: 'tag', pageId: pageOf(d.id), overridden: Boolean(d.tag.candidates[0]?.reason) });
+      }
+      // Doppelte Anschlussnummern je Gerät; nur Geräte mit Hilfskontakten werden angesehen.
+      const withContacts = new Set(ordered.flatMap((id) => pages.get(id)!.contacts.map((l) => l.placement.d!)));
+      for (const d of withContacts) {
+        const found = contactDuplicates(byDeviceGet(d)!.filter(isContact));
+        if (found) issue('contact-duplicate', 'placements', found.at.placement.id, [tagOf(found.at) ?? '?', ...found.names], { pageId: found.at.pageId });
       }
       const numbers = this.terminalCandidates(terminals);
       const stripPage = (t: ProjectTerminal) => { const l = byDeviceGet(t.stripId)?.find((x) => x.placement.t === t.id); return l ? { pageId: l.pageId } : {}; };

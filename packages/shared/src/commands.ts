@@ -1,7 +1,7 @@
 import * as Y from 'yjs';
 import { generateKeyBetween } from 'fractional-indexing';
 import { newId, type Id } from './ids';
-import { readMvEntries, resolveMv, writeFlat, writeMv, type MvArray, type MvEntry } from './mv';
+import { flatEntries, readMvEntries, resolveMv, writeFlat, writeMv, type MvArray, type MvEntry } from './mv';
 import { isLazyField, isMvField, type EntityKind, type IndexKind, type LineStyle, type PageFormat, type PageType, type TapStyle } from './entities';
 import { buildTree, byOrder, entityMap, mvSource, readIndex } from './index-doc';
 
@@ -17,7 +17,8 @@ export class LockedError extends Error {
 type Change = { doc: Y.Doc } & (
   | { type: 'create'; kind: EntityKind; id: Id }
   | { type: 'plain'; kind: EntityKind; id: Id; field: string; before: unknown; after: unknown }
-  | { type: 'mv'; kind: EntityKind; id: Id; field: string; before: MvEntry[]; after: MvEntry }
+  /** `after: null`: Ein flach gespeichertes Feld wurde entfernt (Umkehrung seines ersten Setzens). */
+  | { type: 'mv'; kind: EntityKind; id: Id; field: string; before: MvEntry[]; after: MvEntry | null }
   | { type: 'setting'; key: string; before: unknown; after: unknown }
 );
 
@@ -74,6 +75,17 @@ export class Recorder {
     if (isLazyField(kind, field)) writeFlat(entity, field, entry);
     else writeMv(mvArray(entity, field), entry);
     this.changes.push({ doc: this.doc, type: 'mv', kind, id, field, before, after: entry });
+  }
+
+  /** Entfernt alle Einträge eines flach gespeicherten Felds; nur für die Umkehrung seines ersten Setzens. */
+  clearFlat(kind: EntityKind, id: Id, field: string): void {
+    if (!isLazyField(kind, field)) throw new Error(`Kein flaches Feld: ${field}`);
+    this.ctx.guard?.(this.doc, kind, id);
+    const entity = this.entity(kind, id);
+    const before = readMvEntries(flatEntries(entity, field));
+    if (!before.length) return;
+    for (const key of [...entity.keys()]) if (key.startsWith(`${field}#`)) entity.delete(key);
+    this.changes.push({ doc: this.doc, type: 'mv', kind, id, field, before, after: null });
   }
 
   setting(key: string, after: unknown): void {
@@ -281,9 +293,11 @@ export function undoCommand(ctx: CommandContext, command: AppliedCommand): UndoR
         } else {
           const entries = readMvEntries(mvSource(entity, change.kind, change.field));
           const previous = resolveMv(change.before).candidates[0];
-          // Nur wenn der eigene Eintrag allein dasteht. Der alte Wert wird als neuer Eintrag geschrieben.
-          if (entries.length === 1 && entries[0]!.id === change.after.id && previous)
-            r.mv(change.kind, change.id, change.field, { ...previous, id: newId(), at: ctx.now(), by: ctx.userId });
+          // Nur wenn der eigene Eintrag allein dasteht (oder das Feld noch fehlt). Der alte Wert wird als neuer Eintrag geschrieben.
+          const own = change.after ? entries.length === 1 && entries[0]!.id === change.after.id : entries.length === 0;
+          if (own && previous) r.mv(change.kind, change.id, change.field, { ...previous, id: newId(), at: ctx.now(), by: ctx.userId });
+          // Ein flaches Feld, das es vorher nicht gab, wird wieder entfernt.
+          else if (own && change.after && change.before.length === 0 && isLazyField(change.kind, change.field)) r.clearFlat(change.kind, change.id, change.field);
           else skipped++;
         }
       }

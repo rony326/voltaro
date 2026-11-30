@@ -12,6 +12,7 @@ export * from './rails';
 export * from './fragment';
 export * from './naming';
 export * from './refs';
+export * from './contacts';
 export * from './table';
 export * from './terminals';
 export * from './terminal-plan';

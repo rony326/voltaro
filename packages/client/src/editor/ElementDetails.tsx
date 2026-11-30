@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
-  combine, computeNets, CORE_COLORS, createDevice, extractFragment, KIND_NAMES, namingFor, orientElements, pathAt, removeElements, saveMacro, setPlain, suggestTag, symbolLetter, T, takenTags,
+  assignContactNames, assignToDevice, combine, computeNets, CORE_COLORS, createDevice, planContactRenumber, extractFragment, KIND_NAMES, namingFor, orientElements, pathAt, removeElements, saveMacro, setPlain, suggestTag, symbolLetter, T, takenTags,
   EMPTY_MV, DEVICE_DATA, symbolFunction, type Connection, type EntityKind, type Id,
 } from '@voltaro/shared';
 import { MvField } from '../MvField';
@@ -49,18 +49,18 @@ export function ElementDetails({ session, snap, state, nav }: { session: Project
     // Betriebsmittel und Struktur bestimmen die Liste; die übrige Auswertung ändert sie nicht.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project.devices, project.index, currentDevice, deviceQuery]);
-  const assign = (placementId: Id, deviceId: Id, locationId: Id) => [
-    setPlain(handle.doc, session.ctx, { kind: 'placements', id: placementId, field: 'deviceId' }, deviceId),
-    setPlain(handle.doc, session.ctx, { kind: 'placements', id: placementId, field: 'locationId' }, locationId),
-  ];
+  /** Ein Kontakt erhält dabei im selben Schritt die nächste freie Anschlussnummer des Geräts. */
+  const assign = (placementId: Id, deviceId: Id, locationId: Id) => assignToDevice(handle.doc, session.ctx, snap.project, placementId, deviceId, locationId);
   /** Trennt eine Darstellung von ihrem Betriebsmittel und gibt ihr ein eigenes. */
   const detach = () => session.run(() => {
     const naming = namingFor(session.doc, state.page.id)!;
     const letter = symbol ? symbolLetter(session.doc, symbol) : '';
     const tag = suggestTag(naming.scheme, { letter, page: naming.page, path: pathAt(placement!.pos[0], state.page.format, state.paths) }, takenTags([...devices.values()].filter((d) => d.locationId === state.page.locationId)));
     const made = createDevice(state.location.doc, session.ctx, tag);
-    return combine('Betriebsmittel trennen', made.applied, ...assign(id, made.id, state.page.locationId));
+    return combine('Betriebsmittel trennen', made.applied, assign(id, made.id, state.page.locationId));
   });
+  const contactPlan = device && !readOnly ? planContactRenumber(snap.project, device.id).filter((r) => !snap.locks.has(snap.index.pages.get(r.pageId)?.locationId ?? '')) : [];
+  const renumberContacts = () => session.run(() => combine(T.renumberContacts, ...contactPlan.map((r) => assignContactNames(session.open('page', r.pageId).doc, session.ctx, r.placementId, r.to))));
   const netText = (pins: { placement: Id; pin: string }[]) => pins.map((p) => `${tagOf(p.placement)}:${p.pin}`).join(', ');
 
   /** Häufiges steht oben, gleich beim Namen. */
@@ -85,10 +85,16 @@ export function ElementDetails({ session, snap, state, nav }: { session: Project
         {device && !placement.terminalId && <>
           {(truncated || deviceQuery) && <input type="search" aria-label={T.searchDevice} placeholder={T.searchDevice} value={deviceQuery} onChange={(e) => setDeviceQuery(e.target.value)} />}
           <label className="plain">{T.device}<select aria-label={T.device} value={device.id} disabled={readOnly}
-            onChange={(e) => { const d = devices.get(e.target.value)!; session.run(() => combine('Betriebsmittel zuordnen', ...assign(id, d.id, d.locationId))); }}>
+            onChange={(e) => { const d = devices.get(e.target.value)!; session.run(() => assign(id, d.id, d.locationId)); }}>
             {allDevices.map((d) => <option key={d.id} value={d.id}>{snap.project.designation(d.id)}</option>)}
           </select></label>
           {!readOnly && (snap.project.byDevice.get(device.id)?.length ?? 0) > 1 && <button onClick={detach}>{T.detach}</button>}
+          {contactPlan.length > 0 && <details className="contact-renumber"><summary>{T.renumberContacts}</summary>
+            <p className="muted">{T.renumberContactsHint}</p>
+            <table className="grid preview" aria-label={T.preview}><thead><tr><th>{KIND_NAMES.pages}</th><th>{T.before}</th><th>{T.after}</th></tr></thead>
+              <tbody>{contactPlan.map((r) => <tr key={r.placementId}><td>{snap.index.pages.get(r.pageId)?.number.value}</td><td>{r.from.join('/')}</td><td>{Object.values(r.to).join('/')}</td></tr>)}</tbody></table>
+            <button className="primary" onClick={renumberContacts}>{T.applyCount(contactPlan.length)}</button>
+          </details>}
         </>}
         {symbol && symbolFunction(symbol) === 'link' && <PotentialSelect session={session} snap={snap} state={state} kind="placements" id={id} value={placement.potentialId ?? null} />}
         {device && <details className="device-data" open={Boolean(device.data)}><summary>{T.deviceData}</summary>

@@ -1,9 +1,9 @@
 import * as Y from 'yjs';
 import { generateKeyBetween } from 'fractional-indexing';
 import { newId, type Id } from './ids';
-import { readMvEntries, resolveMv, writeMv, type MvArray, type MvEntry } from './mv';
-import { mvFields, type EntityKind, type IndexKind, type PageFormat, type PageType } from './entities';
-import { buildTree, byOrder, entityMap, readIndex } from './index-doc';
+import { readMvEntries, resolveMv, writeFlat, writeMv, type MvArray, type MvEntry } from './mv';
+import { isLazyField, isMvField, type EntityKind, type IndexKind, type PageFormat, type PageType } from './entities';
+import { buildTree, byOrder, entityMap, mvSource, readIndex } from './index-doc';
 
 export interface CommandContext { userId: string; now: () => number }
 
@@ -37,6 +37,10 @@ export class Recorder {
     const entity = new Y.Map<unknown>();
     for (const [field, value] of Object.entries(plain)) if (value !== undefined) entity.set(field, value);
     for (const [field, value] of Object.entries(mv)) {
+      if (isLazyField(kind, field)) {
+        writeFlat(entity, field, typeof value === 'string' ? this.entry(value, mode) : this.entry(value.value, value.mode));
+        continue;
+      }
       const array: MvArray = new Y.Array();
       array.push([typeof value === 'string' ? this.entry(value, mode) : this.entry(value.value, value.mode)]);
       entity.set(field, array);
@@ -55,9 +59,10 @@ export class Recorder {
   }
 
   mv(kind: EntityKind, id: Id, field: string, entry: MvEntry): void {
-    const array = mvArray(this.entity(kind, id), field);
-    const before = readMvEntries(array);
-    writeMv(array, entry);
+    const entity = this.entity(kind, id);
+    const before = readMvEntries(mvSource(entity, kind, field));
+    if (isLazyField(kind, field)) writeFlat(entity, field, entry);
+    else writeMv(mvArray(entity, field), entry);
     this.changes.push({ doc: this.doc, type: 'mv', kind, id, field, before, after: entry });
   }
 
@@ -122,6 +127,19 @@ export function createLocation(doc: Y.Doc, ctx: CommandContext, input: { plantId
   });
 }
 
+export function createPotential(doc: Y.Doc, ctx: CommandContext, name: string): CreateResult {
+  return creating(doc, ctx, 'Potenzial anlegen', (r) => r.create('potentials', { order: appendOrder([...readIndex(doc).potentials.values()]) }, { name }));
+}
+
+/** Setzt einen von der Automatik vorgeschlagenen Wert. Fixierte und widersprüchliche Werte bleiben unberührt. */
+export function suggestValue(doc: Y.Doc, ctx: CommandContext, target: { kind: EntityKind; id: Id; field: string }, value: string): AppliedCommand {
+  return run(doc, ctx, 'Neu nummerieren', (r) => {
+    const current = resolveMv(mvSource(r.entity(target.kind, target.id), target.kind, target.field));
+    if (current.conflict || current.mode === 'manual' || current.value === value) return;
+    r.mv(target.kind, target.id, target.field, r.entry(value, 'auto'));
+  });
+}
+
 /** Ohne Nummer wird die nächste freie vorgeschlagen und als automatisch markiert. */
 export function createPage(
   doc: Y.Doc, ctx: CommandContext,
@@ -148,9 +166,9 @@ export function setValue(
   doc: Y.Doc, ctx: CommandContext,
   target: { kind: EntityKind; id: Id; field: string }, value: string, reason?: string,
 ): AppliedCommand {
-  if (!mvFields(target.kind).includes(target.field)) throw new Error(`Kein Mehrwertfeld: ${target.field}`);
+  if (!isMvField(target.kind, target.field)) throw new Error(`Kein Mehrwertfeld: ${target.field}`);
   return run(doc, ctx, 'Wert ändern', (r) => {
-    const current = resolveMv(r.entity(target.kind, target.id).get(target.field));
+    const current = resolveMv(mvSource(r.entity(target.kind, target.id), target.kind, target.field));
     if (!current.conflict && current.value === value && current.mode === 'manual' && !reason) return;
     r.mv(target.kind, target.id, target.field, r.entry(value, 'manual', reason));
   });
@@ -159,7 +177,7 @@ export function setValue(
 /** Gibt ein fixiertes Feld wieder für die Automatik frei. */
 export function unlockValue(doc: Y.Doc, ctx: CommandContext, target: { kind: EntityKind; id: Id; field: string }): AppliedCommand {
   return run(doc, ctx, 'Fixierung aufheben', (r) => {
-    const current = resolveMv(r.entity(target.kind, target.id).get(target.field));
+    const current = resolveMv(mvSource(r.entity(target.kind, target.id), target.kind, target.field));
     if (current.conflict || current.mode === 'auto') return;
     r.mv(target.kind, target.id, target.field, r.entry(current.value, 'auto'));
   });
@@ -240,7 +258,7 @@ export function undoCommand(ctx: CommandContext, command: AppliedCommand): UndoR
           if (same(entity.get(change.field) ?? null, change.after)) r.plain(change.kind, change.id, change.field, change.before);
           else skipped++;
         } else {
-          const entries = readMvEntries(entity.get(change.field));
+          const entries = readMvEntries(mvSource(entity, change.kind, change.field));
           const previous = resolveMv(change.before).candidates[0];
           // Nur wenn der eigene Eintrag allein dasteht. Der alte Wert wird als neuer Eintrag geschrieben.
           if (entries.length === 1 && entries[0]!.id === change.after.id && previous)

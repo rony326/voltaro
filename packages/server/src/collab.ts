@@ -1,6 +1,6 @@
 import { Hocuspocus, type Document } from '@hocuspocus/server';
 import * as Y from 'yjs';
-import { can, kindsOf, parseDocName, readMvEntries } from '@voltaro/shared';
+import { can, derivedDocName, EXTRACT_VERSION, extractPage, kindsOf, parseDocName, readMvEntries, readPage } from '@voltaro/shared';
 import type { AuthService, AuthUser } from './auth';
 import type { Db } from './db';
 import { DocStore } from './doc-store';
@@ -11,12 +11,22 @@ export interface LogEntry { kind: string; id: string; field: string; before?: un
 const summary = (value: unknown): unknown =>
   value instanceof Y.Array ? readMvEntries(value).map((e) => e.v) : value instanceof Y.Map ? '(neu)' : (value ?? null);
 
-const ALLOWED = new Set(['index', 'loc', 'page']); // «derived» folgt mit den Querverweisen.
+const ALLOWED = new Set(['index', 'loc', 'page', 'derived']);
+const DERIVE_DELAY_MS = 300;
+
+/** Schreibt den Auszug einer Seite, nur wenn er sich geändert hat. */
+function writeExtract(derived: Y.Doc, pageId: string, page: Y.Doc): void {
+  const extract = extractPage(readPage(page));
+  const pages = derived.getMap('pages');
+  if (JSON.stringify(pages.get(pageId)) !== JSON.stringify(extract)) pages.set(pageId, extract);
+}
 
 export class Collab {
   readonly store: DocStore;
   readonly hocuspocus: Hocuspocus<CollabContext>;
   private sweep: NodeJS.Timeout;
+  private pending = new Map<string, { timer: NodeJS.Timeout; page: Y.Doc }>();
+  private deriving = new Set<Promise<void>>();
 
   constructor(private readonly db: Db, private readonly auth: AuthService, private readonly log: (message: string, error: unknown) => void, storeDebounce = 2000) {
     this.store = new DocStore(db, log);
@@ -28,20 +38,26 @@ export class Collab {
         const session = context.idHash ? await this.auth.sessionByHash(context.idHash) : null;
         const role = name && session ? await this.auth.role(session.user.id, name.projectId) : null;
         if (!name || !session || !ALLOWED.has(name.type) || !can(role, 'read')) throw new Error('permission-denied');
-        connectionConfig.readOnly = !can(role, 'edit');
+        // Abgeleitete Daten schreibt nur der Server.
+        connectionConfig.readOnly = name.type === 'derived' || !can(role, 'edit');
         return { user: session.user, idHash: session.idHash };
       },
       onLoadDocument: async ({ documentName, document }) => {
         const data = await this.store.load(documentName);
         if (data) Y.applyUpdate(document, data);
+        const name = parseDocName(documentName);
+        if (name?.type === 'derived') await this.rebuild(name.projectId, document);
         return document;
       },
       afterLoadDocument: ({ document, documentName }) => {
         this.observe(document, documentName);
+        // Holt Auszüge nach, die ein Absturz zwischen Änderung und Berechnung verhindert hätte.
+        if (parseDocName(documentName)?.type === 'page') this.schedule(documentName, document);
         return Promise.resolve();
       },
-      onChange: async ({ documentName, update, context }) => {
+      onChange: async ({ documentName, update, context, document }) => {
         const name = parseDocName(documentName);
+        if (name?.type === 'page') this.schedule(documentName, document);
         if (name) await this.store.append(documentName, name.projectId, update, context?.user?.id ?? null);
       },
       onStoreDocument: async ({ documentName, document }) => {
@@ -61,6 +77,44 @@ export class Collab {
     this.sweep.unref();
   }
 
+  /** Fehlt der Stand oder stammt er aus einem älteren Aufbau, werden alle Seiten neu ausgewertet. */
+  private async rebuild(projectId: string, derived: Y.Doc): Promise<void> {
+    if (derived.getMap('meta').get('extract') === EXTRACT_VERSION) return;
+    const pages = await this.snapshotProject(projectId, (n) => parseDocName(n)?.type === 'page');
+    for (const [docName, data] of pages) {
+      const name = parseDocName(docName);
+      if (name?.type !== 'page') continue;
+      const page = new Y.Doc();
+      Y.applyUpdate(page, data);
+      writeExtract(derived, name.entityId, page);
+    }
+    derived.getMap('meta').set('extract', EXTRACT_VERSION);
+    await this.store.compact(derivedDocName(projectId), projectId, () => Y.encodeStateAsUpdate(derived));
+  }
+
+  private schedule(docName: string, page: Y.Doc): void {
+    const previous = this.pending.get(docName);
+    if (previous) clearTimeout(previous.timer);
+    this.pending.set(docName, { page, timer: setTimeout(() => this.derive(docName), DERIVE_DELAY_MS) });
+  }
+
+  private derive(docName: string): void {
+    const entry = this.pending.get(docName);
+    const name = parseDocName(docName);
+    if (!entry || name?.type !== 'page') return;
+    clearTimeout(entry.timer);
+    this.pending.delete(docName);
+    // Jetzt auswerten: Das Seitendokument kann danach entladen werden.
+    const copy = new Y.Doc();
+    Y.applyUpdate(copy, Y.encodeStateAsUpdate(entry.page));
+    const task = (async () => {
+      const connection = await this.hocuspocus.openDirectConnection(derivedDocName(name.projectId));
+      try { await connection.transact((derived) => writeExtract(derived, name.entityId, copy)); } finally { await connection.disconnect(); }
+    })().catch((e: unknown) => this.log(`Auswertung von ${docName} fehlgeschlagen`, e));
+    this.deriving.add(task);
+    void task.finally(() => this.deriving.delete(task));
+  }
+
   private observe(document: Document, documentName: string): void {
     const name = parseDocName(documentName);
     if (!name || name.type === 'derived') return;
@@ -76,11 +130,20 @@ export class Collab {
             const deleted = [...event.changes.deleted].flatMap((item): unknown[] => item.content.getContent());
             entries.push({ kind, id: id ?? '', field: field ?? '', before: readMvEntries(deleted).map((e) => e.v), after: summary(event.target) });
           } else {
+            const flat = new Map<string, LogEntry>();
             for (const [key, change] of event.changes.keys) {
               const target = event.target as Y.Map<unknown>;
               if (id === undefined) entries.push({ kind, id: key, field: '*', after: change.action === 'delete' ? '(entfernt)' : '(neu)' });
-              else entries.push({ kind, id, field: key, before: summary(change.oldValue), after: summary(target.get(key)) });
+              else if (key.includes('#')) {
+                // Flach gespeicherte Felder: entfernte und neue Schlüssel ergeben zusammen eine Änderung.
+                const field = key.split('#')[0]!;
+                const entry = flat.get(field) ?? { kind, id, field, before: [] as unknown[], after: [] as unknown[] };
+                flat.set(field, entry);
+                if (change.action === 'delete') (entry.before as unknown[]).push(...readMvEntries([change.oldValue]).map((e) => e.v));
+                else (entry.after as unknown[]).push(...readMvEntries([target.get(key)]).map((e) => e.v));
+              } else entries.push({ kind, id, field: key, before: summary(change.oldValue), after: summary(target.get(key)) });
             }
+            entries.push(...flat.values());
           }
         }
       });
@@ -147,9 +210,17 @@ export class Collab {
     return result;
   }
 
+  /** Wartet auf ausstehende Auswertungen. */
+  async settle(): Promise<void> {
+    for (const docName of [...this.pending.keys()]) this.derive(docName);
+    await Promise.all(this.deriving);
+  }
+
   async close(): Promise<void> {
     clearInterval(this.sweep);
+    await this.settle();
     this.hocuspocus.closeConnections();
+    await this.settle();
     this.hocuspocus.flushPendingStores();
     await new Promise((r) => setTimeout(r, 50));
     await this.store.flush();

@@ -172,7 +172,7 @@ describe('Rechte und Dokumentnamen', () => {
   it('weist abweichende Dokumentnamen ab', () => {
     const id = S.newId();
     expect(S.parseDocName(`p/${id}/index`)).toEqual({ projectId: id, type: 'index' });
-    for (const bad of ['', 'index', `p/${id}`, `p/${id}/index/x`, `p/../index`, `p/${id}/page`, `p/${id}/page/x`, `P/${id}/index`, `p/${id}/derived`])
+    for (const bad of ['', 'index', `p/${id}`, `p/${id}/index/x`, `p/../index`, `p/${id}/page`, `p/${id}/page/x`, `P/${id}/index`, `p/${id}/derived/${id}`])
       expect(S.parseDocName(bad), bad).toBeNull();
   });
 });

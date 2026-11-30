@@ -6,8 +6,8 @@ import type { CheckIssue } from './checks';
 export const ROLE_NAMES: Record<Role, string> = { admin: 'Admin', editor: 'Bearbeiter', reviewer: 'Prüfer', reader: 'Leser' };
 export const PAGE_TYPE_NAMES: Record<PageType, string> = { schematic: 'Stromlaufplan', terminals: 'Klemmenplan', cover: 'Deckblatt', toc: 'Inhaltsverzeichnis', parts: 'Stückliste', cables: 'Kabelliste' };
 export const PAGE_FORMAT_NAMES: Record<PageFormat, string> = { A3L: 'A3 quer', A4P: 'A4 hoch', A4L: 'A4 quer' };
-export const KIND_NAMES: Record<EntityKind, string> = { plants: 'Anlage', locations: 'Schrank', pages: 'Seite', devices: 'Betriebsmittel', placements: 'Symbol', junctions: 'Verbindungspunkt', connections: 'Verbindung', texts: 'Text' };
-export const FIELD_NAMES: Record<string, string> = { tag: 'Kennzeichen', name: 'Name', number: 'Seitennummer', order: 'Reihenfolge', deletedAt: 'Gelöscht', plantId: 'Anlage', pos: 'Lage', rot: 'Drehung', mirror: 'Spiegelung', symbol: 'Symbol', deviceId: 'Betriebsmittel', color: 'Farbe', crossSection: 'Querschnitt', via: 'Verlauf', a: 'Anfang', b: 'Ende', text: 'Text', size: 'Grösse', locationId: 'Schrank', type: 'Typ', format: 'Format' };
+export const KIND_NAMES: Record<EntityKind, string> = { plants: 'Anlage', locations: 'Schrank', pages: 'Seite', devices: 'Betriebsmittel', placements: 'Symbol', junctions: 'Verbindungspunkt', connections: 'Verbindung', texts: 'Text', potentials: 'Potenzial' };
+export const FIELD_NAMES: Record<string, string> = { tag: 'Kennzeichen', name: 'Name', number: 'Seitennummer', order: 'Reihenfolge', deletedAt: 'Gelöscht', plantId: 'Anlage', pos: 'Lage', rot: 'Drehung', mirror: 'Spiegelung', symbol: 'Symbol', deviceId: 'Betriebsmittel', ref: 'Verweis', potentialId: 'Potenzial', color: 'Farbe', crossSection: 'Querschnitt', via: 'Verlauf', a: 'Anfang', b: 'Ende', text: 'Text', size: 'Grösse', locationId: 'Schrank', type: 'Typ', format: 'Format' };
 
 const ISSUES: Record<CheckIssue['code'], (i: CheckIssue) => string> = {
   conflict: (i) => `${FIELD_NAMES[i.field ?? ''] ?? i.field}: gleichzeitig gesetzt (${i.values.join(' / ')})`,
@@ -20,6 +20,12 @@ const ISSUES: Record<CheckIssue['code'], (i: CheckIssue) => string> = {
   split: () => 'Eine Leitung wurde gleichzeitig zweimal geteilt. Bitte doppelte Stücke löschen.',
   'no-device': () => 'Symbol ohne Betriebsmittel (gelöscht)',
   'no-symbol': (i) => `Symbol ${i.values[0]} ist im Projekt nicht vorhanden`,
+  'ref-open': () => 'Offener Verweis: Abbruchstelle ohne Ziel',
+  'ref-broken': () => 'Verweisziel ist nicht mehr vorhanden',
+  'ref-unchecked': (i) => `Ungeprüfter Verweis: ${i.values[0]}`,
+  'pin-open': (i) => `Pflichtanschluss ${i.values[0]} ist nicht belegt`,
+  'terminal-busy': (i) => `Klemme ${i.values[0]} ist mehrfach belegt`,
+  potentials: (i) => `Widersprüchliche Potenziale in einem Netz: ${i.values.join(' / ')}`,
 };
 export const issueText = (issue: CheckIssue): string => ISSUES[issue.code](issue);
 

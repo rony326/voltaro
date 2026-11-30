@@ -5,6 +5,7 @@ import { point, rotation } from './entities';
 import { add, snapPoint, type Pt } from './geometry';
 import { newId, type Id } from './ids';
 import { readDevices, type Device, type Endpoint, type PageModel } from './page';
+import { namingFor, RUNNING, suggestTag, takenTags } from './naming';
 import { freezeSymbol, readSymbols, symbolKey, symbolSchema, type SymbolDef } from './symbols';
 
 /** Ausschnitt einer Seite: für Kopieren, Einfügen und Makros. */
@@ -12,9 +13,9 @@ const ref = z.string().max(60);
 const fragmentEnd = z.union([z.object({ placement: ref, pin: z.string().max(40) }), z.object({ junction: ref })]);
 export const fragmentSchema = z.object({
   symbols: z.array(symbolSchema).max(200),
-  placements: z.array(z.object({ ref, pos: point, rot: rotation, mirror: z.boolean(), symbol: z.string().max(120), device: ref.optional() })).max(2000),
+  placements: z.array(z.object({ ref, pos: point, rot: rotation, mirror: z.boolean(), symbol: z.string().max(120), device: ref.optional(), potential: z.uuid().optional(), pins: z.record(z.string().max(40), z.string().max(200)).optional() })).max(2000),
   junctions: z.array(z.object({ ref, pos: point })).max(2000),
-  connections: z.array(z.object({ a: fragmentEnd, b: fragmentEnd, via: z.array(point).max(200), color: z.string().max(20), crossSection: z.string().max(20) })).max(4000),
+  connections: z.array(z.object({ a: fragmentEnd, b: fragmentEnd, via: z.array(point).max(200), color: z.string().max(20), crossSection: z.string().max(20), potential: z.uuid().optional() })).max(4000),
   texts: z.array(z.object({ pos: point, text: z.string().max(500), size: z.number().int().min(100).max(2000) })).max(500),
 });
 export type Fragment = z.infer<typeof fragmentSchema>;
@@ -43,19 +44,13 @@ export function extractFragment(model: PageModel, symbols: Map<string, SymbolDef
   const used = new Set(placements.map((p) => p.symbol));
   return {
     symbols: [...used].flatMap((k) => symbols.get(k) ?? []),
-    placements: placements.map((p) => ({ ref: p.id, pos: rel(p.pos), rot: p.rot, mirror: p.mirror, symbol: p.symbol, ...(p.deviceId ? { device: p.deviceId } : {}) })),
+    placements: placements.map((p) => ({ ref: p.id, pos: rel(p.pos), rot: p.rot, mirror: p.mirror, symbol: p.symbol, ...(p.deviceId ? { device: p.deviceId } : {}), ...(p.potentialId ? { potential: p.potentialId } : {}),
+      ...(p.pinNames && Object.keys(p.pinNames).length ? { pins: Object.fromEntries(Object.entries(p.pinNames).map(([k, v]) => [k, v.value])) } : {}),
+    })),
     junctions: junctions.map((j) => ({ ref: j.id, pos: rel(j.pos) })),
-    connections: connections.map((c) => ({ a: c.a, b: c.b, via: c.via.map(rel), color: c.color, crossSection: c.crossSection })),
+    connections: connections.map((c) => ({ a: c.a, b: c.b, via: c.via.map(rel), color: c.color, crossSection: c.crossSection, ...(c.potentialId ? { potential: c.potentialId } : {}) })),
     texts: texts.map((t) => ({ pos: rel(t.pos), text: t.text, size: t.size })),
   };
-}
-
-/** Nächstes freies Kennzeichen zum Buchstaben, als Vorschlag. */
-export function suggestDeviceTag(devices: Iterable<Device>, letter: string): string {
-  const taken = new Set([...devices].filter((d) => !d.deleted).map((d) => d.tag.value));
-  let n = 1;
-  while (taken.has(`-${letter}${n}`)) n++;
-  return `-${letter}${n}`;
 }
 
 /** Kennbuchstabe eines Symbols, je Projekt übersteuerbar. */
@@ -64,7 +59,8 @@ export function symbolLetter(indexDoc: Y.Doc, symbol: SymbolDef): string {
   return typeof override === 'string' && symbol.letter ? override.slice(0, 3) || symbol.letter : symbol.letter;
 }
 
-export interface InsertTarget { indexDoc: Y.Doc; locationDoc: Y.Doc; pageDoc: Y.Doc; locationId: Id }
+/** Ohne `pageId` wird laufend nummeriert, sonst nach dem Schema des Projekts oder Schranks. */
+export interface InsertTarget { indexDoc: Y.Doc; locationDoc: Y.Doc; pageDoc: Y.Doc; locationId: Id; pageId?: Id }
 
 /** Fügt einen Ausschnitt ein. Betriebsmittel werden neu angelegt, mit vorgeschlagenem Kennzeichen. */
 export function insertFragment(target: InsertTarget, ctx: CommandContext, input: Fragment, at: Pt): { applied: AppliedCommand; ids: Id[] } {
@@ -76,22 +72,27 @@ export function insertFragment(target: InsertTarget, ctx: CommandContext, input:
   const devices = new Map<string, Id>();
   const placements = new Map<string, Id>();
   const junctions = new Map<string, Id>();
-  const deviceRefs = new Map<string, string>(); // Gerät im Ausschnitt -> Kennbuchstabe
+  const deviceRefs = new Map<string, { letter: string; x: number }>(); // Gerät im Ausschnitt -> Kennbuchstabe und Lage
   for (const p of fragment.placements) {
     const symbol = symbols.get(p.symbol);
     const letter = symbol ? symbolLetter(target.indexDoc, symbol) : '';
-    if (letter) { const key = p.device ?? newId(); p.device = key; if (!deviceRefs.has(key)) deviceRefs.set(key, letter); }
+    if (letter) { const key = p.device ?? newId(); p.device = key; if (!deviceRefs.has(key)) deviceRefs.set(key, { letter, x: p.pos[0] + at[0] }); }
     else delete p.device;
   }
   const deviceCommand = run(target.locationDoc, ctx, 'Betriebsmittel anlegen', (r) => {
-    for (const [key, letter] of deviceRefs)
-      devices.set(key, r.create('devices', {}, { tag: suggestDeviceTag(readDevices(target.locationDoc).values(), letter) }, 'auto'));
+    const naming = target.pageId ? namingFor(target.indexDoc, target.pageId) : null;
+    for (const [key, { letter, x }] of deviceRefs) {
+      const taken = takenTags(readDevices(target.locationDoc).values());
+      const tag = naming ? suggestTag(naming.scheme, { letter, page: naming.page, path: naming.pathAt(x) }, taken) : suggestTag(RUNNING, { letter, page: '', path: 0 }, taken);
+      devices.set(key, r.create('devices', {}, { tag }, 'auto'));
+    }
   });
   const pageCommand = run(target.pageDoc, ctx, 'Einfügen', (r) => {
     const move = (p: Pt) => add(p, at);
     for (const p of fragment.placements) {
       const deviceId = p.device ? devices.get(p.device) : undefined;
-      const id = r.create('placements', { pos: move(p.pos), rot: p.rot, mirror: p.mirror, symbol: p.symbol, deviceId, locationId: deviceId ? target.locationId : undefined });
+      const pins = Object.fromEntries(Object.entries(p.pins ?? {}).map(([pin, name]) => [`pin:${pin}`, name]));
+      const id = r.create('placements', { pos: move(p.pos), rot: p.rot, mirror: p.mirror, symbol: p.symbol, deviceId, locationId: deviceId ? target.locationId : undefined, potentialId: p.potential }, pins);
       placements.set(p.ref, id);
       ids.push(id);
     }
@@ -103,7 +104,7 @@ export function insertFragment(target: InsertTarget, ctx: CommandContext, input:
     };
     for (const c of fragment.connections) {
       const a = end(c.a), b = end(c.b);
-      if (a && b) r.create('connections', { a, b, via: c.via.map(move), color: c.color, crossSection: c.crossSection }, { number: { value: '', mode: 'auto' } });
+      if (a && b) r.create('connections', { a, b, via: c.via.map(move), color: c.color, crossSection: c.crossSection, potentialId: c.potential }, { number: { value: '', mode: 'auto' } });
     }
     for (const t of fragment.texts) ids.push(r.create('texts', { pos: move(t.pos), text: t.text, size: t.size }));
   });

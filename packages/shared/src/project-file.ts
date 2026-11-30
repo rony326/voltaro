@@ -2,10 +2,10 @@ import * as Y from 'yjs';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { z } from 'zod';
 import { APP } from './app-config';
-import { KINDS, kindsOf, mvEntries, mvFields, type DocKind } from './entities';
+import { isLazyField, isMvField, KINDS, kindsOf, mvEntries, type DocKind } from './entities';
 import { isId, type Id } from './ids';
 import { entityMap, initDoc, SCHEMA_VERSION } from './index-doc';
-import type { MvEntry } from './mv';
+import { mvEntrySchema, type MvEntry } from './mv';
 import { symbolKey, symbolSchema } from './symbols';
 
 export const FILE_LIMITS = { zipBytes: 50 * 1024 * 1024, entryBytes: 200 * 1024 * 1024, entries: 10_000 };
@@ -22,6 +22,8 @@ export type Migration = (files: FileContent) => FileContent;
 export const MIGRATIONS: Record<number, Migration> = {
   // Version 2 führt Schrank- und Seitendateien ein. Version 1 hatte nur die Struktur; es ist nichts umzuformen.
   1: (files) => files,
+  // Version 3 ergänzt Potenziale, Verweise und Anschlussbezeichnungen; vorhandene Daten bleiben gültig.
+  2: (files) => files,
 };
 
 export class ProjectFileError extends Error {}
@@ -129,7 +131,8 @@ function importDoc(data: Record<string, unknown>, type: DocKind, file: string): 
         if (!isId(id) || !object.success || !KINDS[kind].plain.safeParse(object.data).success) throw fail(`Ungültiges Objekt in ${kind}: ${id.slice(0, 40)}`);
         const map = new Y.Map<unknown>();
         for (const [field, value] of Object.entries(object.data)) {
-          if (!mvFields(kind).includes(field)) { map.set(field, value); continue; }
+          if (isLazyField(kind, field.split('#')[0]!) && field.includes('#') && !mvEntrySchema.safeParse(value).success) throw fail(`Ungültiger Wert in ${kind}/${id}: ${field}`);
+          if (!isMvField(kind, field) || isLazyField(kind, field)) { map.set(field, value); continue; }
           const entries = mvEntries.safeParse(value);
           if (!entries.success) throw fail(`Ungültiger Wert in ${kind}/${id}: ${field}`);
           const array = new Y.Array<MvEntry>();

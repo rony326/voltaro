@@ -29,15 +29,17 @@ export const KINDS = {
     plain: z.looseObject({ order, deletedAt, plantId: z.uuid(), pathsA3L: pathCountValue.nullish(), pathsA4P: pathCountValue.nullish(), pathsA4L: pathCountValue.nullish() }),
   },
   pages: { doc: 'index', mv: ['number', 'name'], plain: z.looseObject({ order, deletedAt, locationId: z.uuid(), type: z.enum(PAGE_TYPES), format: z.enum(PAGE_FORMATS) }) },
+  potentials: { doc: 'index', mv: ['name'], plain: z.looseObject({ order, deletedAt }) },
   devices: { doc: 'loc', mv: ['tag'], plain: z.looseObject({ deletedAt }) },
   placements: {
-    doc: 'page', mv: [],
-    plain: z.looseObject({ deletedAt, pos: point, rot: rotation, mirror: z.boolean(), symbol: z.string().min(1).max(120), deviceId: z.uuid().nullish(), locationId: z.uuid().nullish() }),
+    // Zusätzlich je Anschluss ein Mehrwertfeld `pin:<id>`.
+    doc: 'page', mv: ['ref'],
+    plain: z.looseObject({ potentialId: z.uuid().nullish(), deletedAt, pos: point, rot: rotation, mirror: z.boolean(), symbol: z.string().min(1).max(120), deviceId: z.uuid().nullish(), locationId: z.uuid().nullish() }),
   },
   junctions: { doc: 'page', mv: [], plain: z.looseObject({ deletedAt, pos: point }) },
   connections: {
     doc: 'page', mv: ['number'],
-    plain: z.looseObject({ deletedAt, a: endpoint, b: endpoint, via: z.array(point).max(200), color: z.string().max(20), crossSection: z.string().max(20), splitFrom: z.uuid().nullish() }),
+    plain: z.looseObject({ potentialId: z.uuid().nullish(), deletedAt, a: endpoint, b: endpoint, via: z.array(point).max(200), color: z.string().max(20), crossSection: z.string().max(20), splitFrom: z.uuid().nullish() }),
   },
   texts: { doc: 'page', mv: [], plain: z.looseObject({ deletedAt, pos: point, text: z.string().max(500), size: z.number().int().min(100).max(2000) }) },
 } as const;
@@ -45,8 +47,14 @@ export const KINDS = {
 export type EntityKind = keyof typeof KINDS;
 export type DocKind = (typeof KINDS)[EntityKind]['doc'];
 export const kindsOf = (doc: DocKind) => (Object.keys(KINDS) as EntityKind[]).filter((k) => KINDS[k].doc === doc);
-export type IndexKind = 'plants' | 'locations' | 'pages';
+export type IndexKind = 'plants' | 'locations' | 'pages' | 'potentials';
 export const ENTITY_KINDS = kindsOf('index') as IndexKind[];
 export const plainFields = (kind: EntityKind): string[] => Object.keys(KINDS[kind].plain.shape);
 export const mvFields = (kind: EntityKind): readonly string[] => KINDS[kind].mv;
+export const isMvField = (kind: EntityKind, field: string) => mvFields(kind).includes(field) || (kind === 'placements' && /^pin:[^#]{1,40}$/.test(field));
+/**
+ * Felder, die erst nach dem Anlegen entstehen, liegen als flache Schlüssel `feld#eintrag` im Objekt. Ein
+ * verschachteltes Array würde beim gleichzeitigen ersten Setzen einen Wert still verlieren.
+ */
+export const isLazyField = (kind: EntityKind, field: string) => kind === 'placements' && isMvField(kind, field);
 export const mvEntries = z.array(mvEntrySchema);

@@ -2,7 +2,9 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { Worker } from 'node:worker_threads';
 import * as Y from 'yjs';
-import { buildTree, indexDocName, pageShapes, pathCount, readDevices, readIndex, readPage, readSymbols, type Device, type Id } from '@voltaro/shared';
+import {
+  buildTree, extractPage, indexDocName, pageShapes, parseDocName, pathCount, readDevices, readIndex, readPage, readSymbols, resolveProject, type Id, type ProjectDevice,
+} from '@voltaro/shared';
 import type { Collab } from './collab';
 import { renderPdf, type PdfInput, type PdfPage } from './pdf-render';
 
@@ -41,20 +43,27 @@ export class PdfService {
       const preselected = select(load(structure.get(indexDocName(projectId))));
       if (preselected.length === 0) return 'empty';
       if (preselected.length > PdfService.MAX_PAGES) return 'too-large';
-      // Struktur, Seiten und Schränke gemeinsam in einem Zug, damit der Stand zusammenpasst.
-      const names = new Set([indexDocName(projectId), ...preselected.flatMap((s) => [`p/${projectId}/page/${s.page.id}`])]);
-      const snapshot = await this.collab.snapshotProject(projectId, (n) => names.has(n) || n.startsWith(`p/${projectId}/loc/`));
+      // Alle Dokumente in einem Zug: Verweise führen auch auf Seiten, die nicht exportiert werden.
+      const names = new Set(preselected.map((s) => `p/${projectId}/page/${s.page.id}`));
+      const snapshot = await this.collab.snapshotProject(projectId, (n) => !n.endsWith('/derived'));
       const index = load(snapshot.get(indexDocName(projectId)));
       const symbols = readSymbols(index);
-      const devices = new Map<Id, Device>();
-      for (const [name, data] of snapshot) if (name.startsWith(`p/${projectId}/loc/`)) for (const [id, d] of readDevices(load(data))) devices.set(id, d);
-      const locations = readIndex(index).locations;
+      const structureNow = readIndex(index);
+      const devices = new Map<Id, ProjectDevice>();
+      const models = new Map<Id, ReturnType<typeof readPage>>();
+      for (const [docName, data] of snapshot) {
+        const name = parseDocName(docName);
+        if (name?.type === 'loc') for (const [id, d] of readDevices(load(data))) devices.set(id, { ...d, locationId: name.entityId });
+        if (name?.type === 'page') models.set(name.entityId, readPage(load(data)));
+      }
+      const resolved = resolveProject({ indexDoc: index, index: structureNow, symbols, devices, extracts: new Map([...models].map(([id, m]) => [id, extractPage(m)])) });
+      const locations = structureNow.locations;
       const pages: PdfPage[] = select(index).filter((s) => names.has(`p/${projectId}/page/${s.page.id}`)).map(({ plant, location, page }) => ({
         format: page.format,
         section: `${plant.tag.value}${location.tag.value} ${location.name.value}`,
         bookmark: `${page.number.value} ${page.name.value}`,
         shapes: pageShapes({
-          model: readPage(load(snapshot.get(`p/${projectId}/page/${page.id}`))), symbols, devices, format: page.format,
+          model: models.get(page.id) ?? readPage(new Y.Doc()), symbols, devices, format: page.format, annotations: resolved.annotations, potentials: structureNow.potentials,
           paths: pathCount(index, locations.get(location.id), page.format),
           title: { project: projectName, plant: plant.tag.value, location: location.tag.value, pageNumber: page.number.value, pageName: page.name.value },
         }),

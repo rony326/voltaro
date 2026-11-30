@@ -57,6 +57,7 @@ export const LIBRARY: SymbolDef[] = [
   sym('motor-1ph', 'Wechselstrommotor', 'Motoren', 'M', [top('U1', -2.5, -10, true), top('U2', 2.5, -10, true)], [L(-2.5, -10, -2.5, -5.4), L(2.5, -10, 2.5, -5.4), C(0, 0, 6), T(0, 0.5, 'M', 4), T(0, 4.5, '1~', 2.5)], -8),
   sym('meldeleuchte', 'Meldeleuchte', 'Meldegeräte', 'P', [top('X1', 0, -7.5, true), bottom('X2', 0, 7.5, true)], [L(0, -7.5, 0, -3), C(0, 0, 3), L(-2.1, -2.1, 2.1, 2.1), L(2.1, -2.1, -2.1, 2.1), L(0, 3, 0, 7.5)], -5),
   sym('sensor-3l', 'Sensor 3-Leiter', 'Sensoren', 'B', [top('BN', -5, -10, true), bottom('BU', -5, 10, true), bottom('BK', 5, 10, true)], [L(-5, -10, -5, -5), R(-7.5, -5, 15, 10), L(0, -3, 3, 0, 0, 3, -3, 0, 0, -3), L(-5, 5, -5, 10), L(5, 5, 5, 10)], -9),
+  { ...sym('abbruch', 'Abbruchstelle', 'Verweise', '', [bottom('1', 0, 2.5, true)], [L(0, 2.5, 0, -1), L(-1.5, -1, 0, -3.5, 1.5, -1, -1.5, -1)]) },
   sym('pe', 'Schutzleiter PE', 'Potenziale und Erdung', '', [top('PE', 0, -5, true)], [L(0, -5, 0, -1), C(0, 1.5, 3), L(-2, -0.5, 2, -0.5), L(0, -1, 0, -0.5), L(-1.3, 1, 1.3, 1), L(-0.6, 2.5, 0.6, 2.5)]),
   sym('erde', 'Erdung', 'Potenziale und Erdung', '', [top('E', 0, -5, true)], [L(0, -5, 0, 0), L(-3, 0, 3, 0), L(-2, 1.2, 2, 1.2), L(-1, 2.4, 1, 2.4)]),
   sym('n', 'Neutralleiter N', 'Potenziale und Erdung', '', [top('N', 0, -5, true)], [L(0, -5, 0, 0), C(0, 1, 1), T(3, 2, 'N', 2.5, 'start')]),

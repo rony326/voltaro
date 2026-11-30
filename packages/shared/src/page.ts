@@ -1,16 +1,23 @@
 import type * as Y from 'yjs';
 import { GRID, type EntityKind, type PageFormat } from './entities';
-import { readEntities, type InvalidEntity, type Location } from './index-doc';
+import { entityMap, readEntities, type InvalidEntity, type Location } from './index-doc';
 import { route, transform, transformDir, add, type Dir, type Pt, type Rot } from './geometry';
 import type { Id } from './ids';
-import type { MvValue } from './mv';
+import { flatEntries, resolveMv, type MvValue } from './mv';
 import type { SymbolDef } from './symbols';
 
 export type Endpoint = { placement: Id; pin: string } | { junction: Id };
 export interface Device { id: Id; tag: MvValue; deleted: boolean }
-export interface Placement { id: Id; pos: Pt; rot: Rot; mirror: boolean; symbol: string; deviceId: Id | null; locationId: Id | null }
+export interface Placement {
+  id: Id; pos: Pt; rot: Rot; mirror: boolean; symbol: string; deviceId: Id | null; locationId: Id | null;
+  potentialId?: Id | null;
+  /** Verweis: `@Seite/Element` oder Freitext. */
+  ref?: MvValue;
+  /** Von Hand gesetzte Anschlussbezeichnungen je Anschluss-ID. */
+  pinNames?: Record<string, MvValue>;
+}
 export interface Junction { id: Id; pos: Pt }
-export interface Connection { id: Id; a: Endpoint; b: Endpoint; via: Pt[]; color: string; crossSection: string; number: MvValue; splitFrom: Id | null }
+export interface Connection { id: Id; a: Endpoint; b: Endpoint; via: Pt[]; color: string; crossSection: string; number: MvValue; splitFrom: Id | null; potentialId?: Id | null }
 export interface PageText { id: Id; pos: Pt; text: string; size: number }
 export interface PageModel {
   placements: Map<Id, Placement>; junctions: Map<Id, Junction>; connections: Map<Id, Connection>; texts: Map<Id, PageText>; invalid: InvalidEntity[];
@@ -24,11 +31,19 @@ export function readDevices(doc: Y.Doc): Map<Id, Device> {
 export function readPage(doc: Y.Doc): PageModel {
   const model: PageModel = { placements: new Map(), junctions: new Map(), connections: new Map(), texts: new Map(), invalid: [] };
   const live = (kind: EntityKind) => readEntities(doc, kind, model.invalid).filter((e) => e.plain.deletedAt == null);
-  for (const { id, plain } of live('placements'))
-    model.placements.set(id, { id, pos: plain.pos as Pt, rot: plain.rot as Rot, mirror: plain.mirror as boolean, symbol: plain.symbol as string, deviceId: (plain.deviceId as Id | undefined) ?? null, locationId: (plain.locationId as Id | undefined) ?? null });
+  for (const { id, plain, mv } of live('placements')) {
+    const raw = entityMap(doc, 'placements').get(id)!;
+    const pins = [...new Set([...raw.keys()].filter((k) => k.startsWith('pin:')).map((k) => k.split('#')[0]!))];
+    model.placements.set(id, {
+      id, pos: plain.pos as Pt, rot: plain.rot as Rot, mirror: plain.mirror as boolean, symbol: plain.symbol as string,
+      deviceId: (plain.deviceId as Id | undefined) ?? null, locationId: (plain.locationId as Id | undefined) ?? null,
+      potentialId: (plain.potentialId as Id | undefined) ?? null, ref: mv('ref'),
+      pinNames: Object.fromEntries(pins.map((k) => [k.slice(4), resolveMv(flatEntries(raw, k))])),
+    });
+  }
   for (const { id, plain } of live('junctions')) model.junctions.set(id, { id, pos: plain.pos as Pt });
   for (const { id, plain, mv } of live('connections'))
-    model.connections.set(id, { id, a: plain.a as Endpoint, b: plain.b as Endpoint, via: plain.via as Pt[], color: plain.color as string, crossSection: plain.crossSection as string, number: mv('number'), splitFrom: (plain.splitFrom as Id | undefined) ?? null });
+    model.connections.set(id, { id, a: plain.a as Endpoint, b: plain.b as Endpoint, via: plain.via as Pt[], color: plain.color as string, crossSection: plain.crossSection as string, number: mv('number'), splitFrom: (plain.splitFrom as Id | undefined) ?? null, potentialId: (plain.potentialId as Id | undefined) ?? null });
   for (const { id, plain } of live('texts')) model.texts.set(id, { id, pos: plain.pos as Pt, text: plain.text as string, size: plain.size as number });
   return model;
 }

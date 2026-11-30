@@ -1,9 +1,9 @@
 import * as Y from 'yjs';
-import { KINDS, ENTITY_KINDS, mvFields, plainFields, type EntityKind, type PageFormat, type PageType } from './entities';
+import { isLazyField, KINDS, ENTITY_KINDS, mvFields, plainFields, type EntityKind, type PageFormat, type PageType } from './entities';
 import { isId, type Id } from './ids';
-import { resolveMv, type MvValue } from './mv';
+import { flatEntries, resolveMv, type MvValue } from './mv';
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 export interface Plant { kind: 'plants'; id: Id; tag: MvValue; name: MvValue; order: string; deleted: boolean }
 export interface Location {
@@ -14,6 +14,7 @@ export interface Location {
 export interface Page {
   kind: 'pages'; id: Id; locationId: Id; number: MvValue; name: MvValue; order: string; deleted: boolean; type: PageType; format: PageFormat;
 }
+export interface Potential { kind: 'potentials'; id: Id; name: MvValue; order: string; deleted: boolean }
 export interface InvalidEntity { kind: EntityKind; id: string }
 
 export interface ProjectIndex {
@@ -21,6 +22,7 @@ export interface ProjectIndex {
   plants: Map<Id, Plant>;
   locations: Map<Id, Location>;
   pages: Map<Id, Page>;
+  potentials: Map<Id, Potential>;
   /** Nicht schemakonforme Objekte: werden gemeldet, nicht dargestellt und nicht gelöscht. */
   invalid: InvalidEntity[];
 }
@@ -33,6 +35,10 @@ export function initDoc(doc: Y.Doc): void {
   });
 }
 export const initIndexDoc = initDoc;
+
+/** Quelle eines Mehrwertfelds, unabhängig von der Speicherform. */
+export const mvSource = (entity: Y.Map<unknown>, kind: EntityKind, field: string): unknown =>
+  isLazyField(kind, field) ? flatEntries(entity, field) : entity.get(field);
 
 export interface RawEntity { id: Id; plain: Record<string, unknown>; mv: (field: string) => MvValue }
 
@@ -47,7 +53,7 @@ export function readEntities(doc: Y.Doc, kind: EntityKind, invalid: InvalidEntit
       invalid.push({ kind, id });
       continue;
     }
-    const values = new Map(mvFields(kind).map((f) => [f, resolveMv(raw.get(f))]));
+    const values = new Map(mvFields(kind).map((f) => [f, resolveMv(mvSource(raw, kind, f))]));
     result.push({ id, plain, mv: (f) => values.get(f) ?? resolveMv(undefined) });
   }
   return result;
@@ -57,12 +63,13 @@ export function readIndex(doc: Y.Doc): ProjectIndex {
   const version = doc.getMap('meta').get('schemaVersion');
   const result: ProjectIndex = {
     schemaVersion: typeof version === 'number' ? version : 0,
-    plants: new Map(), locations: new Map(), pages: new Map(), invalid: [],
+    plants: new Map(), locations: new Map(), pages: new Map(), potentials: new Map(), invalid: [],
   };
   for (const kind of ENTITY_KINDS) {
     for (const { id, plain, mv } of readEntities(doc, kind, result.invalid)) {
       const common = { id, order: plain.order as string, deleted: plain.deletedAt != null };
-      if (kind === 'plants') result.plants.set(id, { kind, ...common, tag: mv('tag'), name: mv('name') });
+      if (kind === 'potentials') result.potentials.set(id, { kind, ...common, name: mv('name') });
+      else if (kind === 'plants') result.plants.set(id, { kind, ...common, tag: mv('tag'), name: mv('name') });
       else if (kind === 'locations') {
         const paths: Location['paths'] = {};
         for (const f of ['A3L', 'A4P', 'A4L'] as const) if (typeof plain[`paths${f}`] === 'number') paths[f] = plain[`paths${f}`] as number;

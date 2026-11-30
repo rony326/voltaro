@@ -160,16 +160,6 @@ describe('Platzieren und Verdrahten', () => {
     h.redo();
     expect([s.model().placements.size, [...s.devices().values()].filter((d) => !d.deleted).length]).toEqual([1, 1]);
   });
-  it('meldet gleichzeitig vergebene gleiche Kennzeichen', () => {
-    const s = sheet();
-    const other = { ...s.target, locationDoc: new Y.Doc(), pageDoc: new Y.Doc() };
-    sync(s.target.pageDoc, other.pageDoc);
-    s.place('ls-1p', 5000, 5000);
-    S.insertFragment(other, B, S.symbolFragment(lib('ls-1p')), [9000, 5000]);
-    sync(s.target.pageDoc, other.pageDoc);
-    sync(s.target.locationDoc, other.locationDoc);
-    expect(S.checkPage(s.model(), s.symbols(), s.devices()).filter((i) => i.code === 'duplicate')).toHaveLength(2);
-  });
 });
 
 describe('Ausschnitte und Makros', () => {

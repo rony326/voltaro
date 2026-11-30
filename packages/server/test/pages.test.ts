@@ -97,3 +97,57 @@ describe('PDF', () => {
     d.close();
   });
 });
+
+describe('Abgeleitete Seitenauszüge', () => {
+  const derivedName = (id: string) => S.derivedDocName(id);
+  const extracts = async (id: string) => S.readExtracts(await ctx.app.collab.snapshot(derivedName(id)));
+  it('werden nachgeführt und sind für alle nur lesbar', async () => {
+    const d = await drawn();
+    const admin = d.p.admin.open(d.p.id, new Y.Doc(), derivedName(d.p.id));
+    await until(() => S.readExtracts(admin.doc).get(d.page)?.placements.length === 1);
+    admin.doc.getMap('pages').clear();
+    await pause(500);
+    expect((await extracts(d.p.id)).get(d.page)!.connections).toHaveLength(1);
+    const sheet = d.p.admin.open(d.p.id, new Y.Doc(), `p/${d.p.id}/page/${d.page}`);
+    await until(() => sheet.state.synced);
+    const id = [...S.readPage(sheet.doc).placements.keys()][0]!;
+    S.setValue(sheet.doc, cmd, { kind: 'placements', id, field: 'ref' }, 'extern');
+    await until(async () => (await extracts(d.p.id)).get(d.page)!.placements[0]!.r === 'extern');
+    admin.close(); sheet.close(); d.close();
+  });
+  it('entstehen für vorhandene und importierte Seiten beim ersten Öffnen', async () => {
+    const d = await drawn();
+    d.close();
+    await ctx.app.collab.settle();
+    const file = await d.p.admin.req('GET', `/api/projects/${d.p.id}/export`);
+    const copy = (await d.p.admin.req('POST', '/api/projects/import', new Uint8Array(file.buffer), { 'content-type': 'application/zip' })).json.id as string;
+    const reader = d.p.admin.open(copy, new Y.Doc(), derivedName(copy));
+    await until(() => S.readExtracts(reader.doc).get(d.page)?.placements.length === 1);
+    reader.close();
+  });
+  it('gehen bei einem Neustart direkt nach der Änderung nicht verloren', async () => {
+    const d = await drawn();
+    d.close();
+    await ctx.restart();
+    expect((await extracts(d.p.id)).get(d.page)!.placements).toHaveLength(1);
+  });
+  it('schreiben Verweise ins PDF, auch auf nicht exportierte Seiten', async () => {
+    const d = await drawn();
+    const index = d.p.admin.open(d.p.id);
+    const first = d.p.admin.open(d.p.id, new Y.Doc(), `p/${d.p.id}/page/${d.page}`);
+    const second = d.p.admin.open(d.p.id, new Y.Doc(), `p/${d.p.id}/page/${d.second}`);
+    const loc = d.p.admin.open(d.p.id, new Y.Doc(), `p/${d.p.id}/loc/${d.location}`);
+    await until(() => [index, first, second, loc].every((s) => s.state.synced));
+    const symbol = S.LIBRARY.find((s) => s.id === 'basis:abbruch')!;
+    const place = (doc: Y.Doc, pageId: string) => S.insertFragment({ indexDoc: index.doc, locationDoc: loc.doc, pageDoc: doc, locationId: d.location, pageId }, cmd, S.symbolFragment(symbol), [9000, 9000]).ids[0]!;
+    const a = place(first.doc, d.page), b = place(second.doc, d.second);
+    S.setValue(first.doc, cmd, { kind: 'placements', id: a, field: 'ref' }, S.linkValue(d.second, b));
+    await until(async () => S.readPage(await ctx.app.collab.snapshot(`p/${d.p.id}/page/${d.page}`)).placements.get(a)?.ref?.value !== '');
+    await until(async () => S.readPage(await ctx.app.collab.snapshot(`p/${d.p.id}/page/${d.second}`)).placements.size === 1);
+    const res = await d.p.admin.req('GET', `/api/projects/${d.p.id}/pdf?page=${d.page}`);
+    const pdf = await getDocument({ data: new Uint8Array(res.buffer), verbosity: 0 }).promise;
+    const text = (await (await pdf.getPage(1)).getTextContent()).items.map((i) => ('str' in i ? i.str : '')).join('|');
+    expect(text).toMatch(/→ 2\.\d/);
+    [index, first, second, loc].forEach((s) => s.close()); d.close();
+  });
+});

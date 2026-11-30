@@ -48,6 +48,15 @@ export function resolveMv(source: unknown): MvValue {
   return { value: first.v, mode, conflict: candidates.length > 1, candidates };
 }
 
+/** Einträge eines flach gespeicherten Felds. */
+export const flatEntries = (entity: Y.Map<unknown>, field: string): unknown[] =>
+  [...entity.keys()].filter((k) => k.startsWith(`${field}#`)).map((k) => entity.get(k));
+
+export function writeFlat(entity: Y.Map<unknown>, field: string, entry: MvEntry): void {
+  for (const key of [...entity.keys()]) if (key.startsWith(`${field}#`)) entity.delete(key);
+  entity.set(`${field}#${entry.id}`, entry);
+}
+
 export function writeMv(target: MvArray, entry: MvEntry): void {
   target.delete(0, target.length);
   target.push([entry]);

@@ -13,7 +13,7 @@ export type WireTarget =
 
 function createConnection(r: Recorder, a: Endpoint, b: Endpoint, via: Pt[], from?: Connection): Id {
   const number = from ? { value: from.number.value, mode: from.number.mode } : { value: '', mode: 'auto' as const };
-  return r.create('connections', { a, b, via, color: from?.color ?? '', crossSection: from?.crossSection ?? '', splitFrom: from?.id }, { number });
+  return r.create('connections', { a, b, via, color: from?.color ?? '', crossSection: from?.crossSection ?? '', splitFrom: from?.id, potentialId: from?.potentialId ?? undefined }, { number });
 }
 
 /** Teilt eine Verbindung am Punkt; die Hälften übernehmen Aderdaten und den bisherigen Verlauf. */

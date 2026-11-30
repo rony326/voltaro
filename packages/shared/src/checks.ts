@@ -5,7 +5,9 @@ import type { MvValue } from './mv';
 import { junctionDegrees, resolveEndpoint, type Device, type PageModel } from './page';
 import type { SymbolDef } from './symbols';
 
-export type CheckCode = 'conflict' | 'duplicate' | 'orphan' | 'invalid' | 'empty' | 'dangling' | 'open-end' | 'split' | 'no-device' | 'no-symbol';
+export type CheckCode =
+  | 'conflict' | 'duplicate' | 'orphan' | 'invalid' | 'empty' | 'dangling' | 'open-end' | 'split' | 'no-device' | 'no-symbol'
+  | 'ref-open' | 'ref-broken' | 'ref-unchecked' | 'pin-open' | 'terminal-busy' | 'potentials';
 export interface CheckIssue {
   code: CheckCode;
   kind: EntityKind;
@@ -15,6 +17,8 @@ export interface CheckIssue {
   values: string[];
   /** Duplikat mit Begründung bewusst übersteuert. */
   overridden?: boolean;
+  /** Seite, auf der das Element liegt; für den Sprung dorthin. */
+  pageId?: Id;
 }
 
 export function checkIndex(index: ProjectIndex): CheckIssue[] {
@@ -57,7 +61,7 @@ export function checkIndex(index: ProjectIndex): CheckIssue[] {
   return issues;
 }
 
-/** Prüfungen einer geöffneten Seite. `devices` sind die Betriebsmittel des Schranks der Seite. */
+/** Prüfungen der Zeichnung einer Seite. Betriebsmittel und Verweise prüft `resolveProject` projektweit. */
 export function checkPage(model: PageModel, symbols: Map<string, SymbolDef>, devices: Map<Id, Device>): CheckIssue[] {
   const issues: CheckIssue[] = model.invalid.map((e) => ({ code: 'invalid', kind: e.kind, id: e.id, values: [] }));
   const issue = (code: CheckCode, kind: EntityKind, id: string, values: string[] = [], field?: string) => issues.push({ code, kind, id, values, ...(field ? { field } : {}) });
@@ -78,17 +82,6 @@ export function checkPage(model: PageModel, symbols: Map<string, SymbolDef>, dev
   }
   const degrees = junctionDegrees(model);
   for (const j of model.junctions.values()) if (degrees.get(j.id) === 1) issue('open-end', 'junctions', j.id);
-  const tags = new Map<string, Device[]>();
-  for (const d of devices.values()) {
-    if (d.deleted || ![...model.placements.values()].some((p) => p.deviceId === d.id)) continue;
-    if (d.tag.conflict) issue('conflict', 'devices', d.id, d.tag.candidates.map((v) => v.v), 'tag');
-  }
-  for (const d of devices.values()) if (!d.deleted && d.tag.value) tags.set(d.tag.value, [...(tags.get(d.tag.value) ?? []), d]);
-  for (const [tag, group] of tags) {
-    if (group.length < 2) continue;
-    for (const d of group) if ([...model.placements.values()].some((p) => p.deviceId === d.id))
-      issues.push({ code: 'duplicate', kind: 'devices', id: d.id, field: 'tag', values: [tag], overridden: Boolean(d.tag.candidates[0]?.reason) });
-  }
   for (const p of model.placements.values()) {
     if (!symbols.has(p.symbol)) issue('no-symbol', 'placements', p.id, [p.symbol]);
     if (p.deviceId && devices.size > 0 && (devices.get(p.deviceId)?.deleted ?? true)) issue('no-device', 'placements', p.id);

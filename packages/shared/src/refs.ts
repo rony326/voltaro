@@ -159,9 +159,14 @@ export interface WireEnd { far: Located | undefined; farPin: string; number: str
 export interface RailTap { x: number; at: Located; pin: string }
 /** Eine lebende Schiene mit den Anschlüssen an ihren Abgriffen, nach `x` geordnet. */
 export interface ProjectRail { id: Id; pageId: Id; potentialId: Id; x1: number; x2: number; taps: RailTap[] }
+/** `label`: `name` ist eine Bezeichnung, kein Kennzeichen mit Anschluss. */
+export interface CoreEnd { name: string; locationId: Id; pageId: Id; label?: boolean }
 export type RefFormat = '.' | '/';
 /** Projekteinstellung `refFormat`: `13.1` (Vorgabe) oder `13/1`. */
 export const refFormat = (indexDoc: Y.Doc): RefFormat => (indexDoc.getMap('settings').get('refFormat') === '/' ? '/' : '.');
+
+/** Was eine Leitung erreicht: einen Anschluss oder, hinter einem Abgriff, eine Bezeichnung (Potenzial, Fortsetzung). */
+export type WireGoal = { at: Located; pin: string } | { label: string };
 
 export interface RailEnd { text: string; pageId: Id; railId: Id }
 /** Verweise am linken und rechten Ende einer Schiene auf die Nachbarseiten. */
@@ -188,7 +193,14 @@ export interface Project {
   endName: (at: Located, pin: string) => string;
   coreUse: (coreId: Id) => CoreUse[];
   /** Anschlüsse, an denen eine Ader aufgelegt ist. */
-  coreEnds: (coreId: Id) => { name: string; locationId: Id; pageId: Id }[];
+  coreEnds: (coreId: Id) => CoreEnd[];
+  /**
+   * Ziele am Abgriff eines Anschlusses. «Punkt»: der Potenzialname. «Durchgeschlauft»: die Anschlüsse am nächsten
+   * Abgriff links und rechts derselben Schiene, am Rand der Verweis auf die Fortsetzung.
+   */
+  railTargets: (at: Located, pin: string, railId: Id) => WireGoal[];
+  /** Alles, was an den Anschlüssen eines Elements hängt; für die Verfolgung hinter Abbruchstellen. */
+  behind: (at: Located) => WireGoal[];
   /** Alle Symbole der lebenden Seiten; `values()` in Blattreihenfolge. */
   placements: Lookup<Located>;
   /** Darstellungen je Betriebsmittel, die Hauptdarstellung zuerst. */
@@ -524,6 +536,27 @@ export class ProjectResolver {
       return cores;
     };
 
+    const railTargets = (at: Located, pin: string, railId: Id): WireGoal[] => {
+      const row = rail(at.pageId, railId);
+      if (!row) return [];
+      const potential = index.potentials.get(row.potentialId);
+      if (potential?.tap !== 'loop') return [{ label: potential?.name.value ?? '?' }];
+      const mine = (t: RailTap) => t.at.placement.id === at.placement.id && t.pin === pin;
+      const others = row.taps.filter((t) => !mine(t));
+      const next = continuation(railId);
+      const goals: WireGoal[] = [];
+      for (const own of row.taps.filter(mine)) {
+        const left = others.filter((t) => t.x < own.x).at(-1)?.x, right = others.find((t) => t.x > own.x)?.x;
+        for (const t of others) if (t.x === own.x || t.x === left || t.x === right) goals.push({ at: t.at, pin: t.pin });
+        if (left === undefined && next.left) goals.push({ label: `→ ${next.left.text}` });
+        if (right === undefined && next.right) goals.push({ label: `→ ${next.right.text}` });
+      }
+      return goals;
+    };
+    const goalsAt = (at: Located, pin: string): WireGoal[] =>
+      wiresAt(at, pin).flatMap((w) => (w.rail ? railTargets(at, pin, w.rail) : w.far ? [{ at: w.far, pin: w.farPin }] : []));
+    const behind = (at: Located) => (at.symbol?.pins ?? []).flatMap((p) => goalsAt(at, p.id));
+
     // Klemme und Ader am Ziel, damit der Verweis im Einzeldruck eines Schranks verständlich bleibt.
     const targetDetail = (target: Located) => {
       const parts: string[] = [];
@@ -531,6 +564,10 @@ export class ProjectResolver {
       for (const pin of target.symbol?.pins ?? []) for (const w of entry.wires.get(wireKey(target.placement.id, pin.id)) ?? []) {
         const far = entry.list[w.to];
         if (far?.placement.d) parts.push(endName(far, w.toPin));
+        if (w.to === -2) for (const goal of railTargets(target, pin.id, w.toPin)) {
+          if ('label' in goal) parts.push(goal.label);
+          else if (goal.at.placement.d) parts.push(endName(goal.at, goal.pin));
+        }
         if (w.n) parts.push(`Ader ${w.n}`);
         const core = index.cores.get(w.core);
         if (core && !core.deleted) parts.push(`${index.cables.get(core.cableId)?.tag.value ?? '?'}/${core.name.value}`);
@@ -540,17 +577,17 @@ export class ProjectResolver {
 
     /** Abbruchstellen sind keine Anschlüsse: Statt ihrer zählt, was dahinter angeschlossen ist. */
     const coreEnds = (coreId: Id) => {
-      const ends = new Map<string, { name: string; locationId: Id; pageId: Id }>();
-      const add = (name: string, at: Located) => ends.set(`${at.locationId} ${name}`, { name, locationId: at.locationId, pageId: at.pageId });
+      const ends = new Map<string, CoreEnd>();
+      const add = (name: string, at: Located, label?: boolean) => ends.set(`${at.locationId} ${name}`, { name, locationId: at.locationId, pageId: at.pageId, ...(label ? { label } : {}) });
       for (const pageId of new Set((coreUses().get(coreId) ?? []).map((u) => u.pageId))) for (const l of pages.get(pageId)!.list) for (const pin of l.symbol?.pins ?? []) {
         if (!wiresAt(l, pin.id).some((w) => w.core === coreId)) continue;
         if (fn(l) !== 'link') { add(endName(l, pin.id), l); continue; }
         const ref = parseRef(l.placement.r ?? '');
         const linked = ref.type === 'link' ? where.get(ref.placementId) : undefined;
         for (const other of new Set([...(linked ? [linked] : []), ...(incoming(l.placement.id) ?? [])])) {
-          const behind = (other.symbol?.pins ?? []).flatMap((p) => wiresAt(other, p.id));
-          for (const w of behind) if (w.far) add(endName(w.far, w.farPin), w.far);
-          if (!behind.some((w) => w.far)) add(`→ ${refText(l.pageId, other)}`, other);
+          const goals = behind(other);
+          for (const goal of goals) if ('label' in goal) add(goal.label, other, true); else add(endName(goal.at, goal.pin), goal.at);
+          if (!goals.length) add(`→ ${refText(l.pageId, other)}`, other);
         }
         if (ref.type === 'text') add(`→ ${ref.text} (ungeprüft)`, l);
       }
@@ -711,7 +748,7 @@ export class ProjectResolver {
 
     return {
       index, devices, terminals, wiresAt, endName, coreUse: (id) => coreUses().get(id) ?? [],
-      coreEnds,
+      coreEnds, railTargets, behind,
       strip: (id) => stripCache().get(id) ?? [], strips: () => [...stripCache().keys()].flatMap((id) => { const d = devices.get(id); return d && !d.deleted ? [d] : []; }),
       placements, byDevice, incoming: { get: incoming }, annotations, refText, pageRef, continuation, rail, designation,
       links: () => ordered.flatMap((id) => pages.get(id)!.links),

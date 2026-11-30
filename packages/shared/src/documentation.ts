@@ -127,7 +127,7 @@ export function cableList(context: DocContext, locationId: Id): ListTable {
     if (!cores.some((c) => project.coreUse(c.id).some((u) => u.locationId === locationId))) continue;
     for (const core of cores) {
       const ends = project.coreEnds(core.id);
-      const name = (e: (typeof ends)[number]) => `${project.index.locations.get(e.locationId)?.tag.value ?? ''}${e.name}`;
+      const name = (e: (typeof ends)[number]) => `${project.index.locations.get(e.locationId)?.tag.value ?? ''}${e.label ? ' ' : ''}${e.name}`;
       const here = ends.filter((e) => e.locationId === locationId).map(name), there = ends.filter((e) => e.locationId !== locationId).map(name);
       const pages = [...new Set(project.coreUse(core.id).map((u) => `${u.locationId === locationId ? '' : `${project.index.locations.get(u.locationId)?.tag.value ?? ''}/`}${project.index.pages.get(u.pageId)?.number.value ?? '?'}`))];
       rows.push({ cells: [cable.tag.value, cable.type, core.name.value, core.color, core.crossSection, here.join(', '), there.join(', '), pages.join(', ') || 'frei'] });

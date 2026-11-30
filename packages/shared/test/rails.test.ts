@@ -490,3 +490,199 @@ describe('Netze, Prüfungen und Klemmenplan', () => {
     expect([...map.values()].filter((v) => v === p.potential('L1'))).toEqual([]);
   });
 });
+
+describe('Abbruchstelle zu einer Schiene', () => {
+  /** Klemme an einer Abbruchstelle; deren Gegenstelle im anderen Schrank greift an der Schiene ab. */
+  const scene = (tapStyle: 'dot' | 'loop') => {
+    const p = plant(), a = p.page(p.s1, '1'), c = p.page(p.s2, '4');
+    S.createPotential(p.index, A, 'L1', { tap: tapStyle });
+    const term = a.place('klemme', 90, 100), out = a.place('abbruch', 90, 160);
+    a.wire(term, '2', out, '1');
+    const r = p.rail(c, 'L1', 3000);
+    const far = c.place('abbruch', 90, 100);
+    c.tap(r, 9000, far);
+    a.link(out, S.linkValue(c.id, far));
+    const external = () => S.terminalPlan(p.project(), a.stripOf(term))[0]!.external.targets;
+    return { p, a, c, term, out, far, r, external };
+  };
+  /** Zwei Nachbarn links und rechts des Abgriffs der Abbruchstelle. */
+  const neighbours = ({ c, r }: ReturnType<typeof scene>) => {
+    const left = c.place('sicherung', 50, 100), right = c.place('sicherung', 130, 100);
+    c.tap(r, 5000, left);
+    c.tap(r, 13000, right);
+    return [`+S2${c.tag(left)}:1`, `+S2${c.tag(right)}:1`];
+  };
+  it('Klemmenplan nennt bei «Punkt» den Potenzialnamen', () => {
+    expect(scene('dot').external()).toEqual(['L1']);
+  });
+  it('Klemmenplan nennt bei «durchgeschlauft» die Nachbarn', () => {
+    const s = scene('loop');
+    const names = neighbours(s);
+    expect(s.external()).toEqual(names.sort());
+  });
+  it('Verweis an der Abbruchstelle nennt die Ziele an der Schiene', () => {
+    const dot = scene('dot');
+    expect(dot.p.texts(dot.out)).toEqual(['→ +S2/4.2 L1']);
+    const loop = scene('loop');
+    const names = neighbours(loop).map((n) => n.slice(3));
+    expect(loop.p.texts(loop.out)).toEqual([`→ +S2/4.2 ${names.join(' ')}`]);
+  });
+  it('Aderenden nennen die Ziele an der Schiene statt des Verweises', () => {
+    const ends = (s: ReturnType<typeof scene>) => {
+      const connection = [...s.a.model().connections.keys()][0]!;
+      const core = S.newId();
+      S.setPlain(s.a.doc, A, { kind: 'connections', id: connection, field: 'coreId' }, core);
+      return s.p.project().coreEnds(core).map((e) => [e.locationId === s.p.s2.id, e.name]).sort();
+    };
+    const dot = scene('dot');
+    expect(ends(dot)).toEqual([[false, expect.stringMatching(/:1$/)], [true, 'L1']]);
+    const loop = scene('loop');
+    const names = neighbours(loop).map((n) => n.slice(3));
+    expect(ends(loop)).toEqual([[false, expect.stringMatching(/:1$/)], ...names.sort().map((n) => [true, n])]);
+  });
+  it('Kabelliste trennt Schrank und Potenzialname', () => {
+    const s = scene('dot');
+    const cable = S.createCable(s.p.index, A, { type: 'NYM', cores: 1, crossSection: '1.5' }).id;
+    const [core] = S.cableCores(S.readIndex(s.p.index), cable);
+    S.setPlain(s.a.doc, A, { kind: 'connections', id: [...s.a.model().connections.keys()][0]!, field: 'coreId' }, core!.id);
+    const context = { projectName: '', indexDoc: s.p.index, project: s.p.project(), symbols: S.readSymbols(s.p.index), pages: new Map() };
+    expect(S.cableList(context, s.p.s1.id).rows[0]!.cells[6]).toBe('+S2 L1');
+  });
+});
+
+describe('Abgreifen, Kopieren und Löschen', () => {
+  const setup = () => {
+    const p = plant(), page = p.page(p.s1, '1');
+    const symbols = () => S.readSymbols(p.index);
+    const r = p.rail(page, 'L1', 3000, 2500, 40000);
+    const fuse = page.place('sicherung', 90, 60);
+    const pin: S.WireTarget = { type: 'pin', placement: fuse, pin: '1' };
+    const at = (x: number, rail = r): S.WireTarget => ({ type: 'rail', rail, x });
+    const connect = (a: S.WireTarget, b: S.WireTarget) => S.connect(page.doc, A, symbols(), a, b);
+    return { p, page, symbols, r, fuse, pin, at, connect };
+  };
+  const taps = (model: S.PageModel) => [...model.junctions.values()].filter((j) => j.railId);
+
+  it('Schiene zu Anschluss legt einen Abgriff bei gerastetem x an', () => {
+    const s = setup();
+    const done = s.connect(s.at(9100), s.pin)!;
+    const [tap] = taps(s.page.model());
+    expect(tap).toEqual({ id: expect.any(String), pos: [9000, 3000], railId: s.r });
+    expect([...s.page.model().connections.values()].map((c) => [c.a, c.b])).toEqual([[{ junction: tap!.id }, { placement: s.fuse, pin: '1' }]]);
+    S.undoCommand(A, done.applied);
+    expect([s.page.model().junctions.size, s.page.model().connections.size]).toEqual([0, 0]);
+  });
+  it('zweiter Abgriff an derselben Stelle verwendet den vorhandenen', () => {
+    const s = setup();
+    s.connect(s.pin, s.at(9000));
+    expect(s.connect({ type: 'pin', placement: s.fuse, pin: '2' }, s.at(8900))).not.toBeNull();
+    expect(taps(s.page.model())).toHaveLength(1);
+    expect(s.page.model().connections.size).toBe(2);
+    // Dieselbe Leitung entsteht nicht doppelt.
+    expect(s.connect(s.at(9000), s.pin)).toBeNull();
+    expect(s.page.model().connections.size).toBe(2);
+  });
+  it('ohne Länge oder ausserhalb der Schiene entsteht nichts', () => {
+    const s = setup();
+    expect(s.connect(s.at(9000), s.at(9100))).toBeNull();
+    expect(s.connect(s.pin, s.at(41000))).toBeNull();
+    expect(s.connect(s.pin, s.at(9000, S.newId()))).toBeNull();
+    S.removeRails(s.page.doc, A, [s.r]);
+    expect(s.connect(s.pin, s.at(9000))).toBeNull();
+    expect([s.page.model().junctions.size, s.page.model().connections.size]).toEqual([0, 0]);
+  });
+  it('verbindet zwei Schienen miteinander', () => {
+    const s = setup();
+    const other = s.p.rail(s.page, 'L1', 6000);
+    expect(s.connect(s.at(9000), s.at(9000, other))).not.toBeNull();
+    expect(taps(s.page.model()).map((j) => j.pos).sort()).toEqual([[9000, 3000], [9000, 6000]]);
+  });
+
+  /** Ausschnitt aus Sicherung und Abgriff an L1, auf einer zweiten Seite eingefügt. */
+  const paste = (prepare: (target: ReturnType<ReturnType<typeof plant>['page']>, p: ReturnType<typeof plant>) => void, at: [number, number] = [20000, 9000]) => {
+    const s = setup();
+    s.connect(s.pin, s.at(9000));
+    const [tap] = taps(s.page.model());
+    S.saveMacro(s.p.index, 'Abgang', S.extractFragment(s.page.model(), s.symbols(), [s.fuse, tap!.id]));
+    const macro = S.readMacros(s.p.index)[0]!;
+    const next = s.p.page(s.p.s1, '2');
+    prepare(next, s.p);
+    const done = S.insertFragment(next.target, A, macro.fragment, at);
+    const model = next.model();
+    return { ...s, macro, next, model, done, junction: [...model.junctions.values()][0]! };
+  };
+  it('Makro mit Abgriff L1 hängt sich auf der Zielseite an deren L1', () => {
+    let target = '';
+    const s = paste((next, p) => { p.rail(next, 'N', 4500); target = p.rail(next, 'L1', 15000); });
+    expect(s.macro.fragment.junctions).toEqual([{ ref: expect.any(String), pos: expect.any(Array), rail: s.p.potential('L1') }]);
+    expect(s.model.rails.size).toBe(2);
+    const x = 20000 + s.macro.fragment.junctions[0]!.pos[0];
+    expect(s.junction).toEqual({ id: expect.any(String), pos: [x, 15000], railId: target });
+    expect(s.done.ids).toContain(s.junction.id);
+    expect(s.model.connections.size).toBe(1);
+  });
+  it('mehrere Schienen desselben Potenzials: die nächstgelegene gewinnt', () => {
+    let near = '';
+    const s = paste((next, p) => { p.rail(next, 'L1', 24000); near = p.rail(next, 'L1', 7500); });
+    expect(s.junction.railId).toBe(near);
+  });
+  it('ohne passende Schiene oder mit fremdem Potenzial wird der Abgriff ein freier Punkt', () => {
+    for (const prepare of [
+      () => {},
+      (next: { doc: Y.Doc }, p: ReturnType<typeof plant>) => { p.rail(next, 'N', 3000); },
+      // Die Schiene liegt nicht an dieser Stelle.
+      (next: { doc: Y.Doc }, p: ReturnType<typeof plant>) => { p.rail(next, 'L1', 3000, 2500, 15000); },
+      (next: { doc: Y.Doc }, p: ReturnType<typeof plant>) => { S.removeRails(next.doc, A, [p.rail(next, 'L1', 3000)]); },
+    ]) {
+      const s = paste(prepare);
+      const rel = s.macro.fragment.junctions[0]!.pos;
+      expect(s.junction).toEqual({ id: expect.any(String), pos: [20000 + rel[0], 9000 + rel[1]] });
+      expect(s.model.connections.size).toBe(1);
+    }
+  });
+  it('Verbindungspunkte ohne lebende Schiene merken sich kein Potenzial', () => {
+    const s = setup();
+    s.connect(s.pin, s.at(9000));
+    S.removeRails(s.page.doc, A, [s.r]);
+    const fragment = S.extractFragment(s.page.model(), s.symbols(), [s.fuse, taps(s.page.model())[0]!.id, s.r]);
+    expect(fragment.junctions.map((j) => Object.keys(j).sort())).toEqual([['pos', 'ref']]);
+  });
+
+  it('removeElements löscht die Schiene und lässt die Leitungen stehen; Rückgängig stellt sie her', () => {
+    const s = setup();
+    s.connect(s.pin, s.at(9000));
+    const before = s.page.model();
+    const applied = S.removeElements(s.page.doc, A, [s.r]);
+    const model = s.page.model();
+    expect(model.rails.size).toBe(0);
+    expect([model.connections, model.junctions]).toEqual([before.connections, before.junctions]);
+    S.undoCommand(A, applied);
+    expect(s.page.model()).toEqual(before);
+  });
+  it('Verschieben einer Auswahl bewegt die Schiene nur senkrecht', () => {
+    const s = setup();
+    s.connect(s.pin, s.at(9000));
+    const before = s.page.model();
+    const tap = taps(before)[0]!.id;
+    const applied = S.moveElements(s.page.doc, A, [s.r, s.fuse], [1000, 750]);
+    const model = s.page.model();
+    expect(model.rails.get(s.r)).toMatchObject({ y: 3750, x1: 2500, x2: 40000 });
+    expect(model.placements.get(s.fuse)!.pos).toEqual([10000, 6750]);
+    expect(model.junctions.get(tap)!.pos).toEqual([9000, 3750]);
+    S.undoCommand(A, applied);
+    expect(s.page.model()).toEqual(before);
+    expect(() => S.moveElements(s.page.doc, A, [s.r, s.fuse], [0, 100])).toThrow();
+    expect(s.page.model()).toEqual(before);
+  });
+  it('senkrechtes Verschieben eines Abgriffs überschreibt kein gleichzeitiges waagrechtes', () => {
+    const s = setup();
+    s.connect(s.pin, s.at(9000));
+    const tap = taps(s.page.model())[0]!.id;
+    const other = new Y.Doc();
+    sync(s.page.doc, other);
+    S.moveElements(s.page.doc, A, [tap], [1000, 0]);
+    S.moveElements(other, B, [s.r, tap], [0, 750]);
+    sync(s.page.doc, other);
+    for (const doc of [s.page.doc, other]) expect(S.readPage(doc).junctions.get(tap)!.pos).toEqual([10000, 3750]);
+  });
+});

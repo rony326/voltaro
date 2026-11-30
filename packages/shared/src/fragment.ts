@@ -4,7 +4,7 @@ import { combine, run, type AppliedCommand, type CommandContext } from './comman
 import { DEVICE_DATA, point, rotation } from './entities';
 import { add, snapPoint, type Pt } from './geometry';
 import { newId, type Id } from './ids';
-import { readDevices, type Device, type Endpoint, type PageModel } from './page';
+import { readDevices, readPage, type Device, type Endpoint, type PageModel } from './page';
 import { namingFor, RUNNING, suggestTag, takenTags } from './naming';
 import { freezeSymbol, readSymbols, symbolFunction, symbolKey, symbolSchema, type SymbolDef } from './symbols';
 import { createTerminal, readTerminals } from './terminals';
@@ -17,7 +17,8 @@ export const fragmentSchema = z.object({
   data: z.record(z.string(), z.record(z.string(), z.string().max(200))).optional(),
   symbols: z.array(symbolSchema).max(200),
   placements: z.array(z.object({ ref, pos: point, rot: rotation, mirror: z.boolean(), symbol: z.string().max(120), device: ref.optional(), potential: z.uuid().optional(), pins: z.record(z.string().max(40), z.string().max(200)).optional() })).max(2000),
-  junctions: z.array(z.object({ ref, pos: point })).max(2000),
+  /** `rail`: Potenzial der Schiene, an der der Punkt abgreift. Schienen selbst gehören nicht zum Ausschnitt. */
+  junctions: z.array(z.object({ ref, pos: point, rail: z.uuid().optional() })).max(2000),
   connections: z.array(z.object({ a: fragmentEnd, b: fragmentEnd, via: z.array(point).max(200), color: z.string().max(20), crossSection: z.string().max(20), potential: z.uuid().optional() })).max(4000),
   texts: z.array(z.object({ pos: point, text: z.string().max(500), size: z.number().int().min(100).max(2000) })).max(500),
 });
@@ -56,7 +57,10 @@ export function extractFragment(model: PageModel, symbols: Map<string, SymbolDef
     placements: placements.map((p) => ({ ref: p.id, pos: rel(p.pos), rot: p.rot, mirror: p.mirror, symbol: p.symbol, ...(p.deviceId ? { device: p.deviceId } : {}), ...(p.potentialId ? { potential: p.potentialId } : {}),
       ...(p.pinNames && Object.keys(p.pinNames).length ? { pins: Object.fromEntries(Object.entries(p.pinNames).map(([k, v]) => [k, v.value])) } : {}),
     })),
-    junctions: junctions.map((j) => ({ ref: j.id, pos: rel(j.pos) })),
+    junctions: junctions.map((j) => {
+      const potential = j.railId ? model.rails.get(j.railId)?.potentialId : undefined;
+      return { ref: j.id, pos: rel(j.pos), ...(potential ? { rail: potential } : {}) };
+    }),
     connections: connections.map((c) => ({ a: c.a, b: c.b, via: c.via.map(rel), color: c.color, crossSection: c.crossSection, ...(c.potentialId ? { potential: c.potentialId } : {}) })),
     texts: texts.map((t) => ({ pos: rel(t.pos), text: t.text, size: t.size })),
   };
@@ -131,7 +135,15 @@ export function insertFragment(target: InsertTarget, ctx: CommandContext, input:
       placements.set(p.ref, id);
       ids.push(id);
     }
-    for (const j of fragment.junctions) { const id = r.create('junctions', { pos: move(j.pos) }); junctions.set(j.ref, id); ids.push(id); }
+    const rails = [...readPage(target.pageDoc).rails.values()];
+    for (const j of fragment.junctions) {
+      const [x, y] = move(j.pos);
+      // Abgriff an die nächstgelegene Schiene desselben Potenzials, die bei x vorbeiführt; sonst ein freier Punkt.
+      const rail = rails.filter((s) => s.potentialId === j.rail && s.x1 <= x && x <= s.x2).sort((a, b) => Math.abs(a.y - y) - Math.abs(b.y - y) || a.y - b.y)[0];
+      const id = r.create('junctions', { pos: [x, rail?.y ?? y], railId: rail?.id });
+      junctions.set(j.ref, id);
+      ids.push(id);
+    }
     const end = (e: Fragment['connections'][number]['a']): Endpoint | null => {
       if ('junction' in e) { const id = junctions.get(e.junction); return id ? { junction: id } : null; }
       const id = placements.get(e.placement);

@@ -1,15 +1,18 @@
 import type * as Y from 'yjs';
 import { run, type AppliedCommand, type CommandContext, type Recorder } from './commands';
-import { nearestOnPolyline, simplify, eq, type Pt } from './geometry';
+import { nearestOnPolyline, simplify, snap, eq, type Pt } from './geometry';
 import type { Id } from './ids';
 import { connectionRoute, endpointKey, readPage, type Connection, type Endpoint, type PageModel } from './page';
+import { shiftedRails } from './rails';
 import type { SymbolDef } from './symbols';
 
 export type WireTarget =
   | { type: 'pin'; placement: Id; pin: string }
   | { type: 'junction'; id: Id }
   | { type: 'wire'; connection: Id; point: Pt }
-  | { type: 'free'; point: Pt };
+  | { type: 'free'; point: Pt }
+  /** Abgriff an einer Schiene; `x` wird aufs Raster gesetzt. */
+  | { type: 'rail'; rail: Id; x: number };
 
 function createConnection(r: Recorder, a: Endpoint, b: Endpoint, via: Pt[], from?: Connection, core?: Id | null): Id {
   const number = from ? { value: from.number.value, mode: from.number.mode } : { value: '', mode: 'auto' as const };
@@ -38,10 +41,24 @@ export function connect(
   doc: Y.Doc, ctx: CommandContext, symbols: Map<string, SymbolDef>, from: WireTarget, to: WireTarget, via: Pt[] = [],
 ): { applied: AppliedCommand; end: Endpoint } | null {
   const model = readPage(doc);
-  const exists = (t: WireTarget) =>
-    t.type === 'free' || (t.type === 'pin' ? model.placements.has(t.placement) : t.type === 'junction' ? model.junctions.has(t.id) : model.connections.has(t.connection));
+  const snapped = (t: WireTarget): WireTarget => (t.type === 'rail' ? { ...t, x: snap(t.x) } : t);
+  [from, to] = [snapped(from), snapped(to)];
+  const exists = (t: WireTarget) => {
+    switch (t.type) {
+      case 'pin': return model.placements.has(t.placement);
+      case 'junction': return model.junctions.has(t.id);
+      case 'wire': return model.connections.has(t.connection);
+      case 'rail': { const rail = model.rails.get(t.rail); return !!rail && t.x >= rail.x1 && t.x <= rail.x2; }
+      case 'free': return true;
+    }
+  };
   if (!exists(from) || !exists(to)) return null;
-  const known = (t: WireTarget): Endpoint | null => (t.type === 'pin' ? { placement: t.placement, pin: t.pin } : t.type === 'junction' ? { junction: t.id } : null);
+  const tapAt = (page: PageModel, t: { rail: Id; x: number }) => [...page.junctions.values()].find((j) => j.railId === t.rail && j.pos[0] === t.x);
+  const known = (t: WireTarget): Endpoint | null => {
+    if (t.type === 'pin') return { placement: t.placement, pin: t.pin };
+    const id = t.type === 'junction' ? t.id : t.type === 'rail' ? tapAt(model, t)?.id : undefined;
+    return id ? { junction: id } : null;
+  };
   const [ka, kb] = [known(from), known(to)];
   if (ka && kb) {
     const keys = [endpointKey(ka), endpointKey(kb)].sort().join();
@@ -49,10 +66,15 @@ export function connect(
   }
   if (from.type === 'wire' && to.type === 'wire' && from.connection === to.connection) return null;
   if (from.type === 'free' && to.type === 'free' && eq(from.point, to.point)) return null;
+  if (from.type === 'rail' && to.type === 'rail' && from.rail === to.rail && from.x === to.x) return null;
   let end: Endpoint | null = null;
   const applied = run(doc, ctx, 'Verbinden', (r) => {
-    const resolve = (t: WireTarget): Endpoint | null =>
-      t.type === 'free' ? { junction: r.create('junctions', { pos: t.point }) } : t.type === 'wire' ? split(r, readPage(doc), symbols, t.connection, t.point) : known(t);
+    const resolve = (t: WireTarget): Endpoint | null => {
+      if (t.type === 'free') return { junction: r.create('junctions', { pos: t.point }) };
+      if (t.type === 'wire') return split(r, readPage(doc), symbols, t.connection, t.point);
+      if (t.type === 'rail') return known(t) ?? { junction: r.create('junctions', { pos: [t.x, model.rails.get(t.rail)!.y], railId: t.rail }) };
+      return known(t);
+    };
     const a = resolve(from), b = resolve(to);
     if (a && b && endpointKey(a) !== endpointKey(b)) { createConnection(r, a, b, via); end = b; }
   });
@@ -61,7 +83,10 @@ export function connect(
 
 export type Selection = Iterable<Id>;
 
-/** Löscht Elemente weich, samt allen daran hängenden Verbindungen und danach ungenutzten Verbindungspunkten. */
+/**
+ * Löscht Elemente weich, samt allen daran hängenden Verbindungen und danach ungenutzten Verbindungspunkten.
+ * Bei Schienen bleiben Leitungen und Abgriffe stehen.
+ */
 export function removeElements(doc: Y.Doc, ctx: CommandContext, ids: Selection): AppliedCommand {
   const model = readPage(doc);
   const gone = new Set(ids);
@@ -76,20 +101,29 @@ export function removeElements(doc: Y.Doc, ctx: CommandContext, ids: Selection):
         for (const e of ends) touched.add(e);
       } else for (const e of ends) used.add(e);
     }
+    for (const id of model.rails.keys()) if (gone.has(id)) r.plain('rails', id, 'deletedAt', now);
     for (const kind of ['placements', 'texts', 'junctions'] as const)
       for (const id of model[kind].keys()) if (gone.has(id) || (kind === 'junctions' && touched.has(id) && !used.has(id))) r.plain(kind, id, 'deletedAt', now);
   });
 }
 
-/** Verschiebt Elemente; Zwischenpunkte wandern mit, wenn beide Enden einer Verbindung mitwandern. */
+/** Verschiebt Elemente, Schienen nur senkrecht; Zwischenpunkte wandern mit, wenn beide Enden einer Verbindung mitwandern. */
 export function moveElements(doc: Y.Doc, ctx: CommandContext, ids: Selection, delta: Pt): AppliedCommand {
   const model = readPage(doc);
   const moving = new Set(ids);
   const shift = ([x, y]: Pt): Pt => [x + delta[0], y + delta[1]];
+  const rails = shiftedRails(model, moving, delta[1]);
   return run(doc, ctx, 'Verschieben', (r) => {
     if (delta[0] === 0 && delta[1] === 0) return;
-    for (const kind of ['placements', 'texts', 'junctions'] as const)
+    for (const rail of rails) r.plain('rails', rail.id, 'y', rail.y);
+    for (const kind of ['placements', 'texts'] as const)
       for (const e of model[kind].values()) if (moving.has(e.id)) r.plain(kind, e.id, 'pos', shift(e.pos));
+    for (const j of model.junctions.values()) {
+      if (!moving.has(j.id)) continue;
+      // Die Höhe eines Abgriffs gehört der Schiene. Nur senkrecht wird nichts geschrieben, damit gleichzeitiges waagrechtes Verschieben bleibt.
+      if (!j.railId || !model.rails.has(j.railId)) r.plain('junctions', j.id, 'pos', shift(j.pos));
+      else if (delta[0] !== 0) r.plain('junctions', j.id, 'pos', [j.pos[0] + delta[0], j.pos[1]]);
+    }
     for (const c of model.connections.values())
       if (c.via.length && [c.a, c.b].every((e) => moving.has('junction' in e ? e.junction : e.placement))) r.plain('connections', c.id, 'via', c.via.map(shift));
   });

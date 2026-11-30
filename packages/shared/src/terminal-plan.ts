@@ -1,5 +1,5 @@
 import type { Id } from './ids';
-import { parseRef, type Located, type Project, type ProjectTerminal } from './refs';
+import { parseRef, type Located, type Project, type ProjectTerminal, type WireGoal } from './refs';
 import { sheetShapes, type TitleInfo } from './scene';
 import { symbolFunction, type Shape } from './symbols';
 
@@ -22,27 +22,12 @@ function side(project: Project, drawings: Located[], pin: string): TerminalSide 
     if (core && !core.deleted) { cables.add(project.index.cables.get(core.cableId)?.tag.value ?? '?'); cores.add(core.name.value); }
     else if (number) cores.add(number);
   };
-  /**
-   * Abgriff «Punkt»: der Potenzialname. «Durchgeschlauft»: die Anschlüsse am nächsten Abgriff links und rechts
-   * derselben Schiene, am Rand der Verweis auf die Fortsetzung.
-   */
-  const railTargets = (l: Located, railId: string) => {
-    const rail = project.rail(l.pageId, railId);
-    if (!rail) return;
-    const potential = project.index.potentials.get(rail.potentialId);
-    if (potential?.tap !== 'loop') { targets.add(potential?.name.value ?? '?'); return; }
-    const others = rail.taps.filter((t) => !(t.at.placement.id === l.placement.id && t.pin === pin));
-    const continuation = project.continuation(railId);
-    for (const own of rail.taps.filter((t) => t.at.placement.id === l.placement.id && t.pin === pin)) {
-      const left = others.filter((t) => t.x < own.x).at(-1)?.x, right = others.find((t) => t.x > own.x)?.x;
-      for (const t of others) if (t.x === own.x || t.x === left || t.x === right) targets.add(name(l, t.at, t.pin));
-      if (left === undefined && continuation.left) targets.add(`→ ${continuation.left.text}`);
-      if (right === undefined && continuation.right) targets.add(`→ ${continuation.right.text}`);
-    }
+  const reach = (from: Located, goals: WireGoal[]) => {
+    for (const goal of goals) targets.add('label' in goal ? goal.label : name(from, goal.at, goal.pin));
   };
   for (const l of drawings) for (const wire of project.wiresAt(l, pin)) {
     addCore(wire.core, wire.number);
-    if (wire.rail) { railTargets(l, wire.rail); continue; }
+    if (wire.rail) { reach(l, project.railTargets(l, pin, wire.rail)); continue; }
     const far = wire.far;
     if (!far) continue;
     if (symbolFunction(far.symbol) !== 'link') { targets.add(name(l, far, wire.farPin)); continue; }
@@ -50,9 +35,10 @@ function side(project: Project, drawings: Located[], pin: string): TerminalSide 
     const linked = ref.type === 'link' ? project.placements.get(ref.placementId) : undefined;
     const others = [...new Set([...(linked ? [linked] : []), ...(project.incoming.get(far.placement.id) ?? [])])];
     for (const other of others) {
-      const ends = (other.symbol?.pins ?? []).flatMap((p) => project.wiresAt(other, p.id));
-      for (const end of ends) { if (end.far) targets.add(name(l, end.far, end.farPin)); addCore(end.core, end.number); }
-      if (!ends.some((e) => e.far)) targets.add(`→ ${project.refText(l.pageId, other)}`);
+      const goals = project.behind(other);
+      reach(l, goals);
+      for (const p of other.symbol?.pins ?? []) for (const end of project.wiresAt(other, p.id)) addCore(end.core, end.number);
+      if (!goals.length) targets.add(`→ ${project.refText(l.pageId, other)}`);
     }
     if (ref.type === 'text') targets.add(`→ ${ref.text} (ungeprüft)`);
     else if (!others.length) targets.add('→ offen');

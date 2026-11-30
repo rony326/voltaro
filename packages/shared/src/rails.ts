@@ -5,7 +5,7 @@ import { GRID, KINDS, type PageFormat } from './entities';
 import type { Pt } from './geometry';
 import { newId, type Id } from './ids';
 import { byOrder, readIndex, type ProjectIndex, type RailEntry } from './index-doc';
-import { drawingArea, readPage, type Rail } from './page';
+import { drawingArea, readPage, type PageModel, type Rail } from './page';
 
 function checked(rail: Omit<Rail, 'id'>): Omit<Rail, 'id'> {
   const onGrid = [rail.y, rail.x1, rail.x2].every((v) => Number.isInteger(v) && v % GRID === 0);
@@ -22,9 +22,15 @@ export function createRail(doc: Y.Doc, ctx: CommandContext, rail: Omit<Rail, 'id
 
 /** Senkrecht verschieben. Die gespeicherte Lage der Abgriffe bleibt, damit gleichzeitiges waagrechtes Verschieben nicht verloren geht. */
 export function moveRails(doc: Y.Doc, ctx: CommandContext, ids: Id[], dy: number): AppliedCommand {
-  const rails = readPage(doc).rails;
-  const moved = ids.flatMap((id) => { const rail = rails.get(id); return rail ? [checked({ ...rail, y: rail.y + dy }) as Rail] : []; });
-  return run(doc, ctx, 'Verschieben', (r) => { if (dy !== 0) for (const rail of moved) r.plain('rails', rail.id, 'y', rail.y); });
+  const model = readPage(doc);
+  const moved = shiftedRails(model, ids, dy);
+  return run(doc, ctx, 'Verschieben', (r) => { for (const rail of moved) r.plain('rails', rail.id, 'y', rail.y); });
+}
+
+/** Die Schienen unter `ids` in neuer Höhe, geprüft, bevor etwas geschrieben wird. */
+export function shiftedRails(model: PageModel, ids: Iterable<Id>, dy: number): Rail[] {
+  if (dy === 0) return [];
+  return [...ids].flatMap((id) => { const rail = model.rails.get(id); return rail ? [checked({ ...rail, y: rail.y + dy }) as Rail] : []; });
 }
 
 /** Verkürzen unter einen Abgriff ist erlaubt; die Prüfung meldet ihn. */

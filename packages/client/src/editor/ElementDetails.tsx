@@ -1,9 +1,12 @@
 import { useState } from 'react';
 import {
-  computeNets, CORE_COLORS, extractFragment, KIND_NAMES, orientElements, removeElements, saveMacro, setPlain, T, type Connection, type EntityKind, type Id,
+  combine, computeNets, CORE_COLORS, createDevice, extractFragment, KIND_NAMES, namingFor, orientElements, pathAt, removeElements, saveMacro, setPlain, suggestTag, symbolLetter, T, takenTags,
+  EMPTY_MV, type Connection, type EntityKind, type Id,
 } from '@voltaro/shared';
 import { MvField } from '../MvField';
 import type { ProjectSession, Snapshot } from '../session';
+import type { Navigation } from './Canvas';
+import { PotentialSelect, References } from './References';
 import type { PageState } from './usePage';
 
 function PlainInput({ label, value, readOnly, onSave }: { label: string; value: string; readOnly: boolean; onSave: (v: string) => void }) {
@@ -12,7 +15,7 @@ function PlainInput({ label, value, readOnly, onSave }: { label: string; value: 
     onBlur={() => { if (draft !== null && draft !== value) onSave(draft); setDraft(null); }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} /></label>;
 }
 
-export function ElementDetails({ session, snap, state }: { session: ProjectSession; snap: Snapshot; state: PageState }) {
+export function ElementDetails({ session, snap, state, nav }: { session: ProjectSession; snap: Snapshot; state: PageState; nav: Navigation }) {
   const { model, symbols, devices, selection, handle, peers } = state;
   const readOnly = snap.readOnly;
   const [name, setName] = useState('');
@@ -27,6 +30,19 @@ export function ElementDetails({ session, snap, state }: { session: ProjectSessi
   const symbol = placement && symbols.get(placement.symbol);
   const device = placement?.deviceId ? devices.get(placement.deviceId) : undefined;
   const nets = placement || connection ? computeNets(model, symbols) : [];
+  const allDevices = [...devices.values()].filter((d) => !d.deleted && snap.project.byDevice.has(d.id)).sort((a, b) => snap.project.designation(a.id).localeCompare(snap.project.designation(b.id), 'de-CH', { numeric: true }));
+  const assign = (placementId: Id, deviceId: Id, locationId: Id) => [
+    setPlain(handle.doc, session.ctx, { kind: 'placements', id: placementId, field: 'deviceId' }, deviceId),
+    setPlain(handle.doc, session.ctx, { kind: 'placements', id: placementId, field: 'locationId' }, locationId),
+  ];
+  /** Trennt eine Darstellung von ihrem Betriebsmittel und gibt ihr ein eigenes. */
+  const detach = () => session.run(() => {
+    const naming = namingFor(session.doc, state.page.id)!;
+    const letter = symbol ? symbolLetter(session.doc, symbol) : '';
+    const tag = suggestTag(naming.scheme, { letter, page: naming.page, path: pathAt(placement!.pos[0], state.page.format, state.paths) }, takenTags([...devices.values()].filter((d) => d.locationId === state.page.locationId)));
+    const made = createDevice(state.location.doc, session.ctx, tag);
+    return combine('Betriebsmittel trennen', made.applied, ...assign(id, made.id, state.page.locationId));
+  });
   const netText = (pins: { placement: Id; pin: string }[]) => pins.map((p) => `${tagOf(p.placement)}:${p.pin}`).join(', ');
 
   return (
@@ -35,9 +51,20 @@ export function ElementDetails({ session, snap, state }: { session: ProjectSessi
       {others.map((p) => <p key={p.clientId} className="hint" style={{ borderColor: p.color }}>{T.editingElement(p.name)}</p>)}
       {placement && <>
         {device && <MvField key={device.id} session={session} handle={state.deviceHandle(device.id)} peers={state.deviceHandle(device.id).peers} issues={state.issues} readOnly={readOnly} kind="devices" id={device.id} field="tag" value={device.tag} label={T.deviceTag} />}
-        {device && <label className="plain">{T.device}<select value={device.id} disabled={readOnly} onChange={(e) => set('placements', 'deviceId', e.target.value)}>
-          {[...devices.values()].filter((d) => !d.deleted && state.deviceHandle(d.id) === state.deviceHandle(device.id)).map((d) => <option key={d.id} value={d.id}>{d.tag.value}</option>)}
-        </select></label>}
+        {device && <>
+          <p className="designation" data-testid="designation">{snap.project.designation(device.id)}</p>
+          <label className="plain">{T.device}<select aria-label={T.device} value={device.id} disabled={readOnly}
+            onChange={(e) => { const d = devices.get(e.target.value)!; session.run(() => combine('Betriebsmittel zuordnen', ...assign(id, d.id, d.locationId))); }}>
+            {allDevices.map((d) => <option key={d.id} value={d.id}>{snap.project.designation(d.id)}</option>)}
+          </select></label>
+          {!readOnly && (snap.project.byDevice.get(device.id)?.length ?? 0) > 1 && <button onClick={detach}>{T.detach}</button>}
+        </>}
+        {!symbol?.letter && symbol?.id === 'basis:abbruch' && <PotentialSelect session={session} snap={snap} state={state} kind="placements" id={id} value={placement.potentialId ?? null} />}
+        <References session={session} snap={snap} state={state} nav={nav} id={id} />
+        {!!symbol?.pins.length && <details className="pin-names"><summary>{T.pinNames}</summary>
+          {symbol.pins.map((p) => <MvField key={p.id} session={session} handle={handle} peers={peers} issues={state.issues} readOnly={readOnly} kind="placements" id={id} field={`pin:${p.id}`}
+            value={placement.pinNames?.[p.id] ?? { ...EMPTY_MV, value: p.name }} label={`${T.pin} ${p.name || p.id}`} />)}
+        </details>}
         <ul className="pins">{symbol?.pins.map((p) => { const net = nets.find((n) => n.pins.some((x) => x.placement === id && x.pin === p.id)); return <li key={p.id}><b>{p.name}</b> <span className="muted">{net ? netText(net.pins.filter((x) => !(x.placement === id && x.pin === p.id))) || T.openNet : '–'}</span></li>; })}</ul>
         {symbol?.review === 'unverified' && <p className="muted">{T.unverified}</p>}
       </>}
@@ -47,6 +74,7 @@ export function ElementDetails({ session, snap, state }: { session: ProjectSessi
           <option value="">–</option>{[...new Set([...CORE_COLORS, connection.color].filter(Boolean))].map((c) => <option key={c}>{c}</option>)}
         </select></label>
         <PlainInput key={`q${id}`} label={T.crossSection} value={connection.crossSection} readOnly={readOnly} onSave={(v) => set('connections', 'crossSection', v.trim().slice(0, 20))} />
+        <PotentialSelect session={session} snap={snap} state={state} kind="connections" id={id} value={connection.potentialId ?? null} />
         <p className="muted">{T.net}: {netText(nets.find((n) => n.connections.includes(id))?.pins ?? []) || '–'}</p>
       </>}
       {text && <PlainInput key={id} label={KIND_NAMES.texts} value={text.text} readOnly={readOnly} onSave={(v) => set('texts', 'text', v)} />}

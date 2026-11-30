@@ -1,5 +1,6 @@
 import { useState, useSyncExternalStore } from 'react';
-import { LIBRARY, MAX_PATHS, PAGE_FORMAT_NAMES, PAGE_FORMATS, pathCount, setSetting, symbolLetter, T } from '@voltaro/shared';
+import { LIBRARY, MAX_PATHS, PAGE_FORMAT_NAMES, PAGE_FORMATS, PAGE_PATH, pathCount, setSetting, symbolLetter, T, validFormat } from '@voltaro/shared';
+import { NumberingFields } from './NumberingFields';
 import type { ProjectSession } from './session';
 
 export function Settings({ session }: { session: ProjectSession }) {
@@ -16,6 +17,9 @@ export function Settings({ session }: { session: ProjectSession }) {
             {Array.from({ length: MAX_PATHS }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}
           </select>
         </label>))}
+      <h3>{T.numbering}</h3>
+      <NumberingFields readOnly={snap.readOnly} format={(session.doc.getMap('settings').get('numberFormat') as string | undefined) ?? ''} start={(session.doc.getMap('settings').get('numberStart') as number | undefined) ?? null}
+        fallback={PAGE_PATH.format} onFormat={(v) => { if (!v || validFormat(v)) set('numberFormat', v || null); }} onStart={(v) => set('numberStart', v)} />
       <h3>{T.letters}</h3>
       <p className="muted">{T.lettersHint}</p>
       <table className="letters"><tbody>{LIBRARY.filter((s) => s.letter).map((s) => (

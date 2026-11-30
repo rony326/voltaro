@@ -143,6 +143,15 @@ export function resolveProject({ indexDoc, index, symbols, devices, extracts }: 
     const row = list.filter((a) => a.shape.anchor === (options.anchor ?? 'start')).length;
     list.push({ kind, ...(options.jump ? { jump: options.jump } : {}), shape: { t: 'text', at: [l.placement.x + dx, l.placement.y + dy + row * 300], text, size: 220, anchor: options.anchor ?? 'start' } });
   };
+  /** Beschriftung einer Abbruchstelle: zeigt der Pfeil nach oben oder unten, läuft sie in einer Spalte mit. */
+  const annotateLink = (l: Located, text: string, kind: Annotation['kind'], jump?: Annotation['jump']) => {
+    if (l.placement.rot === 90 || l.placement.rot === 270) { annotate(l, [250, -250], text, kind, { rotate: true, ...(jump ? { jump } : {}) }); return; }
+    const up = l.placement.rot === 0;
+    const list = annotations.get(l.placement.id) ?? [];
+    annotations.set(l.placement.id, list);
+    const used = list.reduce((sum, a) => sum + (a.shape.vertical ? a.shape.text.length * 125 + 200 : 0), 0);
+    list.push({ kind, ...(jump ? { jump } : {}), shape: { t: 'text', at: [l.placement.x + 80, l.placement.y + (up ? -1 : 1) * (450 + used)], text, size: 220, anchor: up ? 'start' : 'end', vertical: true } });
+  };
   const jumpTo = (t: Located) => ({ pageId: t.pageId, placementId: t.placement.id });
 
   for (const l of placements.values()) {
@@ -151,18 +160,19 @@ export function resolveProject({ indexDoc, index, symbols, devices, extracts }: 
     if (l.placement.rc) issue('conflict', 'placements', l.placement.id, l.placement.rc.map((v) => { const r = parseRef(v); const t = r.type === 'link' ? placements.get(r.placementId) : undefined; return t ? refText(l.pageId, t) : v; }), { ...at, field: 'ref' });
     if (fn(l) === 'link') {
       const name = l.placement.p ? index.potentials.get(l.placement.p) : undefined;
-      if (name && !name.deleted) annotate(l, [250, -250], name.name.value, 'info', { rotate: true });
+      if (name && !name.deleted) annotateLink(l, name.name.value, 'info');
       const target = ref.type === 'link' ? placements.get(ref.placementId) : undefined;
       const targets = [...(target ? [target] : []), ...(incoming.get(l.placement.id) ?? []).filter((s) => s.placement.id !== target?.placement.id)];
       for (const t of targets) {
         const cross = t.locationId !== l.locationId;
-        annotate(l, [250, -250], `→ ${refText(l.pageId, t)}${cross ? ` ${targetDetail(t)}`.trimEnd() : ''}`, 'ref', { rotate: true, jump: jumpTo(t) });
+        annotateLink(l, `→ ${refText(l.pageId, t)}${cross ? ` ${targetDetail(t)}`.trimEnd() : ''}`, 'ref', jumpTo(t));
       }
       if (ref.type === 'link' && !target) issue('ref-broken', 'placements', l.placement.id, [], at);
       if (ref.type === 'none' && targets.length === 0) issue('ref-open', 'placements', l.placement.id, [], at);
     }
     if (ref.type === 'text') {
-      annotate(l, [250, fn(l) === 'link' ? -250 : 500], `→ ${ref.text} (ungeprüft)`, 'unchecked', { rotate: fn(l) === 'link' });
+      const note = `→ ${ref.text} (ungeprüft)`;
+      if (fn(l) === 'link') annotateLink(l, note, 'unchecked'); else annotate(l, [250, 500], note, 'unchecked');
       issue('ref-unchecked', 'placements', l.placement.id, [ref.text], at);
     }
     for (const pin of l.symbol?.pins ?? []) {
@@ -173,15 +183,14 @@ export function resolveProject({ indexDoc, index, symbols, devices, extracts }: 
   }
 
   // Kontaktspiegel unter der Spule, Rückverweis am Kontakt.
-  for (const [deviceId, list] of byDevice) {
+  for (const list of byDevice.values()) {
     const coil = list.find((l) => fn(l) === 'coil');
     if (!coil) continue;
     for (const contact of list.filter((l) => fn(l) === 'contact')) {
       const pins = (contact.symbol?.pins ?? []).map((p) => pinName(contact, p.id));
-      annotate(coil, [-400, 1100], `${pins.length > 3 ? `${pins[0]}…${pins.at(-1)}` : pins.join('/')}  ${refText(coil.pageId, contact)}`, 'ref', { jump: jumpTo(contact) });
+      annotate(coil, [-150, 1100], `${pins.length > 3 ? `${pins[0]}…${pins.at(-1)}` : pins.join('/')}  ${refText(coil.pageId, contact)}`, 'ref', { anchor: 'end', jump: jumpTo(contact) });
       annotate(contact, [-350, 300], `(${refText(contact.pageId, coil)})`, 'ref', { anchor: 'end', jump: jumpTo(coil) });
     }
-    void deviceId;
   }
 
   // Doppelte Kennzeichen je Schrank, Konflikte.

@@ -2,8 +2,9 @@ import { HocuspocusProvider, HocuspocusProviderWebsocket, WebSocketStatus } from
 import { IndexeddbPersistence } from 'y-indexeddb';
 import * as Y from 'yjs';
 import {
-  buildTree, can, checkIndex, CommandHistory, indexDocName, initDoc, readIndex, type AppliedCommand, type CheckIssue, type CommandContext, type Id,
-  type ProjectIndex, type ProjectTree, type Role,
+  buildTree, can, checkIndex, CommandHistory, derivedDocName, extractPage, indexDocName, initDoc, parseDocName, readDevices, readExtracts, readIndex, readPage, readSymbols,
+  resolveProject, type AppliedCommand, type CheckIssue, type CommandContext, type Id, type PageExtract, type Project, type ProjectDevice, type ProjectIndex,
+  type ProjectTree, type Role,
 } from '@voltaro/shared';
 import type { ProjectInfo, User } from './api';
 import { clearLocalDoc, clearLocalProject, localDocName } from './local';
@@ -15,6 +16,8 @@ export interface Peer {
 }
 export interface Snapshot {
   index: ProjectIndex; tree: ProjectTree; issues: CheckIssue[]; ready: boolean; status: 'connected' | 'connecting' | 'offline';
+  /** Projektweite Auswertung: Betriebsmittel, Verweise, Prüfungen. */
+  project: Project;
   unsynced: number; denied: boolean; readOnly: boolean; rejected: boolean; peers: Peer[]; canUndo: boolean; canRedo: boolean; notice: string | null;
 }
 
@@ -114,6 +117,8 @@ export class ProjectSession extends Store {
   private rejectedSince: number | null = null;
   private derived: { revision: number; index: ProjectIndex; tree: ProjectTree; issues: CheckIssue[] } | null = null;
   private readonly cleared: Promise<void>;
+  private resolved: { key: string; project: Project } | null = null;
+  private readonly extracts = new WeakMap<DocHandle, { revision: number; extract: PageExtract }>();
 
   constructor(readonly project: ProjectInfo, private readonly user: User, private readonly onReconnect: () => void) {
     super();
@@ -131,7 +136,9 @@ export class ProjectSession extends Store {
       denied: () => { this.denied = true; this.onReconnect(); this.refresh(); },
       peers: () => this.refresh(),
     });
+    this.derivedHandle = this.create(derivedDocName(project.id));
     window.addEventListener('offline', this.goOffline);
+    window.addEventListener('online', this.goOnline);
     this.snapshot = this.compute();
   }
 
@@ -153,7 +160,36 @@ export class ProjectSession extends Store {
     handle.ready = true;
   }
 
-  private goOffline = () => { this.status = 'offline'; this.refresh(); };
+  private readonly derivedHandle: DocHandle;
+
+  /** Serverauszüge, überlagert mit den hier geöffneten Seiten: So stimmen Verweise auch offline für alles Lokale. */
+  private resolve(index: ProjectIndex): Project {
+    for (const location of index.locations.values()) if (!location.deleted) this.open('loc', location.id);
+    const handles = [...this.docs.entries()];
+    const key = handles.map(([, h]) => `${h.revision}${h.ready ? '+' : ''}`).join();
+    if (this.resolved?.key === key) return this.resolved.project;
+    const devices = new Map<Id, ProjectDevice>();
+    const extracts = readExtracts(this.derivedHandle.doc);
+    for (const [docName, handle] of handles) {
+      const name = parseDocName(docName);
+      if (name?.type === 'loc') for (const [id, d] of readDevices(handle.doc)) devices.set(id, { ...d, locationId: name.entityId });
+      if (name?.type === 'page' && handle.ready) {
+        let cached = this.extracts.get(handle);
+        if (cached?.revision !== handle.revision) this.extracts.set(handle, (cached = { revision: handle.revision, extract: extractPage(readPage(handle.doc)) }));
+        extracts.set(name.entityId, cached.extract);
+      }
+    }
+    const project = resolveProject({ indexDoc: this.main.doc, index, symbols: readSymbols(this.main.doc), devices, extracts });
+    this.resolved = { key, project };
+    return project;
+  }
+
+  /**
+   * Meldet der Browser «offline», kann die Verbindung scheinbar weiterbestehen. Sie wird geschlossen; der
+   * Provider verbindet selbst neu, sobald der Server erreichbar ist, und der Status stimmt wieder.
+   */
+  private goOffline = () => { this.status = 'offline'; this.socket.webSocket?.close(); this.refresh(); };
+  private goOnline = () => { void this.socket.connect(); };
 
   setRole(role: Role): void { this.role = role; this.refresh(); }
   get unsynced(): number { return [...this.docs.values()].reduce((sum, h) => sum + h.provider.unsyncedChanges, 0); }
@@ -181,7 +217,7 @@ export class ProjectSession extends Store {
     if (!(readOnly && this.status === 'connected' && unsynced > 0)) this.rejectedSince = null;
     else if (this.rejectedSince === null) { this.rejectedSince = Date.now(); setTimeout(this.refresh, REJECT_AFTER_MS + 50); }
     return {
-      ...this.derived, ready: this.main.ready, status: this.status, unsynced, denied: this.denied, readOnly,
+      ...this.derived, project: this.resolve(this.derived.index), ready: this.main.ready, status: this.status, unsynced, denied: this.denied, readOnly,
       rejected: this.rejectedSince !== null && Date.now() - this.rejectedSince >= REJECT_AFTER_MS, peers: this.main.peers,
       canUndo: this.history.canUndo && !readOnly, canRedo: this.history.canRedo && !readOnly, notice: this.notice,
     };
@@ -211,6 +247,7 @@ export class ProjectSession extends Store {
 
   async destroy(): Promise<void> {
     window.removeEventListener('offline', this.goOffline);
+    window.removeEventListener('online', this.goOnline);
     const handles = [...this.docs.values()];
     const done = Promise.all(handles.map((h) => h.destroy()));
     this.socket.destroy();

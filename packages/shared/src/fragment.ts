@@ -4,7 +4,7 @@ import { combine, run, type AppliedCommand, type CommandContext } from './comman
 import { point, rotation } from './entities';
 import { add, snapPoint, type Pt } from './geometry';
 import { newId, type Id } from './ids';
-import { readDevices, type Device, type Endpoint, type PageModel } from './page';
+import { readDevices, type Endpoint, type PageModel } from './page';
 import { namingFor, RUNNING, suggestTag, takenTags } from './naming';
 import { freezeSymbol, readSymbols, symbolKey, symbolSchema, type SymbolDef } from './symbols';
 

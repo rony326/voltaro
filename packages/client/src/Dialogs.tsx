@@ -2,18 +2,21 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { FIELD_NAMES, KIND_NAMES, ROLE_NAMES, ROLES, T, type EntityKind, type Role } from '@voltaro/shared';
 import { api, errorText, type ChangeEntry, type ChangeRow, type Member, type ProjectInfo } from './api';
 import type { ProjectSession } from './session';
+import { Renumber } from './Renumber';
 import { Settings } from './Settings';
+import { Tables } from './Tables';
 
-export type DialogName = 'members' | 'history' | 'settings';
-interface Props { name: DialogName; project: ProjectInfo; session: ProjectSession; onClose: () => void; onRefresh: () => Promise<void> }
+export type DialogName = 'members' | 'history' | 'settings' | 'tables' | 'renumber';
+interface Props { selected: string | null; name: DialogName; project: ProjectInfo; session: ProjectSession; onClose: () => void; onRefresh: () => Promise<void> }
 
 export function Dialogs(props: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => { ref.current?.showModal(); }, []);
   return (
-    <dialog ref={ref} onClose={props.onClose}>
+    <dialog ref={ref} onClose={props.onClose} className={props.name === 'tables' ? 'wide' : ''}>
       <h2>{T[props.name]} <button onClick={() => ref.current?.close()}>{T.back}</button></h2>
-      {props.name === 'members' ? <Members {...props} /> : props.name === 'settings' ? <Settings session={props.session} /> : <History project={props.project} />}
+      {props.name === 'members' ? <Members {...props} /> : props.name === 'settings' ? <Settings session={props.session} />
+        : props.name === 'tables' ? <Tables session={props.session} /> : props.name === 'renumber' ? <Renumber session={props.session} selected={props.selected} /> : <History project={props.project} />}
     </dialog>
   );
 }

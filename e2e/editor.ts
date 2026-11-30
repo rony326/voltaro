@@ -42,3 +42,4 @@ export async function openPage(page: Page, nth = 0) {
   await tree(page).locator('.node.pages .label').nth(nth).click();
   await expect(canvas(page)).toBeVisible();
 }
+export const notes = (page: Page) => canvas(page).getByTestId('note');

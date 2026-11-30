@@ -31,8 +31,8 @@ test('zwei Personen zeichnen gemeinsam einen Motorstarter', async ({ open }) => 
   for (const dx of [0, 7.5, 15]) await wire(a, [100 + dx, 67.5], [100 + dx, 92.5]);
   for (const dx of [0, 7.5, 15]) await wire(b, [100 + dx, 107.5], [100 + dx, 140]);
   for (const p of [a, b]) await expect(elements(p, 'connection')).toHaveCount(6);
-  await expect.poll(async () => (await tags(a)).sort()).toEqual(['-F1', '-M1', '-Q1', '-Q2']);
-  await expect.poll(async () => (await tags(b)).sort()).toEqual(['-F1', '-M1', '-Q1', '-Q2']);
+  await expect.poll(async () => (await tags(a)).sort()).toEqual(['-1F3', '-1M3', '-1Q3', '-1Q5']);
+  await expect.poll(async () => (await tags(b)).sort()).toEqual(['-1F3', '-1M3', '-1Q3', '-1Q5']);
 
   // Präsenz: Cursor und Auswahl der anderen Person, Hinweis beim selben Element.
   const spot = await at(b, 200, 100);
@@ -101,7 +101,7 @@ test('Offline auf derselben Seite, mit Neuladen: beides bleibt, doppeltes Kennze
   await admin.context.setOffline(true);
   await expect(a.getByTestId('status')).toContainText('Offline');
   await place(a, 'Sicherung', 100, 60);
-  await place(b, 'Sicherung', 140, 60);
+  await place(b, 'Sicherung', 104, 60);
   await a.reload();
   await openPage(a);
   await expect(elements(a, 'placement')).toHaveCount(2);
@@ -112,7 +112,7 @@ test('Offline auf derselben Seite, mit Neuladen: beides bleibt, doppeltes Kennze
   for (const p of [a, b]) {
     await expect(elements(p, 'placement')).toHaveCount(4);
     await expect(elements(p, 'connection')).toHaveCount(1);
-    await expect(p.getByText('Kennzeichen -F2 ist mehrfach vergeben').first()).toBeVisible();
+    await expect(p.getByText('Kennzeichen -1F3 ist mehrfach vergeben').first()).toBeVisible();
   }
 });
 
@@ -153,7 +153,7 @@ test('Pfadanzahl je Projekt und je Schrank, PDF massgenau', async ({ open }) => 
   const first = await pdf.getPage(1);
   expect(first.view.slice(2).map((v) => Math.round((v / 72) * 25.4))).toEqual([420, 297]);
   const text = (await first.getTextContent()).items.map((i) => ('str' in i ? i.str : ''));
-  expect(text).toContain('-F1');
+  expect(text).toContain('-1F2');
   expect(text.filter((t) => /^\d$/.test(t)).slice(0, 5)).toEqual(['1', '2', '3', '4', '5']);
 });
 

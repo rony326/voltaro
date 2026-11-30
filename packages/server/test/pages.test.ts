@@ -105,6 +105,8 @@ describe('Abgeleitete Seitenauszüge', () => {
     const d = await drawn();
     const admin = d.p.admin.open(d.p.id, new Y.Doc(), derivedName(d.p.id));
     await until(() => S.readExtracts(admin.doc).get(d.page)?.placements.length === 1);
+    // Ausstehende Auswertungen dürfen eine fremde Löschung nicht zufällig wieder überschreiben.
+    await ctx.app.collab.settle();
     admin.doc.getMap('pages').clear();
     await pause(500);
     expect((await extracts(d.p.id)).get(d.page)!.connections).toHaveLength(1);

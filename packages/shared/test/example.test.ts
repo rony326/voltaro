@@ -7,6 +7,13 @@ it('das Beispielprojekt ist lesbar und ohne Hinweise', () => {
   expect(S.checkIndex(S.readIndex(docs.index))).toEqual([]);
   expect([docs.locations.size, docs.pages.size]).toEqual([2, 3]);
   const symbols = S.readSymbols(docs.index);
-  const devices = new Map([...docs.locations.values()].flatMap((d) => [...S.readDevices(d)]));
+  const devices = new Map([...docs.locations].flatMap(([locationId, d]) => [...S.readDevices(d)].map(([id, device]) => [id, { ...device, locationId }] as const)));
   for (const page of docs.pages.values()) expect(S.checkPage(S.readPage(page), symbols, devices)).toEqual([]);
+  const index = S.readIndex(docs.index);
+  const project = S.resolveProject({ indexDoc: docs.index, index, symbols, devices, extracts: new Map([...docs.pages].map(([id, d]) => [id, S.extractPage(S.readPage(d))])) });
+  // Bewusst offen bleiben die Einspeisungen ohne Gegenstück und nicht verdrahtete Pflichtanschlüsse.
+  expect(project.issues.filter((i) => !['ref-open', 'pin-open'].includes(i.code))).toEqual([]);
+  const notes = [...project.annotations.values()].flat().map((a) => a.shape.text);
+  expect(notes.some((n) => n.startsWith('→ +S1/'))).toBe(true);
+  expect(notes.some((n) => n.startsWith('→ +S2/'))).toBe(true);
 });

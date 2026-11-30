@@ -496,6 +496,15 @@ Abweichungen innerhalb der vorgegebenen Reihenfolge [Vorschlag]: Das Format der 
 - Die Projektdatei enthält noch keine Prüfsummen im Manifest (nur die CRC des ZIP).
 - PDF: Stromlaufpläne mit Lesezeichen, noch ohne Querverweis-Links, Deckblatt und Listen (Phase 5).
 
+**Phase 3, Stand 30.11.2026: umgesetzt, wartet auf Abnahme.** Abweichungen vom Plan:
+
+- Verweisziele und Anschlussbezeichnungen liegen an der Darstellung im **Seitendokument** (nicht als eigene Referenz im Schrankdokument): ein Besitzer, Konflikte direkt am Element, mit der Seite sperrbar.
+- Das abgeleitete Dokument ist **eines je Projekt** (`p/{projekt}/derived`), nicht eines je Schrank, weil Rückverweise von überall kommen. Zur Grösse siehe unten.
+- **Leistungsproblem bei F-02-Grösse.** Der Client wertet nach jeder Änderung das ganze Projekt neu aus. Gemessen (nur Auswertung, synthetisch, 40 Symbole je Seite, Node): 100 Seiten 51 ms, 500 Seiten 183 ms, 2000 Seiten 913 ms; die Auszüge sind dann 27 MB gross (Plan 5.3 ging von deutlich weniger aus). Einlesen und Prüfen der Auszüge im Client kommt hinzu. Nötig vor dem Einsatz grosser Projekte: Auswertung schrittweise nur für geänderte Seiten, ausserhalb des Oberflächen-Threads, kompaktere Auszüge [Vorschlag: vor Phase 4].
+- Nachträglich entstehende Mehrwertfelder liegen als flache Schlüssel `feld#eintrag` vor, damit gleichzeitiges erstes Setzen nichts verliert.
+- Kein eigenes Konfliktfenster: Hinweise führen zur Stelle, dort wird aufgelöst.
+- Offen: automatische Adernummern, Tabellen für Verbindungen, anklickbare Verweise im PDF (Phase 5), Klemmenleisten und Kabel (Phase 4). Suchen/Ersetzen unterscheidet Gross- und Kleinschreibung.
+
 ### Abnahmekriterien und ihr Nachweis
 
 | Kriterium | Nachweis | Phase |

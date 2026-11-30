@@ -235,3 +235,26 @@ describe('Projektdatei Version 3', () => {
     expect(S.readIndex(back.index).potentials).toEqual(S.readIndex(p.index).potentials);
   });
 });
+
+describe('Lage der Beschriftungen', () => {
+  it('stellt Abbruchstellen senkrecht in einer Spalte, damit benachbarte sich nicht überdecken', () => {
+    const p = plant();
+    const a = p.page(p.s1, '1'), c = p.page(p.s1, '2');
+    const x = a.place('abbruch', 90, 60), y = c.place('abbruch', 90, 60);
+    S.setPlain(a.doc, A, { kind: 'placements', id: x, field: 'potentialId' }, S.createPotential(p.index, A, 'L1').id);
+    a.link(x, S.linkValue(c.id, y));
+    const shapes = p.project().annotations.get(x)!.map((n) => n.shape);
+    expect(shapes.every((s) => s.vertical && s.at[0] === shapes[0]!.at[0])).toBe(true);
+    expect(shapes[1]!.at[1]).toBeLessThan(shapes[0]!.at[1] - 2 * 100);
+    S.orientElements(a.doc, A, [x], 'rotate');
+    expect(p.project().annotations.get(x)![0]!.shape.vertical).toBeUndefined();
+  });
+  it('setzt den Kontaktspiegel links neben die Leitung unter der Spule', () => {
+    const p = plant();
+    const a = p.page(p.s1, '1');
+    const coil = a.place('schuetz-spule', 90, 60), contact = a.place('schliesser', 130, 60);
+    S.setPlain(a.doc, A, { kind: 'placements', id: contact, field: 'deviceId' }, a.model().placements.get(coil)!.deviceId);
+    const mirror = p.project().annotations.get(coil)![0]!.shape;
+    expect([mirror.anchor, mirror.at[0] < 9000]).toEqual(['end', true]);
+  });
+});

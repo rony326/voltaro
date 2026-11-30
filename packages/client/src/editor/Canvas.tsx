@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  add, branchPoints, connect, connectionRoute, connectionShapes, createText, drawingArea, extractFragment, GRID, insertFragment, junctionDegrees, moveElements, nearestOnPolyline,
+  symbolFunction, add, branchPoints, connect, connectionRoute, connectionShapes, createText, drawingArea, extractFragment, GRID, insertFragment, junctionDegrees, moveElements, nearestOnPolyline,
   orientElements, placementShapes, removeElements, resolveEndpoint, route, SHEETS, sheetShapes, snap as toGrid, snapPoint, T, transform, UNKNOWN_SYMBOL,
   type Fragment, type Id, type PageModel, type Pt, type Rot, type Shape, type TitleInfo, type WireTarget,
 } from '@voltaro/shared';
@@ -33,9 +33,15 @@ function bounds(shapes: Shape[]): [number, number, number, number] {
   return [x, y, Math.max(...xs) - x + 100, Math.max(...ys) - y + 100];
 }
 
-interface Props { session: ProjectSession; snap: Snapshot; state: PageState; title: TitleInfo }
+export interface Navigation {
+  jump: (pageId: Id, element: Id) => void;
+  /** Läuft eine Zielwahl per Klick, die Quelle des Verweises. */
+  picking: { pageId: Id; placementId: Id } | null;
+  pick: (pageId: Id, placementId: Id) => void; cancelPick: () => void; startPick: (pageId: Id, placementId: Id) => void;
+}
+interface Props { session: ProjectSession; snap: Snapshot; state: PageState; title: TitleInfo; nav: Navigation }
 
-export function Canvas({ session, snap, state, title }: Props) {
+export function Canvas({ session, snap, state, title, nav }: Props) {
   const { page, handle, location, model, symbols, devices, selection, select, tool, setTool, peers } = state;
   const host = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
@@ -130,7 +136,7 @@ export function Canvas({ session, snap, state, title }: Props) {
     setWire(null);
   };
 
-  const insert = (fragment: Fragment, at: Pt) => session.insert(() => insertFragment({ indexDoc: session.doc, locationDoc: location.doc, pageDoc: handle.doc, locationId: page.locationId }, session.ctx, fragment, at));
+  const insert = (fragment: Fragment, at: Pt) => session.insert(() => insertFragment({ indexDoc: session.doc, locationDoc: location.doc, pageDoc: handle.doc, locationId: page.locationId, pageId: page.id }, session.ctx, fragment, at));
   const ghost = tool.name === 'place' ? { ...tool.fragment, placements: tool.fragment.placements.map((p) => (tool.fragment.placements.length === 1 ? { ...p, rot: rotation } : p)) } : null;
 
   const down = (e: React.PointerEvent) => {
@@ -143,6 +149,11 @@ export function Canvas({ session, snap, state, title }: Props) {
       return;
     }
     if (e.button !== 0) return;
+    if (nav.picking) {
+      const hit = (e.target as Element_).closest('[data-kind="placement"]')?.getAttribute('data-id');
+      if (hit && hit !== nav.picking.placementId && symbolFunction(symbols.get(model.placements.get(hit)!.symbol)) === 'link') nav.pick(page.id, hit);
+      return;
+    }
     if (tool.name === 'place' && ghost) { insert(ghost, snapPoint(at)); return; }
     if (tool.name === 'text') {
       const made = session.insert(() => createText(handle.doc, session.ctx, snapPoint(at), T.newText));
@@ -206,7 +217,7 @@ export function Canvas({ session, snap, state, title }: Props) {
       const command = e.ctrlKey || e.metaKey;
       const ids = [...selection];
       const done = () => e.preventDefault();
-      if (key === 'escape') { done(); if (wire) setWire(null); else if (tool.name !== 'select') setTool({ name: 'select' }); else select([]); }
+      if (key === 'escape') { done(); if (nav.picking) nav.cancelPick(); else if (wire) setWire(null); else if (tool.name !== 'select') setTool({ name: 'select' }); else select([]); }
       else if (command && key === 'c' && ids.length) { done(); clipboard = extractFragment(model, symbols, ids); }
       else if (command && key === 'v' && clipboard && !snap.readOnly) { done(); setRotation(0); setTool({ name: 'place', fragment: clipboard, label: T.paste }); }
       else if (command && key === 'a') { done(); select([...model.placements.keys(), ...model.connections.keys(), ...model.junctions.keys(), ...model.texts.keys()]); }
@@ -266,7 +277,7 @@ export function Canvas({ session, snap, state, title }: Props) {
         <g className="frame"><Shapes shapes={frame} /></g>
         {[...shown.connections.values()].map((c) => {
           const path = connectionRoute(shown, symbols, c);
-          return path && <Element key={c.id} id={c.id} kind="connection" shapes={connectionShapes(c, path)} selected={selection.has(c.id)} peer={marks.get(c.id)} hit={path} box={null} />;
+          return path && <Element key={c.id} id={c.id} kind="connection" shapes={connectionShapes(c, path, (c.potentialId && snap.index.potentials.get(c.potentialId)?.name.value) || '')} selected={selection.has(c.id)} peer={marks.get(c.id)} hit={path} box={null} />;
         })}
         {[...shown.junctions.values()].map((j) => {
           const degree = degrees.get(j.id) ?? 0;
@@ -280,6 +291,13 @@ export function Canvas({ session, snap, state, title }: Props) {
           return <Element key={p.id} id={p.id} kind="placement" shapes={shapes} selected={selection.has(p.id)} peer={marks.get(p.id)} hit={null} box={bounds((symbol ?? UNKNOWN_SYMBOL).geometry.length ? placementShapes(p, symbol, '') : shapes)} />;
         })}
         {[...shown.texts.values()].map((t) => <Element key={t.id} id={t.id} kind="text" shapes={[{ t: 'text', at: t.pos, text: t.text, size: t.size, anchor: 'start' }]} selected={selection.has(t.id)} peer={marks.get(t.id)} hit={null} box={[t.pos[0] - 50, t.pos[1] - t.size, Math.max(500, t.text.length * t.size * 0.55), t.size * 1.3]} />)}
+        <g className="annotations">
+          {[...shown.placements.keys()].flatMap((id) => (snap.project.annotations.get(id) ?? []).map((a, i) => (
+            <g key={`${id}${i}`} className={a.jump ? `note ${a.kind} link` : `note ${a.kind}`} data-testid="note"
+              onPointerDown={a.jump ? (e) => { e.stopPropagation(); if (e.button === 0) nav.jump(a.jump!.pageId, a.jump!.placementId); } : undefined}>
+              <Shapes shapes={[a.shape]} />
+            </g>)))}
+        </g>
         <g className="overlay">
           {wire && hover && <polyline className="preview" points={route(wire.at, wire.from.type === 'pin' ? resolveEndpoint(model, symbols, wire.from)?.dir ?? null : null, hover.at, hover.target.type === 'pin' ? resolveEndpoint(model, symbols, hover.target)?.dir ?? null : null, wire.via).map((p) => p.join(',')).join(' ')} />}
           {hover && hover.target.type !== 'free' && <circle className="snap" cx={hover.at[0]} cy={hover.at[1]} r={150} />}

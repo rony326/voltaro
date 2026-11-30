@@ -1,6 +1,8 @@
 import {
-  FIELD_NAMES, firstParent, KIND_NAMES, MAX_PATHS, moveEntity, PAGE_FORMAT_NAMES, PAGE_FORMATS, PAGE_TYPE_NAMES, pathCount, setPlain, T, type MvValue,
+  FIELD_NAMES, firstParent, KIND_NAMES, MAX_PATHS, moveEntity, PAGE_FORMAT_NAMES, PAGE_FORMATS, PAGE_TYPE_NAMES, pathCount, setPlain, T, validFormat, type MvValue,
 } from '@voltaro/shared';
+import type * as Y from 'yjs';
+import { NumberingFields } from './NumberingFields';
 import { MvField } from './MvField';
 import type { ProjectSession, Snapshot } from './session';
 
@@ -32,6 +34,11 @@ export function Details({ session, snap, selected }: { session: ProjectSession; 
               {Array.from({ length: MAX_PATHS }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}
             </select>
           </label>))}
+        <h3>{T.numbering}</h3>
+        <NumberingFields key={item.id} readOnly={snap.readOnly} format={(session.doc.getMap<Y.Map<unknown>>('locations').get(item.id)?.get('numberFormat') as string | undefined) ?? ''}
+          start={(session.doc.getMap<Y.Map<unknown>>('locations').get(item.id)?.get('numberStart') as number | undefined) ?? null} fallback={T.projectSetting}
+          onFormat={(v) => { if (!v || validFormat(v)) session.run(() => setPlain(session.doc, session.ctx, { kind: 'locations', id: item.id, field: 'numberFormat' }, v || null)); }}
+          onStart={(v) => session.run(() => setPlain(session.doc, session.ctx, { kind: 'locations', id: item.id, field: 'numberStart' }, v))} />
         <a className="button" href={`/api/projects/${session.project.id}/pdf?location=${item.id}`} download>{T.pdfLocation}</a>
       </>}
     </div>

@@ -57,6 +57,8 @@ Der Produktname kommt ausschliesslich aus `app.config.json`.
 - Werte mit Modus `manuell` verändert keine Automatik.
 - Löschen ist weich. Unaufgelöstes wird angezeigt, nicht bereinigt.
 - Koordinaten: ganze Zahlen in 1/100 mm.
+- Mehrwertfelder, die erst nach dem Anlegen entstehen, immer flach speichern (`isLazyField`), nie als nachträgliches Y.Array.
+- Verweise, Kontaktspiegel und projektweite Prüfungen nur in `shared/src/refs.ts`.
 - Neue Objektarten in `shared/src/entities.ts` eintragen. Bildschirm und PDF zeichnen aus `scene.ts`.
 - Änderungen nur über Befehle aus `shared`. Undo ist der geprüfte Umkehrbefehl, kein `Y.UndoManager`.
 - Schemaänderung = neue Version, Migration und Testdatei der alten Version.

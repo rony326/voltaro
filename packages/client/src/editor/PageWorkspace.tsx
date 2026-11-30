@@ -1,14 +1,20 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { issueText, T, type CheckIssue, type Page } from '@voltaro/shared';
 import { Checks } from '../Checks';
 import { Details } from '../Details';
 import type { ProjectSession, Snapshot } from '../session';
-import { Canvas } from './Canvas';
+import { Canvas, type Navigation } from './Canvas';
 import { ElementDetails } from './ElementDetails';
 import { Palette } from './Palette';
 import { usePage, type Tool } from './usePage';
 
-export function PageWorkspace({ session, snap, page, onSelect }: { session: ProjectSession; snap: Snapshot; page: Page; onSelect: (id: string) => void }) {
+interface Props {
+  session: ProjectSession; snap: Snapshot; page: Page; nav: Navigation; onIssue: (issue: CheckIssue) => void;
+  /** Element, das nach einem Sprung ausgewählt werden soll. */
+  focus: string | null; onFocused: () => void;
+}
+
+export function PageWorkspace({ session, snap, page, nav, onIssue, focus, onFocused }: Props) {
   const state = usePage(session, snap, page);
   const location = snap.index.locations.get(page.locationId);
   const plant = location && snap.index.plants.get(location.plantId);
@@ -16,31 +22,33 @@ export function PageWorkspace({ session, snap, page, onSelect }: { session: Proj
   const [project, plantTag, locationTag, pageNumber, pageName] = titleValues;
   const title = useMemo(() => ({ project, plant: plantTag, location: locationTag, pageNumber, pageName }), [project, plantTag, locationTag, pageNumber, pageName]);
   const tools: [Tool['name'], string, Tool][] = [['select', T.toolSelect, { name: 'select' }], ['wire', T.toolWire, { name: 'wire' }], ['text', T.toolText, { name: 'text' }]];
-  const open = (issue: CheckIssue) => {
-    // Hinweise zu Betriebsmitteln führen zu ihrem ersten Symbol auf dieser Seite.
-    const element = issue.kind === 'devices' ? [...state.model.placements.values()].find((p) => p.deviceId === issue.id)?.id : issue.id;
-    if (element) state.select([element]);
-  };
+  const { ready, select } = state;
+  useEffect(() => {
+    if (!focus || !ready) return;
+    select([focus]);
+    onFocused();
+  }, [focus, ready, select, onFocused]);
   return (
     <>
       <section className="pane editor" aria-label={T.editor}>
         <div className="toolbar" role="toolbar">
           {!snap.readOnly && tools.map(([name, label, tool]) => <button key={name} aria-pressed={state.tool.name === name} onClick={() => state.setTool(tool)}>{label}</button>)}
           {state.tool.name === 'place' && <span className="tag">{state.tool.label} · {T.placeHint}</span>}
+          {nav.picking && <span className="tag">{T.pickHint} <button onClick={nav.cancelPick}>{T.cancel}</button></span>}
           <span className="spacer" />
           <a className="button" href={`/api/projects/${session.project.id}/pdf?page=${page.id}`} download>{T.pdfPage}</a>
         </div>
         <div className="drawing">
           {!snap.readOnly && <Palette session={session} tool={state.tool} onPick={(fragment, label) => state.setTool({ name: 'place', fragment, label })} />}
-          {state.ready ? <Canvas key={page.id} session={session} snap={snap} state={state} title={title} />
+          {state.ready ? <Canvas key={page.id} session={session} snap={snap} state={state} title={title} nav={nav} />
             : <p className="center">{snap.status === 'connected' ? T.loading : T.pageNotLocal}</p>}
         </div>
       </section>
       <div className="pane side">
         <section aria-label={T.properties}><h2>{T.properties}</h2>
-          {state.selection.size > 0 ? <ElementDetails key={[...state.selection].join()} session={session} snap={snap} state={state} /> : <Details key={page.id} session={session} snap={snap} selected={page.id} />}
+          {state.selection.size > 0 ? <ElementDetails key={[...state.selection].join()} session={session} snap={snap} state={state} nav={nav} /> : <Details key={page.id} session={session} snap={snap} selected={page.id} />}
         </section>
-        <Checks issues={[...snap.issues, ...state.issues]} onSelect={(i) => (i.kind === 'plants' || i.kind === 'locations' || i.kind === 'pages' ? onSelect(i.id) : open(i))} text={issueText} />
+        <Checks issues={[...state.issues.map((i) => ({ ...i, pageId: page.id })), ...snap.project.issues]} onSelect={onIssue} text={issueText} />
       </div>
     </>
   );

@@ -131,6 +131,11 @@ export function createPotential(doc: Y.Doc, ctx: CommandContext, name: string): 
   return creating(doc, ctx, 'Potenzial anlegen', (r) => r.create('potentials', { order: appendOrder([...readIndex(doc).potentials.values()]) }, { name }));
 }
 
+/** Neues Betriebsmittel im Schrankdokument, mit vorgeschlagenem Kennzeichen. */
+export function createDevice(doc: Y.Doc, ctx: CommandContext, tag: string): CreateResult {
+  return creating(doc, ctx, 'Betriebsmittel anlegen', (r) => r.create('devices', {}, { tag }, 'auto'));
+}
+
 /** Setzt einen von der Automatik vorgeschlagenen Wert. Fixierte und widersprüchliche Werte bleiben unberührt. */
 export function suggestValue(doc: Y.Doc, ctx: CommandContext, target: { kind: EntityKind; id: Id; field: string }, value: string): AppliedCommand {
   return run(doc, ctx, 'Neu nummerieren', (r) => {

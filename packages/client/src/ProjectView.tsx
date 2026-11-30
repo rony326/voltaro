@@ -1,5 +1,6 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
-import { APP, can, issueText, ROLE_NAMES, T } from '@voltaro/shared';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { APP, can, issueText, linkValue, ROLE_NAMES, setValue, T, type CheckIssue } from '@voltaro/shared';
+import type { Navigation } from './editor/Canvas';
 import type { ProjectInfo, User } from './api';
 import { Checks } from './Checks';
 import { Details } from './Details';
@@ -28,7 +29,27 @@ function Workspace({ project, user, session, onLeave, onRefresh, onLogout }: Pro
   const snap = useSyncExternalStore(session.subscribe, session.getSnapshot);
   const [selected, setSelected] = useState<string | null>(null);
   const [dialog, setDialog] = useState<DialogName | null>(null);
-  const select = (id: string | null) => { setSelected(id); session.present('selection', id); };
+  const [focus, setFocus] = useState<string | null>(null);
+  const [picking, setPicking] = useState<Navigation['picking']>(null);
+  const select = useCallback((id: string | null) => { setSelected(id); session.present('selection', id); }, [session]);
+  const focused = useCallback(() => setFocus(null), []);
+  const jump = (pageId: string, element: string) => { select(pageId); setFocus(element); };
+  const nav: Navigation = {
+    jump, picking, cancelPick: () => setPicking(null), startPick: (pageId, placementId) => setPicking({ pageId, placementId }),
+    pick: (pageId, placementId) => {
+      if (!picking) return;
+      const source = session.open('page', picking.pageId);
+      session.run(() => setValue(source.doc, session.ctx, { kind: 'placements', id: picking.placementId, field: 'ref' }, linkValue(pageId, placementId)));
+      jump(picking.pageId, picking.placementId);
+      setPicking(null);
+    },
+  };
+  /** Führt von einem Hinweis zur betroffenen Stelle. */
+  const show = (issue: CheckIssue) => {
+    if (!issue.pageId) { select(issue.id); return; }
+    const element = issue.kind === 'devices' ? snap.project.byDevice.get(issue.id)?.find((l) => l.pageId === issue.pageId)?.placement.id : issue.id;
+    if (element) jump(issue.pageId, element); else select(issue.pageId);
+  };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -59,6 +80,8 @@ function Workspace({ project, user, session, onLeave, onRefresh, onLogout }: Pro
         <button disabled={!snap.canUndo} onClick={() => session.step('undo', T.partialUndo)}>{T.undo}</button>
         <button disabled={!snap.canRedo} onClick={() => session.step('redo', T.partialUndo)}>{T.redo}</button>
         <button onClick={() => setDialog('history')}>{T.history}</button>
+        <button onClick={() => setDialog('tables')}>{T.tables}</button>
+        {!snap.readOnly && <button onClick={() => setDialog('renumber')}>{T.renumber}</button>}
         <button onClick={() => setDialog('settings')}>{T.settings}</button>
         {can(project.role, 'manage') && <button onClick={() => setDialog('members')}>{T.members}</button>}
         <a className="button" href={`/api/projects/${project.id}/pdf`} download>{T.pdfAll}</a>
@@ -73,13 +96,13 @@ function Workspace({ project, user, session, onLeave, onRefresh, onLogout }: Pro
       {!snap.ready ? <main className="center">{T.loading}</main> : (
         <main className={page && !page.deleted ? 'work drawing-open' : 'work'}>
           <section className="pane" aria-label={T.tree}><Tree session={session} snap={snap} selected={selected} onSelect={select} /></section>
-          {page && !page.deleted ? <PageWorkspace key={page.id} session={session} snap={snap} page={page} onSelect={select} /> : <>
+          {page && !page.deleted ? <PageWorkspace key={page.id} session={session} snap={snap} page={page} nav={nav} onIssue={show} focus={focus} onFocused={focused} /> : <>
             <section className="pane main" aria-label={T.properties}><h2>{T.properties}</h2><Details key={selected} session={session} snap={snap} selected={selected} /></section>
-            <div className="pane"><Checks issues={snap.issues} onSelect={(i) => select(i.id)} text={issueText} /></div>
+            <div className="pane"><Checks issues={snap.project.issues} onSelect={show} text={issueText} /></div>
           </>}
         </main>
       )}
-      {dialog && <Dialogs name={dialog} session={session} project={project} onClose={() => setDialog(null)} onRefresh={onRefresh} />}
+      {dialog && <Dialogs name={dialog} selected={selected} session={session} project={project} onClose={() => setDialog(null)} onRefresh={onRefresh} />}
     </div>
   );
 }

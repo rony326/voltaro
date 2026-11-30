@@ -1,6 +1,6 @@
 # Voltaro
 
-Elektroplanung im Browser mit Live-Zusammenarbeit. Stand: **Phase 2** (Projektbaum, Stromlaufplan-Editor mit Grundbibliothek, Live-Zusammenarbeit, erster PDF-Export). Konzept und Phasen: [PLAN.md](PLAN.md).
+Elektroplanung im Browser mit Live-Zusammenarbeit. Stand: **Phase 3** (Stromlaufplan-Editor mit Live-Zusammenarbeit, Nummerierung, Querverweise, Prüfungen, Tabellen, PDF). Konzept und Phasen: [PLAN.md](PLAN.md).
 
 Proprietär, alle Rechte vorbehalten.
 
@@ -29,6 +29,13 @@ Beispiel: In der Projektliste `examples/beispiel.voltaro` einlesen.
 | Mausrad, Leertaste+Ziehen, F | Zoomen, Verschieben, Blatt einpassen |
 
 Verbinden: Anschluss oder Leitung anklicken, optional Zwischenpunkte setzen, Ziel anklicken. Doppelklick oder Eingabetaste endet frei.
+
+## Bezeichnungen und Verweise
+
+- **Nummerierung:** Standard `-{page}{letter}{path}`, unter «Einstellungen» oder je Schrank änderbar. «Neu nummerieren» zeigt zuerst eine Vorschau und lässt von Hand gesetzte Werte unverändert.
+- **Abbruchstellen:** Symbol setzen, dann «Ziel suchen», «Ziel anklicken» oder einen Freitext-Verweis eingeben. Ein Klick auf den blauen Verweis springt zum Ziel.
+- **Spule und Kontakt:** Beim Kontakt unter «Betriebsmittel» das Schütz oder Relais wählen.
+- **Tabellen:** Bearbeiten, Suchen/Ersetzen mit Vorschau, CSV-Export und -Import.
 
 ## Betrieb
 

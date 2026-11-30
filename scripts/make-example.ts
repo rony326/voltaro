@@ -9,6 +9,11 @@ const index = new Y.Doc();
 S.initDoc(index);
 const docs = S.emptyProjectDocs(index);
 const plant = S.createPlant(index, ctx, { tag: '=A1', name: 'Förderanlage' }).id;
+const [l1, l2, l3, n24, p24] = ['L1', 'L2', 'L3', '0V', '+24V'].map((name) => S.createPotential(index, ctx, name).id) as [string, string, string, string, string];
+type Stub = { pageId: string; id: string; doc: Y.Doc };
+const stubs: Record<string, Stub> = {};
+/** Verknüpft zwei Abbruchstellen in beide Richtungen lesbar: Quelle zeigt auf Ziel. */
+const link = (from: Stub, to: Stub) => S.setValue(from.doc, ctx, { kind: 'placements', id: from.id, field: 'ref' }, S.linkValue(to.pageId, to.id));
 const lib = (id: string) => S.LIBRARY.find((s) => s.id === `basis:${id}`)!;
 
 function cabinet(tag: string, name: string) {
@@ -24,7 +29,7 @@ function sheet(location: { id: string; doc: Y.Doc }, name: string) {
   const pageDoc = new Y.Doc();
   S.initDoc(pageDoc);
   docs.pages.set(pageId, pageDoc);
-  const target = { indexDoc: index, locationDoc: location.doc, pageDoc, locationId: location.id };
+  const target = { indexDoc: index, locationDoc: location.doc, pageDoc, locationId: location.id, pageId };
   const place = (symbol: string, x: number, y: number) => S.insertFragment(target, ctx, S.symbolFragment(lib(symbol)), [x * 100, y * 100]).ids[0]!;
   const pin = (placement: string, p: string): S.WireTarget => ({ type: 'pin', placement, pin: p });
   const wire = (a: [string, string], b: [string, string], core?: { number: string; color: string; mm2: string }) => {
@@ -40,7 +45,13 @@ function sheet(location: { id: string; doc: Y.Doc }, name: string) {
   };
   const text = (x: number, y: number, value: string) => S.createText(pageDoc, ctx, [x * 100, y * 100], value);
   const share = (placement: string, as: string) => S.setPlain(pageDoc, ctx, { kind: 'placements', id: placement, field: 'deviceId' }, S.readPage(pageDoc).placements.get(as)!.deviceId);
-  return { place, wire, text, share };
+  const stub = (placement: string, anschluss: string, x: number, y: number, potential: string) => {
+    const link = place('abbruch', x, y);
+    wire([link, '1'], [placement, anschluss]);
+    S.setPlain(pageDoc, ctx, { kind: 'placements', id: link, field: 'potentialId' }, potential);
+    return { pageId, id: link, doc: pageDoc };
+  };
+  return { place, wire, text, share, stub, pageDoc, pageId };
 }
 
 const main = cabinet('+S1', 'Hauptschrank');
@@ -51,6 +62,9 @@ const main = cabinet('+S1', 'Hauptschrank');
   [['2', 'U1'], ['4', 'V1'], ['6', 'W1']].forEach(([a, b], i) => p.wire([q, a!], [m, b!], { number: String(i + 4), color: 'BK', mm2: '2.5' }));
   p.wire([m, 'PE'], [pe, 'PE']);
   p.text(60, 35, 'Hauptstromkreis 3 × 400 V');
+  stubs.l1 = p.stub(f, '1', 80, 45, l1);
+  p.stub(f, '3', 87.5, 45, l2);
+  p.stub(f, '5', 95, 45, l3);
 }
 {
   const p = sheet(main, 'Steuerung');
@@ -65,15 +79,27 @@ const main = cabinet('+S1', 'Hauptschrank');
   p.wire([coil, 'A1'], [lamp, 'X1']);
   p.wire([coil, 'A2'], [n, 'N']);
   p.wire([coil, 'A2'], [lamp, 'X2']);
-  p.text(60, 35, 'Selbsthaltung mit Betriebsmeldung');
+  const signal = p.place('abbruch', 160, 100);
+  const relais = p.place('relais-spule', 160, 120);
+  p.wire([signal, '1'], [relais, 'A1']);
+  p.wire([relais, 'A2'], [lamp, 'X2']);
+  S.setPlain(p.pageDoc, ctx, { kind: 'placements', id: signal, field: 'potentialId' }, p24);
+  stubs.signal = { pageId: p.pageId, id: signal, doc: p.pageDoc };
+  p.text(60, 25, 'Selbsthaltung mit Betriebsmeldung');
+  link(p.stub(f, '1', 80, 35, l1), stubs.l1);
 }
 const field = cabinet('+S2', 'Feldverteiler');
 {
   const p = sheet(field, 'Sensorik');
-  const supply = p.place('netzteil', 80, 70), sensor = p.place('sensor-3l', 150, 120), terminal = p.place('klemme', 150, 170);
-  p.wire([supply, '+'], [sensor, 'BN']);
-  p.wire([supply, '-'], [sensor, 'BU']);
+  const supply = p.place('netzteil', 80, 90), sensor = p.place('sensor-3l', 150, 130), terminal = p.place('klemme', 155, 175);
+  p.wire([supply, '+'], [sensor, 'BN'], { number: '21', color: 'BN', mm2: '0.75' });
+  p.wire([supply, '-'], [sensor, 'BU'], { number: '22', color: 'BU', mm2: '0.75' });
   p.wire([sensor, 'BK'], [terminal, '1']);
+  // Speisung aus dem Hauptschrank und Signal zurück: schrankübergreifende Verweise.
+  p.stub(supply, 'L', 77.5, 60, l1);
+  p.stub(supply, 'N', 82.5, 60, n24);
+  link(p.stub(terminal, '2', 155, 195, p24), { pageId: stubs.signal.pageId, id: stubs.signal.id, doc: stubs.signal.doc });
+  p.text(60, 35, 'Versorgung und Näherungsschalter');
 }
 fs.writeFileSync('examples/beispiel.voltaro', S.writeProjectFile(docs, 'Beispiel Förderanlage', new Date(Date.UTC(2026, 10, 30))));
 console.log('examples/beispiel.voltaro geschrieben');

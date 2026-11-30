@@ -81,6 +81,26 @@ Verbinden: Anschluss oder Leitung anklicken, optional Zwischenpunkte setzen, Zie
 - **Versionsstände** sind benannte Sicherungen des ganzen Projekts. Vergleichen zeigt Unterschiede je Objekt und je Seite; Wiederherstellen schreibt den alten Stand als neue Änderung und sichert vorher den aktuellen.
 - Kommentare, Versionsstände und Revisionen liegen in der Datenbank und sind **nicht** Teil der exportierten Projektdatei.
 
+## Demo mit lokalen Konten
+
+OIDC ist freiwillig: Bleiben die `OIDC_…`-Zeilen leer, gibt es nur lokale Konten. In `.env`:
+
+```
+POSTGRES_PASSWORD=<openssl rand -hex 24>
+PUBLIC_ORIGIN=http://localhost:8080
+COOKIE_SECURE=false
+TRUST_PROXY_HOPS=1
+```
+
+```bash
+docker compose up -d --build
+docker compose exec server node dist/cli.js create-admin demo@example.ch "Demo Admin"   # fragt nach dem Passwort
+```
+
+Weitere Konten legt der Admin unter «Konten» an, die Rollen im Projekt unter «Mitglieder».
+
+Für Zugriff von anderen Geräten `BIND_ADDRESS=0.0.0.0` und `PUBLIC_ORIGIN=http://<IP des Rechners>:8080` setzen. **Nur im eigenen, vertrauenswürdigen Netz:** Ohne HTTPS gehen Passwörter unverschlüsselt über die Leitung. Ausserdem fehlt dann der Offline-Start, weil Browser ihn nur mit HTTPS (oder auf `localhost`) erlauben.
+
 ## Anmeldung über authentik
 
 Einrichtung: [docs/anmeldung-authentik.md](docs/anmeldung-authentik.md).

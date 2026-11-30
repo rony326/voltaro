@@ -4,7 +4,7 @@ import { combine, run, type AppliedCommand, type CommandContext } from './comman
 import { DEVICE_DATA, point, rotation } from './entities';
 import { add, snapPoint, type Pt } from './geometry';
 import { newId, type Id } from './ids';
-import { readDevices, readPage, type Device, type Endpoint, type PageModel } from './page';
+import { endpointKey, readDevices, readPage, type Device, type Endpoint, type PageModel } from './page';
 import { namingFor, RUNNING, suggestTag, takenTags } from './naming';
 import { freezeSymbol, readSymbols, symbolFunction, symbolKey, symbolSchema, type SymbolDef } from './symbols';
 import { createTerminal, readTerminals } from './terminals';
@@ -135,14 +135,22 @@ export function insertFragment(target: InsertTarget, ctx: CommandContext, input:
       placements.set(p.ref, id);
       ids.push(id);
     }
-    const rails = [...readPage(target.pageDoc).rails.values()];
+    const page = readPage(target.pageDoc);
+    const rails = [...page.rails.values()];
+    // Je Schiene und x nur ein Abgriff: vorhandene und eben eingefügte werden wiederverwendet.
+    const taps = new Map<string, Id>([...page.junctions.values()].flatMap((j) => (j.railId ? [[`${j.railId}|${j.pos[0]}`, j.id] as const] : [])));
     for (const j of fragment.junctions) {
       const [x, y] = move(j.pos);
       // Abgriff an die nächstgelegene Schiene desselben Potenzials, die bei x vorbeiführt; sonst ein freier Punkt.
       const rail = rails.filter((s) => s.potentialId === j.rail && s.x1 <= x && x <= s.x2).sort((a, b) => Math.abs(a.y - y) - Math.abs(b.y - y) || a.y - b.y)[0];
-      const id = r.create('junctions', { pos: [x, rail?.y ?? y], railId: rail?.id });
+      const slot = rail && `${rail.id}|${x}`;
+      let id = slot ? taps.get(slot) : undefined;
+      if (!id) {
+        id = r.create('junctions', { pos: [x, rail?.y ?? y], railId: rail?.id });
+        if (slot) taps.set(slot, id);
+        ids.push(id);
+      }
       junctions.set(j.ref, id);
-      ids.push(id);
     }
     const end = (e: Fragment['connections'][number]['a']): Endpoint | null => {
       if ('junction' in e) { const id = junctions.get(e.junction); return id ? { junction: id } : null; }
@@ -151,7 +159,7 @@ export function insertFragment(target: InsertTarget, ctx: CommandContext, input:
     };
     for (const c of fragment.connections) {
       const a = end(c.a), b = end(c.b);
-      if (a && b) r.create('connections', { a, b, via: c.via.map(move), color: c.color, crossSection: c.crossSection, potentialId: c.potential }, { number: { value: '', mode: 'auto' } });
+      if (a && b && endpointKey(a) !== endpointKey(b)) r.create('connections', { a, b, via: c.via.map(move), color: c.color, crossSection: c.crossSection, potentialId: c.potential }, { number: { value: '', mode: 'auto' } });
     }
     for (const t of fragment.texts) ids.push(r.create('texts', { pos: move(t.pos), text: t.text, size: t.size }));
   });

@@ -540,6 +540,28 @@ describe('Abbruchstelle zu einer Schiene', () => {
     const names = neighbours(loop).map((n) => n.slice(3));
     expect(ends(loop)).toEqual([[false, expect.stringMatching(/:1$/)], ...names.sort().map((n) => [true, n])]);
   });
+  for (const format of ['.', '/'] as const) it(`Fortsetzung hinter der Abbruchstelle nennt den fremden Schrank (Format «${format}»)`, () => {
+    const s = scene('loop');
+    S.setSetting(s.p.index, A, 'refFormat', format);
+    s.p.rail(s.p.page(s.p.s2, '5'), 'L1', 3000);
+    const next = `→ +S2${format === '/' ? ' ' : '/'}5${format}1`;
+    expect(s.external()).toEqual([next]);
+    expect(s.p.texts(s.out)).toEqual([`→ +S2${format === '/' ? ' ' : '/'}4${format}2 ${next}`]);
+    // Die Kabelliste setzt den Schrank selbst davor.
+    const cable = S.createCable(s.p.index, A, { type: 'NYM', cores: 1, crossSection: '1.5' }).id;
+    const [core] = S.cableCores(S.readIndex(s.p.index), cable);
+    S.setPlain(s.a.doc, A, { kind: 'connections', id: [...s.a.model().connections.keys()][0]!, field: 'coreId' }, core!.id);
+    const context = { projectName: '', indexDoc: s.p.index, project: s.p.project(), symbols: S.readSymbols(s.p.index), pages: new Map() };
+    expect(S.cableList(context, s.p.s1.id).rows[0]!.cells[6]).toBe(`+S2 → 5${format}1`);
+  });
+  it('Fortsetzung am eigenen Abgriff bleibt kurz', () => {
+    const p = plant(), page = p.page(p.s1, '1');
+    S.createPotential(p.index, A, 'L1', { tap: 'loop' });
+    const term = page.place('klemme', 90, 100);
+    page.tap(p.rail(page, 'L1', 3000), 9000, term, '2');
+    p.rail(p.page(p.s1, '2'), 'L1', 3000);
+    expect(S.terminalPlan(p.project(), page.stripOf(term))[0]!.external.targets).toEqual(['→ 2.1']);
+  });
   it('Kabelliste trennt Schrank und Potenzialname', () => {
     const s = scene('dot');
     const cable = S.createCable(s.p.index, A, { type: 'NYM', cores: 1, crossSection: '1.5' }).id;
@@ -640,6 +662,35 @@ describe('Abgreifen, Kopieren und Löschen', () => {
       expect(s.model.connections.size).toBe(1);
     }
   });
+  it('Einfügen auf einen vorhandenen Abgriff verwendet ihn', () => {
+    const s = paste((next, p) => { p.rail(next, 'L1', 15000); });
+    const rel = s.macro.fragment.junctions[0]!.pos, existing = s.junction.id;
+    expect(s.junction.pos).toEqual([20000 + rel[0], 15000]);
+    const again = S.insertFragment(s.next.target, A, s.macro.fragment, [20000, 9000]);
+    const model = s.next.model();
+    expect([...model.junctions.keys()]).toEqual([existing]);
+    expect(again.ids).not.toContain(existing);
+    expect(model.connections.size).toBe(2);
+    for (const c of model.connections.values()) expect([c.a, c.b]).toContainEqual({ junction: existing });
+    S.undoCommand(A, again.applied);
+    expect([s.next.model().junctions.has(existing), s.next.model().connections.size]).toEqual([true, 1]);
+  });
+  it('zwei kopierte Abgriffe an derselben Stelle werden einer, ohne Leitung auf sich selbst', () => {
+    const s = setup();
+    const other = s.p.rail(s.page, 'L1', 6000);
+    s.connect(s.at(9000), s.at(9000, other));
+    s.connect(s.at(9000), s.pin);
+    const fragment = S.extractFragment(s.page.model(), s.symbols(), [s.fuse, ...taps(s.page.model()).map((j) => j.id)]);
+    expect([fragment.junctions.length, fragment.connections.length]).toEqual([2, 2]);
+    const next = s.p.page(s.p.s1, '2');
+    s.p.rail(next, 'L1', 4500);
+    const done = S.insertFragment(next.target, A, fragment, [20000, 3000]);
+    const model = next.model();
+    expect(model.junctions.size).toBe(1);
+    const [tap] = [...model.junctions.keys()];
+    expect(done.ids.filter((id) => id === tap)).toHaveLength(1);
+    expect([...model.connections.values()].map((c) => [c.a, c.b].filter((e) => 'junction' in e).length)).toEqual([1]);
+  });
   it('Verbindungspunkte ohne lebende Schiene merken sich kein Potenzial', () => {
     const s = setup();
     s.connect(s.pin, s.at(9000));
@@ -673,6 +724,19 @@ describe('Abgreifen, Kopieren und Löschen', () => {
     expect(s.page.model()).toEqual(before);
     expect(() => S.moveElements(s.page.doc, A, [s.r, s.fuse], [0, 100])).toThrow();
     expect(s.page.model()).toEqual(before);
+  });
+  it('eine Schiene ohne Länge blockiert das Verschieben nicht', () => {
+    const s = setup();
+    const other = new Y.Doc();
+    sync(s.page.doc, other);
+    S.resizeRail(s.page.doc, A, s.r, 30000, 40000);
+    S.resizeRail(other, B, s.r, 2500, 10000);
+    sync(s.page.doc, other);
+    S.moveElements(s.page.doc, A, [s.r, s.fuse], [0, 750]);
+    expect(s.page.model().rails.get(s.r)).toMatchObject({ y: 3750, x1: 30000, x2: 10000 });
+    expect(s.page.model().placements.get(s.fuse)!.pos).toEqual([9000, 6750]);
+    S.moveRails(s.page.doc, A, [s.r], 750);
+    expect(s.page.model().rails.get(s.r)!.y).toBe(4500);
   });
   it('senkrechtes Verschieben eines Abgriffs überschreibt kein gleichzeitiges waagrechtes', () => {
     const s = setup();

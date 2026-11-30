@@ -30,7 +30,14 @@ export function moveRails(doc: Y.Doc, ctx: CommandContext, ids: Id[], dy: number
 /** Die Schienen unter `ids` in neuer Höhe, geprüft, bevor etwas geschrieben wird. */
 export function shiftedRails(model: PageModel, ids: Iterable<Id>, dy: number): Rail[] {
   if (dy === 0) return [];
-  return [...ids].flatMap((id) => { const rail = model.rails.get(id); return rail ? [checked({ ...rail, y: rail.y + dy }) as Rail] : []; });
+  return [...ids].flatMap((id) => {
+    const rail = model.rails.get(id);
+    if (!rail) return [];
+    // Nur die neue Höhe prüfen: Eine Schiene ohne Länge (gleichzeitiges Kürzen) darf die Auswahl nicht blockieren.
+    const y = rail.y + dy;
+    if (y % GRID !== 0 || !KINDS.rails.plain.shape.y.safeParse(y).success) throw new Error('Ungültige Schiene: Die Höhe muss im Raster liegen.');
+    return [{ ...rail, y }];
+  });
 }
 
 /** Verkürzen unter einen Abgriff ist erlaubt; die Prüfung meldet ihn. */

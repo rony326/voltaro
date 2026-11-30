@@ -23,7 +23,7 @@ function side(project: Project, drawings: Located[], pin: string): TerminalSide 
     else if (number) cores.add(number);
   };
   const reach = (from: Located, goals: WireGoal[]) => {
-    for (const goal of goals) targets.add('label' in goal ? goal.label : name(from, goal.at, goal.pin));
+    for (const goal of goals) targets.add('at' in goal ? name(from, goal.at, goal.pin) : project.goalLabel(from.pageId, goal));
   };
   for (const l of drawings) for (const wire of project.wiresAt(l, pin)) {
     addCore(wire.core, wire.number);

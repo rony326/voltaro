@@ -247,6 +247,20 @@ describe('Mehrpolige Leitung', () => {
     expect(t.names(t.plan(t.rail('L1', 10000), t.pin(fu, 'U'), 4))).toEqual(['L1>U', 'L2>V', 'L3>W', 'PE>PE2']);
   });
 
+  it('defaultPoles: Überspannungsableiter und Geräte mit Leiteranschlüssen', () => {
+    const t = setup();
+    const d = (target: S.WireTarget) => S.defaultPoles(t.page.model(), t.symbols(), target);
+    const at = (symbol: string, pin: string, def?: S.SymbolDef) =>
+      d(t.pin(def ? S.insertFragment(t.page.target, A, S.symbolFragment(def), [5000, 5000]).ids[0]! : t.page.place(symbol, 100, 100), pin));
+    expect([at('ueberspannung-4p', 'L1'), at('ueberspannung-4p', 'PE'), at('ueberspannung-4p-melde', 'N'), at('ueberspannung-4p-melde', '11')]).toEqual([4, 1, 4, 1]);
+    expect([at('ueberspannung-3p', 'L2'), at('ueberspannung-2p', 'L'), at('ueberspannung-1p', 'L')]).toEqual([3, 2, 1]);
+    const vendor = (id: string) => [...S.LOXONE_LIBRARY, ...S.KNX_LIBRARY].find((s) => s.id === id)!;
+    expect(at('', 'L1', vendor('loxone:wallbox-11kw-tree'))).toBe(5);
+    expect(at('', 'L', vendor('knx:spannungsversorgung'))).toBe(3);
+    // Nicht nur Leiter: weiterhin einpolig.
+    expect([at('', '+24V', vendor('loxone:energy-meter-3-phase-tree')), at('wechsler', '12'), at('motor-3ph', 'U1')]).toEqual([1, 1, 1]);
+  });
+
   it('defaultPoles', () => {
     const t = setup();
     const ls = t.page.place('ls-3p', 100, 50), k = t.page.place('klemme', 50, 50), fi = t.page.place('fi-4p', 150, 50), sp = t.page.place('schuetz-spule', 200, 50);

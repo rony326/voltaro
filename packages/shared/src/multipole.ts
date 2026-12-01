@@ -24,14 +24,24 @@ export function poleRole(...names: (string | undefined)[]): PoleRole {
   return starts('PE') ? 'pe' : starts('N') ? 'n' : 'phase';
 }
 
-/** Polzahl des angeklickten Ziels: gleich viele Anschlüsse oben und unten (2 bis 5), sonst 1. */
+/** Anschlussname eines Leiters: L, L1 bis L3, N oder PE (mit Ziffer). */
+const conductor = (name: string) => /^L[1-3]?$/i.test(name.trim()) || poleRole(name) !== 'phase';
+
+/**
+ * Polzahl des angeklickten Ziels: gleich viele Anschlüsse oben und unten (2 bis 5); sonst die Anschlüsse in Richtung des
+ * angeklickten, wenn sie alle Leiter benennen (Überspannungsableiter, Einspeisungen); sonst 1.
+ */
 export function defaultPoles(model: PageModel, symbols: Map<string, SymbolDef>, t: WireTarget): number {
   if (t.type !== 'pin') return 1;
   const p = model.placements.get(t.placement);
   const s = p && symbols.get(p.symbol);
-  if (!s || s.pinLabels === 'none') return 1;
+  if (!s) return 1;
+  const within = (n: number) => n >= 2 && n <= MAX_POLES;
   const up = s.pins.filter((pin) => pin.dir === 'up').length, down = s.pins.filter((pin) => pin.dir === 'down').length;
-  return up === down && up >= 2 && up <= MAX_POLES ? up : 1;
+  if (s.pinLabels !== 'none' && up === down && within(up)) return up;
+  const dir = s.pins.find((pin) => pin.id === t.pin)?.dir;
+  const side = s.pins.filter((pin) => pin.dir === dir);
+  return within(side.length) && side.every((pin) => conductor(pin.name)) ? side.length : 1;
 }
 
 interface Candidate extends Pole { dir: Dir | null }

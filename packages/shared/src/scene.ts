@@ -410,15 +410,17 @@ export function wireCodes(model: PageModel, looks: Map<Id, WireLook>, paths: Map
     const [x, y] = [find(`c:${c.id}`), find(`j:${e.junction}`)];
     if (x !== y) parent.set(x, y);
   }
-  const best = new Map<string, { id: Id; length: number }>();
+  const best = new Map<string, { id: Id; length: number; free: boolean }>();
   for (const c of [...model.connections.values()].sort(byAge)) {
     const code = looks.get(c.id)?.code, path = paths.get(c.id);
     if (!code || !path) continue;
     const key = `${find(`c:${c.id}`)}|${code}`, length = longestStraight(path).length;
+    // Ein Text Aderfarbe steht an der Stelle des Kürzels; ein Träger ohne Text geht vor, damit es nicht ganz verschwindet.
+    const free = !c.color;
     const found = best.get(key);
-    if (!found || length > found.length) best.set(key, { id: c.id, length });
+    if (!found || (free && !found.free) || (free === found.free && length > found.length)) best.set(key, { id: c.id, length, free });
   }
-  for (const [key, { id }] of best) result.set(id, key.slice(key.indexOf('|') + 1));
+  for (const [key, { id, free }] of best) if (free || !result.has(id)) result.set(id, key.slice(key.indexOf('|') + 1));
   return result;
 }
 

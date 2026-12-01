@@ -3,7 +3,7 @@ import { checkPage, pathCount, readPage, rowCount, readSymbols, type CheckIssue,
 import type { DocHandle, Peer, ProjectSession, Snapshot } from '../session';
 
 /** `poles: null` = Polzahl der angeklickten Geräte. `entries`: Schienen des gewählten Satzes, Namen schon geändert. */
-export type Tool = { name: 'select' } | { name: 'wire'; poles: number | null } | { name: 'text' } | { name: 'place'; fragment: Fragment; label: string } | { name: 'rail'; entries: RailEntry[] };
+export type Tool = { name: 'select' } | { name: 'wire'; poles: number | null } | { name: 'text' } | { name: 'place'; fragment: Fragment; label: string; symbolId?: string | undefined } | { name: 'rail'; entries: RailEntry[] };
 
 export interface PageState {
   page: Page; handle: DocHandle; location: DocHandle; ready: boolean; model: PageModel; symbols: Map<string, SymbolDef>;

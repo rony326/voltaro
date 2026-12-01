@@ -71,7 +71,7 @@ export function PageWorkspace({ session, snap: current, page, nav, onIssue, focu
         </div>
         <div className="drawing">
           {tool.name === 'rail' && <RailChooser session={session} snap={snap} state={state} tool={tool} />}
-          {!snap.readOnly && tool.name !== 'rail' && <Palette session={session} tool={state.tool} onPick={(fragment, label) => state.setTool({ name: 'place', fragment, label })} />}
+          {!snap.readOnly && tool.name !== 'rail' && <Palette session={session} tool={state.tool} symbols={state.symbols} onPick={(fragment, label, symbolId) => state.setTool({ name: 'place', fragment, label, symbolId })} />}
           {state.ready ? <Canvas key={page.id} session={session} snap={snap} state={state} title={title} nav={nav} fields={fields} />
             : <p className="center">{snap.status === 'connected' ? T.loading : T.pageNotLocal}</p>}
         </div>

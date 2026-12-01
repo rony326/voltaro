@@ -6,6 +6,7 @@ import {
 } from '@voltaro/shared';
 import type { ProjectSession, Snapshot } from '../session';
 import { Element, Shapes } from './elements';
+import { noteUsed } from './palette-state';
 import type { PageState } from './usePage';
 
 interface View { x: number; y: number; scale: number }
@@ -267,7 +268,7 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
       if (hit && hit !== nav.picking.placementId && symbolFunction(symbols.get(model.placements.get(hit)!.symbol)) === 'link') nav.pick(page.id, hit);
       return;
     }
-    if (tool.name === 'place' && ghost) { insert(ghost, spot(at)); return; }
+    if (tool.name === 'place' && ghost) { if (insert(ghost, spot(at)) && tool.symbolId) noteUsed(tool.symbolId); return; }
     if (tool.name === 'rail') {
       const made = session.insert(() => placeRailSet({ indexDoc: session.doc, pageDoc: handle.doc, format: page.format }, session.ctx, tool.entries, railTop(tool.entries.length, at[1])));
       if (made) select(made.ids);

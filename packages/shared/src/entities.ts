@@ -47,8 +47,10 @@ export const KINDS = {
     plain: z.looseObject({ order, deletedAt, plantId: z.uuid(), numberFormat: z.string().max(60).nullish(), numberStart: z.number().int().min(0).nullish(), pathsA3L: pathCountValue.nullish(), pathsA4P: pathCountValue.nullish(), pathsA4L: pathCountValue.nullish(), rowsA3L: rowCountValue.nullish(), rowsA4P: rowCountValue.nullish(), rowsA4L: rowCountValue.nullish() }),
   },
   pages: { doc: 'index', mv: ['number', 'name'], plain: z.looseObject({ order, deletedAt, locationId: z.uuid(), type: z.enum(PAGE_TYPES), format: z.enum(PAGE_FORMATS) }) },
-  /** `color`: `#rrggbb`, sonst beim Lesen übergangen. */
-  potentials: { doc: 'index', mv: ['name'], plain: z.looseObject({ order, deletedAt, style: z.enum(LINE_STYLES).nullish(), tap: z.enum(TAP_STYLES).nullish(), color: z.string().max(20).nullish() }) },
+  /** `color`: `#rrggbb`, sonst beim Lesen übergangen. `colorId` verweist auf die Farbtabelle. */
+  potentials: { doc: 'index', mv: ['name'], plain: z.looseObject({ order, deletedAt, style: z.enum(LINE_STYLES).nullish(), tap: z.enum(TAP_STYLES).nullish(), color: z.string().max(20).nullish(), colorId: z.uuid().nullish() }) },
+  /** Farbtabelle: `color`, `color2` als `#rrggbb`, sonst beim Lesen übergangen. */
+  wireColors: { doc: 'index', mv: ['code'], plain: z.looseObject({ order, deletedAt, color: z.string().max(20), color2: z.string().max(20).nullish(), usage: z.string().max(200) }) },
   /** Vorlagen für mehrere Schienen auf einmal; Potenziale werden beim Platzieren nach Name gesucht. */
   railSets: {
     doc: 'index', mv: ['name'],
@@ -72,13 +74,14 @@ export const KINDS = {
   /** Waagrechte Schiene eines Potenzials; `x1 < x2`, alles im Raster (prüfen die Befehle). */
   rails: { doc: 'page', mv: [], plain: z.looseObject({ deletedAt, potentialId: z.uuid(), y: coord, x1: coord, x2: coord }) },
   /**
-   * `color` ist die Aderfarbe (Kürzel); `lineColor` färbt die Linie (`#rrggbb`, sonst beim Lesen übergangen).
+   * `color` ist die Aderfarbe (Kürzel); `lineColor` färbt die Linie (`#rrggbb`, sonst beim Lesen übergangen);
+   * `colorId` verweist auf die Farbtabelle.
    * `join`: Darstellung am Anschluss (`TAP_STYLES`, ohne Angabe die Vorgabe). `origin`: beim Teilen die ursprüngliche
    * Verbindung; sie bestimmt die Anlagereihenfolge.
    */
   connections: {
     doc: 'page', mv: ['number'],
-    plain: z.looseObject({ potentialId: z.uuid().nullish(), coreId: z.uuid().nullish(), deletedAt, a: endpoint, b: endpoint, via: z.array(point).max(200), color: z.string().max(20), crossSection: z.string().max(20), splitFrom: z.uuid().nullish(), lineColor: z.string().max(20).nullish(), join: z.string().max(20).nullish(), origin: z.string().max(64).nullish() }),
+    plain: z.looseObject({ potentialId: z.uuid().nullish(), coreId: z.uuid().nullish(), deletedAt, a: endpoint, b: endpoint, via: z.array(point).max(200), color: z.string().max(20), crossSection: z.string().max(20), splitFrom: z.uuid().nullish(), lineColor: z.string().max(20).nullish(), colorId: z.uuid().nullish(), join: z.string().max(20).nullish(), origin: z.string().max(64).nullish() }),
   },
   texts: { doc: 'page', mv: [], plain: z.looseObject({ deletedAt, pos: point, text: z.string().max(500), size: z.number().int().min(100).max(2000) }) },
 } as const;
@@ -86,7 +89,7 @@ export const KINDS = {
 export type EntityKind = keyof typeof KINDS;
 export type DocKind = (typeof KINDS)[EntityKind]['doc'];
 export const kindsOf = (doc: DocKind) => (Object.keys(KINDS) as EntityKind[]).filter((k) => KINDS[k].doc === doc);
-export type IndexKind = 'plants' | 'locations' | 'pages' | 'potentials' | 'cables' | 'cores' | 'railSets';
+export type IndexKind = 'plants' | 'locations' | 'pages' | 'potentials' | 'cables' | 'cores' | 'railSets' | 'wireColors';
 export const ENTITY_KINDS = kindsOf('index') as IndexKind[];
 export const plainFields = (kind: EntityKind): string[] => Object.keys(KINDS[kind].plain.shape);
 export const mvFields = (kind: EntityKind): readonly string[] => KINDS[kind].mv;

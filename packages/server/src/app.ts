@@ -2,11 +2,10 @@ import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest }
 import cookie from '@fastify/cookie';
 import rateLimit from '@fastify/rate-limit';
 import { WebSocketServer, type WebSocket } from 'ws';
-import * as Y from 'yjs';
 import { sql } from 'kysely';
 import { z } from 'zod';
 import {
-  APP, can, CSP, DOC_PARTS, libraryFile, libraryFileSchema, symbolSchema, emptyProjectDocs, FILE_LIMITS, initDoc, isId, ProjectFileError, readProjectFile, ROLES, writeProjectFile,
+  APP, can, CSP, DOC_PARTS, libraryFile, libraryFileSchema, symbolSchema, emptyProjectDocs, FILE_LIMITS, isId, newProjectIndex, ProjectFileError, readProjectFile, ROLES, writeProjectFile,
   type Permission, type Role,
 } from '@voltaro/shared';
 import { AuthService, csrfMatches, type AuthSession } from './auth';
@@ -167,9 +166,7 @@ export async function buildApp(config: Config, db: Db, options: { storeDebounce?
     `attachment; filename*=UTF-8''${encodeURIComponent(name.replace(/[^\p{L}\p{N} ._-]/gu, '_'))}.${extension}`;
   http.post('/api/projects', async (req, reply) => {
     const body = z.object({ name: projectName }).parse(req.body);
-    const doc = new Y.Doc();
-    initDoc(doc);
-    return reply.code(201).send({ id: await createProject(db, body.name, user(req).id, emptyProjectDocs(doc)) });
+    return reply.code(201).send({ id: await createProject(db, body.name, user(req).id, emptyProjectDocs(newProjectIndex())) });
   });
   http.post('/api/projects/import', { bodyLimit: FILE_LIMITS.zipBytes }, async (req, reply) => {
     if (!Buffer.isBuffer(req.body)) throw new HttpError(415, 'type', 'Erwartet wird eine Projektdatei.');

@@ -7,8 +7,15 @@ import { MAX_WIRES } from './page';
 export const ROLE_NAMES: Record<Role, string> = { admin: 'Admin', editor: 'Bearbeiter', reviewer: 'Prüfer', reader: 'Leser' };
 export const PAGE_TYPE_NAMES: Record<PageType, string> = { schematic: 'Stromlaufplan', terminals: 'Klemmenplan', cover: 'Deckblatt', toc: 'Inhaltsverzeichnis', parts: 'Stückliste', cables: 'Kabelliste' };
 export const PAGE_FORMAT_NAMES: Record<PageFormat, string> = { A3L: 'A3 quer', A4P: 'A4 hoch', A4L: 'A4 quer' };
-export const KIND_NAMES: Record<EntityKind, string> = { plants: 'Anlage', locations: 'Schrank', pages: 'Seite', devices: 'Betriebsmittel', placements: 'Symbol', junctions: 'Verbindungspunkt', connections: 'Verbindung', texts: 'Text', potentials: 'Potenzial', terminals: 'Klemme', cables: 'Kabel', cores: 'Ader', rails: 'Schiene', railSets: 'Schienensatz' };
-export const FIELD_NAMES: Record<string, string> = { tag: 'Kennzeichen', name: 'Name', number: 'Seitennummer', order: 'Reihenfolge', deletedAt: 'Gelöscht', plantId: 'Anlage', pos: 'Lage', rot: 'Drehung', mirror: 'Spiegelung', symbol: 'Symbol', label: 'Beschriftung', purpose: 'Verwendungszweck', manufacturer: 'Hersteller', article: 'Artikelnummer', busAddress: 'Physikalische Adresse', busLine: 'Linie', deviceId: 'Betriebsmittel', stripId: 'Leiste', kind: 'Art', level: 'Stock', reserve: 'Reserve', bridge: 'Brücke', terminalId: 'Klemme', coreId: 'Kabelader', cableId: 'Kabel', ref: 'Verweis', potentialId: 'Potenzial', color: 'Farbe', crossSection: 'Querschnitt', via: 'Verlauf', a: 'Anfang', b: 'Ende', text: 'Text', size: 'Grösse', locationId: 'Schrank', type: 'Typ', format: 'Format', railId: 'Schiene', y: 'Höhe', x1: 'Linkes Ende', x2: 'Rechtes Ende', style: 'Linienart', tap: 'Abgriffart', entries: 'Schienen', lineColor: 'Linienfarbe', join: 'Am Anschluss', origin: 'Ursprüngliche Leitung', building: 'Gebäude', section: 'Gebäudeteil', room: 'Raum', labels: 'Lage der Beschriftungen' };
+export const KIND_NAMES: Record<EntityKind, string> = { plants: 'Anlage', locations: 'Schrank', pages: 'Seite', devices: 'Betriebsmittel', placements: 'Symbol', junctions: 'Verbindungspunkt', connections: 'Verbindung', texts: 'Text', potentials: 'Potenzial', terminals: 'Klemme', cables: 'Kabel', cores: 'Ader', rails: 'Schiene', railSets: 'Schienensatz', wireColors: 'Farbe' };
+export const FIELD_NAMES: Record<string, string> = { tag: 'Kennzeichen', name: 'Name', number: 'Seitennummer', order: 'Reihenfolge', deletedAt: 'Gelöscht', plantId: 'Anlage', pos: 'Lage', rot: 'Drehung', mirror: 'Spiegelung', symbol: 'Symbol', label: 'Beschriftung', purpose: 'Verwendungszweck', manufacturer: 'Hersteller', article: 'Artikelnummer', busAddress: 'Physikalische Adresse', busLine: 'Linie', deviceId: 'Betriebsmittel', stripId: 'Leiste', kind: 'Art', level: 'Stock', reserve: 'Reserve', bridge: 'Brücke', terminalId: 'Klemme', coreId: 'Kabelader', cableId: 'Kabel', ref: 'Verweis', potentialId: 'Potenzial', color: 'Farbe', crossSection: 'Querschnitt', via: 'Verlauf', a: 'Anfang', b: 'Ende', text: 'Text', size: 'Grösse', locationId: 'Schrank', type: 'Typ', format: 'Format', railId: 'Schiene', y: 'Höhe', x1: 'Linkes Ende', x2: 'Rechtes Ende', style: 'Linienart', tap: 'Abgriffart', entries: 'Schienen', lineColor: 'Linienfarbe', join: 'Am Anschluss', origin: 'Ursprüngliche Leitung', building: 'Gebäude', section: 'Gebäudeteil', room: 'Raum', labels: 'Lage der Beschriftungen', code: 'Kürzel', color2: 'Zweite Farbe', usage: 'Nutzung', colorId: 'Farbeintrag' };
+
+/** Nutzung der Einträge in der Vorlage der Farbtabelle (`WIRE_COLOR_TEMPLATE`), je Kürzel. */
+export const COLOR_USAGE = {
+  BR: 'L1', SW: 'L2, Laststromkreise', GR: 'L3', HBL: 'N', GNGE: 'PE', RT: 'Steuerspannung AC', DBL: 'Steuerspannung DC (+)',
+  'WS-DBL': '0 V der Steuerspannung DC', 'WS-RT': 'Rückleiter der Steuerspannung AC',
+  OR: 'Fremdspannung (bleibt bei ausgeschaltetem Hauptschalter)', WS: 'frei', VI: 'frei',
+} as const;
 
 /** Name einer verschiebbaren Beschriftung nach ihrem Schlüssel (`LABEL_KEY`). */
 export function labelName(key: string): string {
@@ -50,6 +57,7 @@ const ISSUES: Record<CheckIssue['code'], (i: CheckIssue) => string> = {
   'rail-overlap': () => 'Schiene überlappt eine andere Schiene auf gleicher Höhe',
   'rail-length': () => 'Schiene ohne Länge: linkes Ende liegt nicht vor dem rechten',
   'contact-duplicate': (i) => `Anschlussnummern an ${i.values[0]} mehrfach vergeben: ${i.values.slice(1).join(', ')}`,
+  'color-missing': () => 'Farbe ist gelöscht oder unbekannt',
 };
 export const issueText = (issue: CheckIssue): string => ISSUES[issue.code](issue);
 

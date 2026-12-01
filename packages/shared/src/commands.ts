@@ -150,9 +150,9 @@ export function createLocation(doc: Y.Doc, ctx: CommandContext, input: { plantId
   });
 }
 
-export function createPotential(doc: Y.Doc, ctx: CommandContext, name: string, look: { style?: LineStyle; tap?: TapStyle } = {}): CreateResult {
+export function createPotential(doc: Y.Doc, ctx: CommandContext, name: string, look: { style?: LineStyle; tap?: TapStyle; colorId?: Id | undefined } = {}): CreateResult {
   return creating(doc, ctx, 'Potenzial anlegen', (r) =>
-    r.create('potentials', { order: appendOrder([...readIndex(doc).potentials.values()]), style: look.style, tap: look.tap }, { name }));
+    r.create('potentials', { order: appendOrder([...readIndex(doc).potentials.values()]), style: look.style, tap: look.tap, colorId: look.colorId }, { name }));
 }
 
 /** Neues Betriebsmittel im Schrankdokument, mit vorgeschlagenem Kennzeichen. */

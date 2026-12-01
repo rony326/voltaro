@@ -6,6 +6,7 @@ import { snap, type Pt } from './geometry';
 import { newId, type Id } from './ids';
 import { byOrder, readIndex, type ProjectIndex, type RailEntry } from './index-doc';
 import { drawingArea, readPage, rowMiddle, type PageModel, type Rail } from './page';
+import { templateColorId } from './wire-colors';
 
 function checked(rail: Omit<Rail, 'id'>): Omit<Rail, 'id'> {
   const onGrid = [rail.y, rail.x1, rail.x2].every((v) => Number.isInteger(v) && v % GRID === 0);
@@ -169,7 +170,10 @@ export function railEnds(format: PageFormat, x1: number, x2: number): [number, n
   return a < c ? [a, c] : null;
 }
 
-/** Legt die Schienen untereinander ab `y` an. Gleichnamige lebende Potenziale werden verwendet, fehlende angelegt. */
+/**
+ * Legt die Schienen untereinander ab `y` an. Gleichnamige lebende Potenziale werden verwendet, fehlende angelegt,
+ * L1, L2, L3, N und PE mit ihrem Eintrag der Farbtabelle.
+ */
 export function placeRailSet(
   t: { indexDoc: Y.Doc; pageDoc: Y.Doc; format: PageFormat }, ctx: CommandContext, entries: RailEntry[], y: number,
 ): { applied: AppliedCommand; ids: Id[] } {
@@ -180,9 +184,10 @@ export function placeRailSet(
   ctx.guard?.(t.pageDoc, 'rails', null);
   const commands: AppliedCommand[] = [];
   const ids = list.map(({ name, style, tap }, i) => {
-    let potentialId = [...readIndex(t.indexDoc).potentials.values()].sort(byOrder).find((p) => !p.deleted && p.name.value === name)?.id;
+    const index = readIndex(t.indexDoc);
+    let potentialId = [...index.potentials.values()].sort(byOrder).find((p) => !p.deleted && p.name.value === name)?.id;
     if (!potentialId) {
-      const created = createPotential(t.indexDoc, ctx, name, { style, tap });
+      const created = createPotential(t.indexDoc, ctx, name, { style, tap, colorId: templateColorId(index, name) });
       commands.push(created.applied);
       potentialId = created.id;
     }

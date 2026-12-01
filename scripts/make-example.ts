@@ -5,11 +5,12 @@ import * as S from '../packages/shared/src/index';
 
 let clock = Date.UTC(2026, 10, 30);
 const ctx: S.CommandContext = { userId: 'beispiel', now: () => ++clock };
-const index = new Y.Doc();
-S.initDoc(index);
+const index = S.newProjectIndex();
 const docs = S.emptyProjectDocs(index);
 const plant = S.createPlant(index, ctx, { tag: '=A1', name: 'Förderanlage' }).id;
 const [l1, l2, l3, neutral, p24] = ['L1', 'L2', 'L3', 'N', '+24V'].map((name) => S.createPotential(index, ctx, name).id) as [string, string, string, string, string];
+// Die Potenziale oben erhalten ihre Farbe aus der Tabelle; spätere Schienen bringen sie selbst mit.
+S.applyColorTemplate(index, ctx);
 type Stub = { pageId: string; id: string; doc: Y.Doc };
 const stubs: Record<string, Stub> = {};
 /** Verknüpft zwei Abbruchstellen in beide Richtungen lesbar: Quelle zeigt auf Ziel. */

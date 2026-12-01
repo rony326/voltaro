@@ -11,6 +11,7 @@ export * from './page';
 export * from './wiring';
 export * from './multipole';
 export * from './rails';
+export * from './wire-colors';
 export * from './fragment';
 export * from './naming';
 export * from './refs';

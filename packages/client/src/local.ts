@@ -1,6 +1,6 @@
 import { IndexeddbPersistence } from 'y-indexeddb';
 import * as Y from 'yjs';
-import { APP, emptyProjectDocs, indexDocName, initDoc, parseDocName, T, writeProjectFile } from '@voltaro/shared';
+import { APP, emptyProjectDocs, indexDocName, newProjectIndex, parseDocName, T, writeProjectFile } from '@voltaro/shared';
 import type { ProjectInfo, User } from './api';
 
 const KEY = `${APP.id}:session`;
@@ -57,8 +57,9 @@ async function load(userId: string, docName: string): Promise<Y.Doc> {
 export async function saveLocalCopy(userId: string, project: { id: string; name: string }, open = new Map<string, Y.Doc>()): Promise<void> {
   const documents = new Map(open);
   for (const name of await localDocs(userId, project.id)) if (!documents.has(name)) documents.set(name, await load(userId, name));
-  const index = documents.get(indexDocName(project.id)) ?? new Y.Doc();
-  if (index.getMap('meta').size === 0) initDoc(index);
+  // Ohne gespeichertes Strukturdokument beginnt die Kopie wie ein neues Projekt.
+  const stored = documents.get(indexDocName(project.id));
+  const index = stored && stored.getMap('meta').size > 0 ? stored : newProjectIndex();
   const docs = emptyProjectDocs(index);
   for (const [docName, doc] of documents) {
     const name = parseDocName(docName);

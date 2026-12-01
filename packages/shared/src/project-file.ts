@@ -33,6 +33,8 @@ export const MIGRATIONS: Record<number, Migration> = {
   // Version 7 ergänzt Schienen, Abgriffe, Schienensätze, Linien- und Abgriffart der Potenziale sowie verschobene
   // Beschriftungen (`label:<Schlüssel>` an der Darstellung).
   6: (files) => files,
+  // Version 8 ergänzt die Farbtabelle und die Verweise darauf an Potenzialen und Leitungen.
+  7: (files) => files,
 };
 
 export class ProjectFileError extends Error {}

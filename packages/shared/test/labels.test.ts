@@ -212,6 +212,12 @@ describe('Verschiebbare Beschriftungen', () => {
       expect(lines().map((t) => t.at)).toEqual(before.map((t) => [t.at[0] + 200, t.at[1] + 300]));
     });
 
+    it('trennt nur an « / », nicht an einem Schrägstrich ohne Leerzeichen', () => {
+      expect(S.ratingLines('1/2 A')).toEqual(['1/2 A']);
+      expect(S.ratingLines('230V/50Hz')).toEqual(['230V/50Hz']);
+      expect(S.ratingLines('40 A / 30 mA / Typ A')).toEqual(['40 A', '30 mA', 'Typ A']);
+    });
+
     it('verschieben und zurücksetzen unabhängig vom Kennzeichen; Undo; Vergleich', () => {
       const p = plant(), page = p.page(p.s1, '1');
       const s = page.place('schalter', 90, 60);

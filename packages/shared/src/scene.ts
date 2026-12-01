@@ -62,7 +62,7 @@ export const RATING_LINE = 12;
 
 /** Kenndaten in Zeilen: bei « / » je Teil eine Zeile, sonst Umbruch nach Wörtern (zu lange Wörter bleiben ganz). */
 export function ratingLines(rating: string): string[] {
-  const parts = rating.split('/').map((x) => x.trim()).filter(Boolean);
+  const parts = rating.split(/\s+\/\s+/).map((x) => x.trim()).filter(Boolean);
   if (parts.length > 1) return parts;
   const lines: string[] = [];
   for (const word of rating.split(/\s+/).filter(Boolean)) {

@@ -30,7 +30,8 @@ export const MIGRATIONS: Record<number, Migration> = {
   4: (files) => files,
   // Version 6 ergänzt Busadresse und Linie sowie wählbare Legendenspalten.
   5: (files) => files,
-  // Version 7 ergänzt Schienen, Abgriffe, Schienensätze sowie Linien- und Abgriffart der Potenziale.
+  // Version 7 ergänzt Schienen, Abgriffe, Schienensätze, Linien- und Abgriffart der Potenziale sowie verschobene
+  // Beschriftungen (`label:<Schlüssel>` an der Darstellung).
   6: (files) => files,
 };
 

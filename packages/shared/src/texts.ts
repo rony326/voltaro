@@ -7,7 +7,16 @@ export const ROLE_NAMES: Record<Role, string> = { admin: 'Admin', editor: 'Bearb
 export const PAGE_TYPE_NAMES: Record<PageType, string> = { schematic: 'Stromlaufplan', terminals: 'Klemmenplan', cover: 'Deckblatt', toc: 'Inhaltsverzeichnis', parts: 'Stückliste', cables: 'Kabelliste' };
 export const PAGE_FORMAT_NAMES: Record<PageFormat, string> = { A3L: 'A3 quer', A4P: 'A4 hoch', A4L: 'A4 quer' };
 export const KIND_NAMES: Record<EntityKind, string> = { plants: 'Anlage', locations: 'Schrank', pages: 'Seite', devices: 'Betriebsmittel', placements: 'Symbol', junctions: 'Verbindungspunkt', connections: 'Verbindung', texts: 'Text', potentials: 'Potenzial', terminals: 'Klemme', cables: 'Kabel', cores: 'Ader', rails: 'Schiene', railSets: 'Schienensatz' };
-export const FIELD_NAMES: Record<string, string> = { tag: 'Kennzeichen', name: 'Name', number: 'Seitennummer', order: 'Reihenfolge', deletedAt: 'Gelöscht', plantId: 'Anlage', pos: 'Lage', rot: 'Drehung', mirror: 'Spiegelung', symbol: 'Symbol', label: 'Beschriftung', purpose: 'Verwendungszweck', manufacturer: 'Hersteller', article: 'Artikelnummer', busAddress: 'Physikalische Adresse', busLine: 'Linie', deviceId: 'Betriebsmittel', stripId: 'Leiste', kind: 'Art', level: 'Stock', reserve: 'Reserve', bridge: 'Brücke', terminalId: 'Klemme', coreId: 'Kabelader', cableId: 'Kabel', ref: 'Verweis', potentialId: 'Potenzial', color: 'Farbe', crossSection: 'Querschnitt', via: 'Verlauf', a: 'Anfang', b: 'Ende', text: 'Text', size: 'Grösse', locationId: 'Schrank', type: 'Typ', format: 'Format', railId: 'Schiene', y: 'Höhe', x1: 'Linkes Ende', x2: 'Rechtes Ende', style: 'Linienart', tap: 'Abgriffart', entries: 'Schienen', lineColor: 'Linienfarbe', join: 'Am Anschluss', origin: 'Ursprüngliche Leitung', building: 'Gebäude', section: 'Gebäudeteil', room: 'Raum' };
+export const FIELD_NAMES: Record<string, string> = { tag: 'Kennzeichen', name: 'Name', number: 'Seitennummer', order: 'Reihenfolge', deletedAt: 'Gelöscht', plantId: 'Anlage', pos: 'Lage', rot: 'Drehung', mirror: 'Spiegelung', symbol: 'Symbol', label: 'Beschriftung', purpose: 'Verwendungszweck', manufacturer: 'Hersteller', article: 'Artikelnummer', busAddress: 'Physikalische Adresse', busLine: 'Linie', deviceId: 'Betriebsmittel', stripId: 'Leiste', kind: 'Art', level: 'Stock', reserve: 'Reserve', bridge: 'Brücke', terminalId: 'Klemme', coreId: 'Kabelader', cableId: 'Kabel', ref: 'Verweis', potentialId: 'Potenzial', color: 'Farbe', crossSection: 'Querschnitt', via: 'Verlauf', a: 'Anfang', b: 'Ende', text: 'Text', size: 'Grösse', locationId: 'Schrank', type: 'Typ', format: 'Format', railId: 'Schiene', y: 'Höhe', x1: 'Linkes Ende', x2: 'Rechtes Ende', style: 'Linienart', tap: 'Abgriffart', entries: 'Schienen', lineColor: 'Linienfarbe', join: 'Am Anschluss', origin: 'Ursprüngliche Leitung', building: 'Gebäude', section: 'Gebäudeteil', room: 'Raum', labels: 'Lage der Beschriftungen' };
+
+/** Name einer verschiebbaren Beschriftung nach ihrem Schlüssel (`LABEL_KEY`). */
+export function labelName(key: string): string {
+  const [kind, rest = ''] = key.split(/:(.*)/);
+  const names: Record<string, string> = { tag: 'Kennzeichen', potential: 'Potenzialname', note: 'Verweis', coil: 'Rückverweis', ref: 'Querverweis', mirror: 'Kontaktspiegel' };
+  return kind === 'pin' ? `Anschluss ${rest}` : names[kind!] ?? key;
+}
+/** Verschiebung in mm, etwa `Kennzeichen 1,5/-0,5 mm`. */
+export const labelOffset = (key: string, [dx, dy]: [number, number]) => `${labelName(key)} ${[dx, dy].map((n) => String(n / 100).replace('.', ',')).join('/')} mm`;
 
 const ISSUES: Record<CheckIssue['code'], (i: CheckIssue) => string> = {
   conflict: (i) => `${FIELD_NAMES[i.field ?? ''] ?? i.field}: gleichzeitig gesetzt (${i.values.join(' / ')})`,
@@ -133,7 +142,7 @@ export const T = {
   copyPreviousRails: 'Schienen der Vorseite übernehmen', railHint: 'Satz wählen, Namen bei Bedarf ändern, dann auf das Blatt klicken. Gleichnamige Potenziale werden verwendet.',
   railPlaceHint: 'Klicken setzt den Satz, Esc beendet', railSetNameMissing: 'Der Name des Satzes fehlt.', railNamesMissing: 'Jede Schiene braucht einen Namen.',
   railSetSaved: (name: string) => `Satz «${name}» gespeichert.`, railEnd: 'Schienenende ziehen', railRange: (from: string, to: string) => `Von ${from} mm bis ${to} mm`,
-  resetRoute: 'Verlauf zurücksetzen',
+  resetRoute: 'Verlauf zurücksetzen', resetLabels: 'Beschriftungen zurücksetzen',
   wireHint: '1–5 Polzahl, 0 wie Gerät · Enter endet frei · Esc bricht ab',
   poles: (n: number | null, auto: number | null) => (n === null ? `Pole: wie Gerät${auto ? ` (${auto})` : ''}` : `Pole: ${n}`),
   polesMissing: (n: number) => `${n} ${n === 1 ? 'Pol hat' : 'Pole haben'} kein Gegenstück (rot) und ${n === 1 ? 'wird' : 'werden'} nicht gezeichnet.`,

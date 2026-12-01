@@ -4,9 +4,9 @@ import { isMvField, kindsOf, TAP_STYLES, type EntityKind, type PageFormat, type 
 import type { Id } from './ids';
 import { entityMap, mvSource, readIndex, type ProjectIndex } from './index-doc';
 import { resolveMv } from './mv';
-import { emptyPage, pathCount, readDevices, rowCount, readPage, type PageModel } from './page';
+import { emptyPage, LABEL_FIELD, pathCount, readDevices, readLabels, rowCount, readPage, type PageModel } from './page';
 import type { ProjectDocs } from './project-file';
-import { T } from './texts';
+import { labelOffset, T } from './texts';
 import { extractPage, resolveProject, type Project, type ProjectDevice, type ProjectTerminal } from './refs';
 import { pageShapes } from './scene';
 import { readSymbols, type Shape, type SymbolDef } from './symbols';
@@ -64,8 +64,11 @@ function collect(kind: EntityKind, list: Place[]): Map<Id, { entity: Y.Map<unkno
 /** Sichtbare Werte. Wer einen Wert wann gesetzt hat, ist kein Unterschied. */
 function values(kind: EntityKind, entity: Y.Map<unknown>): Map<string, string> {
   const result = new Map<string, string>();
+  // Verschobene Beschriftungen zusammen als ein Feld.
+  const labels = kind === 'placements' ? Object.entries(readLabels(entity) ?? {}).sort(([a], [b]) => (a < b ? -1 : 1)) : [];
+  if (labels.length) result.set('labels', labels.map(([key, offset]) => labelOffset(key, offset)).join(', '));
   for (const field of new Set([...entity.keys()].map((k) => k.split('#')[0]!))) {
-    if (field === 'deletedAt') continue;
+    if (field === 'deletedAt' || field.startsWith(LABEL_FIELD)) continue;
     let value: string;
     if (isMvField(kind, field)) {
       const mv = resolveMv(mvSource(entity, kind, field));

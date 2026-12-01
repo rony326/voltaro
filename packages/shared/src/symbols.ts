@@ -22,7 +22,9 @@ type Colored = { color?: string };
  */
 export type Shape =
   | Extract<SymbolShape, { t: 'arc' }>
-  | (Extract<SymbolShape, { t: 'circle' | 'text' }> & Colored)
+  | (Extract<SymbolShape, { t: 'circle' }> & Colored)
+  /** `label`: Schlüssel einer verschiebbaren Beschriftung (`LABEL_KEY`); Texte der Symbolzeichnung haben keinen. */
+  | (Extract<SymbolShape, { t: 'text' }> & Colored & { label?: string })
   | (Omit<StoredLine, 'dash'> & { dash?: boolean | 'dashdot' | undefined } & Colored);
 
 export const pinSchema = z.object({ id: z.string().min(1).max(40), name: z.string().max(40), x: coord, y: coord, dir: z.enum(['up', 'right', 'down', 'left']), required: z.boolean().default(false) });

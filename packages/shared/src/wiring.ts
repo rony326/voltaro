@@ -4,7 +4,7 @@ import { nearestOnPolyline, route, shiftSegment, simplify, snap, eq, type Pt } f
 import type { Id } from './ids';
 import { readIndex } from './index-doc';
 import { autoPotential, endPotentials, endRole, poleRole } from './multipole';
-import { connectionRoute, endpointKey, readPage, resolveEndpoint, type Connection, type Endpoint, type PageModel } from './page';
+import { connectionRoute, endpointKey, LABEL_FIELD, LABEL_KEY, LABEL_STEP, readPage, resolveEndpoint, type Connection, type Endpoint, type PageModel } from './page';
 import { shiftedRails } from './rails';
 import type { SymbolDef } from './symbols';
 import type { Terminal } from './terminals';
@@ -207,6 +207,33 @@ export function resetRoute(doc: Y.Doc, ctx: CommandContext, connectionIds: Id[])
   const model = readPage(doc);
   return run(doc, ctx, 'Verlauf zurücksetzen', (r) => {
     for (const id of connectionIds) if (model.connections.get(id)?.via.length) r.plain('connections', id, 'via', []);
+  });
+}
+
+/**
+ * Verschiebt eine Beschriftung einer Darstellung um `offset` (Blattrichtung, auf 0,5 mm gerundet) gegenüber ihrer
+ * Vorgabelage; `null` stellt die Vorgabe wieder her. Jeder Text hat sein eigenes Feld, gleichzeitiges Verschieben
+ * verschiedener Texte verliert nichts.
+ */
+export function moveLabel(doc: Y.Doc, ctx: CommandContext, placementId: Id, key: string, offset: Pt | null): AppliedCommand {
+  if (!LABEL_KEY.test(key)) throw new Error(`Keine verschiebbare Beschriftung: ${key}`);
+  const step = (n: number) => Math.round(n / LABEL_STEP) * LABEL_STEP + 0;
+  const value: Pt | null = offset ? [step(offset[0]), step(offset[1])] : null;
+  return run(doc, ctx, 'Beschriftung verschieben', (r) => {
+    if (!readPage(doc).placements.has(placementId)) return;
+    r.plain('placements', placementId, `${LABEL_FIELD}${key}`, value && (value[0] !== 0 || value[1] !== 0) ? value : null);
+  });
+}
+
+/** Stellt alle Beschriftungen der Darstellungen an ihre Vorgabelage zurück; ein Undo-Schritt. */
+export function resetLabels(doc: Y.Doc, ctx: CommandContext, placementIds: Id[]): AppliedCommand {
+  const model = readPage(doc);
+  return run(doc, ctx, 'Beschriftungen zurücksetzen', (r) => {
+    for (const id of placementIds) {
+      if (!model.placements.has(id)) continue;
+      const entity = r.entity('placements', id);
+      for (const field of [...entity.keys()]) if (field.startsWith(LABEL_FIELD) && entity.get(field) != null) r.plain('placements', id, field, null);
+    }
   });
 }
 

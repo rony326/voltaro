@@ -63,7 +63,7 @@ export const KINDS = {
   },
   devices: { doc: 'loc', mv: ['tag', 'label', 'type', 'purpose', 'manufacturer', 'article', 'busAddress', 'busLine'], plain: z.looseObject({ deletedAt }) },
   placements: {
-    // Zusätzlich je Anschluss ein Mehrwertfeld `pin:<id>`.
+    // Zusätzlich je Anschluss ein Mehrwertfeld `pin:<id>` und je verschobener Beschriftung `label:<Schlüssel>` = [dx, dy].
     doc: 'page', mv: ['ref'],
     plain: z.looseObject({ potentialId: z.uuid().nullish(), terminalId: z.uuid().nullish(), deletedAt, pos: point, rot: rotation, mirror: z.boolean(), symbol: z.string().min(1).max(120), deviceId: z.uuid().nullish(), locationId: z.uuid().nullish() }),
   },

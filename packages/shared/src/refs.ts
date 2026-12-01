@@ -179,7 +179,11 @@ export interface RailEnd { text: string; pageId: Id; railId: Id }
 /** Verweise am linken und rechten Ende einer Schiene auf die Nachbarseiten. */
 export interface RailContinuation { left?: RailEnd; right?: RailEnd }
 
-export interface Annotation { shape: Extract<Shape, { t: 'text' }>; jump?: { pageId: Id; placementId: Id }; kind: 'ref' | 'unchecked' | 'info' }
+/**
+ * Beschriftung aus der projektweiten Auswertung. `key`: Schlüssel ihrer Verschiebung an der Darstellung (`LABEL_KEY`):
+ * `potential`, `ref:<Ziel>`, `note`, `mirror:<Kontakt>` oder `coil`. Die Verschiebung setzt erst das Zeichnen ein.
+ */
+export interface Annotation { shape: Extract<Shape, { t: 'text' }>; key: string; jump?: { pageId: Id; placementId: Id }; kind: 'ref' | 'unchecked' | 'info' }
 
 export interface ResolveInput {
   /** `devices` gilt als unverändert, solange dieselbe Sammlung übergeben wird. */
@@ -616,31 +620,31 @@ export class ProjectResolver {
     const annotationCache = new Map<Id, Annotation[] | undefined>();
     const annotationsOf = (l: Located): Annotation[] => {
       const list: Annotation[] = [];
-      const annotate = (offset: Pt, text: string, kind: Annotation['kind'], options: { anchor?: 'start' | 'end'; rotate?: boolean; jump?: Annotation['jump'] } = {}) => {
+      const annotate = (key: string, offset: Pt, text: string, kind: Annotation['kind'], options: { anchor?: 'start' | 'end'; rotate?: boolean; jump?: Annotation['jump'] } = {}) => {
         const [dx, dy] = options.rotate ? transform(offset, l.placement.rot as 0, l.placement.mirror) : offset;
         // Mehrere Zeilen desselben Ankers stehen untereinander.
         const row = list.filter((a) => a.shape.anchor === (options.anchor ?? 'start')).length;
-        list.push({ kind, ...(options.jump ? { jump: options.jump } : {}), shape: { t: 'text', at: [l.placement.x + dx, l.placement.y + dy + row * 300], text, size: 220, anchor: options.anchor ?? 'start', ...(options.jump ? { to: options.jump.pageId } : {}) } });
+        list.push({ kind, key, ...(options.jump ? { jump: options.jump } : {}), shape: { t: 'text', at: [l.placement.x + dx, l.placement.y + dy + row * 300], text, size: 220, anchor: options.anchor ?? 'start', ...(options.jump ? { to: options.jump.pageId } : {}) } });
       };
       /** Beschriftung einer Abbruchstelle: zeigt der Pfeil nach oben oder unten, läuft sie in einer Spalte mit. */
-      const annotateLink = (text: string, kind: Annotation['kind'], jump?: Annotation['jump']) => {
-        if (l.placement.rot === 90 || l.placement.rot === 270) { annotate([250, -250], text, kind, { rotate: true, ...(jump ? { jump } : {}) }); return; }
+      const annotateLink = (key: string, text: string, kind: Annotation['kind'], jump?: Annotation['jump']) => {
+        if (l.placement.rot === 90 || l.placement.rot === 270) { annotate(key, [250, -250], text, kind, { rotate: true, ...(jump ? { jump } : {}) }); return; }
         const up = l.placement.rot === 0;
         const used = list.reduce((sum, a) => sum + (a.shape.vertical ? a.shape.text.length * 125 + 200 : 0), 0);
-        list.push({ kind, ...(jump ? { jump } : {}), shape: { t: 'text', at: [l.placement.x + 80, l.placement.y + (up ? -1 : 1) * (450 + used)], text, size: 220, anchor: up ? 'start' : 'end', vertical: true, ...(jump ? { to: jump.pageId } : {}) } });
+        list.push({ kind, key, ...(jump ? { jump } : {}), shape: { t: 'text', at: [l.placement.x + 80, l.placement.y + (up ? -1 : 1) * (450 + used)], text, size: 220, anchor: up ? 'start' : 'end', vertical: true, ...(jump ? { to: jump.pageId } : {}) } });
       };
       const jumpTo = (t: Located) => ({ pageId: t.pageId, placementId: t.placement.id });
       const ref = parseRef(l.placement.r ?? '');
       if (fn(l) === 'link') {
         const name = l.placement.p ? index.potentials.get(l.placement.p) : undefined;
-        if (name && !name.deleted) annotateLink(name.name.value, 'info');
+        if (name && !name.deleted) annotateLink('potential', name.name.value, 'info');
         const target = ref.type === 'link' ? where.get(ref.placementId) : undefined;
         const targets = [...(target ? [target] : []), ...(incoming(l.placement.id) ?? []).filter((s) => s.placement.id !== target?.placement.id)];
-        for (const t of targets) annotateLink(`→ ${refText(l.pageId, t)}${t.locationId !== l.locationId ? ` ${targetDetail(t, l.pageId)}`.trimEnd() : ''}`, 'ref', jumpTo(t));
+        for (const t of targets) annotateLink(`ref:${t.placement.id}`, `→ ${refText(l.pageId, t)}${t.locationId !== l.locationId ? ` ${targetDetail(t, l.pageId)}`.trimEnd() : ''}`, 'ref', jumpTo(t));
       }
       if (ref.type === 'text') {
         const note = `→ ${ref.text} (ungeprüft)`;
-        if (fn(l) === 'link') annotateLink(note, 'unchecked'); else annotate([250, 500], note, 'unchecked');
+        if (fn(l) === 'link') annotateLink('note', note, 'unchecked'); else annotate('note', [250, 500], note, 'unchecked');
       }
       // Kontaktspiegel unter der Spule, Rückverweis am Kontakt.
       const group = l.placement.d ? byDeviceGet(l.placement.d) : undefined;
@@ -648,9 +652,9 @@ export class ProjectResolver {
       if (group && coil) {
         if (coil.placement.id === l.placement.id) for (const contact of group.filter((x) => fn(x) === 'contact')) {
           const pins = (contact.symbol?.pins ?? []).map((p) => pinName(contact, p.id));
-          annotate([-150, 1100], `${pins.length > 3 ? `${pins[0]}…${pins.at(-1)}` : pins.join('/')}  ${refText(l.pageId, contact)}`, 'ref', { anchor: 'end', jump: jumpTo(contact) });
+          annotate(`mirror:${contact.placement.id}`, [-150, 1100], `${pins.length > 3 ? `${pins[0]}…${pins.at(-1)}` : pins.join('/')}  ${refText(l.pageId, contact)}`, 'ref', { anchor: 'end', jump: jumpTo(contact) });
         }
-        else if (fn(l) === 'contact') annotate([-350, 300], `(${refText(l.pageId, coil)})`, 'ref', { anchor: 'end', jump: jumpTo(coil) });
+        else if (fn(l) === 'contact') annotate('coil', [-350, 300], `(${refText(l.pageId, coil)})`, 'ref', { anchor: 'end', jump: jumpTo(coil) });
       }
       return list;
     };

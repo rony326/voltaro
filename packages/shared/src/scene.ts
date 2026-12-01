@@ -40,18 +40,30 @@ function transformShape(s: Shape, p: Placement, along = false): Shape {
   return { ...rest, ...(turned ? { vertical: true } : {}), at: at(s.at), anchor: reversed && s.anchor !== 'middle' ? swap : s.anchor };
 }
 
-/** Symbol samt Anschlussbezeichnungen und Kennzeichen. */
+type Text = Extract<Shape, { t: 'text' }>;
+
+/**
+ * Beschriftung mit ihrem Schlüssel, um die gespeicherte Verschiebung der Darstellung versetzt. Die Verschiebung gilt in
+ * Blattrichtung und wird nach dem Drehen addiert.
+ */
+export function placeLabel(shape: Text, key: string, p: Pick<Placement, 'labels'>): Text {
+  const d = p.labels?.[key];
+  return { ...shape, at: d ? [shape.at[0] + d[0], shape.at[1] + d[1]] : shape.at, label: key };
+}
+
+/** Symbol samt Anschlussbezeichnungen und Kennzeichen; diese tragen ihren Schlüssel und folgen ihrer Verschiebung. */
 export function placementShapes(p: Placement, symbol: SymbolDef | undefined, tag: string): Shape[] {
   const s = symbol ?? UNKNOWN_SYMBOL;
+  // Texte der Symbolzeichnung (etwa im Gerätekasten) sind keine Beschriftungen und bleiben fest.
   const shapes = s.geometry.map((g) => transformShape(g, p, s.pinLabels === 'none'));
   for (const pin of s.pins) {
     const name = p.pinNames?.[pin.id]?.value ?? pin.name;
     // Klemmen zeigen ihre Nummer im Kennzeichen; die Anschlüsse 1 und 2 nur, wenn sie benannt sind.
     if (!name || ((!s.letter || p.terminalId || s.pinLabels === 'none') && !p.pinNames?.[pin.id])) continue;
     const inward = { up: [0, 180], down: [0, -40], left: [100, -40], right: [-100, -40] }[pin.dir];
-    shapes.push(transformShape({ t: 'text', at: [pin.x + 50 + inward[0]!, pin.y + inward[1]!], text: name, size: 180, anchor: 'start' }, p));
+    shapes.push(placeLabel(transformShape({ t: 'text', at: [pin.x + 50 + inward[0]!, pin.y + inward[1]!], text: name, size: 180, anchor: 'start' }, p) as Text, `pin:${pin.id}`, p));
   }
-  if (tag && s.tagAt) shapes.push(transformShape({ t: 'text', at: s.tagAt.at, text: tag, size: 300, anchor: s.tagAt.anchor }, p));
+  if (tag && s.tagAt) shapes.push(placeLabel(transformShape({ t: 'text', at: s.tagAt.at, text: tag, size: 300, anchor: s.tagAt.anchor }, p) as Text, 'tag', p));
   return shapes;
 }
 
@@ -456,8 +468,8 @@ export interface PageContent {
   rows?: number;
   /** Fortsetzungen der Schienen aus der projektweiten Auswertung. */
   continuation?: (railId: Id) => RailContinuation;
-  /** Querverweise und Beschriftungen aus der projektweiten Auswertung. */
-  annotations?: { get(id: Id): { shape: Shape }[] | undefined };
+  /** Querverweise und Beschriftungen aus der projektweiten Auswertung, je mit dem Schlüssel ihrer Verschiebung. */
+  annotations?: { get(id: Id): { shape: Text; key: string }[] | undefined };
   potentials?: Map<Id, Potential>;
   terminals?: Map<Id, Terminal>;
   cables?: { cables: Map<Id, Cable>; cores: Map<Id, Core> };
@@ -479,7 +491,7 @@ export function pageShapes({ model, symbols, devices, format, paths, title, rows
   for (const j of model.junctions.values()) if (!taken.has(j.pos.join())) shapes.push(...junctionShapes(model, potentials, j));
   for (const p of model.placements.values()) {
     shapes.push(...placementShapes(p, symbols.get(p.symbol), placementTag(p, devices, terminals)));
-    for (const a of annotations?.get(p.id) ?? []) shapes.push(a.shape);
+    for (const a of annotations?.get(p.id) ?? []) shapes.push(placeLabel(a.shape, a.key, p));
   }
   for (const t of model.texts.values()) shapes.push({ t: 'text', at: t.pos, text: t.text, size: t.size, anchor: 'start' });
   return shapes;

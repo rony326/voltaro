@@ -5,7 +5,7 @@ import { DEVICE_DATA, point, rotation, TAP_STYLES } from './entities';
 import { add, snapPoint, type Pt } from './geometry';
 import { newId, type Id } from './ids';
 import type { MvValue } from './mv';
-import { byAge, endpointKey, readDevices, readPage, type Device, type Endpoint, type PageModel } from './page';
+import { byAge, endpointKey, LABEL_FIELD, LABEL_KEY, readDevices, readPage, type Device, type Endpoint, type PageModel } from './page';
 import { namingFor, RUNNING, suggestTag, takenTags } from './naming';
 import { freezeSymbol, keyFunction, readSymbols, symbolFunction, symbolKey, symbolSchema, type SymbolDef } from './symbols';
 import { createTerminal, readTerminals } from './terminals';
@@ -18,7 +18,9 @@ export const fragmentSchema = z.object({
   /** Angaben je Betriebsmittel des Ausschnitts. */
   data: z.record(z.string(), z.record(z.string(), z.string().max(200))).optional(),
   symbols: z.array(symbolSchema).max(200),
-  placements: z.array(z.object({ ref, pos: point, rot: rotation, mirror: z.boolean(), symbol: z.string().max(120), device: ref.optional(), potential: z.uuid().optional(), pins: z.record(z.string().max(40), z.string().max(200)).optional() })).max(2000),
+  placements: z.array(z.object({ ref, pos: point, rot: rotation, mirror: z.boolean(), symbol: z.string().max(120), device: ref.optional(), potential: z.uuid().optional(), pins: z.record(z.string().max(40), z.string().max(200)).optional(),
+    /** Verschobene Beschriftungen; Schlüssel mit Verweis auf ein Element nennen dessen `ref`. */
+    labels: z.record(z.string().max(80), point).refine((l) => Object.keys(l).length <= 300).optional() })).max(2000),
   /** `rail`: Potenzial der Schiene, an der der Punkt abgreift. Schienen selbst gehören nicht zum Ausschnitt. */
   junctions: z.array(z.object({ ref, pos: point, rail: z.uuid().optional() })).max(2000),
   connections: z.array(z.object({ a: fragmentEnd, b: fragmentEnd, via: z.array(point).max(200), color: z.string().max(20), crossSection: z.string().max(20), potential: z.uuid().optional(), lineColor: z.string().max(20).optional(), join: z.enum(TAP_STYLES).optional() })).max(4000),
@@ -65,6 +67,7 @@ export function extractFragment(model: PageModel, symbols: Map<string, SymbolDef
     symbols: [...used].flatMap((k) => symbols.get(k) ?? []),
     placements: placements.map((p) => ({ ref: p.id, pos: rel(p.pos), rot: p.rot, mirror: p.mirror, symbol: p.symbol, ...(p.deviceId ? { device: p.deviceId } : {}), ...(p.potentialId ? { potential: p.potentialId } : {}),
       ...(copiedPins(p).length ? { pins: Object.fromEntries(copiedPins(p)) } : {}),
+      ...(p.labels ? { labels: p.labels } : {}),
     })),
     junctions: junctions.map((j) => {
       const potential = j.railId ? model.rails.get(j.railId)?.potentialId : undefined;
@@ -145,6 +148,12 @@ export function insertFragment(target: InsertTarget, ctx: CommandContext, input:
       const id = r.create('placements', { terminalId, pos: move(p.pos), rot: p.rot, mirror: p.mirror, symbol: p.symbol, deviceId: owner, locationId: owner ? target.locationId : undefined, potentialId: p.potential }, pins);
       placements.set(p.ref, id);
       ids.push(id);
+    }
+    // Verschobene Beschriftungen; Verweise auf Elemente ausserhalb des Ausschnitts entfallen.
+    for (const p of fragment.placements) for (const [key, offset] of Object.entries(p.labels ?? {})) {
+      const [kind, target] = key.split(/:(.*)/) as [string, string | undefined];
+      const mapped = kind === 'ref' || kind === 'mirror' ? (target && placements.get(target) ? `${kind}:${placements.get(target)}` : null) : key;
+      if (mapped && LABEL_KEY.test(mapped)) r.plain('placements', placements.get(p.ref)!, `${LABEL_FIELD}${mapped}`, offset);
     }
     const page = readPage(target.pageDoc);
     const rails = [...page.rails.values()];

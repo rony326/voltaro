@@ -16,6 +16,8 @@ export interface Placement {
   ref?: MvValue;
   /** Von Hand gesetzte Anschlussbezeichnungen je Anschluss-ID. */
   pinNames?: Record<string, MvValue>;
+  /** Verschobene Beschriftungen: Versatz in Blattrichtung gegenüber der Vorgabelage, je Schlüssel (`LABEL_KEY`). */
+  labels?: Record<string, Pt>;
 }
 /** Mit `railId` ein Abgriff; dessen Höhe kommt aus der Schiene. */
 export interface Junction { id: Id; pos: Pt; railId?: Id | null }
@@ -29,6 +31,30 @@ export interface PageText { id: Id; pos: Pt; text: string; size: number }
 export interface PageModel {
   placements: Map<Id, Placement>; junctions: Map<Id, Junction>; connections: Map<Id, Connection>; texts: Map<Id, PageText>; rails: Map<Id, Rail>; invalid: InvalidEntity[];
 }
+/**
+ * Schlüssel einer verschiebbaren Beschriftung: Kennzeichen, Anschlussname, Potenzialname einer Abbruchstelle,
+ * Querverweis je Ziel, Freitextverweis, Kontaktspiegelzeile je Kontakt und Rückverweis am Kontakt. Gespeichert als
+ * flaches Feld `label:<Schlüssel>` an der Darstellung, damit zwei Benutzer verschiedene Texte gleichzeitig verschieben.
+ */
+export const LABEL_KEY = /^(tag|potential|note|coil|pin:[^#]{1,40}|(ref|mirror):[0-9a-f-]{36})$/;
+export const LABEL_FIELD = 'label:';
+/** Schrittweite der Verschiebung: 0,5 mm. */
+export const LABEL_STEP = 50;
+/** So weit darf eine Beschriftung von ihrer Vorgabelage wegrücken (in jeder Richtung 1 m). */
+const LABEL_LIMIT = 100_000;
+const isOffset = (v: unknown): v is Pt => Array.isArray(v) && v.length === 2 && v.every((n) => Number.isInteger(n) && Math.abs(n as number) <= LABEL_LIMIT) && (v[0] !== 0 || v[1] !== 0);
+
+/** Verschiebungen einer Darstellung; ungültige Schlüssel und Werte werden übergangen. */
+export function readLabels(entity: Y.Map<unknown>): Record<string, Pt> | undefined {
+  const result: Record<string, Pt> = {};
+  for (const [field, value] of entity) {
+    if (!field.startsWith(LABEL_FIELD)) continue;
+    const key = field.slice(LABEL_FIELD.length);
+    if (LABEL_KEY.test(key) && isOffset(value)) result[key] = [value[0], value[1]];
+  }
+  return Object.keys(result).length ? result : undefined;
+}
+
 export const emptyPage = (): PageModel => ({ placements: new Map(), junctions: new Map(), connections: new Map(), texts: new Map(), rails: new Map(), invalid: [] });
 
 export function readDevices(doc: Y.Doc): Map<Id, Device> {
@@ -51,11 +77,13 @@ export function readPage(doc: Y.Doc): PageModel {
   for (const { id, plain, mv } of live('placements')) {
     const raw = entityMap(doc, 'placements').get(id)!;
     const pins = [...new Set([...raw.keys()].filter((k) => k.startsWith('pin:')).map((k) => k.split('#')[0]!))];
+    const labels = readLabels(raw);
     model.placements.set(id, {
       id, pos: plain.pos as Pt, rot: plain.rot as Rot, mirror: plain.mirror as boolean, symbol: plain.symbol as string,
       deviceId: (plain.deviceId as Id | undefined) ?? null, locationId: (plain.locationId as Id | undefined) ?? null,
       potentialId: (plain.potentialId as Id | undefined) ?? null, terminalId: (plain.terminalId as Id | undefined) ?? null, ref: mv('ref'),
       pinNames: Object.fromEntries(pins.map((k) => [k.slice(4), resolveMv(flatEntries(raw, k))])),
+      ...(labels ? { labels } : {}),
     });
   }
   for (const { id, plain } of live('junctions')) {

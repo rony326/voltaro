@@ -32,3 +32,19 @@ it('das Beispielprojekt ist lesbar und ohne Hinweise', () => {
   expect(continued.map((r) => index.potentials.get(r.potentialId)!.name.value)).toEqual(['L1', 'N', 'PE']);
   for (const model of [power, bus]) expect([...model.junctions.values()].filter((j) => !j.railId)).toEqual([]);
 });
+
+it('das Beispielprojekt zeigt die Vererbung der Aderfarben', () => {
+  const { docs } = S.readProjectFile(new Uint8Array(fs.readFileSync('examples/beispiel.voltaro')));
+  const index = S.readIndex(docs.index);
+  const page = (name: string) => S.readPage(docs.pages.get([...index.pages.values()].find((p) => p.name.value === name)!.id)!);
+  const codes = (name: string) => {
+    const model = page(name);
+    return [...S.wireLooks(model, index)].map(([id, look]) => [model.connections.get(id)!.potentialId ? 'eigen' : 'geerbt', look.code] as const);
+  };
+  // Motorabgang: Die Abbruchstellen oben geben BR, SW und GR vor; die Leitungen hinter Leitungsschutzschalter und Hauptkontakten erben sie.
+  const motor = codes('Motorabgang Förderband');
+  expect(motor.filter(([kind]) => kind === 'eigen').map(([, code]) => code).sort()).toEqual(['BR', 'GR', 'SW']);
+  expect(motor.filter(([kind]) => kind === 'geerbt').map(([, code]) => code).sort()).toEqual(['BR', 'BR', 'GR', 'GR', 'SW', 'SW']);
+  // Buskomponenten: zweifarbiger Eintrag für 0 V.
+  expect(codes('Buskomponenten').some(([, code]) => code === 'WS-DBL')).toBe(true);
+});

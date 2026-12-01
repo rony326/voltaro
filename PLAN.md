@@ -372,6 +372,16 @@ Entwurf: `docs/superpowers/specs/2026-11-30-schienen-design.md`. Weg «Schiene a
 
 Umgesetzt am 01.12.2026, wartet auf Abnahme; Protokoll und Messwerte in Abschnitt 12. Das Ziel von höchstens 50 ms Median je Verschiebung bei 2000 Seiten mit Schienen war zuerst verfehlt (54 bis 57 ms) und ist seit der schrittweisen Auswertung der Netzprüfung eingehalten (24 bis 25 ms, gemessen am 01.12.2026).
 
+**Aderfarben (freigegeben am 01.12.2026, umgesetzt auf dem Zweig `farben`, wartet auf Abnahme).** Entwurf: `docs/superpowers/specs/2026-12-01-farben-design.md`. Farbe und Farbbezeichnung werden einmal am Potenzial gewählt und gelten für alle Leitungen dahinter.
+
+- **Farbtabelle je Projekt** (Objektart `wireColors` im Strukturdokument): Kürzel (Mehrwertfeld), Farbe, wahlweise zweite Farbe, Nutzung als Freitext, Reihenfolge, weich löschbar. Potenzial und Leitung verweisen mit `colorId` darauf, nie über das Kürzel. Neue Projekte erhalten die Vorlage (BR, SW, GR, HBL, GNGE, RT, DBL, WS-DBL, WS-RT, OR, WS, VI); bestehende über «Standardtabelle übernehmen». Schema 8 mit Migration und Testdatei 7, nur zusätzliche, wahlfreie Felder: `MIN_CLIENT_SCHEMA` bleibt 6, `EXTRACT_VERSION` bleibt 7.
+- **Rangfolge am Ort:** Eintrag an der Leitung, freie Linienfarbe, Eintrag am Potenzial, freie Potenzialfarbe. Das Textfeld «Aderfarbe» färbt nichts; ist es ausgefüllt, steht sein Text anstelle des Kürzels. Ein Verweis auf einen gelöschten oder unbekannten Eintrag zeichnet die Leitung schwarz ohne Kürzel (kein Rückfall auf die nächste Quelle) und wird gemeldet, nichts wird bereinigt.
+- **Vererbung** (`shared/src/pass-through.ts`, nur Darstellung, Netzliste, Prüfungen, Klemmenplan und Listen bleiben unberührt): Je Pol getrennt (1→2, 3→4, 5→6, N→N2) läuft das Potenzial durch Sicherungen, Leitungsschutzschalter, FI, FI/LS, Motorschutzschalter, Überlastrelais, Hauptkontakte, Hauptschalter, Klemmen und Steckverbinder; es endet an Verbrauchern, Wandlern, Spulen, Überspannungsableitern, Steuerkontakten und an Hersteller- oder importierten Symbolen. **Ein eigenes Potenzial gewinnt immer:** Eine Leitung mit eigenem Potenzial (Schiene oder von Hand an der Leitung, über Verbindungspunkte bis zum nächsten Gerät) behält es; geerbt wird nur an Leitungen ohne eigenes. Sie sind Quelle und Grenze zugleich. Erreichen eine Leitung ohne eigenes Potenzial verschiedene Potenziale, bleibt sie schwarz und ohne Kürzel. Gilt je Seite, nicht über Abbruchstellen. Das Potenzial, das nur an einer Abbruchstelle steht, färbt die Leitungen der Seite nicht; Quellen sind Schienen und Potenziale an der Leitung.
+- **Darstellung:** Linie in der Farbe, zweifarbig als abwechselnde Abschnitte (300 × 300, gestrichelte Linien behalten ihre Lücken). **Weiss wird als Hellgrau gezeichnet**, auch eine freie Farbe, die weiss ist (`#c0c0c0`); bei Weiss mit zweiter Farbe nehmen Text und Punkte die zweite. Das Kürzel steht einmal je zusammenhängender Leitung zwischen zwei Geräten am längsten geraden Stück; abschaltbar («Farbkürzel anzeigen», Vorgabe ein, Projekteinstellung). Schwarzweiss-PDF: ohne Farben, Kürzel bleiben.
+- **Prüfungen:** doppelte Kürzel, widersprüchliche gleichzeitige Änderungen und Verweise auf Gelöschtes (`color-missing`). **Hinweise zu gelöschten Farben an Leitungen erscheinen nur auf der geöffneten Seite** (Prüfung je Seite wie die übrigen Leitungsprüfungen); an Potenzialen immer.
+- **Dokumentation:** Blatt «Farben» je Schrankdokumentation (Kürzel, Farbmuster, Nutzung), entfällt bei leerer Tabelle. **Ein Schrank ohne Inhalt erhält bei gefüllter Tabelle damit Verzeichnis und Blatt «Farben**», nicht mehr nur das Deckblatt.
+- **Die Nutzungstexte der Vorlage (L1, L2, L3, N, PE, Steuerspannung, Fremdspannung …) sind gegen keine Norm geprüft** (F-08). Sie stammen vom Auftraggeber und lassen sich in der Tabelle ändern.
+
 Danach, je mit eigenem Entwurf: Klemmenblöcke, Loxone-Darstellung, WAGO und Netzwerk.
 
 **Loxone-Darstellung:** Muster am 30.11.2026 vom Auftraggeber angenommen (`docs/superpowers/specs/2026-11-30-loxone-muster.svg`, 1:1, 5-mm-Raster). Die Annahme gilt für das Aussehen, nicht für die Anschlüsse. Vor der Umsetzung zu klären:
@@ -701,7 +711,61 @@ Nacharbeit vom 01.12.2026, «Werte Schienenprüfungen schrittweise aus»: vorher
 
 Der 95-%-Wert von `wireRoutes` blieb in diesen beiden Läufen unter 10 ms; ein weiterer Lauf mit dem Skript im Repo ergab bis 13,4 ms (Kette, 200 Leitungen) bei gleichen Medianen bis auf 0,8 ms. In der Prüfung zum Abschlaufen war zusätzlich eine gezielt ungünstige Anordnung mit 399 Leitungen und rund 510 ms aufgefallen; sie wurde hier nicht erneut gemessen.
 
-**Offen über alle Phasen:** Compose, Images und nginx einmal mit `deploy/check-compose.sh` geprüft (F-11); Proxy-Beispiele, TLS und Anmeldung über OIDC im Container nie ausgeführt. Keine unabhängige Code- oder Sicherheitsprüfung. QElectroTech-Import nie mit der ganzen echten Sammlung (nur einzelne Elemente gelesen, F-05 Nachtrag), Loxone nicht gegengeprüft, KNX ungeprüft (F-06), Symbole fachlich ungeprüft, Schriftfeld und Klemmenplan nicht gegen Normen geprüft (F-04). authentik nur gegen einen Testanbieter. F-08, F-10 und die Bestätigung von F-13, F-14 stehen aus. Nicht gebaut: grafischer Vorlageneditor, automatische Adernummern, Beschriftungsstreifen, Gesamt-Stückliste, Verschieben einzelner Formen im Symboleditor, Bibliotheken für Makros über Projekte hinweg.
+*Aderfarben* (Zweig `farben`, 01.12.2026, wartet auf Abnahme; Entwurf und Regeln in Abschnitt 7.2)
+
+Ziel wie bei den Schienen: Median höchstens 50 ms je Verschiebung bei 2000 Seiten (**eingehalten**) und keine spürbare Mehrkosten bei einer Seite mit 200 Leitungen (gemessen, siehe unten). Gemessen auf demselben Rechner wie oben (4 Kerne, 8 GB, ohne GPU, Node 22), «vorher» auf `main` (`614fd9b`) in einem getrennten Arbeitsbaum mit eigener Installation und eigenem Bau, «nachher» auf dem Zweig (`07f0bc3` mit den Änderungen an den Messskripten). Beide Stände lasen **dieselben Skripte** (`make-large.ts`, `measure-move.mjs`, `measure-steps.ts`; `measure-wires.ts` mit einer einzigen Zeile für die alte bzw. neue Farbfunktion) und je eigene, mit dem jeweiligen Stand erzeugte Dateien gleicher Gestalt, weil `main` Schema-8-Dateien nicht liest. `main` kennt weder Farbtabelle noch Vererbung; die Dateien «farben» unterscheiden sich daher nur im Zweig durch Farbeinträge (Vorlage, jede achte Leitung zweifarbig).
+
+Lastprojekte (2000 Seiten, 50 Schränke, 40 Symbole je Seite):
+
+| Datei | Aufbau |
+|---|---|
+| ohne | Schliesser, keine Schienen, 39 Leitungen je Seite |
+| mit | Schliesser, 4 Schienen und 10 Abgriffe, 49 Leitungen (wie in der Messung oben) |
+| farben | statt Schliesser einpolige Leitungsschutzschalter (durchgehende Pole), 4 Schienen, alle 10 Abgriffe an L1: Die Kette von 30 Leitungen erbt BR, im Zweig sind alle 49 Leitungen gefärbt und tragen ein Kürzel, jede achte ist zweifarbig (GNGE) |
+
+*Verschiebung im Browser* (`scripts/measure-move.mjs`, Pfeiltaste bis nächstes Bild, 40 Verschiebungen nach 4 zum Einlaufen). Je Datei und Stand zwei Läufe mit je zwei Durchgängen (statt drei Durchgängen in einem Lauf, damit ein Lauf unter drei Minuten bleibt; `DURCHGAENGE=<n>` im Skript), Läufe abwechselnd `main`, Zweig. Angegeben sind die Mediane der vier Durchgänge und ihre Spanne.
+
+| Datei | `main`: Medianspanne (Einzelwerte) | Zweig: Medianspanne (Einzelwerte) |
+|---|---|---|
+| ohne | 20 bis 23 ms (20, 21, 21, 23) | 20 bis 22 ms (22, 20, 22, 21) |
+| mit | 24 bis 29 ms (25, 24, 29, 24) | 24 bis 26 ms (25, 24, 26, 25) |
+| farben | 31 bis 33 ms (33, 31, 31, 31) | 31 bis 35 ms (35, 31, 33, 34) |
+
+- 95-%-Werte je Durchgang: ohne 25 bis 39 ms (`main` 30 bis 33, Zweig 25 bis 39), mit 31 bis 95 ms (`main` 31 bis 95, Zweig 32 bis 80), farben `main` 47 bis 96 ms, Zweig 44 bis 98 ms; höchster Einzelwert 317 ms (Zweig, farben, einmal), sonst höchstens 129 ms. Die Ausreisser im ersten Durchgang eines Laufs sind bekannt (Einlaufen, Speicherbereinigung) und nicht untersucht.
+- **Ergebnis:** Der Zweig liegt beim Median innerhalb der Streuung von `main`; bei «farben» (Farben und Vererbung wirken nur dort) ist er mit 31 bis 35 gegen 31 bis 33 ms allenfalls 1 bis 2 ms langsamer, bei vier Durchgängen je Stand nicht sicher unterscheidbar. Das Ziel von 50 ms ist überall deutlich eingehalten.
+- Die Datei «farben» ist gegenüber «mit» langsamer (31 bis 35 gegen 24 bis 29 ms) auf **beiden** Ständen. Ursache im Lastprojekt, nicht in den Farben: Der erste Leitungsschutzschalter jeder Seite hat einen unbelegten Anschluss, das ergibt 2000 Hinweise «Anschluss offen» (bei den Schliessern entfällt er) und eine längere Hinweisliste je Änderung (Hinweise 9 gegen 4 ms in `measure-steps.ts`).
+- Öffnen bis zur ersten Seite 9 bis 20 s, Import 11 bis 20 s; keine Unterschiede zwischen den Ständen, die über die Streuung hinausgehen.
+- Verworfen und wiederholt wurden vier Läufe, weil vom vorangehenden Lauf ein Server weiterlief (Prozess samt Abmeldung der Datenbank noch aktiv; Messskript beendet nun die ganze Prozessgruppe). Die Werte oben stammen nur aus Läufen ohne Restprozess.
+
+*Rechenschritte* (`scripts/measure-steps.ts`, Node ohne Bildschirm, 44 Verschiebungen, Median je Schritt, Summe der Mediane; zwei Läufe, Spanne):
+
+| Datei | `main` | Zweig | davon Farben, Kürzel, Linienarten, Verzweigungspunkte |
+|---|---|---|---|
+| ohne | 6,6 bis 7,6 ms | 6,7 bis 6,9 ms | Zweig 0,4 ms, `main` 0,2 ms |
+| mit | 11,1 bis 13,7 ms | 12,5 bis 13,2 ms | Zweig 0,7 ms, `main` 0,6 ms |
+| farben | 17,0 bis 17,5 ms | 17,4 bis 20,2 ms | Zweig 1,6 bis 1,7 ms, `main` 0,5 ms |
+
+Die Auswertung selbst (`Auswertung`, `Hinweise`) ändert sich nicht: Die Vererbung ist reine Darstellung auf der geöffneten Seite und läuft nicht über das Projekt.
+
+*Eine Seite mit 200 Leitungen* (`scripts/measure-wires.ts`, Median aus 80 Ziehschritten, Node ohne Bildschirm, drei Läufe abwechselnd `main` und Zweig; «mit allem» wie oben, im Zweig samt Kürzel; neue Anordnung `pole`: Reihenschaltung aus einpoligen Leitungsschutzschaltern, je Zeile von einem Potenzial gespeist, alle 200 Leitungen erben Farbe und Kürzel; auf `main` dieselbe Anordnung ohne Farben):
+
+| Anordnung (200 Leitungen) | `wireRoutes` allein | mit allem, `main` | mit allem, Zweig |
+|---|---|---|---|
+| nichts durchzuschlaufen | 0,4 ms | 1,0 ms | 1,3 bis 1,4 ms |
+| Kette | 7,6 bis 8,1 ms | 10,8 bis 11,5 ms | 11,0 bis 11,4 ms |
+| Abgriffe an Schienen und Kette (100 gefärbt) | 7,5 bis 7,9 ms | 10,9 bis 11,3 ms | 12,2 bis 12,6 ms |
+| alle an einem Anschluss | 4,2 bis 4,5 ms | 8,0 bis 8,3 ms | 8,3 bis 9,0 ms |
+| `pole` (alle 200 gefärbt, vererbt) | 0,5 ms | 1,2 ms | 3,9 ms |
+
+Der 95-%-Wert lag bei «mit allem» im Zweig bis 17,6 ms (Schienen), `main` bis 15,9 ms. Der Mehraufwand für Farbe, Kürzel und Vererbung beträgt bei 200 gefärbten Leitungen rund 1,5 bis 2,7 ms je Ziehschritt. **Nicht gemessen:** das Zeichnen der zweifarbigen Linien im Browser auf einer Seite mit 200 Leitungen (im Lastprojekt höchstens 49 Leitungen je Seite), 20 gleichzeitige Benutzer, Seiten mit sehr vielen Quellen am selben Pol, PDF-Ausgabe mit Farbblatt bei 2000 Seiten.
+
+*Beispielprojekt:* `examples/beispiel.voltaro` neu erzeugt. «Motorabgang Förderband» zeigt die Vererbung: Die drei Zuleitungen mit eigenem Potenzial (BR, SW, GR) geben ihr Kürzel durch Leitungsschutzschalter und Hauptkontakte bis zum Motor weiter (9 gefärbte Leitungen, das Textfeld «Aderfarbe» ist dort leer); «Kraftabgänge» zeigt es ab Schienen mit mehrpoligen Leitungen (35 gefärbte Leitungen, auch zweifarbiges GNGE); «Buskomponenten» zeigt DBL und das zweifarbige WS-DBL für +24 V und 0 V. Test: `shared/test/example.test.ts`.
+
+*Ungeprüft:* Die Nutzungstexte der Vorlage und die Kürzel sind gegen keine Norm geprüft (F-08). Farben und zweifarbige Muster sind nicht am gedruckten PDF und nicht auf einem anderen Bildschirm begutachtet; keine Sichtprüfung durch den Auftraggeber. Docker und Compose wurden mit diesem Stand **nicht** ausgeführt.
+
+*Testergebnis Aderfarben, 01.12.2026:* `npm run check` ohne Befund, Vitest 574/574 in 36 Dateien, `npm run build` erfolgreich, Playwright 69/69 (in drei Teilen: 23, 18, 28).
+
+**Offen über alle Phasen:** Compose, Images und nginx einmal mit `deploy/check-compose.sh` geprüft (F-11); Proxy-Beispiele, TLS und Anmeldung über OIDC im Container nie ausgeführt. Keine unabhängige Code- oder Sicherheitsprüfung. QElectroTech-Import nie mit der ganzen echten Sammlung (nur einzelne Elemente gelesen, F-05 Nachtrag), Loxone nicht gegengeprüft, KNX ungeprüft (F-06), Symbole fachlich ungeprüft, Schriftfeld und Klemmenplan nicht gegen Normen geprüft (F-04). authentik nur gegen einen Testanbieter. F-10 und die Bestätigung von F-13, F-14 stehen aus. Nicht gebaut: grafischer Vorlageneditor, automatische Adernummern, Beschriftungsstreifen, Gesamt-Stückliste, Verschieben einzelner Formen im Symboleditor, Bibliotheken für Makros über Projekte hinweg.
 
 ### Abnahmekriterien und ihr Nachweis
 
@@ -768,7 +832,7 @@ Der 95-%-Wert von `wireRoutes` blieb in diesen beiden Läufen unter 10 ms; ein w
 |---|---|---|
 | F-04 | Normenzugang ist vorhanden. Offen: Wer prüft die Symbole fachlich? Gelten Schweizer Vorgaben (NIN)? | Eigene Zeichnungen als `ungeprüft`, Prüfung durch euch |
 | F-07 | Pfade sind entschieden (siehe oben und 7.1). Offen: Raster 2,5 mm? | 2,5 mm |
-| F-08 | Aderfarben und Querschnitte als Vorgabe? Farbkürzel IEC 60757? | Kürzel IEC 60757, Vorgaben je Projekt leer |
+| F-08 | Aderfarben und Querschnitte als Vorgabe? Farbkürzel IEC 60757? | **Beantwortet am 01.12.2026**, siehe unten |
 | F-09 | Welche Schrift darf eingebettet werden? | Liberation Sans (SIL OFL 1.1) |
 
 **Später nötig**
@@ -785,6 +849,7 @@ Der 95-%-Wert von `wireRoutes` blieb in diesen beiden Läufen unter 10 ms; ein w
 
 **Beantwortet am 01.12.2026**
 
+- **F-08, Aderfarben:** Es gelten die **eigenen Kürzel des Auftraggebers** (BR, SW, GR, HBL, GNGE, RT, DBL, WS-DBL, WS-RT, OR, WS, VI), nicht IEC 60757. Die Farben stehen in einer **Tabelle je Projekt** mit der Vorlage des Auftraggebers statt leerer Vorgaben; Potenziale und Leitungen verweisen darauf, die Farbe vererbt sich durch durchgehende Pole (Abschnitt 7.2). Querschnitte sind nicht Teil davon und bleiben ein Feld je Leitung. **Die Nutzungstexte der Vorlage sind gegen keine Norm geprüft.**
 - **F-18, Leiter je Anschluss:** höchstens zwei je Geräteanschluss und je Klemmenseite (Reihenklemmen liessen typabhängig mehr zu; Grenze 2 als Standard). Schienen unbegrenzt, Abzweige auf Leitungen erlaubt und ohne Hinweis. Vorgabe des Auftraggebers mit Verweis auf die NIN; **Wortlaut nicht geprüft**.
 - **Loxone:** Link-Anschlüsse heissen `BU` und `WH`; Relay Extension mit einfacher Versorgung nach Datenblatt; Tree Extension mit je einem Tree-Ast links und rechts.
 

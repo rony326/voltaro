@@ -183,7 +183,7 @@ const main = cabinet('+S1', 'Hauptschrank');
   const p = sheet(main, 'Buskomponenten');
   const [rl1, rn] = p.rails(['L1', 'N', 'PE'], 35) as [string, string, string];
   const [plus, zero] = p.rails(['+24V', '0V'], 65) as [string, string];
-  const [link1] = p.rails(['LoxLink +', 'LoxLink -'], 85) as [string, string];
+  const [link1] = p.rails(['LoxLink BU', 'LoxLink WH'], 85) as [string, string];
   const [treeWhite, treeGreen] = p.rails(['Tree WH', 'Tree GN'], 105) as [string, string];
   const supply = p.place('netzteil', 45, 155), server = p.part('loxone:miniserver-compact', 120, 155), relays = p.part('loxone:relay-extension', 265, 155), inputs = p.part('loxone:nano-di-tree', 375, 157.5);
   p.run(p.tap(rl1, 42.5), p.at(supply, 'L'));

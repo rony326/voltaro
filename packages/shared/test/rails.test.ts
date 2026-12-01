@@ -93,11 +93,19 @@ describe('Schienensätze', () => {
       ['L+N+PE', true, ['L|solid|dot', 'N|dash|dot', 'PE|dashdot|dot']],
       ['24V/0V', true, ['24V DC|solid|dot', '0V|solid|dot']],
       ['KNX', true, ['KNX +|solid|dot', 'KNX -|solid|dot']],
-      ['LoxLink', true, ['LoxLink +|solid|loop', 'LoxLink -|solid|loop']],
+      ['LoxLink', true, ['LoxLink BU|solid|loop', 'LoxLink WH|solid|loop']],
       ['Tree', true, ['Tree WH|solid|dot', 'Tree GN|solid|dot']],
       ['DALI', true, ['DA+|solid|dot', 'DA-|solid|dot']],
     ]);
     expect(new Set(sets.map((s) => s.id)).size).toBe(sets.length);
+  });
+  it('LoxLink BU/WH lässt vorhandene Potenziale mit früheren Namen unverändert', () => {
+    const p = plant(), page = p.page(p.s1, '1');
+    const old = p.potential('LoxLink +');
+    const before = S.readIndex(p.index).potentials.get(old);
+    place(p, page, builtIn(p, 'LoxLink').entries);
+    expect(S.readIndex(p.index).potentials.get(old)).toEqual(before);
+    expect(potentials(p).map((x) => `${x.name.value}|${x.tap}`).sort()).toEqual(['LoxLink +|dot', 'LoxLink BU|loop', 'LoxLink WH|loop']);
   });
   it('geänderte Namen wirken nicht auf die eingebauten Sätze zurück', () => {
     const p = plant();

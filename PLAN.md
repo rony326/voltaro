@@ -460,6 +460,7 @@ Entscheid nötig: [F-05].
 - Netzteile und Zähler (`shared/src/vendor-power.ts`, Entwurf `docs/superpowers/specs/2026-12-01-bauteile-design.md`): 59 Symbole, ein Symbol je Typ, aus bereitgestellten Datenblättern abgelesen, nicht gegengeprüft. Die Weidmüller-Blätter sind ohne Abrufdatum bereitgestellt; die Quelle nennt Anleitung, Ausgabe und Artikel.
 - DMX4ALL (`shared/src/vendor-dmx4all.ts`, Entwurf `docs/superpowers/specs/2026-12-01-dmx4all-design.md`): 72 Symbole, ein Symbol je Produkt, aus 64 Handbüchern abgelesen, nicht gegengeprüft.
 - **Ausnahme Waveshare** (Auftraggeber, 01.12.2026): Für die drei Modbus-POE-Relaisbaugruppen 24964, 27876 und 30544 (`shared/src/vendor-waveshare.ts`) lagen keine Datenblätter vor; die Anschlüsse stammen aus Herstellerbildern, abgerufen am 30.11.2026, nicht gegengeprüft.
+- Siemens LOGO! (`shared/src/vendor-siemens.ts`, Entwurf `docs/superpowers/specs/2026-12-01-logo-design.md`): 19 Symbole. Die Siemens-Dokumente wurden auf Anweisung des Auftraggebers am 01.12.2026 von cache.industry.siemens.com abgerufen; abgelesen, nicht gegengeprüft.
 
 ---
 
@@ -861,6 +862,7 @@ Der 95-%-Wert lag bei «mit allem» im Zweig bis 17,6 ms (Schienen), `main` bis 
 - **Switches und Überspannungsableiter:** Grundbibliothek ergänzt um Switch 5 und 8 Ports (Kategorie Netzwerk, Kennbuchstabe K) und Überspannungsableiter 1P+N sowie 1P+N und 3P+N mit Meldekontakt (F); eigene Zeichnung, ungeprüft. Entwurf `docs/superpowers/specs/2026-12-01-neutrale-bauteile-design.md`. Ergänzt um 1P und 3P, je mit und ohne Meldekontakt.
 - **Klemmenblöcke:** Ein- und Ausspeisung unterscheiden sich nur in Lage und Beschriftung; Potenziale setzen sie keine. Umsetzung als Ausschnitt gewöhnlicher Klemmen (`shared/src/terminal-blocks.ts`). Der Ausschnitt kennt dafür neu die freiwillige Angabe `terminalKind`; ältere Programmstände übergehen sie, darum keine neue Schemaversion. Entwurf `docs/superpowers/specs/2026-12-01-klemmenbloecke-design.md`.
 - **Waveshare:** Relaisklemmen heissen nach ihrer Lage `CH1.1` bis `CH1.3`; welche davon Öffner, Schliesser und gemeinsam ist, bleibt am Gerät zu prüfen. RS485 ist auf den Bildern nicht vorhanden.
+- **Siemens LOGO!:** ein Symbol je Typ für 0BA8 bis 0BA2; bei 24CE und 24RCE ist das Klemmenbild nur für 0BA0 belegt. Nicht enthalten: LOGO!Power, CSM, CMK, CMR, CIM, Contact. Die Nutzungsbedingungen von Siemens sind nicht geprüft; übernommen sind nur technische Bezeichnungen, keine Grafiken oder Texte.
 - **DMX4ALL:** ein Symbol je Produkt; eigene Namen für Relaisklemmen und DMX-Gruppen. Offen: Handbuch zum PixxSplitter DR8 (zugeordnet war das des X9HR), ausgelaufene Produkte (keine Unterlagen), Belegung von Pin 7 und 8 am DMX-PWM 8 (Liste im Blatt lückenhaft), Polung der Versorgung am DMX-LED-Dimmer BB4 MK2 (im Bild liegt die rote Ader an GND; übernommen ist die Beschriftung).
 
 ---

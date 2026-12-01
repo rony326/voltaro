@@ -16,6 +16,8 @@ export const isCurrentClient = (token: string) => { const match = /^schema:(\d{1
 export interface Plant { kind: 'plants'; id: Id; tag: MvValue; name: MvValue; order: string; deleted: boolean }
 export interface Location {
   kind: 'locations'; id: Id; plantId: Id; tag: MvValue; name: MvValue; order: string; deleted: boolean;
+  /** Standort: Gebäude, Gebäudeteil, Raum; ohne Angabe leer. */
+  building: MvValue; section: MvValue; room: MvValue;
   /** Übersteuerte Pfadanzahl je Format; fehlt ein Format, gilt der Projektwert. */
   paths: Partial<Record<PageFormat, number>>;
   /** Übersteuerte Zeilenzahl je Format (0 = aus); fehlt ein Format, gilt der Projektwert. */
@@ -97,7 +99,7 @@ export function readIndex(doc: Y.Doc): ProjectIndex {
           if (typeof plain[`paths${f}`] === 'number') paths[f] = plain[`paths${f}`] as number;
           if (typeof plain[`rows${f}`] === 'number') rows[f] = plain[`rows${f}`] as number;
         }
-        result.locations.set(id, { kind, ...common, plantId: plain.plantId as Id, tag: mv('tag'), name: mv('name'), paths, rows });
+        result.locations.set(id, { kind, ...common, plantId: plain.plantId as Id, tag: mv('tag'), name: mv('name'), building: mv('building'), section: mv('section'), room: mv('room'), paths, rows });
       } else
         result.pages.set(id, {
           kind, ...common, locationId: plain.locationId as Id, number: mv('number'), name: mv('name'),

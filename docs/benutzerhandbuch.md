@@ -19,6 +19,14 @@ In der Projektliste entsteht ein neues Projekt, oder man liest eine Projektdatei
 
 Anlage (`=A1`) → Schrank (`+S1`) → Seiten. Links im Projektbaum anlegen, umsortieren und löschen. Rechts stehen die Eigenschaften des gewählten Objekts, darunter die Prüfungen. Ein Klick auf einen Hinweis führt zur Stelle.
 
+### Projektbaum nach Standort
+
+- In den Eigenschaften eines Schranks lassen sich unter «Standort» freiwillig **Gebäude**, **Gebäudeteil** und **Raum** eintragen. Bereits verwendete Werte werden vorgeschlagen.
+- Der Umschalter über dem Baum wechselt zwischen «nach Anlage» und «nach Standort»; die Wahl merkt sich der Browser.
+- «nach Standort» gliedert nach Gebäude, Gebäudeteil und Raum; leere Ebenen werden übersprungen. Schränke ohne jede Angabe stehen unter «Ohne Standort» am Schluss. Bei mehreren Anlagen steht deren Kennzeichen beim Schrank.
+- In dieser Ansicht lassen sich Schränke und Seiten wählen und öffnen. Angelegt, umsortiert und gelöscht wird in der Ansicht «nach Anlage».
+- Kennzeichen und Verweise ändern sich durch den Standort nicht.
+
 ## Oberfläche
 
 - Das dunkle Erscheinungsbild folgt der Einstellung des Betriebssystems. Zeichenblatt und PDF bleiben weiss.
@@ -60,6 +68,7 @@ Anlage (`=A1`) → Schrank (`+S1`) → Seiten. Links im Projektbaum anlegen, ums
 ## Dokumentation und Drucken
 
 - «Projektdaten»: Angaben für Deckblatt und Schriftfeld, Logo, Revisionen, Schriftfeldvorlage.
+- Der Standort eines Schranks steht in der Schriftfeldvorlage als `{building}`, `{section}` und `{room}` zur Verfügung. Das Deckblatt des Schranks führt ausgefüllte Angaben auf.
 - «Legenden»: Schrank und Legende wählen, Angaben direkt in der Tabelle ergänzen, Spalten anpassen, als PDF oder CSV ausgeben.
 - «Listen»: Stückliste und Kabelliste.
 - «Drucken / PDF»: Schränke und Bestandteile wählen. Massstabsgetreu mit «Tatsächliche Grösse» (100 %) drucken.

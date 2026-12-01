@@ -1,4 +1,4 @@
-import type { EntityKind } from './entities';
+import { SITE_FIELDS, type EntityKind } from './entities';
 import { buildTree, type ProjectIndex } from './index-doc';
 import type { Id } from './ids';
 import type { MvValue } from './mv';
@@ -52,6 +52,7 @@ export function checkIndex(index: ProjectIndex): CheckIssue[] {
     for (const loc of plant.locations) {
       field('locations', loc.id, 'tag', loc.tag, true);
       field('locations', loc.id, 'name', loc.name, false);
+      for (const site of SITE_FIELDS) field('locations', loc.id, site, loc[site], false);
       duplicates('pages', 'number', loc.pages.map((p) => ({ id: p.id, value: p.number })));
       for (const page of loc.pages) {
         field('pages', page.id, 'number', page.number, true);

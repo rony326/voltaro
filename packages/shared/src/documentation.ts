@@ -4,7 +4,7 @@ import { buildTree, byOrder, type LocationNode, type PlantNode } from './index-d
 import type { Id } from './ids';
 import { fitImage, textWidth, wrapText, type Image } from './layout';
 import { emptyPage, FRAME, pathCount, rowCount, SHEETS, type PageModel } from './page';
-import { FIELD_LABELS, fieldValues, LEGEND_FIELD_NAMES, legendColumns, readLegends, readLogo, readRevisions, TITLE_HEIGHT, titleTemplate, type Legend, type Logo } from './project-data';
+import { FIELD_LABELS, fieldValues, LEGEND_FIELD_NAMES, legendColumns, readLegends, readLogo, readRevisions, SITE_LABELS, TITLE_HEIGHT, titleTemplate, type Legend, type Logo } from './project-data';
 import { refFormat, type Project, type ProjectDevice } from './refs';
 import { pageShapes, sheetImages, sheetShapes, type TitleInfo } from './scene';
 import type { Shape, SymbolDef } from './symbols';
@@ -168,7 +168,7 @@ function tableSheets(part: DocPart, format: PageFormat, name: string, short: str
 }
 
 function cover(projectName: string, heading: string, subtitle: string, fields: Record<string, string>, logo: Logo | null): Pending {
-  const labels = FIELD_LABELS as Record<string, string>;
+  const labels: Record<string, string> = { ...FIELD_LABELS, ...SITE_LABELS };
   return {
     part: 'cover', format: 'A3L', name: 'Deckblatt', number: 'D1',
     body: (title) => {

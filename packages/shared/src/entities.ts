@@ -35,11 +35,15 @@ export const readColor = (value: unknown): string | null => (typeof value === 's
 export const TERMINAL_KINDS = ['standard', 'pe', 'n'] as const;
 export type TerminalKind = (typeof TERMINAL_KINDS)[number];
 
+/** Freiwillige Standortangaben eines Schranks, von grob nach fein. */
+export const SITE_FIELDS = ['building', 'section', 'room'] as const;
+export type SiteField = (typeof SITE_FIELDS)[number];
+
 /** Jede Objektart gehört genau einem Dokumenttyp. `mv` sind Mehrwertfelder, alles andere steht in `plain`. */
 export const KINDS = {
   plants: { doc: 'index', mv: ['tag', 'name'], plain: z.looseObject({ order, deletedAt }) },
   locations: {
-    doc: 'index', mv: ['tag', 'name'],
+    doc: 'index', mv: ['tag', 'name', ...SITE_FIELDS],
     plain: z.looseObject({ order, deletedAt, plantId: z.uuid(), numberFormat: z.string().max(60).nullish(), numberStart: z.number().int().min(0).nullish(), pathsA3L: pathCountValue.nullish(), pathsA4P: pathCountValue.nullish(), pathsA4L: pathCountValue.nullish(), rowsA3L: rowCountValue.nullish(), rowsA4P: rowCountValue.nullish(), rowsA4L: rowCountValue.nullish() }),
   },
   pages: { doc: 'index', mv: ['number', 'name'], plain: z.looseObject({ order, deletedAt, locationId: z.uuid(), type: z.enum(PAGE_TYPES), format: z.enum(PAGE_FORMATS) }) },
@@ -92,5 +96,6 @@ export const isMvField = (kind: EntityKind, field: string) => mvFields(kind).inc
  * verschachteltes Array würde beim gleichzeitigen ersten Setzen einen Wert still verlieren.
  */
 export const isLazyField = (kind: EntityKind, field: string) =>
-  (kind === 'placements' && isMvField(kind, field)) || (kind === 'devices' && (DEVICE_DATA as readonly string[]).includes(field));
+  (kind === 'placements' && isMvField(kind, field)) || (kind === 'devices' && (DEVICE_DATA as readonly string[]).includes(field))
+  || (kind === 'locations' && (SITE_FIELDS as readonly string[]).includes(field));
 export const mvEntries = z.array(mvEntrySchema);

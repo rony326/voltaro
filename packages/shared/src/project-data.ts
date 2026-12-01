@@ -1,10 +1,16 @@
-import type * as Y from 'yjs';
+import * as Y from 'yjs';
 import { z } from 'zod';
+import { SITE_FIELDS } from './entities';
 import { newId, type Id } from './ids';
+import { entityMap, mvSource } from './index-doc';
+import { resolveMv } from './mv';
 
 /** Angaben für Deckblatt und Schriftfeld, Logo, Vorlage, Revisionen und Legenden. Liegt in den Projekteinstellungen. */
 export const FIELDS = ['customer', 'projectNumber', 'creator', 'checker', 'date', 'revision'] as const;
 export const FIELD_LABELS: Record<(typeof FIELDS)[number], string> = { customer: 'Kunde', projectNumber: 'Projektnummer', creator: 'Ersteller', checker: 'Prüfer', date: 'Datum', revision: 'Revision' };
+
+/** Standortangaben des Schranks als Platzhalter `{building}`, `{section}`, `{room}`. */
+export const SITE_LABELS: Record<(typeof SITE_FIELDS)[number], string> = { building: 'Gebäude', section: 'Gebäudeteil', room: 'Raum' };
 
 const settings = (doc: Y.Doc) => doc.getMap('settings');
 const fieldKey = (name: string, locationId?: Id | null) => (locationId ? `loc:${locationId}:field:${name}` : `field:${name}`);
@@ -27,11 +33,18 @@ const deletedAt = z.number().nullish();
 const customSchema = z.object({ label: z.string().min(1).max(60), deletedAt });
 export const readCustomFields = (doc: Y.Doc): CustomField[] => entries(doc, 'custom:', customSchema);
 
-/** Feldwerte eines Schranks: eigene Angabe, sonst die des Projekts. */
+/** Feldwerte eines Schranks: eigene Angabe, sonst die des Projekts; dazu seine ausgefüllten Standortangaben. */
 export function fieldValues(doc: Y.Doc, locationId?: Id | null): Record<string, string> {
   const result: Record<string, string> = {};
   for (const [key, name] of [...FIELDS.map((f) => [f, f] as const), ...readCustomFields(doc).map((c) => [`custom-${c.id}`, c.label] as const)])
     result[name] = (locationId ? readField(doc, key, locationId) : '') || readField(doc, key);
+  const location = locationId ? entityMap(doc, 'locations').get(locationId) : undefined;
+  if (location instanceof Y.Map)
+    for (const field of SITE_FIELDS) {
+      // Leere Angaben fehlen: Das Deckblatt führt nur Ausgefülltes auf.
+      const value = resolveMv(mvSource(location, 'locations', field)).value.trim();
+      if (value) result[field] = value;
+    }
   return result;
 }
 

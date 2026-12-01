@@ -1,5 +1,5 @@
 import {
-  FIELD_NAMES, firstParent, KIND_NAMES, MAX_PATHS, MAX_ROWS, rowCount, moveEntity, PAGE_FORMAT_NAMES, PAGE_FORMATS, PAGE_TYPE_NAMES, pathCount, setPlain, T, validFormat, type MvValue,
+  FIELD_NAMES, firstParent, KIND_NAMES, MAX_PATHS, MAX_ROWS, rowCount, moveEntity, PAGE_FORMAT_NAMES, PAGE_FORMATS, PAGE_TYPE_NAMES, pathCount, setPlain, SITE_FIELDS, siteSuggestions, T, validFormat, type MvValue,
 } from '@voltaro/shared';
 import type * as Y from 'yjs';
 import { NumberingFields } from './NumberingFields';
@@ -28,6 +28,9 @@ export function Details({ session, snap, selected }: { session: ProjectSession; 
         <p className="muted">{FIELD_NAMES.type}: {PAGE_TYPE_NAMES[item.type]}</p>
       </>}
       {item.kind === 'locations' && <>
+        <h3>{T.site}</h3>
+        {SITE_FIELDS.map((field) => <MvField key={field} session={session} handle={session.main} peers={snap.peers} issues={snap.issues} readOnly={readOnly} kind="locations" id={item.id} field={field} value={item[field]}
+          suggestions={siteSuggestions(snap.index, field)} />)}
         <h3>{T.paths}</h3>
         {PAGE_FORMATS.map((f) => (
           <label className="plain" key={f}>{PAGE_FORMAT_NAMES[f]}

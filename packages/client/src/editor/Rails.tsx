@@ -75,7 +75,7 @@ function previousPage(snap: Snapshot, page: Page): Page | undefined {
 }
 
 /** Umbenennen und Löschen des gewählten eigenen Satzes. Gleichzeitig gesetzte Namen werden zur Wahl gestellt. */
-function OwnRailSet({ session, snap, id, onRemove }: { session: ProjectSession; snap: Snapshot; id: Id; onRemove: () => void }) {
+export function OwnRailSet({ session, snap, id, onRemove }: { session: ProjectSession; snap: Snapshot; id: Id; onRemove: () => void }) {
   const [draft, setDraft] = useState<string | null>(null);
   const [missing, setMissing] = useState(false);
   const name = snap.index.railSets.get(id)!.name;
@@ -88,11 +88,11 @@ function OwnRailSet({ session, snap, id, onRemove }: { session: ProjectSession; 
   return (
     <>
       <form className="row" onSubmit={(e) => { e.preventDefault(); rename(draft ?? name.value); }}>
-        <label className="plain">{T.railSetNewName}<input maxLength={100} value={draft ?? name.value} onChange={(e) => setDraft(e.target.value)} /></label>
-        <button>{T.renameRailSet}</button>
-        <button type="button" onClick={onRemove}>{T.deleteRailSet}</button>
+        <label className="plain">{T.railSetNewName}<input maxLength={100} value={draft ?? name.value} readOnly={snap.readOnly} onChange={(e) => setDraft(e.target.value)} /></label>
+        <button disabled={snap.readOnly}>{T.renameRailSet}</button>
+        <button type="button" disabled={snap.readOnly} onClick={onRemove}>{T.deleteRailSet}</button>
       </form>
-      {name.conflict && <div className="hint conflict" role="group" aria-label={T.conflict}><p>{T.conflict}</p>{name.candidates.map((c) => <button key={c.id} onClick={() => rename(c.v)}>{T.use}: {c.v}</button>)}</div>}
+      {name.conflict && <div className="hint conflict" role="group" aria-label={T.conflict}><p>{T.conflict}</p>{name.candidates.map((c) => <button key={c.id} disabled={snap.readOnly} onClick={() => rename(c.v)}>{T.use}: {c.v}</button>)}</div>}
       {missing && <p className="hint">{T.railSetNameMissing}</p>}
     </>
   );

@@ -1,5 +1,5 @@
 import { SITE_FIELDS, type EntityKind } from './entities';
-import { buildTree, type ProjectIndex } from './index-doc';
+import { byOrder, buildTree, type ProjectIndex } from './index-doc';
 import type { Id } from './ids';
 import type { MvValue } from './mv';
 import { junctionDegrees, resolveEndpoint, type Device, type PageModel, type Rail } from './page';
@@ -60,6 +60,12 @@ export function checkIndex(index: ProjectIndex): CheckIssue[] {
       }
     }
   }
+  // Gleichzeitiges Platzieren desselben Schienensatzes legt Potenziale doppelt an; Fortsetzungen hängen an der ID und
+  // bleiben dann aus. Gemeldet, nie zusammengeführt.
+  const potentials = [...index.potentials.values()].filter((p) => !p.deleted).sort(byOrder);
+  duplicates('potentials', 'name', potentials.map((p) => ({ id: p.id, value: p.name })));
+  for (const p of potentials) field('potentials', p.id, 'name', p.name, false);
+  for (const s of [...index.railSets.values()].filter((s) => !s.deleted).sort(byOrder)) field('railSets', s.id, 'name', s.name, false);
   return issues;
 }
 

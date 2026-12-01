@@ -19,9 +19,13 @@ export function labelName(key: string): string {
 /** Verschiebung in mm, etwa `Kennzeichen 1,5/-0,5 mm`. */
 export const labelOffset = (key: string, [dx, dy]: [number, number]) => `${labelName(key)} ${[dx, dy].map((n) => String(n / 100).replace('.', ',')).join('/')} mm`;
 
+/** Feld eines Hinweises. «Name» allein sagt nicht, wessen: Potenziale und Schienensätze haben keine Seite, die es zeigt. */
+const issueField = (i: CheckIssue) => (i.field === 'name' && i.kind === 'potentials' ? 'Potenzialname'
+  : i.field === 'name' && i.kind === 'railSets' ? 'Name des Schienensatzes' : FIELD_NAMES[i.field ?? ''] ?? i.field);
+
 const ISSUES: Record<CheckIssue['code'], (i: CheckIssue) => string> = {
-  conflict: (i) => `${FIELD_NAMES[i.field ?? ''] ?? i.field}: gleichzeitig gesetzt (${i.values.join(' / ')})`,
-  duplicate: (i) => `${FIELD_NAMES[i.field ?? ''] ?? i.field} ${i.values[0]} ist mehrfach vergeben`,
+  conflict: (i) => `${issueField(i)}: gleichzeitig gesetzt (${i.values.join(' / ')})`,
+  duplicate: (i) => `${issueField(i)} ${i.values[0]} ist mehrfach vergeben`,
   orphan: (i) => `${KIND_NAMES[i.kind]} ohne übergeordnetes Objekt`,
   invalid: (i) => `${KIND_NAMES[i.kind]} mit ungültigen Daten`,
   empty: (i) => `${FIELD_NAMES[i.field ?? ''] ?? i.field} fehlt`,

@@ -1,13 +1,29 @@
 import {
-  FIELD_NAMES, firstParent, KIND_NAMES, MAX_PATHS, MAX_ROWS, rowCount, moveEntity, PAGE_FORMAT_NAMES, PAGE_FORMATS, PAGE_TYPE_NAMES, pathCount, setPlain, SITE_FIELDS, siteSuggestions, T, validFormat, type MvValue,
+  deleteRailSet, FIELD_NAMES, firstParent, KIND_NAMES, MAX_PATHS, MAX_ROWS, rowCount, moveEntity, PAGE_FORMAT_NAMES, PAGE_FORMATS, PAGE_TYPE_NAMES, pathCount, setPlain, SITE_FIELDS, siteSuggestions, T, validFormat, type MvValue,
 } from '@voltaro/shared';
 import type * as Y from 'yjs';
 import { NumberingFields } from './NumberingFields';
 import { MvField } from './MvField';
+import { OwnRailSet } from './editor/Rails';
 import type { ProjectSession, Snapshot } from './session';
 
 export function Details({ session, snap, selected }: { session: ProjectSession; snap: Snapshot; selected: string | null }) {
   const item = selected ? (snap.index.plants.get(selected) ?? snap.index.locations.get(selected) ?? snap.index.pages.get(selected)) : undefined;
+  // Potenziale und eigene Schienensätze stehen nicht im Baum; hierher führen ihre Prüfhinweise.
+  const potential = selected ? snap.index.potentials.get(selected) : undefined;
+  if (potential && !potential.deleted) return (
+    <div className="details">
+      <h3>{KIND_NAMES.potentials}</h3>
+      <MvField session={session} handle={session.main} peers={snap.peers} issues={snap.issues} readOnly={snap.readOnly} kind="potentials" id={potential.id} field="name" value={potential.name} />
+    </div>
+  );
+  const set = selected ? snap.index.railSets.get(selected) : undefined;
+  if (set && !set.deleted) return (
+    <div className="details">
+      <h3>{KIND_NAMES.railSets}</h3>
+      <OwnRailSet session={session} snap={snap} id={set.id} onRemove={() => session.remove(T.deletedNamed(set.name.value), () => deleteRailSet(session.doc, session.ctx, set.id))} />
+    </div>
+  );
   if (!item || item.deleted) return <p className="muted">{T.select}</p>;
   const orphan = snap.tree.orphans.find((o) => o.id === item.id);
   const released = item.kind === 'pages' ? snap.locks.get(item.locationId) : item.kind === 'locations' ? snap.locks.get(item.id) : undefined;

@@ -863,7 +863,6 @@ export class ProjectResolver {
           issue('core-busy', 'connections', first.connectionId, [`${index.cables.get(core.cableId)?.tag.value ?? '?'}/${core.name.value}`], { pageId: first.pageId });
       }
       for (const cable of index.cables.values()) if (!cable.deleted && cable.tag.conflict) issue('conflict', 'cables', cable.id, cable.tag.candidates.map((c) => c.v), { field: 'tag' });
-      for (const p of index.potentials.values()) if (!p.deleted && p.name.conflict) issue('conflict', 'potentials', p.id, p.name.candidates.map((c) => c.v), { field: 'name' });
       return issues;
     };
 

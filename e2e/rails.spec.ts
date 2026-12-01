@@ -817,3 +817,36 @@ test('Anfangsanschluss währenddessen von jemand anderem belegt: Die Leitung ble
   await expect(canvas(page).getByTestId('pin-full').getByText('Anschluss belegt (2 Leiter)')).toBeVisible();
   await expect(elements(page, 'connection')).toHaveCount(2);
 });
+
+test('Gleichnamige Potenziale: Hinweis führt zum Namen und lässt sich lösen', async ({ open }) => {
+  const page = await sheet(open);
+  await canvas(page).click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('s');
+  await chooser(page).getByRole('button', { name: 'L+N+PE', exact: true }).click();
+  await click(page, 100, 60);
+  await expect(elements(page, 'rail')).toHaveCount(3);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+
+  // Ein zweites Potenzial mit dem Namen L, hier über die Tabellen erzeugt.
+  await page.getByRole('button', { name: 'Tabellen' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Tabelle').selectOption('potentials');
+  const second = dialog.locator('table.grid tbody input').nth(1);
+  await expect(second).toHaveValue('N');
+  await second.fill('L');
+  await second.press('Enter');
+  await dialog.getByRole('button', { name: 'Schliessen' }).click();
+
+  const checks = page.getByRole('region', { name: 'Prüfungen' });
+  const hint = checks.getByRole('button', { name: 'Potenzialname L ist mehrfach vergeben' });
+  await expect(hint).toHaveCount(2);
+  await hint.last().click();
+  const props = page.getByRole('region', { name: 'Eigenschaften' });
+  await expect(props.getByRole('heading', { name: 'Potenzial' })).toBeVisible();
+  const name = props.getByLabel('Name', { exact: true });
+  await expect(name).toHaveValue('L');
+  await name.fill('N');
+  await name.press('Enter');
+  await expect(hint).toHaveCount(0);
+});

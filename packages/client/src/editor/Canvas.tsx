@@ -7,9 +7,9 @@ import {
 import type { ProjectSession, Snapshot } from '../session';
 import { Element, Shapes } from './elements';
 import { noteUsed } from './palette-state';
+import { pinch, wheelScale, type Fingers, type View } from './pinch';
 import type { PageState } from './usePage';
 
-interface View { x: number; y: number; scale: number }
 type Gesture =
   | { type: 'pan'; screen: Pt; view: View }
   | { type: 'move'; screen: Pt; start: Pt; delta: Pt; ids: Id[]; anchor: Anchor | null; moved?: boolean }
@@ -86,6 +86,9 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
   const [wire, setWire] = useState<{ from: WireTarget; at: Pt; via: Pt[]; refused?: boolean } | null>(null);
   const [rotation, setRotation] = useState<Rot>(0);
   const space = useRef(false);
+  /** Aufliegende Finger (Bildschirmpunkte) und, solange zwei aufliegen, der Ausschnitt und die Lage beim Auflegen. */
+  const touches = useRef(new Map<number, Pt>());
+  const pinching = useRef<{ view: View; from: Fingers } | null>(null);
   // Ein einzelnes Symbol lässt sich vor dem Setzen drehen.
   const ghost = tool.name === 'place' ? { ...tool.fragment, placements: tool.fragment.placements.map((p) => (tool.fragment.placements.length === 1 ? { ...p, rot: rotation } : p)) } : null;
   /** Abstand des Anschlusses, den «Spalte mittig» beim Setzen einrastet, rechts vom Einfügepunkt. */
@@ -153,7 +156,8 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
       const box = el.getBoundingClientRect();
       const [sx, sy] = [e.clientX - box.left, e.clientY - box.top];
       const v = live.current;
-      const scale = Math.min(0.5, Math.max(0.005, v.scale * Math.exp(-e.deltaY * 0.0015)));
+      // Das Spreizen auf dem Trackpad kommt als Strg + Rad in kleinen Schritten.
+      const scale = wheelScale(v.scale, e.deltaY, e.ctrlKey);
       preview({ scale, x: v.x + sx / v.scale - sx / scale, y: v.y + sy / v.scale - sy / scale }, view);
     };
     el.addEventListener('wheel', onWheel, { passive: false });
@@ -253,8 +257,27 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
 
   const insert = (fragment: Fragment, at: Pt) => session.insert(() => insertFragment({ indexDoc: session.doc, locationDoc: location.doc, pageDoc: handle.doc, locationId: page.locationId, pageId: page.id }, session.ctx, fragment, at));
 
+  /** Die beiden aufliegenden Finger in Bildpunkten der Zeichenfläche. */
+  const fingers = (): Fingers => {
+    const box = host.current!.getBoundingClientRect();
+    const [a, b] = [...touches.current.values()] as [Pt, Pt];
+    return [[a[0] - box.left, a[1] - box.top], [b[0] - box.left, b[1] - box.top]];
+  };
   const down = (e: React.PointerEvent) => {
     host.current!.focus();
+    // Zwei Finger verschieben und zoomen das Blatt; was der erste Finger begonnen hat, gilt nicht.
+    if (e.pointerType === 'touch') {
+      touches.current.set(e.pointerId, [e.clientX, e.clientY]);
+      if (touches.current.size === 2) {
+        update(null);
+        adjusted.current = true;
+        apply(live.current);
+        pinching.current = { view: live.current, from: fingers() };
+        host.current!.setPointerCapture(e.pointerId);
+        return;
+      }
+      if (touches.current.size > 2) return;
+    }
     const at = world(e);
     if (e.button === 1 || (e.button === 0 && space.current)) {
       adjusted.current = true;
@@ -340,6 +363,11 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
 
   const lastSent = useRef(0);
   const move = (e: React.PointerEvent) => {
+    if (touches.current.has(e.pointerId)) touches.current.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pinching.current && touches.current.size === 2) {
+      preview(pinch(pinching.current.view, pinching.current.from, fingers()), view);
+      return;
+    }
     const g = gestureRef.current;
     if (g?.type === 'pan') {
       preview({ ...g.view, x: g.view.x - (e.clientX - g.screen[0]) / g.view.scale, y: g.view.y - (e.clientY - g.screen[1]) / g.view.scale }, view);
@@ -373,7 +401,13 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
     if (performance.now() - lastSent.current > 50) { lastSent.current = performance.now(); handle.present('cursor', at); }
   };
 
-  const up = () => {
+  const up = (e: React.PointerEvent) => {
+    touches.current.delete(e.pointerId);
+    if (pinching.current) {
+      // Der übrig bleibende Finger beginnt nichts Neues.
+      if (touches.current.size < 2) { pinching.current = null; apply(live.current); }
+      return;
+    }
     const g = gestureRef.current;
     update(null);
     if (g?.type === 'label') {

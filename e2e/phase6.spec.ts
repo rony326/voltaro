@@ -120,10 +120,13 @@ test('eigene Bibliothek: Symbol zeichnen, speichern, platzieren, exportieren und
 
 test('Gerätekasten mit eigenen Anschlüssen aus der Palette', async ({ open }) => {
   const { admin: { page } } = await sheet(open, []);
-  const answers = ['Steuergerät', 'L, N', 'Q1, Q2, Q3'];
-  page.removeAllListeners('dialog');
-  page.on('dialog', (d) => void d.accept(answers.shift()));
   await page.getByRole('button', { name: '+ Gerätekasten' }).click();
+  const form = page.getByTestId('ask');
+  await form.getByLabel('Symbolname').fill('Steuergerät');
+  await form.getByLabel('Anschlüsse oben, durch Komma getrennt').fill('L, N');
+  await form.getByLabel('Anschlüsse unten, durch Komma getrennt').fill('Q1, Q2, Q3');
+  await form.getByRole('button', { name: 'Anlegen' }).click();
+  await expect(form).toHaveCount(0);
   await click(page, 150, 120);
   await page.keyboard.press('Escape');
   await expect(canvas(page).getByText('Steuergerät')).toBeVisible();

@@ -74,3 +74,10 @@ export async function addCabinet(page: Page) {
   await page.getByRole('button', { name: '+ Anlage' }).click();
   await page.getByRole('button', { name: '+ Schrank' }).click();
 }
+
+/** Rückfrage der Oberfläche (statt eines Browserfensters) mit der benannten Handlung beantworten. */
+export const confirmAsk = async (page: Page, action: string) => {
+  const ask = page.getByTestId('ask');
+  await ask.getByRole('button', { name: action, exact: true }).click();
+  await expect(ask).toHaveCount(0);
+};

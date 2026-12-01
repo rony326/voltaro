@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import type { Page } from '@playwright/test';
-import { addCabinet, api, expect, login, openProject, PASSWORD, setField, team, test, tree } from './helpers';
+import { addCabinet, api, confirmAsk, expect, login, openProject, PASSWORD, setField, team, test, tree } from './helpers';
 import { canvas, click, elements, openPage, place } from './editor';
 
 type Open = Parameters<typeof team>[0];
@@ -77,6 +77,7 @@ test('Einreichen, kommentieren, freigeben: der Schrank ist für alle gesperrt, b
 
   dialog = await review(e);
   await row(dialog).getByRole('button', { name: 'Neue Revision eröffnen' }).click();
+  await confirmAsk(e, 'Fortfahren');
   await expect(row(dialog)).toContainText('In Bearbeitung nach Revision A');
   await expect(row(dialog).getByLabel('Revisionsindex')).toHaveValue('B');
   await close(e);
@@ -119,6 +120,7 @@ test('Versionsstand sichern, vergleichen und wiederherstellen', async ({ open })
   await expect(same).not.toHaveCount(0);
   for (const shape of await same.all()) expect(await shape.evaluate((x) => getComputedStyle(x).color)).toBe('rgb(167, 173, 169)');
   await item.getByRole('button', { name: 'Wiederherstellen' }).click();
+  await confirmAsk(e, 'Wiederherstellen');
   await expect(dialog).toContainText('Vor Wiederherstellung von Vor Umbau');
   await close(e);
   await expect(tag(o)).not.toHaveText('-F99');

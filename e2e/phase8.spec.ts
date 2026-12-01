@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import type { Download, Page } from '@playwright/test';
 import { strFromU8, unzipSync } from 'fflate';
-import { addCabinet, api, expect, login, PASSWORD, team, test, tree } from './helpers';
+import { addCabinet, api, confirmAsk, expect, login, PASSWORD, team, test, tree } from './helpers';
 import { canvas, elements, openPage, place } from './editor';
 
 type Open = Parameters<typeof team>[0];
@@ -50,11 +50,13 @@ test('Schrank während der Offline-Zeit freigegeben: sichern oder verwerfen, nic
   await expect(e.getByRole('alert')).toContainText('nicht übernommen', { timeout: 20_000 });
   expect(await placements(await exportLocal(e))).toBe(2);
   await e.getByRole('button', { name: 'Lokale Änderungen verwerfen' }).click();
+  await confirmAsk(e, 'Lokale Änderungen verwerfen');
   await saved(e);
   await openPage(e);
   await expect(elements(e, 'placement')).toHaveCount(1);
   await expect(e.getByRole('alert')).toHaveCount(0);
   await row.getByRole('button', { name: 'Neue Revision eröffnen' }).click();
+  await confirmAsk(a, 'Fortfahren');
   await expect(e.getByLabel('Symbol suchen')).toBeVisible();
   await e.waitForTimeout(1000);
   await expect(elements(a, 'placement')).toHaveCount(1);
@@ -73,6 +75,7 @@ test('Schreibrecht während der Offline-Zeit entzogen, auch nach Neuladen', asyn
   await expect(e.getByRole('alert')).toContainText('kein Schreibrecht', { timeout: 20_000 });
   expect(await placements(await exportLocal(e))).toBe(2);
   await e.getByRole('button', { name: 'Lokale Änderungen verwerfen' }).click();
+  await confirmAsk(e, 'Lokale Änderungen verwerfen');
   await saved(e);
   await openPage(e);
   await expect(elements(e, 'placement')).toHaveCount(1);
@@ -92,6 +95,7 @@ test('Ausschluss während der Offline-Zeit: lokaler Stand sichern und löschen',
   await expect(e.getByText('Auf diesem Gerät liegt noch eine lokale Kopie')).toBeVisible({ timeout: 20_000 });
   expect(await placements(await exportLocal(e))).toBe(2);
   await e.getByRole('button', { name: 'Lokale Kopie löschen' }).click();
+  await confirmAsk(e, 'Lokale Kopie löschen');
   await expect(e.getByText('Auf diesem Gerät liegt noch eine lokale Kopie')).toHaveCount(0);
   await expect.poll(() => e.evaluate(async (p) => (await indexedDB.databases()).filter((d) => d.name?.includes(p)).length, id)).toBe(0);
   await expect(elements(a, 'placement')).toHaveCount(1);

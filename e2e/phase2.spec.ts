@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import * as Y from 'yjs';
 import * as S from '../packages/shared/src/index';
-import { addCabinet, expect, team, test, tree } from './helpers';
+import { addCabinet, confirmAsk, expect, team, test, tree } from './helpers';
 import { at, canvas, click, drag, elements, openPage, place, wire } from './editor';
 
 type Open = Parameters<typeof team>[0];
@@ -141,10 +141,12 @@ test('Pfadanzahl je Projekt und je Schrank, PDF massgenau', async ({ open }) => 
   await expect.poll(numbers).toBe(10);
   await page.getByRole('button', { name: 'Einstellungen' }).click();
   await page.getByRole('dialog').getByLabel('Pfade je Blatt A3 quer').selectOption('8');
+  await confirmAsk(page, 'Ändern');
   await page.getByRole('dialog').getByRole('button', { name: 'Schliessen' }).click();
   await expect.poll(numbers).toBe(8);
   await tree(page).locator('.node.locations .label').click();
   await page.getByLabel('Pfade je Blatt A3 quer').selectOption('5');
+  await confirmAsk(page, 'Ändern');
   await openPage(page);
   await expect.poll(numbers).toBe(5);
   await place(page, 'Sicherung', 100, 60);

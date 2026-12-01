@@ -28,23 +28,27 @@ export function poleRole(...names: (string | undefined)[]): PoleRole {
 const conductor = (name: string) => /^L[1-3]?$/i.test(name.trim()) || poleRole(name) !== 'phase';
 
 /**
- * Polzahl des angeklickten Ziels: gleich viele Anschlüsse oben und unten (2 bis 5); sonst die Anschlüsse in Richtung des
- * angeklickten, wenn sie alle Leiter benennen (Überspannungsableiter, Einspeisungen); sonst 1.
+ * Polzahl des angeklickten Ziels: gleich viele Anschlüsse oben und unten (2 bis 5); bei Schutzorganen sonst die
+ * Anschlüsse in Richtung des angeklickten, wenn sie alle verschiedene Leiter benennen (Überspannungsableiter); sonst 1.
  */
 export function defaultPoles(model: PageModel, symbols: Map<string, SymbolDef>, t: WireTarget): number {
   if (t.type !== 'pin') return 1;
   const p = model.placements.get(t.placement);
   const s = p && symbols.get(p.symbol);
-  if (!s) return 1;
+  if (!s || s.pinLabels === 'none') return 1;
   const within = (n: number) => n >= 2 && n <= MAX_POLES;
   const up = s.pins.filter((pin) => pin.dir === 'up').length, down = s.pins.filter((pin) => pin.dir === 'down').length;
-  if (s.pinLabels !== 'none' && up === down && within(up)) return up;
+  if (up === down && within(up)) return up;
+  // Nur Schutzorgane (Überspannungsableiter); Gerätekästen behalten die Vorgabe 1.
+  if (s.category !== 'Schutzorgane') return 1;
   const dir = s.pins.find((pin) => pin.id === t.pin)?.dir;
   const side = s.pins.filter((pin) => pin.dir === dir);
-  return within(side.length) && side.every((pin) => conductor(pin.name)) ? side.length : 1;
+  const distinct = new Set(side.map((pin) => pin.name)).size === side.length;
+  return within(side.length) && distinct && side.every((pin) => conductor(pin.name)) ? side.length : 1;
 }
 
-interface Candidate extends Pole { dir: Dir | null }
+/** `name`: Anschlussname bei Symbolen (nicht bei Klemmen), Potenzialname bei Schienen. */
+interface Candidate extends Pole { dir: Dir | null; name?: string }
 
 /** Junction auf einer Schiene gilt als Schienenabgriff. */
 function normalized(model: PageModel, t: WireTarget): WireTarget {
@@ -77,7 +81,10 @@ function allCandidates(model: PageModel, symbols: Map<string, SymbolDef>, index:
       const clicked = model.rails.get(t.rail);
       if (!clicked) return { list: [], start: -1 };
       const rails = [...model.rails.values()].filter((r) => r.x1 <= t.x && t.x <= r.x2).sort((a, b) => a.y - b.y || (a.id < b.id ? -1 : 1));
-      const list = rails.map((r): Candidate => ({ target: { type: 'rail', rail: r.id, x: t.x }, at: [t.x, r.y], role: poleRole(potentialName(r.potentialId)), dir: null }));
+      const list = rails.map((r): Candidate => {
+        const name = potentialName(r.potentialId);
+        return { target: { type: 'rail', rail: r.id, x: t.x }, at: [t.x, r.y], role: poleRole(name), dir: null, ...(name === undefined ? {} : { name }) };
+      });
       return ordered(list, rails.findIndex((r) => r.id === t.rail));
     }
     case 'pin': {
@@ -94,9 +101,10 @@ function allCandidates(model: PageModel, symbols: Map<string, SymbolDef>, index:
         const q = model.placements.get(placement)!;
         // Klemmen: die Klemmenart, sonst die Klemmennummer.
         const terminal = q.terminalId ? terminals.get(q.terminalId) : undefined;
+        const name = pinName(placement, pin);
         const role = terminal && terminal.kind !== 'standard' ? terminal.kind
-          : poleRole(pinName(placement, pin), potentialName(q.potentialId), terminal?.number.value);
-        return { target: { type: 'pin', placement, pin }, at: e.pos, role, dir: e.dir };
+          : poleRole(name, potentialName(q.potentialId), terminal?.number.value);
+        return { target: { type: 'pin', placement, pin }, at: e.pos, role, dir: e.dir, ...(q.terminalId || name === undefined ? {} : { name }) };
       };
       const list: Candidate[] = p.terminalId && p.deviceId
         // Klemmen derselben Leiste auf gleicher Höhe.
@@ -254,9 +262,18 @@ function pairUp(a: Candidate[], b: Candidate[], count: number): { pairs: [Candid
     }
   const pairs: [Candidate, Candidate][] = [];
   const used = new Set<Candidate>();
+  // Gleichnamige Anschlüsse sind ein Leiter: Sie erhalten nie zwei verschieden benannte Gegenstücke (etwa L1 und L2 an
+  // zwei Anschlüssen «L»); das spätere Paar entfällt.
+  const partner = new Map<string, string>();
+  const clash = (c: Candidate, other: Candidate, side: number) => c.name !== undefined && other.name !== undefined && partner.has(`${side}:${c.name}`) && partner.get(`${side}:${c.name}`) !== other.name;
   for (const role of ['phase', 'n', 'pe'] as const) {
     const [x, y] = sel.map((s) => s.filter((c) => c.role === role));
-    for (let i = 0; i < Math.min(x!.length, y!.length); i++) { pairs.push([x![i]!, y![i]!]); used.add(x![i]!).add(y![i]!); }
+    for (let i = 0; i < Math.min(x!.length, y!.length); i++) {
+      const [f, t] = [x![i]!, y![i]!];
+      if (clash(f, t, 0) || clash(t, f, 1)) continue;
+      if (f.name !== undefined && t.name !== undefined) { partner.set(`0:${f.name}`, t.name); partner.set(`1:${t.name}`, f.name); }
+      pairs.push([f, t]); used.add(f).add(t);
+    }
   }
   // Reihenfolge nach der Lage auf der Ausgangsseite.
   pairs.sort((p, q) => sel[0]!.indexOf(p[0]) - sel[0]!.indexOf(q[0]));

@@ -254,11 +254,47 @@ describe('Mehrpolige Leitung', () => {
       d(t.pin(def ? S.insertFragment(t.page.target, A, S.symbolFragment(def), [5000, 5000]).ids[0]! : t.page.place(symbol, 100, 100), pin));
     expect([at('ueberspannung-4p', 'L1'), at('ueberspannung-4p', 'PE'), at('ueberspannung-4p-melde', 'N'), at('ueberspannung-4p-melde', '11')]).toEqual([4, 1, 4, 1]);
     expect([at('ueberspannung-3p', 'L2'), at('ueberspannung-2p', 'L'), at('ueberspannung-1p', 'L')]).toEqual([3, 2, 1]);
+    // Gerätekästen der Herstellerbibliotheken behalten die alte Vorgabe: Einzelne Leitungen von dort bleiben einpolig.
     const vendor = (id: string) => [...S.LOXONE_LIBRARY, ...S.KNX_LIBRARY].find((s) => s.id === id)!;
-    expect(at('', 'L1', vendor('loxone:wallbox-11kw-tree'))).toBe(5);
-    expect(at('', 'L', vendor('knx:spannungsversorgung'))).toBe(3);
+    expect([at('', 'L1', vendor('loxone:wallbox-11kw-tree')), at('', 'L', vendor('knx:spannungsversorgung')), at('', 'L', vendor('loxone:nano-dimmer-air'))]).toEqual([1, 1, 1]);
     // Nicht nur Leiter: weiterhin einpolig.
-    expect([at('', '+24V', vendor('loxone:energy-meter-3-phase-tree')), at('wechsler', '12'), at('motor-3ph', 'U1')]).toEqual([1, 1, 1]);
+    expect([at('wechsler', '12'), at('motor-3ph', 'U1')]).toEqual([1, 1]);
+  });
+
+  it('defaultPoles: Wallbox und KNX-Spannungsversorgung an eine Klemme bleiben eine Leitung', () => {
+    const t = setup([]);
+    const k = t.page.place('klemme', 50, 150);
+    for (const id of ['loxone:wallbox-11kw-tree', 'knx:spannungsversorgung']) {
+      const def = [...S.LOXONE_LIBRARY, ...S.KNX_LIBRARY].find((s) => s.id === id)!;
+      const box = S.insertFragment(t.page.target, A, S.symbolFragment(def), [10000, 5000]).ids[0]!;
+      const pin = def.pins.find((x) => x.name === 'L1' || x.name === 'L')!.id;
+      const d = (target: S.WireTarget) => S.defaultPoles(t.page.model(), t.symbols(), target);
+      expect(Math.max(d(t.pin(box, pin)), d(t.pin(k, '1'))), id).toBe(1);
+    }
+  });
+
+  it('defaultPoles: gleichnamige Leiteranschlüsse zählen nicht als Pole', () => {
+    const t = setup([]);
+    const def: S.SymbolDef = { ...S.LIBRARY.find((s) => s.id === 'basis:ueberspannung-2p')!, id: 'test:doppelt', pins: [
+      { id: 'L', name: 'L', x: 0, y: -750, dir: 'up', required: true }, { id: 'L~2', name: 'L', x: 750, y: -750, dir: 'up', required: true },
+      { id: 'N', name: 'N', x: 1500, y: -750, dir: 'up', required: true }, { id: 'PE', name: 'PE', x: 0, y: 1000, dir: 'down', required: true },
+    ] };
+    const id = S.insertFragment(t.page.target, A, S.symbolFragment(def), [10000, 10000]).ids[0]!;
+    expect(S.defaultPoles(t.page.model(), t.symbols(), t.pin(id, 'L'))).toBe(1);
+  });
+
+  it('Schienen L1, L2, L3, N (, PE) an L1, L2, L3, PE, N mit 4 Polen: drei Phasen und N', () => {
+    // Gewählt sind auf der Geräteseite L1, L2, L3, PE, auf der Schienenseite L1, L2, L3, N. Das PE ohne Gegenstück weicht
+    // zuerst (vor einer Phase); N wird vor PE eingetauscht, weil die Rollen in der Reihenfolge N, PE geprüft werden. So
+    // bleiben alle drei Phasen und N, PE ist rot.
+    const def: S.SymbolDef = { ...S.LIBRARY.find((s) => s.id === 'basis:ueberspannung-4p')!, id: 'test:l123-pe-n', pins:
+      ['L1', 'L2', 'L3', 'PE', 'N'].map((name, i) => ({ id: name, name, x: i * 750, y: -750, dir: 'up' as const, required: true })) };
+    for (const rails of [['L1', 'L2', 'L3', 'N'], ['L1', 'L2', 'L3', 'N', 'PE']]) {
+      const t = setup(rails);
+      const id = S.insertFragment(t.page.target, A, S.symbolFragment(def), [10000, 15000]).ids[0]!;
+      expect(t.names(t.plan(t.rail('L1', 10000), t.pin(id, 'L1'), 4)), rails.join()).toEqual(['L1>L1', 'L2>L2', 'L3>L3', 'N>N']);
+      expect(t.names(t.plan(t.pin(id, 'L1'), t.rail('L1', 10000), 4)), rails.join()).toEqual(['L1>L1', 'L2>L2', 'L3>L3', 'N>N']);
+    }
   });
 
   it('defaultPoles', () => {
@@ -282,12 +318,22 @@ describe('Mehrpolige Leitung an allen Symbolen der Bibliotheken', () => {
       const place = (x: number, y: number) => S.insertFragment(t.page.target, A, S.symbolFragment(def), [x, y]).ids[0]!;
       const a = place(10000, 15000), b = place(25000, 25000);
       const k = Math.min(5, pins.length);
-      const roles = pins.slice(0, k).map((pin) => S.poleRole(pin.name));
-      const has = (role: S.PoleRole) => roles.filter((r) => r === role).length;
-      // Schienen: höchstens drei Phasen, je ein N und PE.
-      const ideal = Math.min(k, Math.min(3, has('phase')) + Math.min(1, has('n')) + Math.min(1, has('pe')));
+      const first = pins.slice(0, k);
+      const has = (role: S.PoleRole) => new Set(first.filter((pin) => S.poleRole(pin.name) === role).map((pin) => pin.name)).size;
+      // Schienen: höchstens drei Phasen, der Reihe nach; ein gleichnamiger Anschluss belegt seine Phase, erhält aber keine.
+      const phases = first.filter((pin) => S.poleRole(pin.name) === 'phase').slice(0, 3).map((pin) => pin.name);
+      const ideal = Math.min(k, new Set(phases).size + Math.min(1, has('n')) + Math.min(1, has('pe')));
       const check = (label: string, plan: S.PolePlan, expected: number) => {
         const wrong = plan.pairs.filter((p) => p.from.role !== p.to.role);
+        // Phase i an Phase i: Gleichnamige Anschlüsse erhalten nie zwei verschiedene Phasen.
+        const pinName = (pole: S.Pole) => (pole.target.type === 'pin' ? def.pins.find((x) => x.id === (pole.target as { pin: string }).pin)?.name : undefined);
+        const seen = new Map<string, string>();
+        for (const pair of plan.pairs.filter((x) => x.from.role === 'phase')) for (const [mine, other] of [[pair.from, pair.to], [pair.to, pair.from]] as const) {
+          const n = pinName(mine), o = pinName(other) ?? t.name(other);
+          if (n === undefined) continue;
+          if (seen.has(n) && seen.get(n) !== o) wrong.push(pair);
+          seen.set(n, o);
+        }
         if (plan.pairs.length < expected || wrong.length) failures.push(`${def.id} ${dir} ${label}: ${t.names(plan).join(' ')} (erwartet ${expected})`);
       };
       check('gleiches Symbol', t.plan(t.pin(a, pins[0]!.id), t.pin(b, pins[0]!.id), k), k);

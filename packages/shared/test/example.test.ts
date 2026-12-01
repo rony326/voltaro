@@ -8,7 +8,7 @@ it('das Beispielprojekt ist lesbar und ohne Hinweise', () => {
   expect([docs.locations.size, docs.pages.size]).toEqual([2, 6]);
   const symbols = S.readSymbols(docs.index);
   const devices = new Map([...docs.locations].flatMap(([locationId, d]) => [...S.readDevices(d)].map(([id, device]) => [id, { ...device, locationId }] as const)));
-  for (const page of docs.pages.values()) expect(S.checkPage(S.readPage(page), symbols, devices)).toEqual([]);
+  for (const page of docs.pages.values()) expect(S.checkPage(S.readPage(page), symbols, devices, S.readIndex(docs.index).wireColors)).toEqual([]);
   const index = S.readIndex(docs.index);
   const terminals = new Map([...docs.locations].flatMap(([locationId, d]) => [...S.readTerminals(d)].map(([id, t]) => [id, { ...t, locationId }] as const)));
   const project = S.resolveProject({ indexDoc: docs.index, index, symbols, devices, terminals, extracts: new Map([...docs.pages].map(([id, d]) => [id, S.extractPage(S.readPage(d))])) });

@@ -107,7 +107,7 @@ describe('Platzieren und Verdrahten', () => {
     const id = [...s.model().connections.keys()][0]!;
     const other = new Y.Doc();
     sync(s.target.pageDoc, other);
-    const check = () => S.checkPage(s.model(), s.symbols(), s.devices()).filter((i) => i.code === 'split');
+    const check = () => S.checkPage(s.model(), s.symbols(), s.devices(), new Map()).filter((i) => i.code === 'split');
     s.wire({ type: 'wire', connection: id, point: [5000, 10000] }, s.pin(x, '1'));
     expect(check()).toEqual([]);
     s.wire({ type: 'wire', connection: id, point: [5000, 15000] }, s.pin(y, '1'), other);
@@ -119,7 +119,7 @@ describe('Platzieren und Verdrahten', () => {
     s2.wire({ type: 'wire', connection: [...s2.model().connections.keys()][0]!, point: [5000, 10000] }, s2.pin(c, '1'));
     const lower = [...s2.model().connections.values()].find((w) => 'placement' in w.b && w.b.placement === b)!;
     s2.wire({ type: 'wire', connection: lower.id, point: [5000, 15000] }, s2.pin(d, '1'));
-    expect(S.checkPage(s2.model(), s2.symbols(), s2.devices()).filter((i) => i.code === 'split')).toEqual([]);
+    expect(S.checkPage(s2.model(), s2.symbols(), s2.devices(), new Map()).filter((i) => i.code === 'split')).toEqual([]);
   });
   it('zeigt eine Verbindung ohne Ziel, wenn der Anschluss gleichzeitig gelöscht wurde', () => {
     const s = sheet();
@@ -129,13 +129,13 @@ describe('Platzieren und Verdrahten', () => {
     S.removeElements(other, B, [k]);
     s.wire(s.pin(f, '2'), s.pin(k, '13'));
     sync(s.target.pageDoc, other);
-    expect(S.checkPage(s.model(), s.symbols(), s.devices()).map((i) => i.code)).toContain('dangling');
+    expect(S.checkPage(s.model(), s.symbols(), s.devices(), new Map()).map((i) => i.code)).toContain('dangling');
   });
   it('löscht angehängte Verbindungen und verwaiste Verbindungspunkte mit', () => {
     const s = sheet();
     const f = s.place('ls-1p', 5000, 5000);
     s.wire(s.pin(f, '2'), { type: 'free', point: [5000, 10000] });
-    expect(S.checkPage(s.model(), s.symbols(), s.devices()).map((i) => i.code)).toEqual(['open-end']);
+    expect(S.checkPage(s.model(), s.symbols(), s.devices(), new Map()).map((i) => i.code)).toEqual(['open-end']);
     S.removeElements(s.target.pageDoc, A, [f]);
     expect([s.model().connections.size, s.model().junctions.size]).toEqual([0, 0]);
   });

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
-import { createPlant, readIndex, readProjectFile } from '@voltaro/shared';
+import { createPlant, readIndex, readProjectFile, sortedWireColors, WIRE_COLOR_TEMPLATE } from '@voltaro/shared';
 import { Client, newUser, ORIGIN, PASSWORD, project, start, type Ctx } from './helpers';
 
 let ctx: Ctx;
@@ -118,6 +118,8 @@ describe('Export und Import', () => {
     const p = await project(ctx);
     const s = p.admin.open(p.id);
     await expect.poll(() => s.state.synced).toBe(true);
+    // Ein neues Projekt bringt die Vorlage der Farbtabelle mit.
+    expect(sortedWireColors(readIndex(s.doc)).map((c) => c.code.value)).toEqual(WIRE_COLOR_TEMPLATE.map((c) => c.code));
     createPlant(s.doc, { userId: p.admin.userId, now: Date.now }, { tag: '=A1', name: 'Halle' });
     await expect.poll(async () => readIndex(readProjectFile(new Uint8Array((await p.admin.req('GET', `/api/projects/${p.id}/export`)).buffer)).docs.index).plants.size).toBe(1);
     const file = await p.admin.req('GET', `/api/projects/${p.id}/export`);

@@ -1,6 +1,6 @@
 /** Schienen, Abgriffe und Schienensätze. Die Höhe eines Abgriffs gehört der Schiene; `readPage` setzt sie ein. */
 import type * as Y from 'yjs';
-import { appendOrder, combine, createPotential, run, setValue, type AppliedCommand, type CommandContext, type CreateResult } from './commands';
+import { appendOrder, combine, createPotential, run, setPlain, setValue, type AppliedCommand, type CommandContext, type CreateResult } from './commands';
 import { GRID, KINDS, type PageFormat } from './entities';
 import { snap, type Pt } from './geometry';
 import { newId, type Id } from './ids';
@@ -171,8 +171,8 @@ export function railEnds(format: PageFormat, x1: number, x2: number): [number, n
 }
 
 /**
- * Legt die Schienen untereinander ab `y` an. Gleichnamige lebende Potenziale werden verwendet, fehlende angelegt,
- * L1, L2, L3, N und PE mit ihrem Eintrag der Farbtabelle.
+ * Legt die Schienen untereinander ab `y` an. Gleichnamige lebende Potenziale werden verwendet, fehlende angelegt.
+ * L1, L2, L3, N und PE ohne jede Farbe erhalten dabei ihren Eintrag der Farbtabelle.
  */
 export function placeRailSet(
   t: { indexDoc: Y.Doc; pageDoc: Y.Doc; format: PageFormat }, ctx: CommandContext, entries: RailEntry[], y: number,
@@ -185,11 +185,15 @@ export function placeRailSet(
   const commands: AppliedCommand[] = [];
   const ids = list.map(({ name, style, tap }, i) => {
     const index = readIndex(t.indexDoc);
-    let potentialId = [...index.potentials.values()].sort(byOrder).find((p) => !p.deleted && p.name.value === name)?.id;
+    const existing = [...index.potentials.values()].sort(byOrder).find((p) => !p.deleted && p.name.value === name);
+    const colorId = templateColorId(index, name);
+    let potentialId = existing?.id;
     if (!potentialId) {
-      const created = createPotential(t.indexDoc, ctx, name, { style, tap, colorId: templateColorId(index, name) });
+      const created = createPotential(t.indexDoc, ctx, name, { style, tap, colorId });
       commands.push(created.applied);
       potentialId = created.id;
+    } else if (colorId && !existing!.colorId && !existing!.color) {
+      commands.push(setPlain(t.indexDoc, ctx, { kind: 'potentials', id: potentialId, field: 'colorId' }, colorId));
     }
     const rail = createRail(t.pageDoc, ctx, { potentialId, y: y + i * RAIL_PITCH, x1, x2 });
     commands.push(rail.applied);

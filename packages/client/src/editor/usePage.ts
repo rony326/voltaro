@@ -37,7 +37,7 @@ export function usePage(session: ProjectSession, snap: Snapshot, page: Page): Pa
   const ready = handle.ready && location.ready;
   // Fehlende Betriebsmittel erst melden, wenn die verwendeten Schränke geladen sind.
   const loaded = [...model.placements.values()].every((p) => !p.locationId || session.open('loc', p.locationId).ready);
-  const issues = useMemo(() => (ready ? checkPage(model, symbols, loaded ? devices : new Map<Id, ProjectDevice>()) : []), [ready, loaded, model, symbols, devices]);
+  const issues = useMemo(() => (ready ? checkPage(model, symbols, loaded ? devices : new Map<Id, ProjectDevice>(), snap.index.wireColors) : []), [ready, loaded, model, symbols, devices, snap.index.wireColors]);
 
   const [selected, setSelected] = useState<ReadonlySet<Id>>(new Set());
   const [tool, setTool] = useState<Tool>({ name: 'select' });

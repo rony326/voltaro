@@ -21,7 +21,7 @@ for (const file of process.argv.slice(2)) {
   for (let i = 0; i < 44; i++) {
     S.moveElements(doc, ctx, [id], [i % 2 ? -250 : 250, 0]);
     const model = t('Seite lesen', () => S.readPage(doc));
-    t('Seitenprüfung', () => S.checkPage(model, st.symbols, st.project.devices));
+    t('Seitenprüfung', () => S.checkPage(model, st.symbols, st.project.devices, st.index.wireColors));
     extracts.set(pageId, t('Seitenauszug', () => S.extractPage(model)));
     const project = t('Auswertung', () => resolver.resolve(input()));
     t('Hinweise', () => project.issues.length);

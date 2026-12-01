@@ -176,7 +176,7 @@ describe('Farbtabelle: Verweise und Prüfungen', () => {
   });
 });
 
-describe('Farbtabelle: neue Potenziale', () => {
+describe('Farbtabelle: Potenziale aus Schienensätzen und neuen Leitungen', () => {
   const place = (indexDoc: Y.Doc, names: string[]) =>
     S.placeRailSet({ indexDoc, pageDoc: new Y.Doc(), format: 'A3L' }, A, names.map((name) => ({ name, style: 'solid', tap: 'dot' })), 3000);
   const byName = (doc: Y.Doc) => Object.fromEntries(S.sortedPotentials(S.readIndex(doc)).map((p) => [p.name.value, p.colorId && S.readIndex(doc).wireColors.get(p.colorId)!.code.value]));
@@ -191,12 +191,26 @@ describe('Farbtabelle: neue Potenziale', () => {
     expect(rows(doc)).toEqual(TEMPLATE);
   });
 
-  it('lässt vorhandene Potenziale, andere Namen und fehlende Einträge ohne Farbe', () => {
+  it('gibt vorhandenen Potenzialen ohne jede Farbe den Eintrag, im selben Rückgängig-Schritt', () => {
     const doc = S.newProjectIndex();
-    S.createPotential(doc, A, 'L1');
+    const [l1, l2, l3, n, other] = ['L1', 'L2', 'L3', 'N', '+24V'].map((name) => S.createPotential(doc, A, name).id) as [string, string, string, string, string];
+    S.setPlain(doc, A, { kind: 'potentials', id: l2, field: 'color' }, '#123456');
+    const own = entry(doc, 'VI').id;
+    S.setPlain(doc, A, { kind: 'potentials', id: l3, field: 'colorId' }, own);
+    const { applied } = place(doc, ['L1', 'L2', 'L3', '+24V', 'L1']);
+    const ids = () => [l1, l2, l3, n, other].map((id) => potential(doc, id).colorId);
+    // N gehört nicht zum Satz und bleibt.
+    expect(ids()).toEqual([entry(doc, 'BR').id, null, own, null, null]);
+    expect(potential(doc, l2).color).toBe('#123456');
+    expect(S.undoCommand(A, applied).skipped).toBe(0);
+    expect(ids()).toEqual([null, null, own, null, null]);
+  });
+
+  it('lässt andere Namen und fehlende Einträge ohne Farbe', () => {
+    const doc = S.newProjectIndex();
     S.deleteWireColor(doc, A, entry(doc, 'SW').id);
-    place(doc, ['L1', 'L2', 'L', 'constructor']);
-    expect(byName(doc)).toEqual({ L1: null, L2: null, L: null, constructor: null });
+    place(doc, ['L2', 'L', 'constructor']);
+    expect(byName(doc)).toEqual({ L2: null, L: null, constructor: null });
     const bare = empty();
     place(bare, ['L1']);
     expect(byName(bare)).toEqual({ L1: null });
@@ -207,6 +221,46 @@ describe('Farbtabelle: neue Potenziale', () => {
     S.autoPotential(doc, A, ['n']);
     S.autoPotential(doc, A, ['pe']);
     expect(byName(doc)).toEqual({ N: 'HBL', PE: 'GNGE' });
+  });
+});
+
+describe('Farbtabelle: kopierte Leitungen', () => {
+  /** Eine Leitung mit Eintrag der Tabelle. */
+  function colored() {
+    const p = plant(), page = p.page(p.s1, '1');
+    const color = S.createWireColor(p.index, A, { code: 'RT', color: '#d32f2f' }).id;
+    const a = page.place('sicherung', 90, 60), b = page.place('sicherung', 130, 90);
+    page.wire(a, '2', b, '1');
+    const wire = [...page.model().connections.keys()][0]!;
+    S.setPlain(page.doc, A, { kind: 'connections', id: wire, field: 'colorId' }, color);
+    return { p, page, color, wire, a, b };
+  }
+  const colorsOf = (doc: Y.Doc) => [...S.readPage(doc).connections.values()].map((c) => c.colorId);
+
+  it('beim Teilen behalten beide Hälften den Eintrag', () => {
+    const { page, color, wire, p } = colored();
+    const path = S.connectionRoute(page.model(), S.readSymbols(p.index), page.model().connections.get(wire)!)!;
+    const middle: [number, number] = [(path[0]![0] + path[1]![0]) / 2, (path[0]![1] + path[1]![1]) / 2];
+    const made = S.connect(page.doc, A, S.readSymbols(p.index), { type: 'wire', connection: wire, point: middle }, { type: 'free', point: [middle[0] + 2000, middle[1]] })!;
+    expect(made).toBeTruthy();
+    const halves = [...page.model().connections.values()].filter((c) => c.splitFrom === wire);
+    expect(halves.map((c) => c.colorId)).toEqual([color, color]);
+  });
+
+  it('Kopieren, Einfügen und Makros behalten den Eintrag, auch in einem fremden Projekt', () => {
+    const { p, page, color, a, b } = colored();
+    const fragment = S.extractFragment(page.model(), S.readSymbols(p.index), [a, b]);
+    S.saveMacro(p.index, 'Abgang', fragment);
+    const target = p.page(p.s1, '2');
+    S.insertFragment(target.target, A, S.readMacros(p.index)[0]!.fragment, [5000, 5000]);
+    expect(colorsOf(target.doc)).toEqual([color]);
+
+    // Dort ist der Eintrag unbekannt: Der Verweis bleibt wie beim Potenzial stehen und wird gemeldet.
+    const other = plant(), sheet = other.page(other.s1, '1');
+    S.insertFragment(sheet.target, A, fragment, [5000, 5000]);
+    expect(colorsOf(sheet.doc)).toEqual([color]);
+    const found = S.checkPage(sheet.model(), S.readSymbols(other.index), new Map(), S.readIndex(other.index).wireColors);
+    expect(found.filter((i) => i.code === 'color-missing')).toHaveLength(1);
   });
 });
 

@@ -79,18 +79,15 @@ export function checkIndex(index: ProjectIndex): CheckIssue[] {
   return issues;
 }
 
-/**
- * Prüfungen der Zeichnung einer Seite. Betriebsmittel und Verweise prüft `resolveProject` projektweit. Verweise der
- * Leitungen auf die Farbtabelle werden nur mit `wireColors` geprüft.
- */
-export function checkPage(model: PageModel, symbols: Map<string, SymbolDef>, devices: Map<Id, Device>, wireColors?: Map<Id, WireColor>): CheckIssue[] {
+/** Prüfungen der Zeichnung einer Seite. Betriebsmittel und Verweise prüft `resolveProject` projektweit. */
+export function checkPage(model: PageModel, symbols: Map<string, SymbolDef>, devices: Map<Id, Device>, wireColors: Map<Id, WireColor>): CheckIssue[] {
   const issues: CheckIssue[] = model.invalid.map((e) => ({ code: 'invalid', kind: e.kind, id: e.id, values: [] }));
   const issue = (code: CheckCode, kind: EntityKind, id: string, values: string[] = [], field?: string) => issues.push({ code, kind, id, values, ...(field ? { field } : {}) });
   const splits = new Map<Id, Map<Id, Id>>();
   for (const c of model.connections.values()) {
     if (!resolveEndpoint(model, symbols, c.a) || !resolveEndpoint(model, symbols, c.b)) issue('dangling', 'connections', c.id);
     if (c.number.conflict) issue('conflict', 'connections', c.id, c.number.candidates.map((v) => v.v), 'number');
-    if (wireColors && colorMissing(wireColors, c.colorId)) issue('color-missing', 'connections', c.id, [], 'colorId');
+    if (colorMissing(wireColors, c.colorId)) issue('color-missing', 'connections', c.id, [], 'colorId');
     // Die beiden Hälften einer Teilung teilen sich den neuen Verbindungspunkt. Zwei Punkte zum selben Ursprung = zweimal geteilt.
     if (c.splitFrom) for (const e of [c.a, c.b]) if ('junction' in e) {
       const seen = splits.get(c.splitFrom) ?? new Map<Id, Id>();

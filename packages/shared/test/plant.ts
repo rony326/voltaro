@@ -35,7 +35,7 @@ export function plant() {
       return id;
     };
     const join = (a: string, b: string) => S.connect(doc, A, S.readSymbols(index), { type: 'junction', id: a }, { type: 'junction', id: b })!;
-    const checks = (code: S.CheckCode) => S.checkPage(model(), S.readSymbols(index), new Map()).filter((i) => i.code === code);
+    const checks = (code: S.CheckCode) => S.checkPage(model(), S.readSymbols(index), new Map(), S.readIndex(index).wireColors).filter((i) => i.code === code);
     const stripOf = (id: string) => S.readTerminals(cab.doc).get(model().placements.get(id)!.terminalId!)!.stripId;
     return { id: pageId, doc, place, wire, model, tag, link, target, tap, join, checks, stripOf };
   };

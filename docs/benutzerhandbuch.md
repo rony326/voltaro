@@ -196,6 +196,8 @@ Potenziale, Kabel, Projektdaten und Verweise aus anderen Schränken bleiben änd
 
 ## Bibliotheken
 
+- **Symbolauswahl:** Gruppen lassen sich auf- und zuklappen; der Browser merkt sich den Zustand. Die Suche umfasst alle eingebauten Bibliotheken, die gewählte zuerst. Serverbibliotheken (etwa QElectroTech) werden nur durchsucht, wenn sie gewählt sind. Eingabe nimmt den ersten Treffer, ausser bei gewählter Serverbibliothek.
+- **Zuletzt verwendet:** die sechs zuletzt gesetzten Symbole, je Browser. Symbole aus Serverbibliotheken erscheinen hier in der Fassung, die das Projekt bereits verwendet.
 - Eingebaut: Grundbibliothek, KNX, Loxone. **Alle Darstellungen sind fachlich ungeprüft.**
 - **Loxone:** Anschlüsse aus den Datenblättern abgelesen, **nicht gegengeprüft**. Beim ausgewählten Symbol steht unter «Quelle» die Artikelnummer des Datenblatts und wie sicher die Angaben sind. «Nach Aderfarbe oder Foto» heisst: Im Datenblatt stehen keine Klemmennamen. Vor dem Verdrahten mit dem Datenblatt vergleichen. `.1`/`.2` und `+`/`-` unterscheiden zwei Klemmen eines Paars. Funk- und Steckergeräte haben keine Anschlüsse.
 - **KNX:** nur die Spannungsversorgung, Anschlüsse Platzhalter.

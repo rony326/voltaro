@@ -1,14 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { deleteMacro, deviceBox, KNX_LIBRARY, LIBRARY, LOXONE_LIBRARY, newId, readMacros, symbolFragment, T, type Fragment, type SymbolDef } from '@voltaro/shared';
 import { api, errorText } from '../api';
 import type { LibraryInfo } from '../Libraries';
 import type { ProjectSession } from '../session';
 import { Shapes } from './elements';
+import { groupOpen, matches, readGroups, readUsed, recentSymbols, searchLibraries, sectionsOf, writeGroups, type Library } from './palette-state';
 import type { Tool } from './usePage';
 
-const BUILT_IN: Record<string, { name: string; symbols: SymbolDef[] }> = {
-  basis: { name: T.basicLibrary, symbols: LIBRARY }, knx: { name: T.knxLibrary, symbols: KNX_LIBRARY }, loxone: { name: T.loxoneLibrary, symbols: LOXONE_LIBRARY },
-};
+const BUILT_IN: Library[] = [
+  { id: 'basis', name: T.basicLibrary, symbols: LIBRARY }, { id: 'knx', name: T.knxLibrary, symbols: KNX_LIBRARY }, { id: 'loxone', name: T.loxoneLibrary, symbols: LOXONE_LIBRARY },
+];
 
 /** Ausschnitt, der das ganze Symbol zeigt. */
 export function viewBox(symbol: SymbolDef): string {
@@ -35,44 +36,81 @@ function useRemote(libraryId: string | null, query: string) {
   return state;
 }
 
-export function Palette({ session, tool, onPick }: { session: ProjectSession; tool: Tool; onPick: (fragment: Fragment, label: string) => void }) {
+interface Props {
+  session: ProjectSession; tool: Tool;
+  /** Symbole des Projekts, für die zuletzt verwendeten. */
+  symbols: ReadonlyMap<string, SymbolDef>;
+  /** `symbolId` fehlt bei Makros. */
+  onPick: (fragment: Fragment, label: string, symbolId?: string) => void;
+}
+
+export function Palette({ session, tool, symbols: projectSymbols, onPick }: Props) {
   const [query, setQuery] = useState('');
   const [library, setLibrary] = useState('basis');
   const [libraries, setLibraries] = useState<LibraryInfo[]>([]);
+  const [groups, setGroups] = useState(readGroups);
   const load = () => { api<LibraryInfo[]>('GET', `/libraries?project=${session.project.id}`).then(setLibraries).catch(() => setLibraries([])); };
   useEffect(load, [session.project.id]);
-  const local = BUILT_IN[library];
+  const local = BUILT_IN.some((l) => l.id === library);
   const remote = useRemote(local ? null : library, query);
-  const match = (text: string) => query.toLowerCase().split(/\s+/).every((w) => text.toLowerCase().includes(w));
-  const symbols = local ? local.symbols.filter((s) => match(`${s.name} ${s.category} ${s.letter}`)) : remote.symbols;
-  const categories = [...new Set(symbols.map((s) => s.category))];
-  const macros = readMacros(session.doc).filter((m) => match(m.name));
-  const item = (key: string, label: string, fragment: Fragment, icon?: React.ReactNode) => (
-    <button key={key} className={tool.name === 'place' && tool.label === label ? 'symbol active' : 'symbol'} onClick={() => onPick(fragment, label)}>{icon}<span>{label}</span></button>
+  const searching = query.trim() !== '';
+  const found = searchLibraries(BUILT_IN, library, query);
+  // Eine Serverbibliothek steht vor den Treffern der eingebauten.
+  const shown = local ? found : [{ id: library, name: libraries.find((l) => l.id === library)?.name ?? T.library, symbols: remote.symbols }, ...found];
+  const truncated = !local && remote.total > remote.symbols.length;
+  const first = found[0]?.symbols[0];
+  const recent = searching ? [] : recentSymbols(readUsed(), BUILT_IN, projectSymbols);
+  const macros = readMacros(session.doc).filter((m) => matches(query, m.name));
+
+  const toggle = (key: string, open: boolean) => { const next = { ...readGroups(), [key]: open }; writeGroups(next); setGroups(next); };
+  const pick = (s: SymbolDef) => onPick(symbolFragment(s), s.name, s.id);
+  const item = (key: string, label: string, choose: () => void, icon?: ReactNode) => (
+    <button key={key} className={tool.name === 'place' && tool.label === label ? 'symbol active' : 'symbol'} onClick={choose}>{icon}<span>{label}</span></button>
   );
+  const symbolItem = (s: SymbolDef) => item(s.id, s.name, () => pick(s),
+    <svg viewBox={viewBox(s)} aria-hidden="true" stroke="currentColor" fill="none"><Shapes shapes={s.geometry.filter((g) => s.pinLabels !== 'none' || g.t !== 'text')} /></svg>);
+  /** Beim Suchen sind alle Gruppen offen; der gemerkte Zustand bleibt. */
+  const group = (key: string, title: string, count: number | null, initial: boolean, content: () => ReactNode) => {
+    const open = searching || groupOpen(groups, key, initial);
+    return (
+      <div key={key}>
+        <h3>{searching ? title : <button className="group" aria-expanded={open} onClick={() => toggle(key, !open)}><span>{title}</span>{count !== null && <small>{count}</small>}</button>}</h3>
+        {open && content()}
+      </div>
+    );
+  };
   const box = () => {
     const name = prompt(T.symbolName)?.trim();
     if (!name) return;
     const names = (label: string) => (prompt(`${label} (durch Komma getrennt)`) ?? '').split(',').map((v) => v.trim()).filter(Boolean).slice(0, 100);
-    const symbol = deviceBox({ id: `kasten:${newId()}`, name: name.slice(0, 100), category: T.deviceBoxTool, letter: 'K', top: names(T.pinsTop), bottom: names(T.pinsBottom) });
-    onPick(symbolFragment(symbol), symbol.name);
+    pick(deviceBox({ id: `kasten:${newId()}`, name: name.slice(0, 100), category: T.deviceBoxTool, letter: 'K', top: names(T.pinsTop), bottom: names(T.pinsBottom) }));
   };
   return (
     <aside className="palette" aria-label={T.symbols}>
-      <select aria-label={T.library} value={library} onFocus={load} onChange={(e) => setLibrary(e.target.value)}>
-        {Object.entries(BUILT_IN).map(([id, l]) => <option key={id} value={id}>{l.name}</option>)}
-        {libraries.map((l) => <option key={l.id} value={l.id}>{l.name} ({l.symbols})</option>)}
-      </select>
-      <input type="search" aria-label={T.searchSymbols} placeholder={T.searchSymbols} value={query} onChange={(e) => setQuery(e.target.value)}
-        onKeyDown={(e) => { if (e.key === 'Enter' && local && symbols[0]) { onPick(symbolFragment(symbols[0]), symbols[0].name); e.currentTarget.blur(); } }} />
-      <button className="symbol" onClick={box}><span>+ {T.deviceBoxTool}</span></button>
-      {macros.length > 0 && <><h3>{T.macros}</h3>{macros.map((m) => <div className="macro" key={m.id}>{item(m.id, m.name, m.fragment)}<button aria-label={`${T.delete} ${m.name}`} onClick={() => deleteMacro(session.doc, session.ctx, m.id)}>×</button></div>)}</>}
-      {!local && remote.error && <p className="hint">{T.libraryOffline}</p>}
-      {categories.map((c) => <div key={c}><h3>{c}</h3>{symbols.filter((s) => s.category === c).map((s) => item(s.id, s.name, symbolFragment(s),
-        <svg viewBox={viewBox(s)} aria-hidden="true" stroke="currentColor" fill="none"><Shapes shapes={s.geometry.filter((g) => s.pinLabels !== 'none' || g.t !== 'text')} /></svg>))}</div>)}
-      {!local && !remote.error && symbols.length === 0 && <p className="muted">{T.noSymbols}</p>}
-      {!local && remote.total > symbols.length && <p className="muted">{T.moreResults(symbols.length, remote.total)}</p>}
-      <p className="muted">{T.unverified}</p>
+      <div className="palette-head">
+        <select aria-label={T.library} value={library} onFocus={load} onChange={(e) => setLibrary(e.target.value)}>
+          {BUILT_IN.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+          {libraries.map((l) => <option key={l.id} value={l.id}>{l.name} ({l.symbols})</option>)}
+        </select>
+        <input type="search" aria-label={T.searchSymbols} placeholder={T.searchSymbols} value={query} onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter' && local && first) { pick(first); e.currentTarget.blur(); } }} />
+      </div>
+      <div className="palette-list">
+        <button className="symbol" onClick={box}><span>+ {T.deviceBoxTool}</span></button>
+        {recent.length > 0 && group('#recent', T.recentSymbols, recent.length, true, () => recent.map(symbolItem))}
+        {macros.length > 0 && group('#macros', T.macros, macros.length, true, () => macros.map((m) => (
+          <div className="macro" key={m.id}>{item(m.id, m.name, () => onPick(m.fragment, m.name))}<button aria-label={`${T.delete} ${m.name}`} onClick={() => deleteMacro(session.doc, session.ctx, m.id)}>×</button></div>)))}
+        {!local && remote.error && <p className="hint">{T.libraryOffline}</p>}
+        {shown.map((l) => (
+          <div key={l.id}>
+            {l.id !== library && <p className="from-library">{l.name}</p>}
+            {sectionsOf(l).map((s, i) => group(s.key, s.category, truncated && l.id === library ? null : s.symbols.length, i === 0, () => s.symbols.map(symbolItem)))}
+            {!local && l.id === library && truncated && <p className="muted">{T.moreResults(remote.symbols.length, remote.total)}</p>}
+          </div>
+        ))}
+        {!(remote.error && !local) && shown.every((l) => l.symbols.length === 0) && <p className="muted">{T.noSymbols}</p>}
+        <p className="muted">{T.unverified}</p>
+      </div>
     </aside>
   );
 }

@@ -117,7 +117,7 @@ describe('QElectroTech-Import', () => {
       [[0, -250], [0, -150]], [[250, 0], [150, 0]], [[0, 250], [0, 150]], [[-250, 0], [-150, 0]],
     ]);
     // Neue Version, damit Projekte nicht die eingefrorene alte Darstellung weiterverwenden.
-    expect(symbol.version).toBe(3);
+    expect(symbol.version).toBe(4);
   });
   it('führt den Strich auch zu einem aufs Raster verschobenen Anschluss', () => {
     const { symbol } = S.importElmt(element('<rect x="-6" y="-6" width="12" height="12"/><terminal x="1" y="-10" orientation="n"/>'), 'a/s.elmt', '');
@@ -210,9 +210,9 @@ describe('QElectroTech-Texte', () => {
     const pageId = S.createPage(index, ctx, { locationId, name: 'M' }).id;
     const { symbol } = imported('');
     const place = (s: S.SymbolDef, x: number) => S.insertFragment({ indexDoc: index, locationDoc: loc, pageDoc: page, locationId, pageId }, ctx, S.symbolFragment(s), [x, 5000]).ids[0]!;
-    const old = place({ ...symbol, version: 2 }, 5000), renewed = place(symbol, 10000);
-    expect([...S.readSymbols(index).keys()].sort()).toEqual([`${symbol.id}@2`, `${symbol.id}@3`]);
-    expect(S.readPage(page).placements.get(old)!.symbol).toBe(`${symbol.id}@2`);
+    const old = place({ ...symbol, version: 3 }, 5000), renewed = place(symbol, 10000);
+    expect([...S.readSymbols(index).keys()].sort()).toEqual([`${symbol.id}@3`, `${symbol.id}@4`]);
+    expect(S.readPage(page).placements.get(old)!.symbol).toBe(`${symbol.id}@3`);
     const deviceId = S.readPage(page).placements.get(old)!.deviceId!;
     const resolve = () => S.resolveProject({ indexDoc: index, index: S.readIndex(index), symbols: S.readSymbols(index), devices: new Map([...S.readDevices(loc)].map(([d, v]) => [d, { ...v, locationId }])), terminals: new Map(), extracts: new Map([[pageId, S.extractPage(S.readPage(page))]]) });
     const own = S.readPage(page).placements.get(renewed)!.deviceId!;
@@ -220,6 +220,57 @@ describe('QElectroTech-Texte', () => {
     S.assignToDevice(page, ctx, resolve(), renewed, deviceId, locationId);
     S.removeElements(page, ctx, [old]);
     expect([...S.readPage(page).placements.values()].map((p) => [p.id, p.deviceId])).toEqual([[renewed, deviceId]]);
+  });
+});
+
+describe('QElectroTech-Import: gefüllte Flächen', () => {
+  const BLACK = 'style="line-style:normal;filling:black;color:lightgray"';
+  const rect = (x: number, y: number, w: number, h: number, style = BLACK) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" ${style}/>`;
+  const dot = (x: number, y: number, r: number, style = BLACK) => `<circle x="${x - r}" y="${y - r}" diameter="${2 * r}" ${style}/>`;
+  const line = (x1: number, y1: number, x2: number, y2: number) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+  const HINT = 'Dunkle Flächen sind nicht ausgefüllt';
+  const run = (body: string) => {
+    const { symbol, warnings } = S.importElmt(element(body), 'a/f.elmt', '');
+    return { fills: symbol.geometry.flatMap((s) => ((s.t === 'line' && s.closed) || s.t === 'circle' ? [s.fill ?? false] : [])), warned: warnings.includes(HINT) };
+  };
+
+  it('lässt einen Gerätekörper, auf dem etwas liegt, ungefüllt und meldet es', () => {
+    const body = '<polygon x1="-20" y1="-30" x2="20" y2="-30" x3="20" y3="30" x4="-20" y4="30" closed="true" style="filling:black;color:lightgray"/>';
+    for (const content of [line(-5, 0, 5, 0), rect(-5, -5, 10, 10, ''), dot(0, 0, 3, ''), '<arc x="-5" y="-5" width="10" height="10" start="0" angle="90"/>', '<text x="0" y="0" text="L1"/>'])
+      expect(run(body + content), content).toMatchObject({ warned: true, fills: expect.arrayContaining([false]) });
+    expect(run(body + line(-5, 0, 5, 0)).fills).toEqual([false]);
+    // Die Reihenfolge in der Datei spielt keine Rolle.
+    expect(run(line(-5, 0, 5, 0) + body).fills).toEqual([false]);
+    // Auch Inhalt bis an den Rand zählt, etwa ein Kreuz durch die Ecken.
+    expect(run(body + line(-20, -30, 20, 30)).fills).toEqual([false]);
+    // Gilt auch für gefüllte Kreise und Ellipsen.
+    expect(run(dot(0, 0, 20) + line(-5, 0, 5, 0)).fills).toEqual([false]);
+    expect(run(`<ellipse x="-20" y="-10" width="40" height="20" ${BLACK}/>${line(-5, 0, 5, 0)}`).fills).toEqual([false]);
+    // Massgebend ist der Punkt des Textes in der Vorlage, auch wenn ein um 90 Grad gedrehter Text versetzt wird.
+    expect(run(rect(0, 0, 4, 40) + '<text x="2" y="20" text="L1" rotation="90"/>').fills).toEqual([false]);
+  });
+  it('behält kleine Flächen, die nichts umschliessen', () => {
+    const outside = [line(10, 0, 30, 0), line(-30, 20, -20, 20), '<text x="20" y="20" text="K"/>', rect(30, 30, 4, 4), dot(-30, -30, 2)].join('');
+    expect(run(rect(-5, -5, 10, 10) + dot(0, 20, 2) + outside)).toEqual({ fills: [true, true, true, true], warned: false });
+    // Überschneiden ist nicht Umschliessen: Die Linie endet in der Fläche, der Platzhaltertext wird gar nicht gezeichnet.
+    expect(run(dot(0, 0, 5) + line(0, 0, 30, 0) + '<dynamic_text x="0" y="-3"><text>x</text></dynamic_text>')).toEqual({ fills: [true], warned: false });
+    // Anschlussstriche, die der Importer ergänzt, zählen nicht.
+    expect(run(rect(-10, -10, 20, 20) + '<terminal x="0" y="-10" orientation="n"/>')).toEqual({ fills: [true], warned: false });
+  });
+  it('füllt von verschachtelten Flächen nur die innerste und lässt deckungsgleiche gefüllt', () => {
+    expect(run(dot(0, 0, 10) + dot(0, 0, 4))).toEqual({ fills: [false, true], warned: true });
+    expect(run(dot(0, 0, 4) + dot(0, 0, 10) + dot(0, 0, 7))).toEqual({ fills: [true, false, false], warned: true });
+    expect(run(rect(-9, -9, 18, 18) + rect(-9, -9, 9, 9))).toEqual({ fills: [false, true], warned: true });
+    // Dieselbe Form doppelt, gefüllt oder als Umriss darüber, ist kein Inhalt.
+    expect(run(dot(0, 0, 4) + dot(0, 0, 4) + dot(0, 0, 4, ''))).toEqual({ fills: [true, true, false], warned: false });
+    const turned = '<polygon x1="5" y1="5" x2="-5" y2="5" x3="-5" y3="-5" x4="5" y4="-5"/>';
+    expect(run(rect(-5, -5, 10, 10) + turned)).toEqual({ fills: [true, false], warned: false });
+  });
+  it('meldet auch riesige Elemente als zu viele Formen', () => {
+    for (const body of [`<ellipse x="0" y="0" width="2" height="1" ${BLACK}/>`.repeat(4000), dot(0, 0, 1).repeat(5000)]) {
+      expect(body.length).toBeLessThan(S.ELEMENT_LIMIT - 1000);
+      expect(() => S.importElmt(element(body), 'a/g.elmt', '')).toThrow('Zu viele oder ungültige Formen');
+    }
   });
 });
 

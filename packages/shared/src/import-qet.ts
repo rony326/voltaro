@@ -15,7 +15,7 @@ const STUB = 4;
 /** Versalhöhe der Schrift im Verhältnis zur Schriftgrösse. */
 const CAP_HEIGHT = 0.7;
 /** Version der Übersetzung; erhöhen, wenn sich das Ergebnis für dieselbe Datei ändert. */
-const VERSION = 3;
+const VERSION = 4;
 
 type Node = Record<string, unknown>;
 const parser = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: '', preserveOrder: true, processEntities: false, parseTagValue: false, parseAttributeValue: false, trimValues: true });
@@ -78,6 +78,40 @@ const LETTERS: [RegExp, string][] = [
   [/transform|netzteil|power.?supply|alimentation/i, 'T'], [/sensor|capteur|detector/i, 'B'], [/terminal|borne|klemme/i, 'X'], [/contactor|contacteur|sch(ü|ue)tz/i, 'Q'], [/relay|relais|coil|bobine/i, 'K'],
 ];
 
+/** Mehr Formen nimmt das Symbolformat nicht an (`symbolSchema`). */
+const MAX_SHAPES = 500;
+
+/** Rechteck als [links, oben, rechts, unten]. */
+type Box = [number, number, number, number];
+const EMPTY: Box = [Infinity, Infinity, -Infinity, -Infinity];
+const join = (a: Box, b: Box): Box => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])];
+/** Rand zählt als innen. */
+const contains = (a: Box, b: Box) => b[0] >= a[0] && b[1] >= a[1] && b[2] <= a[2] && b[3] <= a[3];
+const pointBox = ([x, y]: Pt): Box => [x, y, x, y];
+/** Rechteck um eine Linie oder einen Kreis, für Texte leer. Ohne Aufspreizen, das bei vielen Punkten den Stapel sprengt. */
+function boxOf(s: Shape): Box {
+  if (s.t === 'circle') return [s.c[0] - s.r, s.c[1] - s.r, s.c[0] + s.r, s.c[1] + s.r];
+  return s.t === 'line' ? s.pts.reduce((box, p) => join(box, pointBox(p)), EMPTY) : EMPTY;
+}
+/** Gleiche Kennung: derselbe Umriss, ob gefüllt oder nicht. Offene Linien gelten immer als Inhalt. */
+const outline = (s: Shape) => (s.t === 'circle' ? `c ${s.c.join()} ${s.r}` : s.t === 'line' && s.closed ? s.pts.map((p) => p.join()).sort().join(' ') : null);
+
+/**
+ * Pläne sind einfarbig: Eine dunkle Fläche, auf der etwas liegt (etwa ein Gerätekörper), würde alles verdecken und
+ * bleibt darum ungefüllt. Verglichen werden nur die Rechtecke um die Formen und die Punkte der Texte.
+ */
+function unfillCovering(shapes: Shape[], texts: Pt[]): boolean {
+  const boxes = shapes.map((shape) => ({ shape, box: boxOf(shape) }));
+  const covering = boxes.filter(({ shape, box }) => {
+    if (!((shape.t === 'line' || shape.t === 'circle') && shape.fill)) return false;
+    return texts.some((p) => contains(box, pointBox(p))) || boxes.some((other) => other.shape !== shape && other.shape.t !== 'text' && contains(box, other.box)
+      && !(contains(other.box, box) && outline(other.shape) !== null && outline(other.shape) === outline(shape)));
+  });
+  // Erst danach ändern: Das Ergebnis hängt nicht von der Reihenfolge ab.
+  for (const { shape } of covering) if (shape.t === 'line' || shape.t === 'circle') delete shape.fill;
+  return covering.length > 0;
+}
+
 export interface ImportedSymbol { symbol: SymbolDef; warnings: string[] }
 
 /** `path` ist der Pfad innerhalb der Sammlung, `category` die lesbare Einordnung. */
@@ -89,6 +123,8 @@ export function importElmt(source: string, path: string, category: string): Impo
   const link = root.attrs.link_type ?? 'simple';
   const role: SymbolFunction = link === 'master' ? 'coil' : link === 'slave' ? 'contact' : link.endsWith('_report') ? 'link' : link === 'terminal' ? 'terminal' : 'other';
   const geometry: Shape[] = [];
+  /** Punkte der gezeichneten Texte, wie die Vorlage sie setzt. */
+  const textPoints: Pt[] = [];
   const terminals: { x: number; y: number; dir: Dir; name: string; stub: Pt[] }[] = [];
   let tagAt: SymbolDef['tagAt'];
   for (const e of root.children.find((c) => c.tag === 'description')?.children ?? []) {
@@ -140,6 +176,7 @@ export function importElmt(source: string, path: string, category: string): Impo
           // Senkrechter Text liest sich immer von unten nach oben. Bei 90 Grad endet er darum am Punkt, und die
           // Grundlinie rückt um die Versalhöhe nach rechts, damit er dieselbe Fläche bedeckt wie in der Vorlage.
           const placed: { at: Pt; anchor: 'start' | 'end' } = turn === 90 ? { at: [at[0] + Math.round(size * CAP_HEIGHT), at[1]], anchor: 'end' } : { at, anchor: 'start' };
+          textPoints.push(at);
           geometry.push({ t: 'text', ...placed, text: content.slice(0, 200), size, ...(upright ? { vertical: true } : {}) });
         }
         if (e.tag !== 'text') warnings.add('Platzhaltertexte werden nicht übernommen');
@@ -161,6 +198,8 @@ export function importElmt(source: string, path: string, category: string): Impo
     }
   }
   if (!geometry.length) throw new ImportError('Keine Zeichnung');
+  // Ohne die Anschlussstriche. Zu grosse Elemente werden unten ohnehin abgelehnt.
+  if (geometry.length <= MAX_SHAPES && unfillCovering(geometry, textPoints)) warnings.add('Dunkle Flächen sind nicht ausgefüllt');
   for (const t of terminals) geometry.push({ t: 'line', pts: t.stub });
   terminals.sort((p, q) => p.y - q.y || p.x - q.x);
   const used = new Set<string>();
@@ -176,15 +215,13 @@ export function importElmt(source: string, path: string, category: string): Impo
   if (effective !== role) warnings.add('Als gewöhnliches Symbol übernommen: unerwartete Anschlusszahl');
   const letter = effective === 'link' ? '' : effective === 'terminal' ? 'X' : (LETTERS.find(([re]) => re.test(`${path} ${name}`))?.[1] ?? 'U');
   const information = root.children.find((c) => c.tag === 'informations')?.text.trim() ?? '';
-  // Ecken des Rechtecks um die Zeichnung (Linien und Kreise, ohne Texte).
-  const corners = geometry.flatMap((s): Pt[] => (s.t === 'line' ? s.pts : s.t === 'circle' ? [[s.c[0] - s.r, s.c[1] - s.r], [s.c[0] + s.r, s.c[1] + s.r]] : []));
-  const xs = corners.map((p) => p[0]), ys = corners.map((p) => p[1]);
-  const within = (v: number, all: number[]) => v >= Math.min(...all) && v <= Math.max(...all);
+  // Rechteck um die Zeichnung (Linien und Kreise, ohne Texte).
+  const drawing = geometry.reduce((box, shape) => join(box, boxOf(shape)), EMPTY);
   // Ein Kennzeichen quer über der Zeichnung wäre unlesbar; es kommt wie ein fehlendes links daneben.
-  const covered = tagAt !== undefined && within(tagAt.at[0], xs) && within(tagAt.at[1], ys);
+  const covered = tagAt !== undefined && contains(drawing, pointBox(tagAt.at));
   const parsed = symbolSchema.safeParse({
     format: 1, id: `qet${effective === 'other' ? '' : `-${effective}`}:${hash(path)}`, version: VERSION, name, category: category.slice(0, 200) || 'QElectroTech', letter, geometry, pins,
-    tagAt: tagAt && !covered ? tagAt : { at: [Math.min(0, ...xs) - 100, 0], anchor: 'end' },
+    tagAt: tagAt && !covered ? tagAt : { at: [Math.min(0, drawing[0]) - 100, 0], anchor: 'end' },
     source: `QElectroTech: ${path}`.slice(0, 200), license: 'CC-BY-3.0', author: (information.replace(/\s+/g, ' ') || 'QElectroTech-Projekt').slice(0, 100), review: 'unverified',
   });
   if (!parsed.success) {

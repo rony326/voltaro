@@ -11,7 +11,7 @@ const labelled = (shapes: S.Shape[], key: string) => texts(shapes).find((s) => s
 function drawn(p: ReturnType<typeof plant>, page: ReturnType<ReturnType<typeof plant>['page']>, id: string) {
   const model = page.model();
   const devices = new Map([...S.readDevices(p.s1.doc), ...S.readDevices(p.s2.doc)]);
-  return S.placementShapes(model.placements.get(id)!, S.readSymbols(p.index).get(model.placements.get(id)!.symbol), S.placementTag(model.placements.get(id)!, devices));
+  return S.placementShapes(model.placements.get(id)!, S.readSymbols(p.index).get(model.placements.get(id)!.symbol), S.placementTag(model.placements.get(id)!, devices), S.placementRating(model.placements.get(id)!, devices));
 }
 
 /** Seite mit Querverweisen, wie sie gedruckt wird. */
@@ -175,5 +175,97 @@ describe('Verschiebbare Beschriftungen', () => {
     expect(diff.pages).toHaveLength(1);
     const file = S.readProjectFile(S.writeProjectFile(p.docs(), 'Test', new Date())).docs;
     expect(S.readPage(file.pages.get(page.id)!).placements.get(s)!.labels).toEqual({ tag: [150, -50] });
+  });
+
+  describe('Kenndaten', () => {
+    const rate = (p: ReturnType<typeof plant>, page: ReturnType<ReturnType<typeof plant>['page']>, id: string, value: string) =>
+      S.setValue(p.s1.doc, A, { kind: 'devices', id: page.model().placements.get(id)!.deviceId!, field: 'rating' }, value);
+
+    it('stehen unter dem Kennzeichen in dessen Schriftgrösse; ohne Wert nichts', () => {
+      const p = plant(), page = p.page(p.s1, '1');
+      const s = page.place('schalter', 90, 60);
+      expect(labelled(drawn(p, page, s), 'rating')).toBeUndefined();
+      rate(p, page, s, 'C13');
+      const shapes = drawn(p, page, s), tag = labelled(shapes, 'tag')!, rating = labelled(shapes, 'rating')!;
+      expect(rating).toMatchObject({ text: 'C13', size: tag.size, anchor: tag.anchor });
+      expect(rating.at).toEqual([tag.at[0], tag.at[1] + S.RATING_GAP]);
+      rate(p, page, s, '  ');
+      expect(labelled(drawn(p, page, s), 'rating')).toBeUndefined();
+    });
+
+    it('verschieben und zurücksetzen unabhängig vom Kennzeichen; Undo; Vergleich', () => {
+      const p = plant(), page = p.page(p.s1, '1');
+      const s = page.place('schalter', 90, 60);
+      rate(p, page, s, 'C13');
+      const plain = drawn(p, page, s);
+      const clone = (d: Y.Doc) => { const n = new Y.Doc(); Y.applyUpdate(n, Y.encodeStateAsUpdate(d)); return n; };
+      const docs = p.docs();
+      const old: S.ProjectDocs = { index: clone(docs.index), locations: new Map([...docs.locations].map(([id, d]) => [id, clone(d)])), pages: new Map([...docs.pages].map(([id, d]) => [id, clone(d)])) };
+      const moved = S.moveLabel(page.doc, A, s, 'rating', [500, 1000]);
+      const after = drawn(p, page, s);
+      expect(labelled(after, 'rating')!.at).toEqual([labelled(plain, 'rating')!.at[0] + 500, labelled(plain, 'rating')!.at[1] + 1000]);
+      expect(labelled(after, 'tag')!.at).toEqual(labelled(plain, 'tag')!.at);
+      expect(S.compareStates(old, p.docs()).changes.find((c) => c.id === s)!.fields).toEqual([{ field: 'labels', before: '', after: 'Kenndaten 5/10 mm' }]);
+      S.undoCommand(A, moved);
+      expect(labelled(drawn(p, page, s), 'rating')!.at).toEqual(labelled(plain, 'rating')!.at);
+      S.moveLabel(page.doc, A, s, 'rating', [500, 0]);
+      S.resetLabels(page.doc, A, [s]);
+      expect(page.model().placements.get(s)!.labels).toBeUndefined();
+    });
+
+    it('stehen in der Seitenzeichnung (Bildschirm = PDF) an der verschobenen Lage', () => {
+      const p = plant(), page = p.page(p.s1, '1');
+      const s = page.place('schalter', 90, 60);
+      rate(p, page, s, 'C13');
+      const before = labelled(sheet(p, page), 'rating')!.at;
+      S.moveLabel(page.doc, A, s, 'rating', [0, 700]);
+      expect(labelled(sheet(p, page), 'rating')!.at).toEqual([before[0], before[1] + 700]);
+    });
+
+    it('zwei Darstellungen zeigen den Wert je mit eigener Verschiebung', () => {
+      const p = plant(), page = p.page(p.s1, '1');
+      const coil = page.place('schuetz-spule', 90, 60), contact = page.place('schliesser', 130, 60);
+      S.assignToDevice(page.doc, A, p.project(), contact, page.model().placements.get(coil)!.deviceId!, p.s1.id);
+      rate(p, page, coil, 'AC 230 V');
+      S.moveLabel(page.doc, A, contact, 'rating', [0, 500]);
+      const ratings = texts(sheet(p, page)).filter((t) => t.label === 'rating');
+      expect(ratings.map((t) => t.text)).toEqual(['AC 230 V', 'AC 230 V']);
+      expect(ratings[0]!.at[1] - ratings[1]!.at[1]).not.toBe(0);
+    });
+
+    it('am Kontakt mit Rückverweis steht der Wert unter dem Rückverweis, ohne Überlappung', () => {
+      const p = plant(), a = p.page(p.s1, '1');
+      const coil = a.place('schuetz-spule', 90, 60), contact = a.place('schliesser', 130, 60);
+      S.assignToDevice(a.doc, A, p.project(), contact, a.model().placements.get(coil)!.deviceId!, p.s1.id);
+      rate(p, a, coil, 'AC 230 V');
+      const shapes = texts(sheet(p, a));
+      const back = shapes.find((t) => t.label === 'coil')!;
+      // Am Kontakt (Rückverweis rechtsbündig am gleichen Rand) liegt der Wert mindestens eine Schrifthöhe tiefer.
+      const atContact = shapes.filter((t) => t.label === 'rating' && t.at[0] === back.at[0]);
+      expect(atContact).toHaveLength(1);
+      expect(atContact[0]!.at[1] - back.at[1]).toBeGreaterThanOrEqual(atContact[0]!.size);
+    });
+
+    it('gespiegelt und gedreht: unter dem Kennzeichen in Blattrichtung', () => {
+      const p = plant(), page = p.page(p.s1, '1');
+      const s = page.place('schalter', 90, 60);
+      rate(p, page, s, 'C13');
+      for (const op of ['mirror', 'rotate', 'rotate'] as const) {
+        S.orientElements(page.doc, A, [s], op);
+        const shapes = drawn(p, page, s), tag = labelled(shapes, 'tag')!, rating = labelled(shapes, 'rating')!;
+        expect(rating.at).toEqual([tag.at[0], tag.at[1] + S.RATING_GAP]);
+        expect(rating.anchor).toBe(tag.anchor);
+      }
+    });
+
+    it('Klemmen und Symbole ohne Betriebsmittel zeigen nichts; Fragment nimmt die Verschiebung mit', () => {
+      const none = S.placementShapes({ id: 'x', pos: [0, 0], rot: 0, mirror: false, symbol: 'basis:schalter@1', deviceId: null, locationId: null }, undefined, '', 'C13');
+      expect(labelled(none, 'rating')).toBeUndefined();
+      const p = plant(), a = p.page(p.s1, '1'), b = p.page(p.s1, '2');
+      const s = a.place('schalter', 90, 60);
+      S.moveLabel(a.doc, A, s, 'rating', [0, 500]);
+      const { ids } = S.insertFragment(b.target, A, S.extractFragment(a.model(), S.readSymbols(p.index), [s]), [10000, 10000]);
+      expect(b.model().placements.get(ids[0]!)!.labels).toEqual({ rating: [0, 500] });
+    });
   });
 });

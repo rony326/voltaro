@@ -752,6 +752,13 @@ Der 95-%-Wert von `wireRoutes` blieb in diesen beiden Läufen unter 10 ms; ein w
 
 ---
 
+**Beantwortet am 01.12.2026**
+
+- **F-18, Leiter je Anschluss:** höchstens zwei je Geräteanschluss und je Klemmenseite (Reihenklemmen liessen typabhängig mehr zu; Grenze 2 als Standard). Schienen unbegrenzt, Abzweige auf Leitungen erlaubt und ohne Hinweis. Vorgabe des Auftraggebers mit Verweis auf die NIN; **Wortlaut nicht geprüft**.
+- **Loxone:** Link-Anschlüsse heissen `BU` und `WH`; Relay Extension mit einfacher Versorgung nach Datenblatt; Tree Extension mit je einem Tree-Ast links und rechts.
+
+---
+
 ## Quellen
 
 - QElectroTech [ELEMENTS.LICENSE](https://raw.githubusercontent.com/qelectrotech/qelectrotech-source-mirror/master/ELEMENTS.LICENSE) und [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/legalcode)

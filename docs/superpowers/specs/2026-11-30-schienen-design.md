@@ -146,6 +146,16 @@ Vom Auftraggeber am 30.11.2026 bestätigt. [A] Grundbibliothek, Gruppe «Schütz
 
 Vom Auftraggeber am 30.11.2026 bestätigt. [A] Jeder Schrank hat die freiwilligen Freitextfelder Gebäude, Gebäudeteil und Raum. Der Projektbaum lässt sich zwischen «nach Anlage» (wie bisher) und «nach Standort» umschalten. Kennzeichen und Verweise bleiben unverändert. Die Angaben sind wahlweise in Schriftfeld und Deckblatt verwendbar. Frei anlegbare Ordner sind nicht vorgesehen.
 
+### Nacharbeit vom 01.12.2026
+
+Vom Auftraggeber bestätigt. [A] Geht den früheren Abschnitten vor.
+
+- **Höchstens zwei Leiter** je Geräteanschluss und je Klemmenseite. Begründung des Auftraggebers: NIN; der Wortlaut ist nicht geprüft. Eine dritte Leitung wird beim Zeichnen nicht angenommen (Anschluss rot, «Anschluss belegt (2 Leiter)»); volle Pole werden beim mehrpoligen Verbinden nicht gezeichnet. Bestehende Überbelegung (Einfügen, gleichzeitiges Arbeiten) meldet die Prüfung, gelöscht wird nichts. Schienen sind unbegrenzt. Abzweige mitten auf einer Leitung bleiben erlaubt und werden nicht gemeldet. Die erste Leitung läuft gerade, die zweite schräg.
+- Schienensatz LoxLink heisst `LoxLink BU` / `LoxLink WH` (offizielle Bezeichnungen).
+- Fadenkreuz auch beim Schienen- und Textwerkzeug.
+- Wird ein Teilstück an einem Schienenabgriff zur Seite gezogen, wandert der Abgriff auf der Schiene mit.
+- Eigene Schienensätze lassen sich umbenennen und löschen; eingebaute nicht.
+
 ### Fortsetzung
 
 - Nachbar ist die nächste bzw. vorherige Seite **desselben Schranks** mit einer Schiene desselben Potenzials; Seiten dazwischen dürfen fehlen. [A]

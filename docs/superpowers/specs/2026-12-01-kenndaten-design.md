@@ -38,4 +38,4 @@ Nicht Teil davon: neue Symbole (Neutralleitertrenner, FI und FI/LS in 2- und 4-p
 
 ## Daten und Verträglichkeit
 
-Zusätzliches Feld am Betriebsmittel (Schrankdokument), keine Migration, `SCHEMA_VERSION` und `MIN_CLIENT_SCHEMA` bleiben; ältere Programmstände ignorieren das Feld. Der Seitenauszug bleibt unverändert, die Anzeige kommt aus den Betriebsmitteldaten, die die Seitenzeichnung schon erhält. Vorschläge liegen in `shared` als Tabelle nach Symbolkennung (ohne Version), nicht im Symbol.
+Zusätzliches Feld am Betriebsmittel (Schrankdokument), keine Migration, `SCHEMA_VERSION` und `MIN_CLIENT_SCHEMA` bleiben; ältere Programmstände ignorieren das Feld in den Betriebsmitteln; eine Legende mit Spalte «Kenndaten» wird von Programmständen vor dieser Version nicht angezeigt. Der Seitenauszug bleibt unverändert, die Anzeige kommt aus den Betriebsmitteldaten, die die Seitenzeichnung schon erhält. Vorschläge liegen in `shared` als Tabelle nach Symbolkennung (ohne Version), nicht im Symbol.

@@ -233,6 +233,19 @@ describe('Verschiebbare Beschriftungen', () => {
       expect(ratings[0]!.at[1] - ratings[1]!.at[1]).not.toBe(0);
     });
 
+    it('am Kontakt mit Rückverweis steht der Wert unter dem Rückverweis, ohne Überlappung', () => {
+      const p = plant(), a = p.page(p.s1, '1');
+      const coil = a.place('schuetz-spule', 90, 60), contact = a.place('schliesser', 130, 60);
+      S.assignToDevice(a.doc, A, p.project(), contact, a.model().placements.get(coil)!.deviceId!, p.s1.id);
+      rate(p, a, coil, 'AC 230 V');
+      const shapes = texts(sheet(p, a));
+      const back = shapes.find((t) => t.label === 'coil')!;
+      // Am Kontakt (Rückverweis rechtsbündig am gleichen Rand) liegt der Wert mindestens eine Schrifthöhe tiefer.
+      const atContact = shapes.filter((t) => t.label === 'rating' && t.at[0] === back.at[0]);
+      expect(atContact).toHaveLength(1);
+      expect(atContact[0]!.at[1] - back.at[1]).toBeGreaterThanOrEqual(atContact[0]!.size);
+    });
+
     it('gespiegelt und gedreht: unter dem Kennzeichen in Blattrichtung', () => {
       const p = plant(), page = p.page(p.s1, '1');
       const s = page.place('schalter', 90, 60);

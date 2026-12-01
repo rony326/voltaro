@@ -58,7 +58,7 @@ export function placeLabel(shape: Text, key: string, p: Pick<Placement, 'labels'
 export const RATING_GAP = 350;
 
 /** Symbol samt Anschlussbezeichnungen und Kennzeichen; diese tragen ihren Schlüssel und folgen ihrer Verschiebung. */
-export function placementShapes(p: Placement, symbol: SymbolDef | undefined, tag: string, rating = ''): Shape[] {
+export function placementShapes(p: Placement, symbol: SymbolDef | undefined, tag: string, rating = '', clear?: Pt): Shape[] {
   const s = symbol ?? UNKNOWN_SYMBOL;
   // Texte der Symbolzeichnung (etwa im Gerätekasten) sind keine Beschriftungen und bleiben fest.
   const shapes = s.geometry.map((g) => transformShape(g, p, s.pinLabels === 'none'));
@@ -73,7 +73,8 @@ export function placementShapes(p: Placement, symbol: SymbolDef | undefined, tag
     const shape = transformShape({ t: 'text', at: s.tagAt.at, text: tag, size: 300, anchor: s.tagAt.anchor }, p) as Text;
     shapes.push(placeLabel(shape, 'tag', p));
     // Kenndaten stehen in Blattrichtung unter dem unverschobenen Kennzeichen, gleiche Schrift, eigene Verschiebung.
-    if (rating && !p.terminalId) shapes.push(placeLabel({ ...shape, at: [shape.at[0], shape.at[1] + RATING_GAP], text: rating }, 'rating', p));
+    // `clear`: unverschobene Lage des Rückverweises am Kontakt; die Kenndaten rücken darunter.
+    if (rating && !p.terminalId) shapes.push(placeLabel({ ...shape, at: [shape.at[0], Math.max(shape.at[1], clear?.[1] ?? shape.at[1]) + RATING_GAP], text: rating }, 'rating', p));
   }
   return shapes;
 }
@@ -484,6 +485,9 @@ export function coreLabel(coreId: Id | null | undefined, index: { cables: Map<Id
   return core && !core.deleted ? `${index!.cables.get(core.cableId)?.tag.value ?? '?'}/${core.name.value}${core.color ? ` ${core.color}` : ''}` : '';
 }
 
+/** Lage des Rückverweises auf die Spule (`coil`) in den Beschriftungen einer Darstellung, falls sie einen zeigt. */
+export const coilRefAt = (notes: { shape: { at: Pt }; key: string }[] | undefined): Pt | undefined => notes?.find((n) => n.key === 'coil')?.shape.at;
+
 /** Kenndaten des Betriebsmittels einer Darstellung; leer ohne Betriebsmittel, Wert oder bei Klemmen. */
 export function placementRating(p: Placement, devices: Map<Id, Device>): string {
   return p.deviceId && !p.terminalId ? devices.get(p.deviceId)?.data?.rating?.value?.trim() ?? '' : '';
@@ -577,7 +581,7 @@ export function pageShapes({ model, symbols, devices, format, paths, title, rows
   shapes.push(...branches);
   for (const j of model.junctions.values()) if (!taken.has(j.pos.join())) shapes.push(...junctionShapes(model, potentials, j, false, wireColors));
   for (const p of model.placements.values()) {
-    shapes.push(...placementShapes(p, symbols.get(p.symbol), placementTag(p, devices, terminals), placementRating(p, devices)));
+    shapes.push(...placementShapes(p, symbols.get(p.symbol), placementTag(p, devices, terminals), placementRating(p, devices), coilRefAt(annotations?.get(p.id))));
     for (const a of annotations?.get(p.id) ?? []) shapes.push(placeLabel(a.shape, a.key, p));
   }
   for (const t of model.texts.values()) shapes.push({ t: 'text', at: t.pos, text: t.text, size: t.size, anchor: 'start' });

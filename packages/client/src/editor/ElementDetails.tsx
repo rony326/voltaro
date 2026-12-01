@@ -40,12 +40,16 @@ export function ElementDetails({ session, snap, state, nav }: { session: Project
   const [deviceQuery, setDeviceQuery] = useState('');
   const deviceOption = (deviceId: Id) => T.deviceOption(snap.project.designation(deviceId), snap.project.devices.get(deviceId)?.data?.purpose?.value);
   /** Der Verwendungszweck steht beim Kennzeichen, bei Klemmen unter den übrigen Angaben. */
-  const dataFields = DEVICE_DATA.filter((f) => f !== 'purpose' || placement?.terminalId);
-  // Vorschläge für die Kenndaten nur bei Symbolarten mit Standardwerten, sonst Freitext.
-  const ratingKey = placement?.symbol ?? '';
-  const ratingOptions = useMemo(() => (ratingSuggestions(ratingKey).length ? ratingSuggestions(ratingKey, usedRatings(snap.project, ratingKey)) : undefined),
+  const dataFields = DEVICE_DATA.filter((f) => (f !== 'purpose' || placement?.terminalId) && (f !== 'rating' || !placement?.terminalId));
+  // Vorschläge für die Kenndaten nach der Symbolart des Betriebsmittels (seine erste Darstellung), nur wo es Standardwerte gibt.
+  const ratingKey = (device && snap.project.byDevice.get(device.id)?.[0]?.placement.s) || placement?.symbol || '';
+  const { devices: projectDevices, byDevice } = snap.project;
+  const ratingOptions = useMemo(() => {
+    const standard = ratingSuggestions(ratingKey);
+    return standard.length ? ratingSuggestions(ratingKey, usedRatings(snap.project, ratingKey)) : undefined;
+    // `snap.project` ändert sich mit jeder Eingabe; die Werte hängen nur an Betriebsmitteln und deren Darstellungen.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [snap.project.devices, snap.project.byDevice, ratingKey]);
+  }, [projectDevices, byDevice, ratingKey]);
   const dataField = (field: (typeof DEVICE_DATA)[number]) => device && <MvField key={`${device.id}${field}`} session={session} handle={state.deviceHandle(device.id)} peers={state.deviceHandle(device.id).peers} issues={state.issues} readOnly={readOnly} kind="devices" id={device.id} field={field}
     {...(field === 'rating' && ratingOptions ? { suggestions: ratingOptions } : {})} value={device.data?.[field] ?? EMPTY_MV} />;
   const currentDevice = ids.length === 1 ? model.placements.get(id)?.deviceId : undefined;

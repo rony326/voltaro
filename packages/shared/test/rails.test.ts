@@ -91,6 +91,8 @@ describe('Schienensätze', () => {
       ['3L+N', true, ['L1|solid|dot', 'L2|solid|dot', 'L3|solid|dot', 'N|dash|dot']],
       ['3L+N+PE', true, ['L1|solid|dot', 'L2|solid|dot', 'L3|solid|dot', 'N|dash|dot', 'PE|dashdot|dot']],
       ['L+N+PE', true, ['L|solid|dot', 'N|dash|dot', 'PE|dashdot|dot']],
+      ['3L', true, ['L1|solid|dot', 'L2|solid|dot', 'L3|solid|dot']],
+      ['N+PE', true, ['N|dash|dot', 'PE|dashdot|dot']],
       ['24V/0V', true, ['24V DC|solid|dot', '0V|solid|dot']],
       ['KNX', true, ['KNX +|solid|dot', 'KNX -|solid|dot']],
       ['LoxLink', true, ['LoxLink BU|solid|loop', 'LoxLink WH|solid|loop']],

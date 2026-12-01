@@ -1,6 +1,6 @@
 # Entwurf: Schutzorgane und Ausführungen in der Symbolauswahl
 
-Stand 01.12.2026, **noch nicht freigegeben**. [A] = Auftraggeber, [V] = Vorschlag.
+Stand 01.12.2026, vom Auftraggeber freigegeben. [A] = Auftraggeber, [V] = Vorschlag.
 
 ## Ziel
 

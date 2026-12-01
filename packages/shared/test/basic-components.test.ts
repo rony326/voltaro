@@ -16,6 +16,19 @@ describe('Switches und Überspannungsableiter', () => {
     expect(NEW.map((id) => [lib(id).category, lib(id).letter])).toEqual([['Netzwerk', 'K'], ['Netzwerk', 'K'], ...Array.from({ length: 3 }, () => ['Schutzorgane', 'F'])]);
     for (const id of NEW) expect([lib(id).version, lib(id).review, S.symbolFunction(lib(id))], id).toEqual([1, 'unverified', 'other']);
   });
+  it('gibt es auch 1- und 3-polig ohne N, je mit und ohne Meldekontakt', () => {
+    const signal = ['11', '12', '14'];
+    expect(pins('ueberspannung-1p')).toEqual(['L', 'PE']);
+    expect(pins('ueberspannung-1p-melde')).toEqual(['L', 'PE', ...signal]);
+    expect(pins('ueberspannung-3p')).toEqual(['L1', 'L2', 'L3', 'PE']);
+    expect(pins('ueberspannung-3p-melde')).toEqual(['L1', 'L2', 'L3', 'PE', ...signal]);
+    for (const n of ['1p', '1p-melde', '3p', '3p-melde']) {
+      const s = lib(`ueberspannung-${n}`);
+      expect([s.category, s.letter, s.version, s.review], n).toEqual(['Schutzorgane', 'F', 1, 'unverified']);
+      for (const g of s.geometry) if (g.t === 'line') expect(new Set(g.pts.map(String)).size, n).toBeGreaterThan(1);
+      for (const q of s.pins) expect(q.dir, `${n} ${q.name}`).toBe(q.name === 'PE' ? 'down' : signal.includes(q.name) ? 'right' : 'up');
+    }
+  });
   it('lassen das bestehende Symbol ohne Meldekontakt unverändert', () => {
     expect([pins('ueberspannung-4p'), lib('ueberspannung-4p').version]).toEqual([['L1', 'L2', 'L3', 'N', 'PE'], 1]);
     for (const n of ['L1', 'L2', 'L3', 'N', 'PE']) {

@@ -63,6 +63,8 @@ button.link { background: none; border: 0; padding: 0; text-decoration: underlin
 .diff-same { color: #a7ada9; stroke: #a7ada9; }
 .diff-removed { color: #b3261e; stroke: #b3261e; }
 .diff-added { color: #1a6b3c; stroke: #1a6b3c; }
+/* Im Vergleich gilt die Farbe des Vergleichs, auch für Potenzial- und Leitungsfarben (wie bei der Auswahl). */
+.diff-same .colored, .diff-removed .colored, .diff-added .colored { color: inherit !important; }
 
 /* Kopfzeile: Zeile für Ort und Zustand, Zeile für Werkzeuge in Gruppen. */
 .bar.project { flex-direction: column; align-items: stretch; gap: .35rem; }

@@ -86,20 +86,73 @@ describe('durchgehende Pole', () => {
     expect(t.looks().has(t.at(fi, '2'))).toBe(false);
   });
 
-  it('zwei Potenziale an einem Pol: keine Farbe, Netzliste unverändert', () => {
+  it('zwei Potenziale an einem Pol: die Leitung dazwischen bleibt schwarz, eigene Potenziale bleiben, Netzliste unverändert', () => {
     const t = setup(['L1', 'L2']);
     S.setPlain(t.p.index, A, { kind: 'potentials', id: t.railPotential('L1'), field: 'color' }, '#8b4513');
-    S.setPlain(t.p.index, A, { kind: 'potentials', id: t.railPotential('L2'), field: 'color' }, '#8b4513');
+    S.setPlain(t.p.index, A, { kind: 'potentials', id: t.railPotential('L2'), field: 'color' }, '#000000');
     const k = t.page.place('klemme', 100, 100), k2 = t.page.place('klemme', 150, 100);
     t.wire(t.rail('L1', 10000), t.pin(k, '1'));
     t.wire(t.pin(k, '2'), t.pin(k2, '1'));
     expect(t.looks().get(t.at(k, '2'))?.color).toBe('#8b4513');
-    t.wire(t.rail('L2', 30000), t.pin(k2, '2'));
+    t.wire(t.rail('L2', 15000), t.pin(k2, '2'));
     const model = t.page.model();
-    expect(t.looks().size).toBe(0);
-    expect(S.displayPotentials(model).size).toBe(0);
+    expect(t.looks().has(t.at(k, '2'))).toBe(false);
+    expect(t.looks().get(t.at(k, '1'))?.color).toBe('#8b4513');
+    expect(t.looks().get(t.at(k2, '2'))?.color).toBe('#000000');
+    expect(S.displayPotentials(model)).toEqual(S.netPotentials(model));
     expect(S.netPotentials(model).size).toBe(2);
     expect(S.checkPage(model, t.symbols(), new Map(), t.index().wireColors)).toEqual([]);
+  });
+
+  it('eigenes Potenzial bleibt: Schienen L1 und L11 beidseits eines Pols', () => {
+    const t = setup(['L1', 'L11']);
+    S.setPlain(t.p.index, A, { kind: 'potentials', id: t.railPotential('L1'), field: 'color' }, '#8b4513');
+    S.setPlain(t.p.index, A, { kind: 'potentials', id: t.railPotential('L11'), field: 'color' }, '#d32f2f');
+    const ls = t.page.place('ls-1p', 100, 60);
+    t.wire(t.rail('L1', 10000), t.pin(ls, '1'));
+    t.wire(t.rail('L11', 10000), t.pin(ls, '2'));
+    expect(t.looks().get(t.at(ls, '1'))?.color).toBe('#8b4513');
+    expect(t.looks().get(t.at(ls, '2'))?.color).toBe('#d32f2f');
+  });
+
+  it('N-Schiene durch den FI auf eine zweite N-Schiene: beide behalten N', () => {
+    const t = setup(['N']);
+    S.setPlain(t.p.index, A, { kind: 'potentials', id: t.railPotential('N'), field: 'color' }, '#3d9be9');
+    const second = t.p.rail(t.page, 'N', 20000);
+    const fi = t.page.place('fi-4p', 100, 100);
+    t.wire(t.rail('N', 12250), t.pin(fi, 'N'));
+    S.connect(t.page.doc, A, t.symbols(), t.pin(fi, 'N2'), { type: 'rail', rail: second, x: 12250 });
+    expect([t.at(fi, 'N'), t.at(fi, 'N2')].map((c) => t.looks().get(c)?.color)).toEqual(['#3d9be9', '#3d9be9']);
+  });
+
+  it('ein Netz mit eigenem Potenzial in der Kette sperrt die fernere Quelle', () => {
+    const t = setup(['L1']);
+    S.setPlain(t.p.index, A, { kind: 'potentials', id: t.railPotential('L1'), field: 'color' }, '#8b4513');
+    const l2 = t.p.potential('L2');
+    S.setPlain(t.p.index, A, { kind: 'potentials', id: l2, field: 'color' }, '#000000');
+    const ks = [0, 1, 2, 3].map((i) => t.page.place('klemme', 100 + i * 50, 100));
+    t.wire(t.rail('L1', 10000), t.pin(ks[0]!, '1'));
+    for (let i = 0; i < 3; i++) t.wire(t.pin(ks[i]!, '2'), t.pin(ks[i + 1]!, '1'));
+    const [w1, w2, w3] = [0, 1, 2].map((i) => t.at(ks[i]!, '2'));
+    S.setPlain(t.page.doc, A, { kind: 'connections', id: w2!, field: 'potentialId' }, l2);
+    const looks = t.looks();
+    expect([w1, w2, w3].map((c) => looks.get(c!)?.color)).toEqual([undefined, '#000000', '#000000']);
+    // Reihenfolge egal.
+    const model = t.page.model();
+    expect(S.displayPotentials({ ...model, connections: new Map([...model.connections].reverse()) })).toEqual(S.displayPotentials(model));
+  });
+
+  it('ein Netz mit widersprüchlichen Potenzialen bleibt schwarz und gibt den Widerspruch weiter', () => {
+    const t = setup(['L1', 'L2']);
+    S.setPlain(t.p.index, A, { kind: 'potentials', id: t.railPotential('L1'), field: 'color' }, '#8b4513');
+    const k = t.page.place('klemme', 100, 100), k2 = t.page.place('klemme', 150, 100);
+    const made = t.wire(t.rail('L1', 10000), { type: 'free', point: [10000, 6000] });
+    const j = (made.end as { junction: string }).junction;
+    t.wire({ type: 'junction', id: j }, t.pin(k, '1'));
+    t.wire(t.pin(k, '2'), t.pin(k2, '1'));
+    expect(t.looks().get(t.at(k, '2'))?.color).toBe('#8b4513');
+    t.wire({ type: 'junction', id: j }, t.rail('L2', 20000));
+    expect(t.looks().size).toBe(0);
   });
 
   it('Ringschluss endet; vertauschte Reihenfolge ergibt dasselbe', () => {

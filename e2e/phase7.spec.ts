@@ -94,6 +94,13 @@ test('Versionsstand sichern, vergleichen und wiederherstellen', async ({ open })
   const { members: [editor, other] } = await sheet(open, ['editor', 'editor']);
   const e = editor!.page, o = other!.page;
   await place(e, 'Leitungsschutzschalter 1', 100, 60);
+  // Farbige Schienen (Farbtabelle der Vorlage) erscheinen im Vergleich in der Farbe des Vergleichs.
+  await canvas(e).click({ position: { x: 5, y: 5 } });
+  await e.keyboard.press('s');
+  await e.getByRole('complementary', { name: 'Schienensätze' }).getByRole('button', { name: '3L+N', exact: true }).click();
+  await click(e, 100, 30);
+  await expect(elements(e, 'rail')).toHaveCount(4);
+  await e.keyboard.press('Escape');
   await saved(e);
   let dialog = await review(e);
   await dialog.getByLabel('Name des Versionsstands').fill('Vor Umbau');
@@ -108,6 +115,9 @@ test('Versionsstand sichern, vergleichen und wiederherstellen', async ({ open })
   const item = dialog.locator('li', { hasText: 'Vor Umbau' }).first();
   await item.getByRole('button', { name: 'Vergleichen' }).click();
   await expect(dialog.getByTestId('changes')).toContainText('→ -F99');
+  const same = dialog.getByTestId('page-diff').locator('.diff-same .colored');
+  await expect(same).not.toHaveCount(0);
+  for (const shape of await same.all()) expect(await shape.evaluate((x) => getComputedStyle(x).color)).toBe('rgb(167, 173, 169)');
   await item.getByRole('button', { name: 'Wiederherstellen' }).click();
   await expect(dialog).toContainText('Vor Wiederherstellung von Vor Umbau');
   await close(e);

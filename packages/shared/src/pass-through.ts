@@ -32,37 +32,64 @@ export function passThrough(symbolKey: string): readonly [string, string][] {
   return Object.hasOwn(POLES, id) ? POLES[id]! : [];
 }
 
-/**
- * Potenzial je Leitung für die Darstellung: wie `netPotentials` (Leitungen über Verbindungspunkte bis zum nächsten
- * Gerät), zusätzlich über die Polpaare durchgehender Pole verbunden. Darstellungen derselben Klemme teilen ihre Pole.
- * Nur Gruppen mit genau einem Potenzial erscheinen. Läuft einmal über die Leitungen der Seite.
- */
-export function displayPotentials(model: PageModel): Map<Id, Id> {
+/** Vereinigungsmenge mit Pfadverkürzung, damit lange Ketten nicht quadratisch werden. */
+function unionFind() {
   const parent = new Map<string, string>();
   const find = (k: string): string => {
     let root = k;
     while (parent.has(root)) root = parent.get(root)!;
-    // Pfad verkürzen, damit lange Ketten nicht quadratisch werden.
     for (let x = k; x !== root;) { const next = parent.get(x)!; parent.set(x, root); x = next; }
     return root;
   };
   const union = (a: string, b: string) => { const [x, y] = [find(a), find(b)]; if (x !== y) parent.set(x, y); };
-  for (const c of model.connections.values()) {
-    for (const e of [c.a, c.b]) {
-      if ('junction' in e) { union(`c:${c.id}`, `j:${e.junction}`); continue; }
-      const placement = model.placements.get(e.placement);
-      if (!placement) continue;
-      const pair = passThrough(placement.symbol).find(([x, y]) => x === e.pin || y === e.pin);
-      if (pair) union(`c:${c.id}`, `p:${pinSlot(model, placement.id, pair[0])}`);
-    }
-  }
-  const found = new Map<string, Set<Id>>();
-  const mark = (key: string, potential: Id) => { const root = find(key); const set = found.get(root); if (set) set.add(potential); else found.set(root, new Set([potential])); };
+  return { find, union };
+}
+
+/**
+ * Potenzial je Leitung für die Darstellung. Eine Leitung mit eigenem Potenzial (`netPotentials`: Netz über
+ * Verbindungspunkte bis zum nächsten Gerät, aus Schienen oder von Hand) behält es; ein Netz mit mehreren bleibt ohne.
+ * Diese Netze sind Quelle und Grenze. Netze ohne eigenes Potenzial, die über Polpaare durchgehender Pole
+ * zusammenhängen, bilden eine Gruppe; sie erhält das Potenzial, wenn genau eines aus den angrenzenden Quellen sie
+ * erreicht (ein widersprüchliches Quellnetz bringt alle seine mit). Darstellungen derselben Klemme teilen ihre Pole.
+ * Unabhängig von der Reihenfolge; ein Durchlauf über die Leitungen der Seite.
+ */
+export function displayPotentials(model: PageModel): Map<Id, Id> {
+  // Netze wie in `netPotentials`.
+  const nets = unionFind();
+  for (const c of model.connections.values()) for (const e of [c.a, c.b]) if ('junction' in e) nets.union(`c:${c.id}`, `j:${e.junction}`);
+  const own = new Map<string, Set<Id>>();
+  const mark = (key: string, potential: Id) => { const root = nets.find(key); const set = own.get(root); if (set) set.add(potential); else own.set(root, new Set([potential])); };
   for (const j of model.junctions.values()) { const rail = j.railId ? model.rails.get(j.railId) : undefined; if (rail) mark(`j:${j.id}`, rail.potentialId); }
   for (const c of model.connections.values()) if (c.potentialId) mark(`c:${c.id}`, c.potentialId);
+
+  // Netze ohne eigenes Potenzial über Polpaare zu Gruppen; Quellnetze an einem Polpaar merken.
+  const groups = unionFind();
+  const sources = new Map<string, Set<Id>>();
+  for (const c of model.connections.values()) {
+    const net = nets.find(`c:${c.id}`);
+    const potentials = own.get(net);
+    for (const e of [c.a, c.b]) {
+      if (!('placement' in e)) continue;
+      const placement = model.placements.get(e.placement);
+      const pair = placement && passThrough(placement.symbol).find(([x, y]) => x === e.pin || y === e.pin);
+      if (!pair) continue;
+      const key = `p:${pinSlot(model, placement.id, pair[0])}`;
+      if (!potentials) { groups.union(`n:${net}`, key); continue; }
+      const list = sources.get(key);
+      if (list) for (const p of potentials) list.add(p); else sources.set(key, new Set(potentials));
+    }
+  }
+  const reached = new Map<string, Set<Id>>();
+  for (const [key, potentials] of sources) {
+    const root = groups.find(key);
+    const set = reached.get(root);
+    if (set) for (const p of potentials) set.add(p); else reached.set(root, new Set(potentials));
+  }
+
   const result = new Map<Id, Id>();
   for (const c of model.connections.values()) {
-    const set = found.get(find(`c:${c.id}`));
+    const net = nets.find(`c:${c.id}`);
+    const set = own.get(net) ?? reached.get(groups.find(`n:${net}`));
     if (set?.size === 1) result.set(c.id, [...set][0]!);
   }
   return result;

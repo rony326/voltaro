@@ -97,7 +97,7 @@ Eine Schiene ist eine durchgehende waagrechte Sammelleitung eines Potenzials, et
 
 Statt jeden Pol einzeln zu ziehen:
 
-1. «Verbinden» (W), bei Bedarf die Polzahl mit 1 bis 5 wählen. Vorgegeben ist die Polzahl des angeklickten Geräts, wenn es oben und unten gleich viele Anschlüsse (2 bis 5) hat, sonst 1. Überspannungsableiter verbinden alle Pole auf einmal: Vorgegeben sind ihre Leiteranschlüsse (L1, L2, L3, N bzw. L, N), PE unten bleibt einpolig. Gerätekästen der Herstellerbibliotheken bleiben bei 1.
+1. «Verbinden» (W), bei Bedarf die Polzahl mit 1 bis 5 wählen. Vorgegeben ist die Polzahl des angeklickten Geräts, wenn es oben und unten gleich viele Anschlüsse (2 bis 5) hat, sonst 1. Überspannungsableiter verbinden alle Pole auf einmal: Vorgegeben sind ihre Leiteranschlüsse (L1, L2, L3, N bzw. L, N), PE unten bleibt einpolig. Einseitig belegte Gerätekästen der Herstellerbibliotheken bleiben bei 1.
 2. Den **ersten Pol** anklicken, dann das Ziel des ersten Pols. Das geht zwischen Schienen, Geräten und Klemmen.
 
 - Zugeordnet wird der Reihe nach: Schienen von oben nach unten, Anschlüsse und Klemmen von links nach rechts. N und PE gehen immer an N und PE; ein zweipoliger FI/LS ab L2 verbindet also L2 und N. Gleichnamige Anschlüsse eines Geräts (etwa zweimal «L») erhalten nie zwei verschiedene Phasen; das zweite Paar bleibt rot.

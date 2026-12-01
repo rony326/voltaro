@@ -1,9 +1,11 @@
-// Erzeugt ein grosses Projekt für Leistungsmessungen: npx tsx scripts/make-large.ts <Datei> [Seiten] [Symbole je Seite]
+// Erzeugt ein grosses Projekt für Leistungsmessungen: npx tsx scripts/make-large.ts <Datei> [Seiten] [Symbole je Seite] [Schienen je Seite, 0 bis 4]
+// Mit Schienen liegen sie unter den Symbolen; jedes Symbol der letzten Reihe ist an eine davon abgegriffen, was am
+// Anschluss mit der Kette eine zweite Leitung ergibt (durchgeschlauft gezeichnet).
 import fs from 'node:fs';
 import * as Y from 'yjs';
 import * as S from '../packages/shared/src/index';
 
-const [file = 'gross.voltaro', pageCount = '2000', perPage = '40'] = process.argv.slice(2);
+const [file = 'gross.voltaro', pageCount = '2000', perPage = '40', railCount = '4'] = process.argv.slice(2);
 const ctx: S.CommandContext = { userId: 'x', now: () => 1 };
 const index = new Y.Doc();
 S.initDoc(index);
@@ -18,6 +20,8 @@ const cabinets = Array.from({ length: 50 }, (_, i) => {
   docs.locations.set(id, doc);
   return { id, doc };
 });
+const potentials = ['L1', 'L2', 'L3', 'N'].slice(0, Number(railCount)).map((name) => S.createPotential(index, ctx, name, name === 'N' ? { style: 'dash' } : {}).id);
+const bounds = S.railBounds('A3L');
 const pages = index.getMap<Y.Map<unknown>>('pages');
 for (let n = 0; n < Number(pageCount); n++) {
   const cabinet = cabinets[n % 50]!, pageId = S.newId();
@@ -34,6 +38,12 @@ for (let n = 0; n < Number(pageCount); n++) {
   S.run(doc, ctx, '', (r) => {
     const placed = ids.map((deviceId, i) => r.create('placements', { pos: [4000 + (i % 10) * 3500, 4000 + Math.floor(i / 10) * 3500], rot: 0, mirror: false, symbol: key, deviceId, locationId: cabinet.id }));
     placed.slice(1).forEach((p, i) => r.create('connections', { a: { placement: placed[i]!, pin: '14' }, b: { placement: p, pin: '13' }, via: [], color: '', crossSection: '' }, { number: '' }));
+    const rails = potentials.map((potentialId, k) => ({ y: 19000 + k * S.RAIL_PITCH, id: r.create('rails', { potentialId, y: 19000 + k * S.RAIL_PITCH, x1: bounds.x1, x2: bounds.x2 }) }));
+    if (rails.length) placed.slice(-10).forEach((p, i) => {
+      const rail = rails[i % rails.length]!;
+      const junction = r.create('junctions', { pos: [4000 + ((placed.length - Math.min(10, placed.length) + i) % 10) * 3500, rail.y], railId: rail.id });
+      r.create('connections', { a: { placement: p, pin: '14' }, b: { junction }, via: [], color: '', crossSection: '' }, { number: '' });
+    });
   });
 }
 const bytes = S.writeProjectFile(docs, `Gross ${pageCount}`, new Date());

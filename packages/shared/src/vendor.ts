@@ -3,14 +3,15 @@ import type { SymbolDef } from './symbols';
 import { DMX4ALL_LIBRARY } from './vendor-dmx4all';
 import { LOXONE_LIBRARY } from './vendor-loxone';
 import { POWER_LIBRARY } from './vendor-power';
+import { SIEMENS_LIBRARY } from './vendor-siemens';
 import { WAVESHARE_LIBRARY } from './vendor-waveshare';
 
-export { DMX4ALL_LIBRARY, LOXONE_LIBRARY, POWER_LIBRARY, WAVESHARE_LIBRARY };
+export { DMX4ALL_LIBRARY, LOXONE_LIBRARY, POWER_LIBRARY, SIEMENS_LIBRARY, WAVESHARE_LIBRARY };
 
 /**
  * KNX-, Loxone-, DMX4ALL-, Waveshare-, Netzteil- und Zählergeräte als neutrale Gerätekästen ohne Logos; die Namen dienen nur der Beschreibung.
  *
- * Alle sind `review: unverified`: Loxone, DMX4ALL, Netzteile und Zähler sind aus Datenblättern abgelesen, Waveshare aus Herstellerbildern (siehe `vendor-*.ts`), aber nicht
+ * Alle sind `review: unverified`: Loxone, DMX4ALL, LOGO!, Netzteile und Zähler sind aus Datenblättern abgelesen, Waveshare aus Herstellerbildern (siehe `vendor-*.ts`), aber nicht
  * gegengeprüft; bei KNX sind die Anschlüsse Platzhalter. Vor der Verwendung in Plänen prüfen.
  */
 const UNCHECKED = 'Anschlüsse Platzhalter, nicht geprüft';
@@ -22,4 +23,4 @@ export const KNX_LIBRARY: SymbolDef[] = [
   knx('spannungsversorgung', 'KNX Spannungsversorgung', 'T', { top: ['L', 'N', 'PE'], bottom: ['KNX+', 'KNX-', 'AUX+', 'AUX-'] }),
 ];
 
-export const VENDOR_LIBRARIES = { knx: KNX_LIBRARY, loxone: LOXONE_LIBRARY, power: POWER_LIBRARY, dmx4all: DMX4ALL_LIBRARY, waveshare: WAVESHARE_LIBRARY };
+export const VENDOR_LIBRARIES = { knx: KNX_LIBRARY, loxone: LOXONE_LIBRARY, power: POWER_LIBRARY, dmx4all: DMX4ALL_LIBRARY, waveshare: WAVESHARE_LIBRARY, siemens: SIEMENS_LIBRARY };

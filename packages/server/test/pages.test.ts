@@ -135,14 +135,17 @@ describe('Abgeleitete Seitenauszüge', () => {
     // Stand vor Aufbau 4: ohne Schienen.
     await ctx.app.collab.transact(derivedName(d.p.id), null, (derived) => {
       const pages = derived.getMap('pages');
-      for (const [id, value] of [...pages]) pages.set(id, { ...(value as S.PageExtract), r: undefined });
+      for (const [id, value] of [...pages]) pages.set(id, { ...(value as S.PageExtract), r: undefined, a: undefined, mc: undefined });
       derived.getMap('meta').set('extract', S.EXTRACT_VERSION - 1);
     });
-    expect((await extracts(d.p.id)).has(d.page)).toBe(false);
+    // Der alte Aufbau bleibt lesbar; neu erzeugt ist er erst, wenn die Felder wieder gespeichert sind.
+    const stored = (doc: Y.Doc) => doc.getMap('pages').get(d.page) as Partial<S.PageExtract> | undefined;
+    expect((await extracts(d.p.id)).get(d.page)!.r).toEqual([]);
+    expect(stored(await ctx.app.collab.snapshot(derivedName(d.p.id)))!.r).toBeUndefined();
     await until(() => ctx.app.collab.hocuspocus.documents.size === 0);
     const reader = d.p.admin.open(d.p.id, new Y.Doc(), derivedName(d.p.id));
-    await until(() => S.readExtracts(reader.doc).get(d.page)?.r !== undefined);
-    expect(S.readExtracts(reader.doc).get(d.page)!.r).toEqual([]);
+    await until(() => stored(reader.doc)?.r !== undefined);
+    expect(stored(reader.doc)).toMatchObject({ r: [], a: [], mc: [] });
     reader.close();
   });
   it('gehen bei einem Neustart direkt nach der Änderung nicht verloren', async () => {

@@ -257,7 +257,7 @@ describe('Anschlussnummern der Kontakte', () => {
     const c = page.place('oeffner', 100, 60);
     S.setValue(page.doc, A, { kind: 'placements', id: c, field: 'pin:21' }, '51');
     expect(S.extractPage(page.model()).p[0]![7]).toMatchObject({ pn: { '21': '51' }, pf: ['21'] });
-    expect(S.EXTRACT_VERSION).toBe(6);
+    expect(S.EXTRACT_VERSION).toBe(7);
   });
 });
 

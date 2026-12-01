@@ -14,7 +14,7 @@ import { symbolLetter } from './fragment';
 import { contactDuplicates, isContact } from './contacts';
 
 /** Wird erhöht, wenn sich der Aufbau der Auszüge ändert: Der Server baut sie dann neu. */
-export const EXTRACT_VERSION = 6;
+export const EXTRACT_VERSION = 7;
 const str = z.string().max(200);
 const int = z.number().int();
 const extra = z.object({ p: str.optional(), r: str.optional(), rc: z.array(str).optional(), pn: z.record(z.string(), str).optional(), pf: z.array(str).optional(), t: str.optional() });
@@ -24,20 +24,26 @@ const extra = z.object({ p: str.optional(), r: str.optional(), rc: z.array(str).
  *    Zusatz: p Potenzial, r Verweis, rc widersprüchliche Verweise, pn Anschlussnamen, pf fixierte oder widersprüchliche Anschlussnamen, t Klemme
  * w: je Anschluss alle über Verbindungspunkte erreichbaren Gegenstellen [von, Anschluss, nach (-1 = offen, -2 = Schiene), Anschluss oder Schiene, Adernummer, Ader].
  *    Die Suche endet am Abgriff einer lebenden Schiene.
- * m: Anschlüsse mit mehr als einer direkten Verbindung [Element, Anschluss, Anzahl]
+ * m: Anschlüsse mit mehr als einer direkten Verbindung [Element, Anschluss]
+ * mc: Anzahl der Verbindungen je Eintrag in `m`, an gleicher Stelle; fehlt sie, gelten zwei
  * n: Netze mit Abbruchstelle, Klemme oder Potenzial [[Elemente], [[Potenzial, Objekt, 0 = Symbol, 1 = Verbindung, 2 = Schiene]]]
  * c: belegte Adern [Ader, Verbindung]
  * r: lebende Schienen [id, Potenzial, y, x1, x2]
  * a: Anschlüsse an Abgriffen lebender Schienen [Schiene, x des Abgriffs, Element, Anschluss]
+ *
+ * Clients auf Aufbau 3 bleiben zugelassen und lesen dieselben Auszüge: Vorhandene Felder behalten ihre Form (zod weist
+ * längere Tupel ab, unbekannte Felder lässt es weg), Neues kommt als eigenes Feld mit Vorgabe dazu. So liest auch der
+ * neue Stand lokal gespeicherte ältere Auszüge.
  */
 export const extractSchema = z.object({
   p: z.array(z.union([z.tuple([str, str, str, int, int, int, int]), z.tuple([str, str, str, int, int, int, int, extra])])),
   w: z.array(z.tuple([int, str, int, str, str, str])),
-  m: z.array(z.tuple([int, str, int])),
+  m: z.array(z.tuple([int, str])),
   n: z.array(z.tuple([z.array(int), z.array(z.tuple([str, str, int]))])),
   c: z.array(z.tuple([str, str])),
-  r: z.array(z.tuple([str, str, int, int, int])),
-  a: z.array(z.tuple([str, int, int, str])),
+  mc: z.array(int).default([]),
+  r: z.array(z.tuple([str, str, int, int, int])).default([]),
+  a: z.array(z.tuple([str, int, int, str])).default([]),
 });
 export type PageExtract = z.infer<typeof extractSchema>;
 
@@ -66,7 +72,7 @@ export function extractPage(model: PageModel): PageExtract {
     const entry = at.get(key);
     if (entry) entry.push({ c, other }); else at.set(key, [{ c, other }]);
   }
-  const w: PageExtract['w'] = [], m: PageExtract['m'] = [], a: PageExtract['a'] = [];
+  const w: PageExtract['w'] = [], m: PageExtract['m'] = [], mc: PageExtract['mc'] = [], a: PageExtract['a'] = [];
   const tapped = new Set<string>();
   /** Abgriff an einer lebenden Schiene; dort endet die Suche. */
   const railOf = (e: Endpoint) => { const j = 'junction' in e ? model.junctions.get(e.junction) : undefined; return j?.railId && model.rails.has(j.railId) ? j : undefined; };
@@ -74,7 +80,7 @@ export function extractPage(model: PageModel): PageExtract {
     if (!key.startsWith('p:')) continue;
     const [, id, ...rest] = key.split(':');
     const from = index.get(id!)!, pin = rest.join(':');
-    if (direct.length > 1) m.push([from, pin, direct.length]);
+    if (direct.length > 1) { m.push([from, pin]); mc.push(direct.length); }
     for (const first of direct) {
       // Durch Verbindungspunkte hindurch bis zu den Anschlüssen.
       const seen = new Set<string>([key]);
@@ -128,7 +134,7 @@ export function extractPage(model: PageModel): PageExtract {
   }
   const c = valid.flatMap((x): PageExtract['c'] => (x.coreId ? [[x.coreId, x.id]] : []));
   const r = [...model.rails.values()].map((x): PageExtract['r'][number] => [x.id, x.potentialId, x.y, x.x1, x.x2]);
-  return { p, w, m, c, r, a, n: [...nets.values()].filter(([members, potentials]) => members.length || potentials.length) };
+  return { p, w, m, mc, c, r, a, n: [...nets.values()].filter(([members, potentials]) => members.length || potentials.length) };
 }
 
 const parsed = new WeakMap<object, PageExtract | null>();
@@ -422,8 +428,8 @@ export class ProjectResolver {
     for (const rail of rails) rail.taps.sort((a, b) => a.x - b.x);
     const local: LocalIssue[] = [];
     const multi = new Map<string, number>();
-    for (const [i, pin, count] of extract.m) {
-      const l = list[i];
+    for (const [at, [i, pin]] of extract.m.entries()) {
+      const l = list[i], count = extract.mc[at] ?? 2;
       if (!l) continue;
       multi.set(wireKey(l.placement.id, pin), count);
       // Klemmen zählen projektweit über alle Darstellungen (`terminal-busy`).

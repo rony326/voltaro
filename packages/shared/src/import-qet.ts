@@ -101,11 +101,12 @@ const outline = (s: Shape) => (s.t === 'circle' ? `c ${s.c.join()} ${s.r}` : s.t
  * bleibt darum ungefüllt. Verglichen werden nur die Rechtecke um die Formen und die Punkte der Texte.
  */
 function unfillCovering(shapes: Shape[], texts: Pt[]): boolean {
-  const boxes = shapes.map((shape) => ({ shape, box: boxOf(shape) }));
-  const covering = boxes.filter(({ shape, box }) => {
+  // Je Form einmal berechnet; der Vergleich läuft über alle Paare.
+  const boxes = shapes.map((shape) => ({ shape, box: boxOf(shape), line: outline(shape) }));
+  const covering = boxes.filter(({ shape, box, line }) => {
     if (!((shape.t === 'line' || shape.t === 'circle') && shape.fill)) return false;
     return texts.some((p) => contains(box, pointBox(p))) || boxes.some((other) => other.shape !== shape && other.shape.t !== 'text' && contains(box, other.box)
-      && !(contains(other.box, box) && outline(other.shape) !== null && outline(other.shape) === outline(shape)));
+      && !(contains(other.box, box) && other.line !== null && other.line === line));
   });
   // Erst danach ändern: Das Ergebnis hängt nicht von der Reihenfolge ab.
   for (const { shape } of covering) if (shape.t === 'line' || shape.t === 'circle') delete shape.fill;

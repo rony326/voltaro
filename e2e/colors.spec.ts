@@ -146,6 +146,13 @@ test('Farbtabelle pflegen: anlegen, verschieben, löschen; Hinweise führen zur 
   await row(a, 'TQ').getByLabel('Zweite Farbe').fill('#f2d500');
   await row(a, 'TQ').getByRole('button', { name: 'Keine Farbe' }).click();
   await expect(row(a, 'TQ').getByRole('button', { name: 'Keine Farbe' })).toHaveCount(0);
+  // Schwarz als zweite Farbe in einem Schritt: Die Auswahl zeigt ungesetzt schon Schwarz und meldet dafür keine Änderung.
+  await row(a, 'TQ').getByRole('button', { name: 'Schwarz setzen' }).click();
+  await expect(row(a, 'TQ').getByLabel('Zweite Farbe')).toHaveValue('#000000');
+  await expect(row(a, 'TQ').getByLabel('Zweite Farbe')).not.toHaveClass(/unset/);
+  await expect(row(a, 'TQ').getByRole('button', { name: 'Schwarz setzen' })).toHaveCount(0);
+  await row(a, 'TQ').getByRole('button', { name: 'Keine Farbe' }).click();
+  await expect(row(a, 'TQ').getByRole('button', { name: 'Schwarz setzen' })).toBeVisible();
 
   // Verschieben.
   await expect(row(a, 'BR').getByRole('button', { name: 'Nach oben' })).toBeDisabled();

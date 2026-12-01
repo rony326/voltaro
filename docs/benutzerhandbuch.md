@@ -114,10 +114,10 @@ Farbe und Kürzel wählt man einmal am Potenzial; sie gelten für alle Leitungen
 
 ### Farbtabelle
 
-Unter «Projektdaten», Abschnitt **Farben** (nur im Bereich «Ganzes Projekt»). Je Eintrag: Kürzel (höchstens 20 Zeichen), Farbe, wahlweise eine zweite Farbe («Keine Farbe» entfernt sie) und die Nutzung als freier Text. **Die Angaben zur Nutzung sind gegen keine Norm geprüft.**
+Unter «Projektdaten», Abschnitt **Farben** (nur im Bereich «Ganzes Projekt»). Je Eintrag: Kürzel (höchstens 20 Zeichen), Farbe, wahlweise eine zweite Farbe («Schwarz setzen» wählt Schwarz, wenn noch keine gesetzt ist; «Keine Farbe» entfernt sie) und die Nutzung als freier Text. **Die Angaben zur Nutzung sind gegen keine Norm geprüft.**
 
 - Neue Projekte beginnen mit einer Vorlage. «Standardtabelle übernehmen» legt fehlende Kürzel der Vorlage an und gibt den Potenzialen L1, L2, L3, N und PE ohne Farbe den passenden Eintrag; Vorhandenes bleibt.
-- Neue Einträge legt man unter der Tabelle an, die Pfeile ändern die Reihenfolge. Löschen lässt sich mit «Rückgängig» zurückholen. Potenziale und Leitungen, die auf einen gelöschten Eintrag verweisen, werden schwarz und in den Prüfungen gemeldet; ein Klick führt hin.
+- Neue Einträge legt man unter der Tabelle an, die Pfeile ändern die Reihenfolge. Löschen lässt sich mit «Rückgängig» zurückholen. Potenziale und Leitungen, die auf einen gelöschten Eintrag verweisen, werden schwarz und in den Prüfungen gemeldet; ein Klick führt hin. Der Hinweis zu Leitungen gilt nur für die geöffnete Seite, der zu Potenzialen erscheint immer.
 - Haben zwei Personen ein Kürzel gleichzeitig geändert oder doppelt vergeben, führt der Prüfhinweis zur Zeile. Dort wählt man den geltenden Wert, ändert das Kürzel oder übersteuert die doppelte Vergabe mit Begründung.
 - «Farbkürzel anzeigen» gilt für das ganze Projekt, Bildschirm und PDF.
 - Ändern dürfen nur Bearbeiter und Admin.

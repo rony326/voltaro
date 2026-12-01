@@ -165,7 +165,7 @@ export const T = {
   lineStyle: 'Linienart', lineStyleNames: { solid: 'durchgezogen', dash: 'gestrichelt', dashdot: 'strichpunktiert' },
   tapStyle: 'Abgriffart', tapStyleNames: { dot: 'Punkt', loop: 'durchgeschlauft' },
   pinJoin: 'Am Anschluss', pinJoinDefault: 'Vorgabe', pinJoinHint: 'Hängen mehrere Leitungen am selben Anschluss, läuft nach der Vorgabe jede weitere schräg und ohne Punkt weiter.',
-  color: 'Farbe', noColor: 'Keine Farbe', lineColor: 'Linienfarbe', potentialStyleHint: 'Gilt für das ganze Potenzial: alle Schienen und Leitungen darauf.',
+  color: 'Farbe', noColor: 'Keine Farbe', setBlack: 'Schwarz setzen', lineColor: 'Linienfarbe', potentialStyleHint: 'Gilt für das ganze Potenzial: alle Schienen und Leitungen darauf.',
   rows: 'Zeilen je Blatt', rowsHint: '0 = keine Zeilen. Gilt auch für bestehende Seiten; freigegebene Revisionen bleiben unverändert.',
   refFormat: 'Verweisformat', refFormatNames: { '.': '13.1 (Seite.Pfad)', '/': '13/1 (Seite/Pfad)' },
   /** Projekteinstellung `wireCodes`. */

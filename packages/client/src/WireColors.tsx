@@ -8,7 +8,10 @@ import { MvField } from './MvField';
 import type { ProjectSession, Snapshot } from './session';
 import { ValueInput } from './ValueInput';
 
-/** Farbe als `#rrggbb` in Kleinbuchstaben. Geschrieben wird erst, wenn die Auswahl abgeschlossen ist. */
+/**
+ * Farbe als `#rrggbb` in Kleinbuchstaben. Geschrieben wird erst, wenn die Auswahl abgeschlossen ist. `onClear`: Die Farbe
+ * ist wahlfrei. Ungesetzt zeigt die Auswahl Schwarz und meldet dessen Bestätigung nicht, darum setzt ein Knopf Schwarz.
+ */
 function ColorField({ label, value, readOnly, onChange, onClear }: { label: string; value: string | null; readOnly: boolean; onChange: (color: string) => void; onClear?: () => void }) {
   const input = useRef<HTMLInputElement>(null);
   const latest = useRef(onChange);
@@ -24,7 +27,9 @@ function ColorField({ label, value, readOnly, onChange, onClear }: { label: stri
   return (
     <div className="color-field">
       <input ref={input} type="color" aria-label={label} defaultValue={value ?? '#000000'} disabled={readOnly} className={value ? '' : 'unset'} />
-      {onClear && (value ? <button type="button" disabled={readOnly} onClick={onClear}>{T.noColor}</button> : <span className="muted">{T.noColor}</span>)}
+      {onClear && (value
+        ? <button type="button" disabled={readOnly} onClick={onClear}>{T.noColor}</button>
+        : <button type="button" disabled={readOnly} onClick={() => onChange('#000000')}>{T.setBlack}</button>)}
     </div>
   );
 }

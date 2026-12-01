@@ -13,7 +13,7 @@ export function Settings({ session }: { session: ProjectSession }) {
       <h3>{T.paths}</h3>
       {PAGE_FORMATS.map((f) => (
         <label className="plain" key={f}>{PAGE_FORMAT_NAMES[f]}
-          <select value={pathCount(session.doc, undefined, f)} disabled={snap.readOnly} onChange={(e) => { if (confirm(T.confirmPaths)) set(`paths${f}`, Number(e.target.value)); }}>
+          <select aria-label={`${T.paths} ${PAGE_FORMAT_NAMES[f]}`} value={pathCount(session.doc, undefined, f)} disabled={snap.readOnly} onChange={(e) => { if (confirm(T.confirmPaths)) set(`paths${f}`, Number(e.target.value)); }}>
             {Array.from({ length: MAX_PATHS }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}
           </select>
         </label>))}

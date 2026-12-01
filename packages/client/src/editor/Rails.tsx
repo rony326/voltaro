@@ -106,10 +106,10 @@ export function RailChooser({ session, snap, state, tool }: { session: ProjectSe
         {sets.map((s) => <button key={s.id} className={s.id === chosen ? 'symbol active' : 'symbol'} aria-pressed={s.id === chosen} onClick={() => choose(s.id)}><span>{s.name}</span></button>)}
       </div>
       <ol className="rail-names">
-        {tool.entries.map((e, i) => <li key={i}><input aria-label={T.railName(i + 1)} value={e.name} maxLength={100} onChange={(ev) => rename(i, ev.target.value)} /></li>)}
+        {tool.entries.map((e, i) => <li key={i}><input aria-label={T.railName(i + 1)} value={e.name} maxLength={100} onChange={(ev) => rename(i, ev.target.value)} onKeyDown={(ev) => { if (ev.key === 'Escape' || ev.key === 'Enter') ev.currentTarget.blur(); }} /></li>)}
       </ol>
       <form className="row" onSubmit={(e) => { e.preventDefault(); save(); }}>
-        <input aria-label={T.railSetName} placeholder={T.railSetName} maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
+        <input aria-label={T.railSetName} placeholder={T.railSetPlaceholder} maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
         <button>{T.saveRailSet}</button>
       </form>
       {message && <p className="hint">{message}</p>}

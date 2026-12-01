@@ -320,6 +320,8 @@ export function Canvas({ session, snap, state, title, nav }: Props) {
   const marked = [...new Set(snap.comments.flatMap((c) => (c.pageId === page.id && !c.doneAt && c.elementId ? [c.elementId] : [])))].flatMap((id): [Id, Pt][] => {
     const element = shown.placements.get(id) ?? shown.texts.get(id) ?? shown.junctions.get(id);
     if (element) return [[id, element.pos]];
+    const rail = shown.rails.get(id);
+    if (rail) return [[id, [rail.x1, rail.y]]];
     const connection = shown.connections.get(id);
     const path = connection && connectionRoute(shown, symbols, connection);
     return path ? [[id, path[Math.floor(path.length / 2)]!]] : [];

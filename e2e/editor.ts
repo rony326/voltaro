@@ -34,6 +34,8 @@ export async function place(page: Page, search: string, x: number, y: number) {
 }
 export async function wire(page: Page, from: [number, number], to: [number, number]) {
   await page.keyboard.press('w');
+  // Einpolig: Die Polzahl der Geräte gilt sonst von selbst.
+  await page.keyboard.press('1');
   await click(page, ...from);
   await click(page, ...to);
   await page.keyboard.press('Escape');

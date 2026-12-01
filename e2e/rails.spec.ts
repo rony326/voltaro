@@ -47,6 +47,16 @@ test('Schienensatz setzen, ziehen, übernehmen und mehrpolig verbinden', async (
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
 
+  // Eigene Linienfarbe einer Leitung, klein geschrieben.
+  await click(page, 100, 100);
+  const props = page.getByRole('region', { name: 'Eigenschaften' });
+  await expect(props.getByRole('heading', { name: 'Verbindung' })).toBeVisible();
+  await props.getByLabel('Linienfarbe').fill('#00AA00');
+  await expect(canvas(page).locator('[data-kind="connection"].selected .colored').first()).toHaveAttribute('style', /color: (rgb\(0, 170, 0\)|#00aa00)/);
+  await props.getByRole('button', { name: 'Keine Farbe' }).click();
+  await expect(canvas(page).locator('[data-kind="connection"].selected .colored')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+
   // N-Schiene ziehen: Der Abgriff folgt schon in der Vorschau.
   await expect(tapAt(page, 82.5)).toHaveCount(1);
   const from = await at(page, 60, 82.5), to = await at(page, 60, 90);
@@ -59,6 +69,8 @@ test('Schienensatz setzen, ziehen, übernehmen und mehrpolig verbinden', async (
   await expect(canvas(page).locator('[data-kind="rail"].selected')).toHaveCount(1);
   await page.keyboard.press('Control+z');
   await expect(tapAt(page, 82.5)).toHaveCount(1);
+  await page.keyboard.press('Control+z');
+  await page.keyboard.press('Control+z');
   await page.keyboard.press('Control+z');
   await expect(elements(page, 'connection')).toHaveCount(0);
   await expect(elements(page, 'rail')).toHaveCount(4);

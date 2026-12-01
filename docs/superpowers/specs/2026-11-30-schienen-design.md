@@ -212,7 +212,7 @@ bei `/`: `+S2 13/1`, damit nicht zwei Schrägstriche aufeinandertreffen. [V]
 
 - Die Höhe eines Abgriffs gehört der Schiene. `readPage` setzt sie ein; das gespeicherte `pos` liefert nur x. Bei gelöschter Schiene gilt deren letzte Höhe, fehlt sie ganz, das gespeicherte `pos`.
 - Alte Programmstände sehen Abgriffe als Verbindungspunkte und keine Schienen; sie können dabei nichts verlieren.
-- Dateiformat Version 7, Migration ohne Umformung, Testdatei `v6.voltaro`. `EXTRACT_VERSION` 4.
+- Dateiformat Version 7, Migration ohne Umformung, Testdatei `v6.voltaro`. `EXTRACT_VERSION` 7; Clients auf Schema 6 lesen dieselben Auszüge, darum behalten vorhandene Felder ihre Form und neue haben Vorgaben.
 - Fortsetzungen: Seitenauszug enthält die Schienen, projektweit nur ein Verzeichnis je Schrank und Potenzial. Keine Schleife über alle Elemente.
 
 ## Nachweise

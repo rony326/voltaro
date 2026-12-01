@@ -365,6 +365,10 @@ Entwurf: `docs/superpowers/specs/2026-11-30-schienen-design.md`. Weg «Schiene a
 - Zeitrelais, Schrittschalter und verzögerte Kontakte in der Grundbibliothek (Auftraggeber, 30.11.2026).
 - Standortfelder je Schrank (Gebäude, Gebäudeteil, Raum) und Baumansicht «nach Standort» (Auftraggeber, 30.11.2026).
 - Zeilen A–F im Heftrand, Anzahl je Projekt und Schrank. Verweise `13.1` oder `13/1` je Projekt.
+- «Spalte mittig» rastet den linkesten Anschluss (bevorzugt einen nach oben oder unten zeigenden) statt des Einfügepunkts; bei «Zeile mittig» liegt die Mitte eines Schienensatzes in der Zeilenmitte (gemeldet bzw. gewünscht vom Auftraggeber, 01.12.2026).
+- QElectroTech-Import: Feste Texte mit 90 oder 270 Grad stehen senkrecht, kleine Schriften bleiben klein, ein Kennzeichen in der Zeichnung kommt links daneben (Textlage vom Auftraggeber gemeldet, 01.12.2026). Dunkle Flächen, auf denen etwas liegt, bleiben ungefüllt.
+- Seitenauszüge bleiben zwischen altem und neuem Stand lesbar, weil Clients auf Schema 6 zugelassen bleiben: Vorhandene Felder behalten ihre Form, Neues kommt als eigenes Feld mit Vorgabe dazu (Aufbau 7, Nachweis `shared/test/extract-compat.test.ts`).
+- Gleichnamige lebende Potenziale sowie gleichzeitig gesetzte Namen von Potenzialen und eigenen Schienensätzen meldet die Prüfung; ein Klick führt zum Namen. Zusammengeführt wird nichts, Fortsetzungen hängen weiter an der ID.
 
 Umgesetzt am 01.12.2026, wartet auf Abnahme; Protokoll und Messwerte in Abschnitt 12. Das Ziel von höchstens 50 ms Median je Verschiebung bei 2000 Seiten mit Schienen war zuerst verfehlt (54 bis 57 ms) und ist seit der schrittweisen Auswertung der Netzprüfung eingehalten (24 bis 25 ms, gemessen am 01.12.2026).
 
@@ -432,7 +436,7 @@ Folgen:
 
 - Der Importer hält Urheber, Quelle, Lizenz und «geändert: ja» je Symbol fest. Bibliotheksexporte enthalten automatisch eine Namensnennung.
 - **Projektdateien** enthalten eingefrorene Symbole. Ob das noch «im Plan» ist, ist unklar. Die Angaben reisen deshalb vorsichtshalber mit.
-- **KI-Klausel:** Importieren ist kein Modelltraining. Ich kann aber nicht zusichern, wie Sitzungsinhalte später verwendet werden. Ich entwickle den Importer daher mit selbst geschriebenen `.elmt`-Dateien und lese die Sammlung nicht ein. Bisher habe ich nur die Lizenzdatei abgerufen. (Geändert am 01.12.2026, siehe F-05 Nachtrag in Abschnitt 13.)
+- **KI-Klausel:** Importieren ist kein Modelltraining. Ich kann aber nicht zusichern, wie Sitzungsinhalte später verwendet werden. Stand 30.11.2026: Der Importer entstand mit selbst geschriebenen `.elmt`-Dateien, abgerufen war nur die Lizenzdatei. Seit dem 01.12.2026 dürfen einzelne Elemente zum Entwickeln und Prüfen gelesen werden, und es wurden welche gelesen (F-05 Nachtrag in Abschnitt 13). Tests im Repo verwenden weiterhin selbst geschriebene Dateien.
 
 Entscheid nötig: [F-05].
 
@@ -554,9 +558,9 @@ Abweichungen innerhalb der vorgegebenen Reihenfolge [Vorschlag]: Das Format der 
 
 **Phase 6, Stand 30.11.2026: umgesetzt, wartet auf Abnahme.** Einschränkungen und Abweichungen:
 
-- **QElectroTech-Importer nur mit selbst geschriebenen Dateien erprobt.** Er entstand nach Kenntnis des Formats. Ob die echte Sammlung vollständig und richtig dargestellt wird, zeigt erst der Importbericht und eine Sichtprüfung beim Auftraggeber. Quelle: `qelectrotech/qelectrotech-elements`, festgehaltener Stand `661f5e9` (`QET_URL` änderbar).
+- **QElectroTech-Importer, Stand 30.11.2026, nur mit selbst geschriebenen Dateien erprobt.** Er entstand nach Kenntnis des Formats; zu den am 01.12.2026 gelesenen einzelnen Elementen siehe F-05 Nachtrag. Ob die echte Sammlung vollständig und richtig dargestellt wird, zeigt erst der Importbericht und eine Sichtprüfung beim Auftraggeber. Quelle: `qelectrotech/qelectrotech-elements`, festgehaltener Stand `661f5e9` (`QET_URL` änderbar).
 - Importiert wird in eine globale Bibliothek in PostgreSQL. Bibliotheken liegen dort und **nicht** als Yjs-Dokumente (`lib/{id}` aus Plan 5.2): Die Sammlung wäre zu gross. Serverbibliotheken sind daher nur online durchsuchbar; platzierte Symbole liegen im Projekt und funktionieren offline.
-- Kennbuchstaben importierter Symbole werden aus Pfad und Name geraten, sonst `U`. Elliptische Bögen werden zu Linienzügen, Textdrehungen und Linienenden fehlen.
+- Kennbuchstaben importierter Symbole werden aus Pfad und Name geraten, sonst `U`. Elliptische Bögen werden zu Linienzügen. Feste Texte mit 90 oder 270 Grad werden seit dem 01.12.2026 senkrecht übernommen, andere Textdrehungen bleiben mit Hinweis waagrecht. Linienenden und Platzhaltertexte fehlen.
 - **Loxone ist weder vollständig noch geprüft.** Die Herstellerseiten weisen automatisierte Abrufe ab (HTTP 403). Die Geräteliste stammt aus Websuchen; Anschlussnamen sind überwiegend Platzhalter. Alle Symbole sind `unverified`. Zur Prüfung nötig: Datenblätter oder Geräteliste vom Auftraggeber.
 - Symboleditor: Zeichnen, SVG-Import, Anschlüsse, Gerätekasten. Kein Verschieben oder Verformen einzelner Formen; man entfernt und zeichnet neu.
 - Offen: Bibliotheken je Makro und Vorlage über Projekte hinweg.
@@ -606,7 +610,9 @@ Abweichungen innerhalb der vorgegebenen Reihenfolge [Vorschlag]: Das Format der 
 - Fortlaufende Anschlussnummern der Hilfskontakte, Zeitrelais, Schrittschalter, verzögerte Kontakte.
 - Verwendungszweck in der Betriebsmittelauswahl, Standortfelder und Baumansicht «nach Standort».
 - Fadenkreuz, ziehbare Teilstücke, Einrasten auf Zeilen- und Spaltenmitte, Abschlaufen an Anschlüssen, verschiebbare Beschriftungen.
-- Dateiformat Version 7 (Testdatei `v6.voltaro`), Seitenauszug Version 6, `MIN_CLIENT_SCHEMA` bleibt 6.
+- Dateiformat Version 7 (Testdatei `v6.voltaro`), Seitenauszug Version 7, `MIN_CLIENT_SCHEMA` bleibt 6.
+- «Spalte mittig» nach dem linkesten Anschluss, Schienensatz mittig in der Zeile.
+- QElectroTech-Import: senkrechte feste Texte, kleine Schriften, Kennzeichen neben der Zeichnung, keine verdeckenden dunklen Flächen (Importer Version 4; wirkt erst nach neuem Import und nicht auf bereits platzierte Symbole).
 - Beispielprojekt mit den Seiten «Kraftabgänge» und «Buskomponenten». Die Vorlage lag dafür nicht vor; die Seiten folgen nur der Beschreibung im Entwurf, neutral benannt.
 
 *Bewusst fehlt*
@@ -624,28 +630,35 @@ Abweichungen innerhalb der vorgegebenen Reihenfolge [Vorschlag]: Das Format der 
 - Mehrpolig: PEN gilt als Phase. Wird für ein fehlendes N oder PE nachgegriffen, kann eine Phase wegfallen, ohne als fehlend markiert zu werden. Phasen vor dem angeklickten Pol bleiben unverbunden.
 - Einfügen zwischen zwei bereits verbundenen Abgriffen kann eine doppelte Leitung erzeugen.
 - Die Prüfungen zu Abgriffen, Überlappung und Länge von Schienen gelten, wie «offenes Ende», nur auf der geöffneten Seite.
-- «Rückgängig» nach einem Schienensatz oder einem selbsttätigen N oder PE kann ein inzwischen anderswo genutztes Potenzial löschen. Zeichnen zwei Personen gleichzeitig, können zwei Potenziale «N» entstehen.
+- «Rückgängig» nach einem Schienensatz oder einem selbsttätigen N oder PE kann ein inzwischen anderswo genutztes Potenzial löschen. Zeichnen zwei Personen gleichzeitig oder setzen sie denselben Schienensatz, können Potenziale gleichen Namens entstehen; zwischen ihnen fehlt die Weiterführung. Die Prüfung meldet das. Lösen muss man es von Hand (Schienen auf ein Potenzial legen, das andere umbenennen oder den Hinweis mit Begründung übersteuern); Zusammenführen und Löschen von Potenzialen gibt es in der Oberfläche nicht.
 - Aus «keine Farbe» lässt sich Schwarz nicht direkt wählen.
 - Eigene Projektfelder mit den Namen `building`, `section` oder `room` werden von den Standortfeldern überdeckt.
 - Abgriffe an einer gelöschten Schiene lassen sich nicht senkrecht verschieben.
 - Bei Abgriffart «durchgeschlauft» kann eine Abbruchstelle als Nachbar auf der Schiene erscheinen.
 
+*Behoben nach der Abschlussprüfung des Zweigs, 01.12.2026*
+
+- Clients auf dem Stand `main` (Schema 6) verwarfen jede Seite mit zwei Leitern an einem Anschluss, weil `m` im Seitenauszug länger geworden war; der neue Stand wies lokal gespeicherte Auszüge von `main` ab. Jetzt steht die Leiterzahl in `mc`, `r`, `a` und `mc` haben Vorgaben, Aufbau 7. Beide Richtungen sind mit dem wortgleich übernommenen alten Schema getestet. Der alte Stand liest eine Gegenstelle an einer Schiene wie ein offenes Ende; meldet er einen Potenzialwiderspruch an einer Schiene, führt der Sprung nur auf die Seite.
+- Doppelte Potenziale blieben ohne Hinweis, ebenso gleichzeitig gesetzte Namen eigener Schienensätze in der Prüfliste. Beides wird gemeldet.
+
 *Behoben in der Nacharbeit vom 01.12.2026* (`9c995d3` bis `c4edb45`): Eigene Schienensätze lassen sich umbenennen und löschen. Hinweise ohne Sprungziel fangen Klicks nur noch im Werkzeug Auswählen ab; Verweistexte mit Sprungziel springen in allen Werkzeugen weiterhin (gewollt). Ein quer gezogenes Teilstück an einem Abgriff nimmt den Abgriff auf seiner Schiene mit. Waagrechte Pfeiltasten verschieben keine Schiene senkrecht, und eine Schiene ausserhalb der Zeichenfläche bewegt sich nie gegen die gewünschte Richtung. Die Hinweise zu fehlenden und übersprungenen Polen stehen als Text auf der Zeichenfläche statt nur als Erklärtext an der Marke.
 
-*Entwicklungsdatenbanken:* Der Aufbau der Seitenauszüge hat sich auf dem Zweig mehrfach geändert, einmal ohne Versionswechsel. Der Stand 6 baut ältere Auszüge beim Öffnen neu auf; mit einer Datenbank aus einem früheren Stand dieses Zweigs ist das nicht erprobt. Fehlen dort Seiten in Verweisen oder Prüfungen, die Entwicklungsdatenbank neu aufbauen. Vorhandene Kontakte werden nicht selbsttätig neu nummeriert.
+*Entwicklungsdatenbanken:* Der Aufbau der Seitenauszüge hat sich auf dem Zweig mehrfach geändert, einmal ohne Versionswechsel. Der Server baut Auszüge eines anderen Aufbaus (aktuell 7) beim Öffnen neu auf; mit einer Datenbank aus einem früheren Stand dieses Zweigs ist das nicht erprobt. Lokal im Browser gespeicherte Auszüge der Zwischenstände 4 bis 6 verwirft der neue Stand, bis sie vom Server ersetzt sind. Fehlen dort Seiten in Verweisen oder Prüfungen, die Entwicklungsdatenbank neu aufbauen. Vorhandene Kontakte werden nicht selbsttätig neu nummeriert.
 
 *Ungeprüft*
 
 - Symbolzeichnungen (auch die neuen Zeitrelais und Kontakte) und Linienarten sind nicht gegen Normen geprüft; keine Aussage zur Normkonformität.
 - Anschlüsse und Zuordnung der Busadern im Beispielprojekt (KNX, Loxone) sind ungeprüft.
 - Docker und Compose wurden mit diesem Stand **nicht** ausgeführt (kein Docker hier).
-- Die QElectroTech-Sammlung wurde nicht eingelesen.
+- Die QElectroTech-Sammlung wurde nicht als Ganzes importiert oder geprüft. Gelesen wurden nur einzelne Elemente (F-05 Nachtrag in Abschnitt 13).
 - Keine Sichtprüfung durch den Auftraggeber, auch nicht der Darstellungsentscheide beim Abschlaufen (Versatz 2,5 mm, Rücksprung).
-- Vor dem Zusammenführen: `main` enthält eine Korrektur an QElectroTech-Anschlussstrichen (`f086f40`), die in diesem Zweig noch fehlt.
+- `main` samt der Korrektur an QElectroTech-Anschlussstrichen (`f086f40`) ist in den Zweig übernommen (`c026d37`).
 
 *Testergebnis, 01.12.2026:* `npm run check` ohne Befund, Vitest 472/472 in 29 Dateien (darunter der Zufallstest mit Schienen, 40 Startwerte, drei Kopien), `npm run build` erfolgreich, Playwright 53/53.
 
 *Testergebnis nach der schrittweisen Netzprüfung, 01.12.2026:* `npm run check` ohne Befund, Vitest 497/497 in 30 Dateien, `npm run build` erfolgreich, Playwright 62/62.
+
+*Testergebnis nach der Abschlussprüfung, 01.12.2026 (aktueller Stand):* `npm run check` ohne Befund, Vitest 523/523 in 32 Dateien, `npm run build` erfolgreich, Playwright 64/64.
 
 *Leistung bei 2000 Seiten* (Ziel: Median höchstens 50 ms je Verschiebung; mit Schienen erst verfehlt, nach der Nacharbeit eingehalten)
 
@@ -688,7 +701,7 @@ Nacharbeit vom 01.12.2026, «Werte Schienenprüfungen schrittweise aus»: vorher
 
 Der 95-%-Wert von `wireRoutes` blieb in diesen beiden Läufen unter 10 ms; ein weiterer Lauf mit dem Skript im Repo ergab bis 13,4 ms (Kette, 200 Leitungen) bei gleichen Medianen bis auf 0,8 ms. In der Prüfung zum Abschlaufen war zusätzlich eine gezielt ungünstige Anordnung mit 399 Leitungen und rund 510 ms aufgefallen; sie wurde hier nicht erneut gemessen.
 
-**Offen über alle Phasen:** Compose, Images und nginx einmal mit `deploy/check-compose.sh` geprüft (F-11); Proxy-Beispiele, TLS und Anmeldung über OIDC im Container nie ausgeführt. Keine unabhängige Code- oder Sicherheitsprüfung. QElectroTech-Import nie mit der echten Sammlung (F-05), Loxone nicht gegengeprüft, KNX ungeprüft (F-06), Symbole fachlich ungeprüft, Schriftfeld und Klemmenplan nicht gegen Normen geprüft (F-04). authentik nur gegen einen Testanbieter. F-08, F-10 und die Bestätigung von F-13, F-14 stehen aus. Nicht gebaut: grafischer Vorlageneditor, automatische Adernummern, Beschriftungsstreifen, Gesamt-Stückliste, Verschieben einzelner Formen im Symboleditor, Bibliotheken für Makros über Projekte hinweg.
+**Offen über alle Phasen:** Compose, Images und nginx einmal mit `deploy/check-compose.sh` geprüft (F-11); Proxy-Beispiele, TLS und Anmeldung über OIDC im Container nie ausgeführt. Keine unabhängige Code- oder Sicherheitsprüfung. QElectroTech-Import nie mit der ganzen echten Sammlung (nur einzelne Elemente gelesen, F-05 Nachtrag), Loxone nicht gegengeprüft, KNX ungeprüft (F-06), Symbole fachlich ungeprüft, Schriftfeld und Klemmenplan nicht gegen Normen geprüft (F-04). authentik nur gegen einen Testanbieter. F-08, F-10 und die Bestätigung von F-13, F-14 stehen aus. Nicht gebaut: grafischer Vorlageneditor, automatische Adernummern, Beschriftungsstreifen, Gesamt-Stückliste, Verschieben einzelner Formen im Symboleditor, Bibliotheken für Makros über Projekte hinweg.
 
 ### Abnahmekriterien und ihr Nachweis
 
@@ -746,7 +759,7 @@ Der 95-%-Wert von `wireRoutes` blieb in diesen beiden Läufen unter 10 ms; ein w
 - **F-04, teilweise (30.11.2026):** Zugang zu Normen ist vorhanden. Normtexte, Tabellen und Grafiken kommen trotzdem nicht ins Repo, weil der Zugang kein Recht zur Weitergabe belegt.
 
 - **F-05 (30.11.2026):** QElectroTech-Symbole werden **beim Setup automatisch** aus dem offiziellen Repo geladen. Im Voltaro-Repo und in den Images liegt nichts davon. Die Klausel zum maschinellen Lernen ist rechtlich noch nicht eingeschätzt.
-- **F-05, Nachtrag (01.12.2026):** Der Auftraggeber erlaubt, einzelne Elemente der Sammlung zum Entwickeln und Prüfen des Importers zu lesen, nur ausserhalb des Repos; die Nutzung seiner Sitzungen zum Training ist nach seiner Angabe ausgeschaltet. Symbole kommen weiterhin nicht ins Repo, Tests verwenden selbst geschriebene Dateien. Gelesen am 01.12.2026: Frontansicht `wago_0750-8202-0040-0000.elmt` (Stand `661f5e9`).
+- **F-05, Nachtrag (01.12.2026):** Der Auftraggeber erlaubt, einzelne Elemente der Sammlung zum Entwickeln und Prüfen des Importers zu lesen, nur ausserhalb des Repos; die Nutzung seiner Sitzungen zum Training ist nach seiner Angabe ausgeschaltet. Symbole kommen weiterhin nicht ins Repo, Tests verwenden selbst geschriebene Dateien. Gelesen am 01.12.2026 (Stand `661f5e9`), zwei Frontansichten: `10_electric/20_manufacturers_articles/wago/02_front/0750_io_750_xtr/010_pfc/wago_0750-8202-0040-0000.elmt` und `…/zz_discontinued/02_front/0750_io_750/010_pfc/wago_0750-8202-0000-0000.elmt`. Dafür wurde das Archiv des festgehaltenen Stands ausserhalb des Repos heruntergeladen und nach Dateiname und Inhalt nach diesen Elementen durchsucht. Eine dritte Wago-Elementdatei, die auf den Suchbegriff passte, wurde dabei ausgeschrieben und ungelesen gelöscht.
 - **F-06 (30.11.2026):** Loxone: alle aktuellen Geräte gewünscht. KNX: vorerst nur die Spannungsversorgung, weitere nach Bedarf. Namen nur beschreibend, ohne Logos.
 
 **Vor Phase 2 nötig**

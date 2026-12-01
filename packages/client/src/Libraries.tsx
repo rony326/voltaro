@@ -3,6 +3,7 @@ import { can, T } from '@voltaro/shared';
 import { api, errorText, type ProjectInfo, type User } from './api';
 import type { ProjectSession } from './session';
 import { SymbolEditor } from './SymbolEditor';
+import { ask } from './ask-state';
 
 export interface LibraryInfo { id: string; projectId: string | null; name: string; source: string; symbols: number }
 interface Report { imported: number; failed: number; failures: { path: string; reason: string }[]; warnings: Record<string, number> }
@@ -34,7 +35,7 @@ export function Libraries({ project, session, user }: { project: ProjectInfo; se
           <span className="actions">
             {l.source === 'QElectroTech' && <button onClick={() => void run(async () => { const r = await api<{ report: Report | null }>('GET', `/libraries/${l.id}/report`); if (r.report) setReport({ name: l.name, report: r.report }); })}>{T.report}</button>}
             <a className="button" href={`/api/libraries/${l.id}/export`} download>{T.exportLibrary}</a>
-            {mayEdit(l) && <button onClick={() => { if (confirm(T.confirmDeleteLibrary)) void run(() => api('DELETE', `/libraries/${l.id}`)); }}>{T.delete}</button>}
+            {mayEdit(l) && <button onClick={() => { void ask.run(T.confirmDeleteLibrary, T.delete, () => run(() => api('DELETE', `/libraries/${l.id}`))); }}>{T.delete}</button>}
           </span></li>))}
       </ul>
       {report && <section className="preview-box" aria-label={T.report}><h3>{T.report}: {report.name}</h3>

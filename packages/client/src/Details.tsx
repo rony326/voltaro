@@ -6,6 +6,7 @@ import { NumberingFields } from './NumberingFields';
 import { MvField } from './MvField';
 import { OwnRailSet, PotentialStyle } from './editor/Rails';
 import type { ProjectSession, Snapshot } from './session';
+import { ask } from './ask-state';
 
 export function Details({ session, snap, selected }: { session: ProjectSession; snap: Snapshot; selected: string | null }) {
   const item = selected ? (snap.index.plants.get(selected) ?? snap.index.locations.get(selected) ?? snap.index.pages.get(selected)) : undefined;
@@ -52,7 +53,7 @@ export function Details({ session, snap, selected }: { session: ProjectSession; 
         {PAGE_FORMATS.map((f) => (
           <label className="plain" key={f}>{PAGE_FORMAT_NAMES[f]}
             <select aria-label={`${T.paths} ${PAGE_FORMAT_NAMES[f]}`} value={item.paths[f] ?? ''} disabled={readOnly}
-              onChange={(e) => { if (confirm(T.confirmPaths)) session.run(() => setPlain(session.doc, session.ctx, { kind: 'locations', id: item.id, field: `paths${f}` }, e.target.value ? Number(e.target.value) : null)); }}>
+              onChange={(e) => { const value = e.target.value ? Number(e.target.value) : null; void ask.run(T.confirmPaths, T.askChange, () => session.run(() => setPlain(session.doc, session.ctx, { kind: 'locations', id: item.id, field: `paths${f}` }, value))); }}>
               <option value="">{T.projectValue(pathCount(session.doc, undefined, f))}</option>
               {Array.from({ length: MAX_PATHS }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}
             </select>

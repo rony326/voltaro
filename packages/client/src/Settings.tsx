@@ -2,6 +2,7 @@ import { useState, useSyncExternalStore } from 'react';
 import { LIBRARY, MAX_PATHS, MAX_ROWS, refFormat, rowCount, PAGE_FORMAT_NAMES, PAGE_FORMATS, PAGE_PATH, pathCount, setSetting, readSymbols, symbolLetter, T, validFormat } from '@voltaro/shared';
 import { NumberingFields } from './NumberingFields';
 import type { ProjectSession } from './session';
+import { ask } from './ask-state';
 
 export function Settings({ session }: { session: ProjectSession }) {
   useSyncExternalStore(session.main.subscribe, session.main.getRevision);
@@ -13,7 +14,7 @@ export function Settings({ session }: { session: ProjectSession }) {
       <h3>{T.paths}</h3>
       {PAGE_FORMATS.map((f) => (
         <label className="plain" key={f}>{PAGE_FORMAT_NAMES[f]}
-          <select aria-label={`${T.paths} ${PAGE_FORMAT_NAMES[f]}`} value={pathCount(session.doc, undefined, f)} disabled={snap.readOnly} onChange={(e) => { if (confirm(T.confirmPaths)) set(`paths${f}`, Number(e.target.value)); }}>
+          <select aria-label={`${T.paths} ${PAGE_FORMAT_NAMES[f]}`} value={pathCount(session.doc, undefined, f)} disabled={snap.readOnly} onChange={(e) => { const value = Number(e.target.value); void ask.run(T.confirmPaths, T.askChange, () => set(`paths${f}`, value)); }}>
             {Array.from({ length: MAX_PATHS }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}
           </select>
         </label>))}

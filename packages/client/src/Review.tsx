@@ -3,6 +3,7 @@ import { can, FIELD_NAMES, hasRevisionEntry, KIND_NAMES, nextRevision, revisionF
 import { api, errorText, type ReviewOverview, type Revision, type Version } from './api';
 import { Shapes } from './editor/elements';
 import type { ProjectSession } from './session';
+import { ask } from './ask-state';
 
 /** `to`: Kennung eines Stands oder `current`. */
 type CompareRequest = { from: Id; to: string; location?: Id };
@@ -36,10 +37,10 @@ export function Review({ session }: { session: ProjectSession }) {
     return state === 'present' ? <span className="muted">{T.reviewAdopted}</span> : <button onClick={() => adopt(s)}>{T.reviewAdopt}</button>;
   };
   const restore = (id: Id, label: string, location?: Id) => {
-    if (confirm(T.reviewConfirmRestore(label))) void run(async () => {
+    void ask.run(T.reviewConfirmRestore(label), T.askRestore, () => run(async () => {
       const { skipped } = await api<{ skipped: Id[] }>('POST', `${base}/snapshots/${id}/restore`, location ? { locationId: location } : {});
       if (skipped.length) setError(T.reviewSkipped(skipped.map(cabinetName).join(', ')));
-    });
+    }));
   };
   return (
     <div className="review">
@@ -50,7 +51,7 @@ export function Review({ session }: { session: ProjectSession }) {
           submit={(label, note) => run(() => api('POST', `${base}/revisions`, { locationId: c.location.id, label, note }))}
           approve={(id) => run(() => api('POST', `${base}/revisions/${id}/approve`))}
           reject={(id, reason) => run(() => api('POST', `${base}/revisions/${id}/reject`, { reason }))}
-          reopen={() => { if (confirm(T.reviewConfirmReopen)) void run(() => api('POST', `${base}/locations/${c.location.id}/reopen`)); }}
+          reopen={() => { void ask.run(T.reviewConfirmReopen, T.askProceed, () => run(() => api('POST', `${base}/locations/${c.location.id}/reopen`))); }}
           compare={(from) => setCompare({ from, to: 'current', location: c.location.id })} />)}</tbody></table>
       {snap.unsynced > 0 && <p className="muted">{T.reviewWaitSaved}</p>}
 

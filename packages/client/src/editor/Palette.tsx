@@ -6,6 +6,7 @@ import type { ProjectSession } from '../session';
 import { Shapes } from './elements';
 import { chosenVariant, entriesOf, groupOpen, matches, readGroups, readUsed, readVariants, readView, recentSymbols, searchLibraries, sectionsOf, variantSymbol, writeGroups, writeVariants, writeView, type Library, type PaletteView } from './palette-state';
 import type { Tool } from './usePage';
+import { ask } from '../ask-state';
 
 const BUILT_IN: Library[] = [
   { id: 'basis', name: T.basicLibrary, symbols: LIBRARY }, { id: 'knx', name: T.knxLibrary, symbols: KNX_LIBRARY }, { id: 'loxone', name: T.loxoneLibrary, symbols: LOXONE_LIBRARY },
@@ -104,11 +105,12 @@ export function Palette({ session, tool, symbols: projectSymbols, onPick }: Prop
       </div>
     );
   };
-  const box = () => {
-    const name = prompt(T.symbolName)?.trim();
-    if (!name) return;
-    const names = (label: string) => (prompt(`${label} (durch Komma getrennt)`) ?? '').split(',').map((v) => v.trim()).filter(Boolean).slice(0, 100);
-    pick(deviceBox({ id: `kasten:${newId()}`, name: name.slice(0, 100), category: T.deviceBoxTool, letter: 'K', top: names(T.pinsTop), bottom: names(T.pinsBottom) }));
+  const box = async () => {
+    const answer = await ask.form(T.deviceBoxTool, [{ label: T.symbolName, value: '' }, { label: T.pinsByComma(T.pinsTop), value: '' }, { label: T.pinsByComma(T.pinsBottom), value: '' }], T.create);
+    const name = answer?.[0]?.trim();
+    if (!answer || !name) return;
+    const names = (text: string | undefined) => (text ?? '').split(',').map((v) => v.trim()).filter(Boolean).slice(0, 100);
+    pick(deviceBox({ id: `kasten:${newId()}`, name: name.slice(0, 100), category: T.deviceBoxTool, letter: 'K', top: names(answer[1]), bottom: names(answer[2]) }));
   };
   return (
     <aside className="palette" aria-label={T.symbols}>
@@ -124,7 +126,7 @@ export function Palette({ session, tool, symbols: projectSymbols, onPick }: Prop
           onKeyDown={(e) => { if (e.key === 'Enter' && local && first) { pick(first); e.currentTarget.blur(); } }} />
       </div>
       <div className="palette-list">
-        <button className="symbol" onClick={box}><span>+ {T.deviceBoxTool}</span></button>
+        <button className="symbol" onClick={() => { void box(); }}><span>+ {T.deviceBoxTool}</span></button>
         {recent.length > 0 && group('#recent', T.recentSymbols, recent.length, true, () => items(recent))}
         {macros.length > 0 && group('#macros', T.macros, macros.length, true, () => macros.map((m) => (
           <div className="macro" key={m.id}>{item(m.id, m.name, () => onPick(m.fragment, m.name))}<button aria-label={`${T.delete} ${m.name}`} onClick={() => deleteMacro(session.doc, session.ctx, m.id)}>×</button></div>)))}

@@ -10,6 +10,7 @@ import { Rejected } from './LocalCopy';
 import { ProjectSession } from './session';
 import { Tree } from './Tree';
 import { UndoOffer } from './UndoOffer';
+import { ask } from './ask-state';
 
 interface Props { project: ProjectInfo; user: User; onLeave: () => void; onRefresh: () => Promise<void>; onLogout: () => void }
 
@@ -85,7 +86,7 @@ function Workspace({ project, user, session, onLeave, onRefresh, onLogout }: Pro
     <div className="page">
       <header className="bar project">
         <div className="bar-row">
-          <button onClick={() => { if (!pending || project.offlineAllowed || confirm(T.confirmLeave)) onLeave(); }}>{T.back}</button>
+          <button onClick={() => { if (!pending || project.offlineAllowed) onLeave(); else void ask.run(T.confirmLeave, T.askLeave, () => onLeave()); }}>{T.back}</button>
           <strong className="brand">{APP.displayName}</strong><span className="project-name">{project.name}</span>
           <span className={`status ${snap.status}`} role="status" data-testid="status">{status}</span>
           {snap.readOnly && <span className="tag">{T.readOnly}, {ROLE_NAMES[project.role]}</span>}
@@ -96,7 +97,7 @@ function Workspace({ project, user, session, onLeave, onRefresh, onLogout }: Pro
           </div>
           <span className="peers" aria-label={T.online}>{peers.map((p) => <span key={p.id} className="avatar" title={p.name} style={{ background: p.color }}>{p.name.slice(0, 2).toUpperCase()}</span>)}
             <span className="avatar own" title={user.displayName} style={{ background: user.color }}>{user.displayName.slice(0, 2).toUpperCase()}</span></span>
-          <button onClick={() => { if (!pending || confirm(T.confirmLogout)) onLogout(); }}>{T.logout}</button>
+          <button onClick={() => { if (!pending) onLogout(); else void ask.run(T.confirmLogout, T.logout, () => onLogout()); }}>{T.logout}</button>
         </div>
         {/* Zusammengehöriges steht beieinander; die Reihenfolge folgt dem Arbeitsablauf. */}
         <div className="bar-tools">

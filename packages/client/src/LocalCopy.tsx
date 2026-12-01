@@ -3,6 +3,7 @@ import { T } from '@voltaro/shared';
 import { errorText } from './api';
 import { clearLocalProject, localDocs, saveLocalCopy } from './local';
 import type { ProjectSession, Snapshot } from './session';
+import { ask } from './ask-state';
 
 /** Meldet Änderungen, die der Server nicht annimmt, und bietet Sichern und Verwerfen an. */
 export function Rejected({ session, snap }: { session: ProjectSession; snap: Snapshot }) {
@@ -17,7 +18,7 @@ export function Rejected({ session, snap }: { session: ProjectSession; snap: Sna
       {snap.lockedPending && <span>{T.lockedPending} </span>}
       {snap.outdated && <button onClick={() => location.reload()}>{T.reload}</button>}
       <button onClick={save}>{T.saveLocal}</button>
-      {discard && <button onClick={() => { if (confirm(T.confirmDiscard)) void session.discardPending(); }}>{T.discardLocal}</button>}
+      {discard && <button onClick={() => { void ask.run(T.confirmDiscard, T.discardLocal, () => session.discardPending()); }}>{T.discardLocal}</button>}
       <small> {T.localHint}</small>
       {error && <span> {error}</span>}
     </div>
@@ -35,7 +36,7 @@ export function LeftBehind({ userId, projectId }: { userId: string; projectId: s
       <p>{T.localLeft} <span className="muted">{T.localHint}</span></p>
       {error && <p className="alert" role="alert">{error}</p>}
       <button onClick={() => void saveLocalCopy(userId, { id: projectId, name: projectId.slice(0, 8) }).catch((e: unknown) => setError(errorText(e)))}>{T.saveLocal}</button>
-      <button onClick={() => { if (confirm(T.confirmDeleteLocal)) void clearLocalProject(userId, projectId).then(() => setPresent(false)); }}>{T.deleteLocal}</button>
+      <button onClick={() => { void ask.run(T.confirmDeleteLocal, T.deleteLocal, () => clearLocalProject(userId, projectId).then(() => setPresent(false))); }}>{T.deleteLocal}</button>
     </>
   );
 }

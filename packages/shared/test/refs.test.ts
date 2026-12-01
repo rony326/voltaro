@@ -297,3 +297,24 @@ describe('Schrittweise Auswertung', () => {
     expect(times[2]!).toBeLessThan(80);
   });
 });
+
+describe('Auswahlliste der Betriebsmittel', () => {
+  it('filtert alles, sortiert natürlich und kürzt erst dann; Suche auch im Eintrag «Bezeichnung · Zweck»', () => {
+    const p = plant(), page = p.page(p.s1, '1');
+    const ids = Array.from({ length: 12 }, (_, i) => page.place('ls-1p', 20 + i * 20, 60));
+    const device = (id: string) => page.model().placements.get(id)!.deviceId!;
+    ids.forEach((id, i) => S.setValue(p.s1.doc, A, { kind: 'devices', id: device(id), field: 'tag' }, `-F${i + 1}`));
+    S.setValue(p.s1.doc, A, { kind: 'devices', id: device(ids[10]!), field: 'purpose' }, 'Licht Büro');
+    const project = p.project();
+    const current = device(ids[0]!);
+    const names = (r: { list: S.ProjectDevice[] }) => r.list.map((d) => d.tag.value);
+    const all = S.deviceChoices(project, current, '', 3);
+    expect(names(all)).toEqual(['-F1', '-F2', '-F3', '-F4']);
+    expect(all.total).toBe(11);
+    // Ohne vorheriges Sortieren fiele -F12 hinter -F2 heraus, mit «F1» passen -F10, -F11, -F12.
+    const ten = S.deviceChoices(project, current, 'F1', 2);
+    expect([names(ten), ten.total]).toEqual([['-F1', '-F10', '-F11'], 3]);
+    expect(names(S.deviceChoices(project, current, 'F11 · licht', 5))).toEqual(['-F1', '-F11']);
+    expect(names(S.deviceChoices(project, current, 'büro', 5))).toEqual(['-F1', '-F11']);
+  });
+});

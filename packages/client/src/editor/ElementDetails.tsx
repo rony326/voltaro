@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
-  assignContactNames, assignToDevice, combine, computeNets, CORE_COLORS, createDevice, planContactRenumber, extractFragment, KIND_NAMES, namingFor, orientElements, pathAt, removeElements, saveMacro, setPlain, suggestTag, symbolLetter, T, takenTags,
+  assignContactNames, assignToDevice, deviceChoices, combine, computeNets, CORE_COLORS, createDevice, planContactRenumber, extractFragment, KIND_NAMES, namingFor, orientElements, pathAt, removeElements, saveMacro, setPlain, suggestTag, symbolLetter, T, takenTags,
   EMPTY_MV, DEVICE_DATA, symbolFunction, type Connection, type EntityKind, type Id,
 } from '@voltaro/shared';
 import { MvField } from '../MvField';
@@ -42,24 +42,12 @@ export function ElementDetails({ session, snap, state, nav }: { session: Project
   const dataFields = DEVICE_DATA.filter((f) => f !== 'purpose' || placement?.terminalId);
   const dataField = (field: (typeof DEVICE_DATA)[number]) => device && <MvField key={`${device.id}${field}`} session={session} handle={state.deviceHandle(device.id)} peers={state.deviceHandle(device.id).peers} issues={state.issues} readOnly={readOnly} kind="devices" id={device.id} field={field}
     value={device.data?.[field] ?? EMPTY_MV} />;
-  // Höchstens so viele Einträge, wie sich in einer Auswahlliste überblicken lassen; der Rest über die Suche.
   const currentDevice = ids.length === 1 ? model.placements.get(id)?.deviceId : undefined;
   const { project } = snap;
-  const { list: allDevices, total: deviceTotal } = useMemo(() => {
-    if (!currentDevice) return { list: [], total: 0 };
-    const needle = deviceQuery.toLowerCase();
-    const option = (deviceId: Id) => T.deviceOption(project.designation(deviceId), project.devices.get(deviceId)?.data?.purpose?.value);
-    // Erst ganz filtern und sortieren, dann kürzen; das aktuelle Betriebsmittel bleibt immer drin.
-    const matching = [...project.devices.values()].filter((d) => d.id !== currentDevice && !d.deleted && project.byDevice.has(d.id)
-      && (!needle || [project.designation(d.id), d.data?.purpose?.value, option(d.id)].some((t) => t?.toLowerCase().includes(needle))));
-    const label = new Map(matching.map((d) => [d.id, project.designation(d.id)]));
-    matching.sort((a, b) => label.get(a.id)!.localeCompare(label.get(b.id)!, 'de-CH', { numeric: true }));
-    const current = project.devices.get(currentDevice);
-    const list = [...(current ? [current] : []), ...matching.slice(0, DEVICE_LIMIT)];
-    return { list: list.sort((a, b) => project.designation(a.id).localeCompare(project.designation(b.id), 'de-CH', { numeric: true })), total: matching.length };
+  const { list: allDevices, total: deviceTotal } = useMemo(() => (currentDevice ? deviceChoices(project, currentDevice, deviceQuery, DEVICE_LIMIT) : { list: [], total: 0 }),
     // Betriebsmittel und Struktur bestimmen die Liste; die übrige Auswertung ändert sie nicht.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [project.devices, project.index, currentDevice, deviceQuery]);
+    [project.devices, project.index, currentDevice, deviceQuery]);
   /** Ein Kontakt erhält dabei im selben Schritt die nächste freie Anschlussnummer des Geräts. */
   const assign = (placementId: Id, deviceId: Id, locationId: Id) => assignToDevice(handle.doc, session.ctx, snap.project, placementId, deviceId, locationId);
   /** Trennt eine Darstellung von ihrem Betriebsmittel und gibt ihr ein eigenes. */

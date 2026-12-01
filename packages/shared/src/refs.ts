@@ -5,6 +5,7 @@ import { checkIndex, type CheckCode, type CheckIssue } from './checks';
 import type { EntityKind, PageFormat } from './entities';
 import { transform, type Pt } from './geometry';
 import type { Id } from './ids';
+import { T } from './texts';
 import { schemeFor, suggestTag } from './naming';
 import { endpointKey, pathAt, pathCount, type Connection, type Device, type Endpoint, type PageModel } from './page';
 import { keyFunction, symbolFunction, type Shape, type SymbolDef } from './symbols';
@@ -817,6 +818,23 @@ export function planRenumber(project: Project, indexDoc: Y.Doc, symbols: Map<str
     set.add(to);
     return to === device.tag.value ? [] : [{ deviceId: device.id, locationId: device.locationId, from: device.tag.value, to }];
   });
+}
+
+/**
+ * Auswahl an Betriebsmitteln für eine Darstellung: alle gezeichneten, die zur Suche passen (Bezeichnung, Verwendungszweck
+ * oder der angezeigte Eintrag «Bezeichnung · Zweck»), sortiert und erst dann auf `limit` gekürzt. Das aktuelle bleibt immer
+ * dabei. `total`: wie viele ausser dem aktuellen passen.
+ */
+export function deviceChoices(project: Project, current: Id, query: string, limit: number): { list: ProjectDevice[]; total: number } {
+  const needle = query.trim().toLowerCase();
+  const option = (id: Id) => T.deviceOption(project.designation(id), project.devices.get(id)?.data?.purpose?.value);
+  const label = new Map<Id, string>();
+  const name = (id: Id) => { let v = label.get(id); if (v === undefined) label.set(id, (v = project.designation(id))); return v; };
+  const sort = (a: ProjectDevice, b: ProjectDevice) => name(a.id).localeCompare(name(b.id), 'de-CH', { numeric: true });
+  const matching = [...project.devices.values()].filter((d) => d.id !== current && !d.deleted && project.byDevice.has(d.id)
+    && (!needle || [name(d.id), d.data?.purpose?.value, option(d.id)].some((t) => t?.toLowerCase().includes(needle)))).sort(sort);
+  const own = project.devices.get(current);
+  return { list: [...(own ? [own] : []), ...matching.slice(0, limit)].sort(sort), total: matching.length };
 }
 
 export const sortedPotentials = (index: ProjectIndex) => [...index.potentials.values()].filter((p) => !p.deleted).sort(byOrder);

@@ -133,3 +133,33 @@ test('Schiene auswählen, Eigenschaften ändern und Prüfhinweis anspringen', as
   await checks.getByRole('button', { name: /überlappt/ }).first().click();
   await expect(canvas(page).locator('[data-kind="rail"].selected')).toHaveCount(1);
 });
+
+test('Verweisformat und Zeilen in den Einstellungen, Zeilen auch je Schrank', async ({ open }) => {
+  const page = await sheet(open);
+  await canvas(page).click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('s');
+  await click(page, 100, 60);
+  await expect(elements(page, 'rail')).toHaveCount(4);
+  await addPage(page);
+  await openPage(page, 1);
+  await canvas(page).click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('s');
+  await chooser(page).getByRole('button', { name: 'Schienen der Vorseite übernehmen' }).click();
+  await expect(canvas(page).getByTestId('rail-ref').first()).toHaveText(/^\d+\.\d+$/);
+  const letter = (text: string) => canvas(page).locator('.frame text').filter({ hasText: new RegExp(`^${text}$`) });
+  await expect(letter('F')).toHaveCount(1);
+
+  await page.getByRole('button', { name: 'Einstellungen' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Verweisformat').selectOption('/');
+  await dialog.getByLabel('Zeilen je Blatt A3 quer').selectOption('0');
+  await dialog.getByRole('button', { name: 'Schliessen' }).click();
+  await expect(canvas(page).getByTestId('rail-ref').first()).toHaveText(/^\d+\/\d+$/);
+  await expect(letter('A')).toHaveCount(0);
+
+  await tree(page).locator('.node.locations .label').first().click();
+  await page.getByRole('region', { name: 'Eigenschaften' }).getByLabel('Zeilen je Blatt A3 quer').selectOption('4');
+  await openPage(page, 1);
+  await expect(letter('D')).toHaveCount(1);
+  await expect(letter('E')).toHaveCount(0);
+});

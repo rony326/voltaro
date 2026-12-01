@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   symbolFunction, placementTag, coreLabel, sheetImages, add, branchShapes, connect, connectPoles, defaultPoles, lineDash, placeRailSet, planPoles, railSets, railBounds, railSetY, RAIL_PITCH, resizeRail, skippedPoles, connectionRoute, connectionShapes, createText, drawingArea, extractFragment, GRID, insertFragment, junctionDegrees, junctionShapes, moveElements, nearestOnPolyline,
-  orientElements, placementShapes, railShapes, removeElements, resolveEndpoint, route, SHEETS, sheetShapes, snap as toGrid, snapPoint, T, transform, UNKNOWN_SYMBOL, wireColors, wirePath, wireStyles,
+  orientElements, placementShapes, railShapes, removeElements, resolveEndpoint, route, segmentAt, segmentVia, moveSegment, SHEETS, sheetShapes, snap as toGrid, snapPoint, T, transform, UNKNOWN_SYMBOL, wireColors, wirePath, wireStyles,
   type Fragment, type Id, type PageModel, type PolePlan, type Pt, type Rot, type Shape, type TitleInfo, type WireTarget,
 } from '@voltaro/shared';
 import type { ProjectSession, Snapshot } from '../session';
@@ -11,11 +11,16 @@ import type { PageState } from './usePage';
 interface View { x: number; y: number; scale: number }
 type Gesture =
   | { type: 'pan'; screen: Pt; view: View }
-  | { type: 'move'; start: Pt; delta: Pt; ids: Id[] }
+  | { type: 'move'; start: Pt; delta: Pt; ids: Id[]; moved?: boolean }
+  /** Ein Teilstück quer ziehen. `path`: der Weg beim Anfassen, in dem `segment` zählt; `axis`: die Richtung des Ziehens. */
+  | { type: 'segment'; id: Id; segment: number; path: string; axis: 0 | 1; screen: Pt; start: Pt; offset: number; moved?: boolean }
   | { type: 'box'; start: Pt; end: Pt; add: boolean }
   | { type: 'resize'; id: Id; end: 'x1' | 'x2'; x: number };
 
 let clipboard: Fragment | null = null;
+
+/** Bis zu so vielen Bildpunkten Bewegung bleibt ein Druck auf eine Leitung ein Klick. */
+const CLICK = 4;
 
 /**
  * Verschiebt eine Vorschau lokal; ins Dokument geschrieben wird erst beim Loslassen. Wie `moveElements`: Schienen nur
@@ -66,6 +71,19 @@ export function Canvas({ session, snap, state, title, nav }: Props) {
   const [wire, setWire] = useState<{ from: WireTarget; at: Pt; via: Pt[] } | null>(null);
   const [rotation, setRotation] = useState<Rot>(0);
   const space = useRef(false);
+  /** Zeiger in Blattkoordinaten. Das Fadenkreuz folgt ihm direkt am DOM, ohne die Seite neu zu zeichnen. */
+  const pointer = useRef<Pt | null>(null);
+  const cross = useRef<SVGGElement>(null);
+  const drawCross = () => {
+    const group = cross.current;
+    if (!group) return;
+    group.style.display = pointer.current ? '' : 'none';
+    if (!pointer.current) return;
+    const [x, y] = snapPoint(pointer.current);
+    group.children[0]!.setAttribute('transform', `translate(${x} 0)`);
+    group.children[1]!.setAttribute('transform', `translate(0 ${y})`);
+  };
+  useLayoutEffect(drawCross);
   /** Solange nicht selbst verschoben oder gezoomt wurde, bleibt das ganze Blatt eingepasst. */
   const adjusted = useRef(false);
 
@@ -121,12 +139,23 @@ export function Canvas({ session, snap, state, title, nav }: Props) {
     return [Math.round(v.x + (e.clientX - box.left) / v.scale), Math.round(v.y + (e.clientY - box.top) / v.scale)];
   };
 
+  /** Neue Zwischenpunkte der gezogenen Leitung; `null`, wenn sich nichts ändert oder der Weg inzwischen ein anderer ist. */
+  const dragged = (g: Extract<Gesture, { type: 'segment' }>) => {
+    const c = model.connections.get(g.id);
+    return c && JSON.stringify(connectionRoute(model, symbols, c)) === g.path ? segmentVia(model, symbols, g.id, g.segment, g.offset) : null;
+  };
+
   const shown = useMemo(() => {
     if (gesture?.type === 'move') return shifted(model, new Set(gesture.ids), gesture.delta);
+    if (gesture?.type === 'segment') {
+      const via = dragged(gesture);
+      return via ? { ...model, connections: new Map(model.connections).set(gesture.id, { ...model.connections.get(gesture.id)!, via }) } : model;
+    }
     const rail = gesture?.type === 'resize' ? model.rails.get(gesture.id) : undefined;
     if (gesture?.type === 'resize' && rail) return { ...model, rails: new Map(model.rails).set(rail.id, { ...rail, [gesture.end]: gesture.x }) };
     return model;
-  }, [model, gesture]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [model, symbols, gesture]);
   const limits = railBounds(page.format);
   /** Senkrechte Verschiebung, begrenzt so, dass gewählte Schienen auf der Zeichenfläche bleiben. */
   const railDy = (ids: Iterable<Id>, dy: number) => {
@@ -216,7 +245,13 @@ export function Canvas({ session, snap, state, title, nav }: Props) {
     const next = new Set(selection);
     if (e.shiftKey) { if (next.has(id)) next.delete(id); else next.add(id); select(next); return; }
     if (!next.has(id)) { next.clear(); next.add(id); select(next); }
-    if (!snap.readOnly) start({ type: 'move', start: at, delta: [0, 0], ids: [...next] }, e);
+    if (snap.readOnly) return;
+    // Sind nur Leitungen gewählt, wird das angefasste Teilstück gezogen; sonst wandert die Auswahl.
+    const wired = [...next].every((i) => model.connections.has(i)) ? model.connections.get(id) : undefined;
+    const path = wired && connectionRoute(model, symbols, wired);
+    const segment = path ? segmentAt(path, at) : null;
+    if (path && segment !== null) start({ type: 'segment', id, segment, path: JSON.stringify(path), axis: path[segment]![1] === path[segment + 1]![1] ? 1 : 0, screen: [e.clientX, e.clientY], start: at, offset: 0 }, e);
+    else start({ type: 'move', start: at, delta: [0, 0], ids: [...next] }, e);
   };
   const start = (g: Gesture, e: React.PointerEvent) => { gestureRef.current = g; setGesture(g); host.current!.setPointerCapture(e.pointerId); };
   const update = (g: Gesture | null) => { gestureRef.current = g; setGesture(g); };
@@ -226,9 +261,13 @@ export function Canvas({ session, snap, state, title, nav }: Props) {
     const g = gestureRef.current;
     if (g?.type === 'pan') {
       preview({ ...g.view, x: g.view.x - (e.clientX - g.screen[0]) / g.view.scale, y: g.view.y - (e.clientY - g.screen[1]) / g.view.scale }, view);
+      pointer.current = world(e);
+      drawCross();
       return;
     }
     const at = world(e);
+    pointer.current = at;
+    drawCross();
     if (tool.name !== 'select') setCursor(at);
     if (g?.type === 'resize') {
       const rail = model.rails.get(g.id);
@@ -239,7 +278,11 @@ export function Canvas({ session, snap, state, title, nav }: Props) {
     } else if (g?.type === 'move') {
       const d: Pt = [toGrid(at[0] - g.start[0]), toGrid(at[1] - g.start[1])];
       d[1] = railDy(g.ids, d[1]);
-      if (d[0] !== g.delta[0] || d[1] !== g.delta[1]) { update({ ...g, delta: d }); handle.present('drag', d); }
+      if (d[0] !== g.delta[0] || d[1] !== g.delta[1]) { update({ ...g, delta: d, moved: true }); handle.present('drag', d); }
+    } else if (g?.type === 'segment') {
+      const far = g.moved || Math.hypot(e.clientX - g.screen[0], e.clientY - g.screen[1]) > CLICK;
+      const offset = far ? toGrid(at[g.axis] - g.start[g.axis]) : 0;
+      if (offset !== g.offset) update({ ...g, offset, moved: true });
     } else if (g?.type === 'box') update({ ...g, end: at });
     if (performance.now() - lastSent.current > 50) { lastSent.current = performance.now(); handle.present('cursor', at); }
   };
@@ -248,6 +291,7 @@ export function Canvas({ session, snap, state, title, nav }: Props) {
     const g = gestureRef.current;
     update(null);
     if (g?.type === 'move') { handle.present('drag', null); session.run(() => moveElements(handle.doc, session.ctx, g.ids, g.delta)); }
+    if (g?.type === 'segment' && dragged(g)) session.run(() => moveSegment(handle.doc, session.ctx, symbols, g.id, g.segment, g.offset));
     if (g?.type === 'resize') {
       const rail = model.rails.get(g.id);
       if (rail && rail[g.end] !== g.x) session.run(() => resizeRail(handle.doc, session.ctx, g.id, g.end === 'x1' ? g.x : rail.x1, g.end === 'x2' ? g.x : rail.x2));
@@ -305,6 +349,7 @@ export function Canvas({ session, snap, state, title, nav }: Props) {
   useEffect(() => { if (tool.name !== 'wire') setWire(null); }, [tool.name]);
 
   const sheet = SHEETS[page.format];
+  const crossing = tool.name === 'wire' || tool.name === 'place' || ((gesture?.type === 'move' || gesture?.type === 'segment') && !!gesture.moved);
   const frame = useMemo(() => sheetShapes(page.format, state.paths, title, state.rows), [page.format, state.paths, title, state.rows]);
   const images = useMemo(() => sheetImages(page.format, title), [page.format, title]);
   const marks = new Map<Id, string>();
@@ -368,7 +413,7 @@ export function Canvas({ session, snap, state, title, nav }: Props) {
 
   return (
     <div className={`canvas tool-${tool.name}`} ref={host} tabIndex={0} data-testid="canvas" aria-label={T.sheet} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
-      onPointerLeave={() => handle.present('cursor', null)}>
+      onPointerLeave={() => { pointer.current = null; drawCross(); handle.present('cursor', null); }}>
       <svg ref={svg} width={size.w} height={size.h} viewBox={`${view.x} ${view.y} ${size.w / view.scale} ${size.h / view.scale}`} stroke="currentColor" strokeLinecap="round" strokeLinejoin="round"
         data-view={`${view.x},${view.y},${view.scale}`}>
         <defs><pattern id="grid" width={GRID} height={GRID} patternUnits="userSpaceOnUse"><circle cx="0" cy="0" r="18" className="grid-dot" /></pattern></defs>
@@ -406,6 +451,7 @@ export function Canvas({ session, snap, state, title, nav }: Props) {
             </g>)))}
         </g>
         <g className="overlay">
+          {crossing && <g ref={cross} className="crosshair" data-testid="crosshair"><line y2={sheet.height} /><line x2={sheet.width} /></g>}
           {wire && hover && !planned && <polyline className="preview" points={route(wire.at, dirOf(wire.from), hover.at, dirOf(hover.target), wire.via).map((p) => p.join(',')).join(' ')} />}
           {planned?.pairs.map((pair, i) => <polyline key={i} className="preview" data-testid="pole-preview" points={route(pair.from.at, dirOf(pair.from.target), pair.to.at, dirOf(pair.to.target), pair.via).map((p) => p.join(',')).join(' ')} />)}
           {missing.map((at, i) => <circle key={i} className="pole-missing" data-testid="pole-missing" cx={at[0]} cy={at[1]} r={180}><title>{T.polesMissing(missing.length)}</title></circle>)}

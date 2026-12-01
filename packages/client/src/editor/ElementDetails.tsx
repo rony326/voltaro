@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
-  assignContactNames, assignToDevice, deviceChoices, combine, computeNets, CORE_COLORS, createDevice, planContactRenumber, extractFragment, KIND_NAMES, namingFor, orientElements, pathAt, removeElements, saveMacro, setPlain, suggestTag, symbolLetter, T, takenTags,
+  assignContactNames, assignToDevice, deviceChoices, combine, computeNets, CORE_COLORS, createDevice, planContactRenumber, extractFragment, KIND_NAMES, namingFor, orientElements, pathAt, removeElements, resetRoute, saveMacro, setPlain, suggestTag, symbolLetter, T, takenTags,
   EMPTY_MV, DEVICE_DATA, symbolFunction, type Connection, type EntityKind, type Id,
 } from '@voltaro/shared';
 import { MvField } from '../MvField';
@@ -68,6 +68,7 @@ export function ElementDetails({ session, snap, state, nav }: { session: Project
           <button onClick={() => session.run(() => orientElements(handle.doc, session.ctx, ids, 'rotate'))}>{T.rotate}</button>
           <button onClick={() => session.run(() => orientElements(handle.doc, session.ctx, ids, 'mirror'))}>{T.mirror}</button>
         </>}
+        {ids.some((s) => model.connections.get(s)?.via.length) && <button onClick={() => session.run(() => resetRoute(handle.doc, session.ctx, ids))}>{T.resetRoute}</button>}
         <button onClick={() => session.run(() => removeElements(handle.doc, session.ctx, ids))}>{T.delete}</button>
       </div>;
 

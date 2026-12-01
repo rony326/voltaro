@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
+import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { addCabinet, expect, team, test, tree } from './helpers';
-import { at, canvas, click, elements, openPage, place } from './editor';
+import { at, canvas, click, drag, elements, openPage, place } from './editor';
 
 type Open = Parameters<typeof team>[0];
 async function sheet(open: Open) {
@@ -200,3 +201,106 @@ test('Ohne Ziffer gilt die Polzahl der Geräte: LS 3-polig zu Hauptkontakten gib
   await click(page, 100, 92.5);
   await expect(elements(page, 'connection')).toHaveCount(3);
 });
+
+/** Weg der Leitung am Bildschirm in Millimetern. */
+const wirePoints = async (page: Page) => (await elements(page, 'connection').locator('polyline.hit').getAttribute('points'))!.split(' ').map((p) => p.split(',').map((v) => Number(v) / 100).join(','));
+
+test('Teilstück ziehen, Klick wählt nur aus, Fadenkreuz am Bildschirm und nicht im PDF', async ({ open }) => {
+  const t = await team(open, ['reader']);
+  const { page } = t.admin;
+  await addCabinet(page);
+  await addPage(page);
+  const cross = canvas(page).getByTestId('crosshair');
+  const lines = cross.locator('line');
+
+  // Platzieren: Das Fadenkreuz folgt dem Zeiger, gerastet auf 2,5 mm.
+  await page.getByLabel('Symbol suchen').fill('Sicherung');
+  await page.getByLabel('Symbol suchen').press('Enter');
+  const spot = await at(page, 100.9, 49.2);
+  await page.mouse.move(spot.x, spot.y, { steps: 3 });
+  await expect(cross).toBeVisible();
+  await expect(lines.nth(0)).toHaveAttribute('transform', 'translate(10000 0)');
+  await expect(lines.nth(1)).toHaveAttribute('transform', 'translate(0 5000)');
+  await page.keyboard.press('Escape');
+  await expect(cross).toHaveCount(0);
+
+  await place(page, 'Leitungsschutzschalter 1', 100, 50);
+  await place(page, 'Schliesser', 150, 150);
+  await page.keyboard.press('w');
+  await page.keyboard.press('1');
+  await click(page, 100, 57.5);
+  await expect(cross).toBeVisible();
+  await click(page, 150, 142.5);
+  await page.keyboard.press('Escape');
+  await expect(elements(page, 'connection')).toHaveCount(1);
+  const auto = ['100,57.5', '100,100', '150,100', '150,142.5'];
+  expect(await wirePoints(page)).toEqual(auto);
+
+  // Klick ohne Ziehen, auch mit leichtem Zittern: nur ausgewählt.
+  const props = page.getByRole('region', { name: 'Eigenschaften' });
+  const middle = await at(page, 125, 100);
+  await page.mouse.move(middle.x, middle.y);
+  await page.mouse.down();
+  await page.mouse.move(middle.x + 1, middle.y + 3);
+  await expect(cross).toHaveCount(0);
+  await page.mouse.up();
+  await expect(canvas(page).locator('[data-kind="connection"].selected')).toHaveCount(1);
+  expect(await wirePoints(page)).toEqual(auto);
+  await expect(props.getByRole('button', { name: 'Verlauf zurücksetzen' })).toHaveCount(0);
+
+  // Mittleres Teilstück ziehen: Vorschau mit Fadenkreuz, nur die Höhe ändert sich.
+  const to = await at(page, 140, 120);
+  await page.mouse.move(middle.x, middle.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 6 });
+  await expect(cross).toBeVisible();
+  await expect(lines.nth(0)).toHaveAttribute('transform', 'translate(14000 0)');
+  expect(await wirePoints(page)).toEqual(['100,57.5', '100,120', '150,120', '150,142.5']);
+  await page.mouse.up();
+  await expect(cross).toHaveCount(0);
+  expect(await wirePoints(page)).toEqual(['100,57.5', '100,120', '150,120', '150,142.5']);
+
+  // Erstes Teilstück: neue Ecke am Anschluss.
+  await drag(page, [100, 80], [80, 80]);
+  expect(await wirePoints(page)).toEqual(['100,57.5', '80,57.5', '80,120', '150,120', '150,142.5']);
+  await page.keyboard.press('Control+z');
+  await expect.poll(() => wirePoints(page)).toEqual(['100,57.5', '100,120', '150,120', '150,142.5']);
+
+  await props.getByRole('button', { name: 'Verlauf zurücksetzen' }).click();
+  await expect.poll(() => wirePoints(page)).toEqual(auto);
+  await page.keyboard.press('Control+z');
+  await expect.poll(() => wirePoints(page)).toEqual(['100,57.5', '100,120', '150,120', '150,142.5']);
+
+  // PDF, während das Fadenkreuz am Bildschirm steht: keine Linie über das ganze Blatt.
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('w');
+  const where = await at(page, 200, 200);
+  await page.mouse.move(where.x, where.y, { steps: 3 });
+  await expect(cross).toBeVisible();
+  await expect(page.getByTestId('status')).toHaveText('Verbunden');
+  const response = await page.request.get((await page.getByRole('link', { name: 'PDF der Seite' }).getAttribute('href'))!);
+  const boxes = await pathBoxes(new Uint8Array(await response.body()));
+  // Die Leitung selbst steht im PDF, in Blattkoordinaten (1/100 mm).
+  expect(boxes).toContainEqual([10000, 5750, 15000, 14250]);
+  expect(boxes.filter(([x1, y1, x2, y2]) => (x2! - x1! < 1 && y2! - y1! >= 29000) || (y2! - y1! < 1 && x2! - x1! >= 41000))).toEqual([]);
+
+  // Ohne Schreibrecht wählt Ziehen nur aus.
+  const other = t.members[0]!.page;
+  await openPage(other);
+  await expect.poll(() => wirePoints(other)).toEqual(['100,57.5', '100,120', '150,120', '150,142.5']);
+  const grab = await at(other, 125, 120), aim = await at(other, 125, 170);
+  await other.mouse.move(grab.x, grab.y);
+  await other.mouse.down();
+  await other.mouse.move(aim.x, aim.y, { steps: 6 });
+  await expect(canvas(other).getByTestId('crosshair')).toHaveCount(0);
+  expect(await wirePoints(other)).toEqual(['100,57.5', '100,120', '150,120', '150,142.5']);
+  await other.mouse.up();
+  await expect(canvas(other).locator('[data-kind="connection"].selected')).toHaveCount(1);
+});
+
+/** Umrisse aller gezeichneten Pfade der ersten PDF-Seite, in den Koordinaten ihres Aufrufs. */
+async function pathBoxes(data: Uint8Array): Promise<number[][]> {
+  const pdf = await getDocument({ data, verbosity: 0 }).promise;
+  const { fnArray, argsArray } = await (await pdf.getPage(1)).getOperatorList();
+  return fnArray.flatMap((fn, i) => (fn === OPS.constructPath ? [Array.from(argsArray[i]![2] as ArrayLike<number>)] : []));
+}

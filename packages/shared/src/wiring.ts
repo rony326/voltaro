@@ -1,10 +1,10 @@
 import type * as Y from 'yjs';
 import { combine, run, undoCommand, type AppliedCommand, type CommandContext, type Recorder } from './commands';
-import { nearestOnPolyline, simplify, snap, eq, type Pt } from './geometry';
+import { nearestOnPolyline, route, shiftSegment, simplify, snap, eq, type Pt } from './geometry';
 import type { Id } from './ids';
 import { readIndex } from './index-doc';
 import { autoPotential, endPotentials, endRole, poleRole } from './multipole';
-import { connectionRoute, endpointKey, readPage, type Connection, type Endpoint, type PageModel } from './page';
+import { connectionRoute, endpointKey, readPage, resolveEndpoint, type Connection, type Endpoint, type PageModel } from './page';
 import { shiftedRails } from './rails';
 import type { SymbolDef } from './symbols';
 import type { Terminal } from './terminals';
@@ -171,6 +171,42 @@ export function moveElements(doc: Y.Doc, ctx: CommandContext, ids: Selection, de
     }
     for (const c of model.connections.values())
       if (c.via.length && [c.a, c.b].every((e) => moving.has('junction' in e ? e.junction : e.placement))) r.plain('connections', c.id, 'via', c.via.map(shift));
+  });
+}
+
+/** So viele Zwischenpunkte fasst eine Verbindung (Schema `via`). */
+const MAX_VIA = 200;
+
+/**
+ * Zwischenpunkte, nachdem das Teilstück `segment` (gezählt im Weg von `connectionRoute`) quer um `offset` aufs Raster
+ * verschoben wurde. `null`, wenn sich nichts ändert oder mehr Punkte entstünden, als eine Verbindung fasst.
+ */
+export function segmentVia(model: PageModel, symbols: Map<string, SymbolDef>, connectionId: Id, segment: number, offset: number): Pt[] | null {
+  const c = model.connections.get(connectionId);
+  const a = c && resolveEndpoint(model, symbols, c.a), b = c && resolveEndpoint(model, symbols, c.b);
+  if (!c || !a || !b) return null;
+  const path = route(a.pos, a.dir, b.pos, b.dir, c.via);
+  const by = snap(offset);
+  if (by === 0 || !Number.isInteger(segment) || segment < 0 || segment + 1 >= path.length) return null;
+  const next = shiftSegment(path, segment, by);
+  let via = next.slice(1, -1);
+  // Ohne Zwischenpunkt führt die Automatik gleich gerichtete Anschlüsse aussen herum: Ein Punkt hält die Gerade.
+  if (!via.length && route(a.pos, a.dir, b.pos, b.dir).length > 2)
+    via = [a.pos[0] === b.pos[0] ? [a.pos[0], snap((a.pos[1] + b.pos[1]) / 2)] : [snap((a.pos[0] + b.pos[0]) / 2), a.pos[1]]];
+  return via.length > MAX_VIA ? null : via;
+}
+
+/** Zieht ein Teilstück einer Leitung quer zu seiner Richtung; die Enden bleiben angeschlossen. */
+export function moveSegment(doc: Y.Doc, ctx: CommandContext, symbols: Map<string, SymbolDef>, connectionId: Id, segment: number, offset: number): AppliedCommand {
+  const via = segmentVia(readPage(doc), symbols, connectionId, segment, offset);
+  return run(doc, ctx, 'Leitung verschieben', (r) => { if (via) r.plain('connections', connectionId, 'via', via); });
+}
+
+/** Verwirft die Zwischenpunkte; die Leitungen werden wieder selbsttätig geführt. */
+export function resetRoute(doc: Y.Doc, ctx: CommandContext, connectionIds: Id[]): AppliedCommand {
+  const model = readPage(doc);
+  return run(doc, ctx, 'Verlauf zurücksetzen', (r) => {
+    for (const id of connectionIds) if (model.connections.get(id)?.via.length) r.plain('connections', id, 'via', []);
   });
 }
 

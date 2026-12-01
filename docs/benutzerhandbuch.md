@@ -45,6 +45,8 @@ Anlage (`=A1`) → Schrank (`+S1`) → Seiten. Links im Projektbaum anlegen, ums
 
 - Symbol links wählen oder suchen, auf das Blatt klicken.
 - **Verbinden:** Anschluss oder Leitung anklicken, bei Bedarf Zwischenpunkte setzen, Ziel anklicken. Doppelklick oder Eingabetaste endet frei.
+- **Fadenkreuz:** Beim Verbinden, Platzieren (auch Einfügen) und Verschieben laufen zwei dünne Linien durch den Mauszeiger über das Blatt, gerastet auf 2,5 mm. Im PDF erscheinen sie nicht.
+- **Leitungen auseinanderziehen:** Im Werkzeug «Auswählen» ein Teilstück anfassen und quer zu seiner Richtung ziehen. Die Enden bleiben angeschlossen, Verbindungspunkte und Abgriffe bleiben stehen; beim ersten und letzten Teilstück entsteht am Ende eine neue Ecke. Ein Klick ohne Ziehen wählt nur aus. Sind zusammen mit der Leitung Symbole, Punkte, Texte oder Schienen gewählt, verschiebt das Ziehen wie bisher die Auswahl. «Verlauf zurücksetzen» unter «Eigenschaften» stellt die selbsttätige Führung wieder her.
 - Eine markierte Gruppe lässt sich als Makro speichern.
 - **Gerätekasten** für beliebige Geräte mit frei benannten Anschlüssen.
 

@@ -34,6 +34,33 @@ export function simplify(points: Pt[]): Pt[] {
   return out;
 }
 
+/** Wie `simplify`, entfernt aber auch Stellen, an denen der Linienzug auf derselben Geraden zurückläuft. */
+export function straighten(points: Pt[]): Pt[] {
+  const out: Pt[] = [];
+  for (const p of points) {
+    while (out.length > 1 && [0, 1].some((axis) => out.at(-2)![axis] === p[axis] && out.at(-1)![axis] === p[axis])) out.pop();
+    if (!out.length || !eq(out.at(-1)!, p)) out.push(p);
+  }
+  return out;
+}
+
+/**
+ * Verschiebt das Teilstück `segment` eines rechtwinkligen Linienzugs quer zu seiner Richtung um `offset`. Die Enden
+ * bleiben: Dort, und wo der Nachbar auf derselben Geraden liegt, entsteht eine neue Ecke.
+ */
+export function shiftSegment(points: Pt[], segment: number, offset: number): Pt[] {
+  const a = points[segment]!, b = points[segment + 1]!;
+  const axis = a[1] === b[1] ? 1 : 0;
+  const moved = (p: Pt): Pt => (axis === 1 ? [p[0], p[1] + offset] : [p[0] + offset, p[1]]);
+  const stays = (neighbour: Pt | undefined, end: Pt) => !neighbour || neighbour[axis] === end[axis];
+  return straighten([
+    ...points.slice(0, segment),
+    ...(stays(points[segment - 1], a) ? [a] : []), moved(a),
+    moved(b), ...(stays(points[segment + 2], b) ? [b] : []),
+    ...points.slice(segment + 2),
+  ]);
+}
+
 /**
  * Rechtwinklige Führung ohne Hindernisvermeidung. Zwei gleich gerichtete Anschlüsse erhalten einen
  * Versatz in der Mitte, sonst genügt eine Ecke.
@@ -74,6 +101,18 @@ export function nearestOnPolyline(points: Pt[], [x, y]: Pt): { point: Pt; segmen
     const point: Pt = ax === bx ? [ax, clamp(snap(y), ay, by)] : [clamp(snap(x), ax, bx), ay];
     const distance = Math.hypot(x - point[0], y - point[1]);
     if (!best || distance < best.distance) best = { point, segment: i, distance };
+  }
+  return best;
+}
+
+/** Teilstück, das einem Punkt am nächsten liegt, ohne Raster: zum Anfassen. */
+export function segmentAt(points: Pt[], [x, y]: Pt): number | null {
+  let best: number | null = null, shortest = Infinity;
+  for (let i = 0; i + 1 < points.length; i++) {
+    const [ax, ay] = points[i]!, [bx, by] = points[i + 1]!;
+    const outside = (v: number, p: number, q: number) => Math.max(Math.min(p, q) - v, 0, v - Math.max(p, q));
+    const distance = Math.hypot(outside(x, ax, bx), outside(y, ay, by));
+    if (distance < shortest) [best, shortest] = [i, distance];
   }
   return best;
 }

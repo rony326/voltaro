@@ -254,3 +254,109 @@ describe('Verbindungspunkte', () => {
     expect(S.route([1000, 0], 'right', [1000, 4000], 'right')).toEqual([[1000, 0], [1500, 0], [1500, 4000], [1000, 4000]]);
   });
 });
+
+describe('Teilstücke ziehen', () => {
+  /** Zwei Anschlüsse mit Versatz: Weg unten – quer – unten. */
+  function wired() {
+    const s = sheet();
+    const f = s.place('ls-1p', 5000, 5000), k = s.place('schliesser', 10000, 15000);
+    s.wire(s.pin(f, '2'), s.pin(k, '13'));
+    const id = [...s.model().connections.keys()][0]!;
+    const connection = () => s.model().connections.get(id)!;
+    const path = () => S.connectionRoute(s.model(), s.symbols(), connection())!;
+    const move = (segment: number, offset: number) => S.moveSegment(s.target.pageDoc, A, s.symbols(), id, segment, offset);
+    return { ...s, f, k, id, connection, path, move };
+  }
+  const rectangular = (path: S.Pt[]) => path.slice(1).every((p, i) => (p[0] === path[i]![0]) !== (p[1] === path[i]![1]));
+
+  it('verschiebt ein mittleres waagrechtes Teilstück nur in der Höhe, aufs Raster', () => {
+    const s = wired();
+    expect(s.path()).toEqual([[5000, 5750], [5000, 10000], [10000, 10000], [10000, 14250]]);
+    s.move(1, 1100);
+    expect(s.path()).toEqual([[5000, 5750], [5000, 11000], [10000, 11000], [10000, 14250]]);
+    expect(s.connection().via).toEqual([[5000, 11000], [10000, 11000]]);
+    expect(rectangular(s.path())).toBe(true);
+    // Das senkrechte Teilstück wandert nur waagrecht; am Anschluss entsteht ein Eckpunkt.
+    s.move(0, -1000);
+    expect(s.path()).toEqual([[5000, 5750], [4000, 5750], [4000, 11000], [10000, 11000], [10000, 14250]]);
+  });
+  it('lässt beim ersten und letzten Teilstück die Enden stehen und ergänzt Ecken', () => {
+    const s = wired();
+    s.move(2, 500);
+    expect(s.path()).toEqual([[5000, 5750], [5000, 10000], [10500, 10000], [10500, 14250], [10000, 14250]]);
+    expect(rectangular(s.path())).toBe(true);
+  });
+  it('zieht eine gerade Leitung zu einem Bogen und wieder gerade', () => {
+    const s = sheet();
+    const f = s.place('ls-1p', 5000, 5000), k = s.place('schliesser', 5000, 10000);
+    s.wire(s.pin(f, '2'), s.pin(k, '13'));
+    const id = [...s.model().connections.keys()][0]!;
+    const path = () => S.connectionRoute(s.model(), s.symbols(), s.model().connections.get(id)!)!;
+    S.moveSegment(s.target.pageDoc, A, s.symbols(), id, 0, 750);
+    expect(path()).toEqual([[5000, 5750], [5750, 5750], [5750, 9250], [5000, 9250]]);
+    S.moveSegment(s.target.pageDoc, A, s.symbols(), id, 1, -750);
+    expect(path()).toEqual([[5000, 5750], [5000, 9250]]);
+  });
+  it('legt ein Teilstück zwischen gleich gerichteten Anschlüssen gerade, statt wieder aussen herum zu führen', () => {
+    const s = sheet();
+    const a = s.place('ls-1p', 5000, 5000), b = s.place('ls-1p', 10000, 5000);
+    s.wire(s.pin(a, '2'), s.pin(b, '2'));
+    const id = [...s.model().connections.keys()][0]!;
+    const path = () => S.connectionRoute(s.model(), s.symbols(), s.model().connections.get(id)!)!;
+    expect(path()).toHaveLength(4);
+    S.moveSegment(s.target.pageDoc, A, s.symbols(), id, 1, 5750 - path()[1]![1]);
+    expect(path()).toEqual([[5000, 5750], [10000, 5750]]);
+  });
+  it('verschiebt weder Verbindungspunkte noch Abgriffe', () => {
+    const s = sheet();
+    const f = s.place('ls-1p', 5000, 5000);
+    const potential = S.createPotential(s.target.indexDoc, A, 'L1').id;
+    S.run(s.target.pageDoc, A, 'Schiene', (r) => { r.create('rails', { potentialId: potential, y: 12000, x1: 2000, x2: 20000 }); });
+    const rail = [...s.model().rails.keys()][0]!;
+    s.wire(s.pin(f, '2'), { type: 'rail', rail, x: 5000 });
+    const id = [...s.model().connections.keys()][0]!;
+    S.moveSegment(s.target.pageDoc, A, s.symbols(), id, 0, 1000);
+    expect([...s.model().junctions.values()][0]!.pos).toEqual([5000, 12000]);
+    expect(S.connectionRoute(s.model(), s.symbols(), s.model().connections.get(id)!)).toEqual([[5000, 5750], [6000, 5750], [6000, 12000], [5000, 12000]]);
+  });
+  it('ändert nichts bei Versatz 0, unter halbem Raster, fremdem Teilstück oder unbekannter Leitung', () => {
+    const s = wired();
+    for (const applied of [s.move(1, 0), s.move(1, 124), s.move(3, 500), s.move(-1, 500), S.moveSegment(s.target.pageDoc, A, s.symbols(), 'x', 0, 500)])
+      expect(applied.changes).toEqual([]);
+    expect(s.connection().via).toEqual([]);
+  });
+  it('ändert nichts, wenn mehr als 200 Zwischenpunkte entstünden', () => {
+    const s = wired();
+    // Treppe mit 200 Zwischenpunkten, der letzte senkrecht über dem Ziel.
+    const via = Array.from({ length: 200 }, (_, i): S.Pt => [i === 199 ? 10000 : 5000 + Math.ceil(i / 2) * 250, 6000 + Math.floor(Math.min(i, 198) / 2) * 250]);
+    S.setPlain(s.target.pageDoc, A, { kind: 'connections', id: s.id, field: 'via' }, via);
+    expect(s.move(0, 500).changes).toEqual([]);
+    expect(s.connection().via).toEqual(via);
+    expect(s.move(5, 500).changes).toHaveLength(1);
+  });
+  it('lässt sich rückgängig machen und auf die selbsttätige Führung zurücksetzen', () => {
+    const s = wired();
+    const auto = s.path();
+    const h = new S.CommandHistory(A);
+    h.push(s.move(1, 1000));
+    h.undo();
+    expect([s.connection().via, s.path()]).toEqual([[], auto]);
+    h.redo();
+    expect(s.path()).not.toEqual(auto);
+    const reset = S.resetRoute(s.target.pageDoc, A, [s.id, s.f, 'x']);
+    expect([reset.changes.length, s.connection().via, s.path()]).toEqual([1, [], auto]);
+    expect(S.resetRoute(s.target.pageDoc, A, [s.id]).changes).toEqual([]);
+    S.undoCommand(A, reset);
+    expect(s.connection().via).toEqual([[5000, 11000], [10000, 11000]]);
+  });
+  it('achtet die Sperre', () => {
+    const s = wired();
+    const locked: S.CommandContext = { ...A, guard: () => { throw new S.LockedError(); } };
+    expect(() => S.moveSegment(s.target.pageDoc, locked, s.symbols(), s.id, 1, 500)).toThrow(S.LockedError);
+    expect(s.connection().via).toEqual([]);
+  });
+  it('findet das Teilstück unter dem Zeiger ohne Raster', () => {
+    const path: S.Pt[] = [[0, 0], [0, 1000], [250, 1000], [250, 2000]];
+    expect([S.segmentAt(path, [40, 940]), S.segmentAt(path, [120, 1030]), S.segmentAt(path, [290, 1060]), S.segmentAt([[0, 0]], [0, 0])]).toEqual([0, 1, 2, null]);
+  });
+});

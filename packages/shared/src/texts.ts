@@ -133,6 +133,7 @@ export const T = {
   copyPreviousRails: 'Schienen der Vorseite übernehmen', railHint: 'Satz wählen, Namen bei Bedarf ändern, dann auf das Blatt klicken. Gleichnamige Potenziale werden verwendet.',
   railPlaceHint: 'Klicken setzt den Satz, Esc beendet', railSetNameMissing: 'Der Name des Satzes fehlt.', railNamesMissing: 'Jede Schiene braucht einen Namen.',
   railSetSaved: (name: string) => `Satz «${name}» gespeichert.`, railEnd: 'Schienenende ziehen', railRange: (from: string, to: string) => `Von ${from} mm bis ${to} mm`,
+  resetRoute: 'Verlauf zurücksetzen',
   wireHint: '1–5 Polzahl, 0 wie Gerät · Enter endet frei · Esc bricht ab',
   poles: (n: number | null, auto: number | null) => (n === null ? `Pole: wie Gerät${auto ? ` (${auto})` : ''}` : `Pole: ${n}`),
   polesMissing: (n: number) => `${n} ${n === 1 ? 'Pol hat' : 'Pole haben'} kein Gegenstück (rot) und ${n === 1 ? 'wird' : 'werden'} nicht gezeichnet.`,

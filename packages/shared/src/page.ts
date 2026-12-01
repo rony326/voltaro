@@ -266,9 +266,16 @@ export function branchPoints(model: PageModel, symbols: Map<string, SymbolDef>, 
   return result;
 }
 
+/** Zeichenfläche je Format. A4 wird auf A3-grosser Fläche gezeichnet (Spec 01.12.2026) und im PDF verkleinert. */
 export const SHEETS: Record<PageFormat, { width: number; height: number }> = {
+  A3L: { width: 42000, height: 29700 }, A4P: { width: 29700, height: 42000 }, A4L: { width: 42000, height: 29700 },
+};
+/** Echtes Papier je Format. */
+export const PAPER: Record<PageFormat, { width: number; height: number }> = {
   A3L: { width: 42000, height: 29700 }, A4P: { width: 21000, height: 29700 }, A4L: { width: 29700, height: 21000 },
 };
+/** Druckmassstab: das kleinere Verhältnis von Papier zu Zeichenfläche (A3 quer = 1, A4 ≈ 0,707), damit der Inhalt nie über das Papier ragt. */
+export const printScale = (format: PageFormat): number => Math.min(PAPER[format].width / SHEETS[format].width, PAPER[format].height / SHEETS[format].height);
 export const FRAME = { left: 2000, top: 1000, right: 1000, bottom: 1000, pathHeader: 500, titleBlock: 2000 };
 export const MAX_PATHS = 10;
 
@@ -280,7 +287,7 @@ export function pathCount(indexDoc: Y.Doc, location: Location | undefined, forma
 }
 
 /** Vorgabe der Zeilen A.. je Format. */
-export const DEFAULT_ROWS: Record<PageFormat, number> = { A3L: 6, A4P: 6, A4L: 4 };
+export const DEFAULT_ROWS: Record<PageFormat, number> = { A3L: 6, A4P: 6, A4L: 6 };
 export const MAX_ROWS = 10;
 
 /** Zeilen im Heftrand: Schrank übersteuert Projekt, sonst die Vorgabe; 0 = aus. */

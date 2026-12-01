@@ -72,6 +72,7 @@ describe('PDF', () => {
     const pdf = await getDocument({ data: new Uint8Array(res.buffer), verbosity: 0 }).promise;
     expect(pdf.numPages).toBe(2);
     const mm = async (n: number) => (await pdf.getPage(n)).view.slice(2).map((v) => Math.round((v / 72) * 25.4 * 100) / 100);
+    // A4 hat die Papiergrösse 210 × 297 mm (die Zeichnung ist A3-gross und wird verkleinert).
     expect([await mm(1), await mm(2)]).toEqual([[420, 297], [210, 297]]);
     const page = await pdf.getPage(1);
     const items = (await page.getTextContent()).items as { str: string; transform: number[] }[];
@@ -270,6 +271,9 @@ describe('Vollständige Dokumentation', () => {
     expect(legend.pages).toHaveLength(1);
     expect(legend.pages[0]!.text).toContain('Kontrollmass 100 mm');
     expect(legend.pdf.numPages).toBe(1);
+    // Das Kontrollmass misst auch auf A4 (71 %) auf dem Papier 100 mm: der Text steht 3 mm hinter der Marke (20 mm + 100 mm).
+    const mark = ((await (await legend.pdf.getPage(1)).getTextContent()).items as { str: string; transform: number[] }[]).find((i) => i.str.startsWith('Kontrollmass'))!;
+    expect((mark.transform[4]! / 72) * 25.4).toBeCloseTo(123, 0);
     expect((await legend.pdf.getPage(1)).view.slice(2).map((v) => Math.round((v / 72) * 25.4))).toEqual([210, 297]);
     for (const bad of ['parts=alles', 'unbekannt=1', 'legend=../x', 'locations=', 'blackWhite=ja'])
       expect((await x.d.p.admin.req('GET', `/api/projects/${x.d.p.id}/pdf?${bad}`)).status, bad).toBe(400);

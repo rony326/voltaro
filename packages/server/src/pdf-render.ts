@@ -1,5 +1,5 @@
 import PDFDocument from 'pdfkit';
-import { arcPath, LINE_WIDTH, lineStrokes, SHEETS, type Image, type PageFormat, type Shape } from '@voltaro/shared';
+import { arcPath, LINE_WIDTH, lineStrokes, PAPER, printScale, type Image, type PageFormat, type Shape } from '@voltaro/shared';
 
 export interface PdfPage { format: PageFormat; bookmark: string; section: string; pageId?: string; shapes: Shape[]; images: Image[] }
 /** `blackWhite`: Farben der Potenziale und Leitungen übergehen, alles schwarz; zweifarbige Linien im ursprünglichen Muster. */
@@ -20,15 +20,17 @@ export function renderPdf({ title, fontPath, pages, destinations, blackWhite = f
   const sections = new Map<string, PDFKit.PDFOutline>();
   const images = new Map<string, PDFKit.Mixins.ImageSrc | null>();
   for (const page of pages) {
-    const { width, height } = SHEETS[page.format];
+    // Blattgrösse aus dem Papier; die Zeichnung (A4: A3-grosse Fläche) wird mit dem Druckmassstab verkleinert.
+    const { width, height } = PAPER[page.format];
+    const k = UNIT * printScale(page.format);
     doc.addPage({ size: [width * UNIT, height * UNIT], margin: 0 });
     if (page.pageId) doc.addNamedDestination(page.pageId);
     let section = sections.get(page.section);
     if (!section) sections.set(page.section, (section = doc.outline.addItem(page.section)));
     section.addItem(page.bookmark);
-    doc.save().scale(UNIT);
+    doc.save().scale(k);
     doc.strokeColor('black').fillColor('black').lineCap('round').lineJoin('round');
-    /** Klickflächen in Blattkoordinaten; sie werden ohne Skalierung eingetragen. */
+    /** Klickflächen in Zeichenkoordinaten; sie werden ohne Skalierung eingetragen und mit `k` umgerechnet. */
     const links: { x: number; y: number; w: number; h: number; to: string }[] = [];
     for (const s of page.shapes) {
       const color = !blackWhite && s.t !== 'arc' ? s.color : undefined;
@@ -76,7 +78,7 @@ export function renderPdf({ title, fontPath, pages, destinations, blackWhite = f
       if (source) doc.image(source, image.x, image.y, { width: image.w, height: image.h });
     }
     doc.restore();
-    for (const l of links) doc.goTo(l.x * UNIT, l.y * UNIT, l.w * UNIT, l.h * UNIT, l.to);
+    for (const l of links) doc.goTo(l.x * k, l.y * k, l.w * k, l.h * k, l.to);
   }
   doc.end();
   return done;

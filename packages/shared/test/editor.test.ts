@@ -480,8 +480,8 @@ describe('Einrasten auf die Felder', () => {
   it('rastet auf die Mitte von Spalte 2 und Zeile B, auf 2,5 mm gerundet', () => {
     // A3 quer: Spalte 2 von 59 bis 98 mm, Zeile B von 57 bis 99 mm.
     expect(S.snapToField([6100, 9800], 'A3L', 10, 6, both)).toEqual([7750, 7750]);
-    // A4 hoch: Spalte 2 von 38 bis 56 mm, Zeile B wie oben.
-    expect(S.snapToField([5500, 5800], 'A4P', 10, 6, both)).toEqual([4750, 7750]);
+    // A4 hoch (A3 hoch gezeichnet, 297 mm breit): Spalte 2 von 46,7 bis 73,4 mm, Zeile B von 77,5 bis 140 mm.
+    expect(S.snapToField([6500, 9800], 'A4P', 10, 6, both)).toEqual([6000, 11000]);
   });
 
   it('rastet eine ausgeschaltete Richtung wie bisher aufs Raster', () => {

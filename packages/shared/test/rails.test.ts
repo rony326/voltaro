@@ -164,9 +164,9 @@ describe('Schienensätze', () => {
     expect(S.railShift('A4L', [3000, 5000], -5000)).toBe(b.top - 3000);
     expect(S.railShift('A4L', [3000], 90000)).toBe(b.bottom - 3000);
     // Ausserhalb (etwa nach einem Formatwechsel): waagrecht verschieben ändert die Höhe nicht.
-    expect(S.railShift('A4L', [25000], 0)).toBe(0);
-    expect(S.railShift('A4L', [25000], 250)).toBe(0);
-    expect(S.railShift('A4L', [25000], -250)).toBe(-250);
+    expect(S.railShift('A4L', [28000], 0)).toBe(0);
+    expect(S.railShift('A4L', [28000], 250)).toBe(0);
+    expect(S.railShift('A4L', [28000], -250)).toBe(-250);
     expect(S.railShift('A4L', [500], -250)).toBe(0);
     // Ohne Schienen gilt die Verschiebung unverändert.
     expect(S.railShift('A4L', [], 90000)).toBe(90000);
@@ -206,7 +206,7 @@ describe('Schienensätze', () => {
     expect(potentials(p).find((x) => x.name.value === 'N')).toMatchObject({ style: 'dash', tap: 'dot' });
     const small = p.page(p.s1, '2');
     place(p, small, builtIn(p, 'DALI').entries, 3000, 'A4P');
-    expect(rails(small)[0]).toMatchObject({ x1: 3500, x2: 18500 });
+    expect(rails(small)[0]).toMatchObject({ x1: 3500, x2: 27000 });
   });
   it('zweites Platzieren verwendet gleichnamige Potenziale', () => {
     const p = plant(), one = p.page(p.s1, '1'), two = p.page(p.s2, '1');
@@ -262,15 +262,15 @@ describe('Schienensätze', () => {
     expect(rails(to)).toEqual([]);
     expect(rails(from)).toEqual(before);
   });
-  it('Kopie auf ein kleineres Format wird auf dessen Zeichenfläche gekürzt', () => {
+  it('Kopie auf ein schmaleres Format wird auf dessen Zeichenfläche gekürzt', () => {
     const p = plant(), from = p.page(p.s1, '1'), to = p.page(p.s1, '2');
     place(p, from, builtIn(p, '3L+N').entries, 3000);
     place(p, from, builtIn(p, 'DALI').entries, 25000);
-    S.copyRails(from.doc, to.doc, A, 'A4L');
-    const b = S.railBounds('A4L');
-    expect(b).toEqual({ x1: 3500, x2: 27000, top: 2000, bottom: 17750 });
-    // DALI läge im Schriftfeld des A4-Blatts und entfällt.
-    expect(rails(to).map((r) => [r.y, r.x1, r.x2])).toEqual([3000, 3750, 4500, 5250].map((y) => [y, 3500, 27000]));
+    S.copyRails(from.doc, to.doc, A, 'A4P');
+    const b = S.railBounds('A4P');
+    expect(b).toEqual({ x1: 3500, x2: 27000, top: 2000, bottom: 38750 });
+    // DALI hat bei 25000 auf dem hohen Blatt Platz und bleibt; die Länge wird gekürzt.
+    expect(rails(to).map((r) => [r.y, r.x1, r.x2])).toEqual([3000, 3750, 4500, 5250, 25000, 25750].map((y) => [y, 3500, 27000]));
     expect(S.copyRails(from.doc, p.page(p.s1, '3').doc, A, 'A3L').ids).toHaveLength(6);
   });
   it('mit «Zeile mittig» liegt der ganze Satz mittig in der Zeile unter dem Zeiger', () => {
@@ -896,7 +896,7 @@ describe('Darstellung', () => {
   it('Zeilenzahl: Vorgaben, Projekt und Schrank', () => {
     const p = plant();
     const count = (f: S.PageFormat) => S.rowCount(p.index, S.readIndex(p.index).locations.get(p.s1.id), f);
-    expect(S.PAGE_FORMATS.map(count)).toEqual([6, 6, 4]);
+    expect(S.PAGE_FORMATS.map(count)).toEqual([6, 6, 6]);
     S.setSetting(p.index, A, 'rowsA3L', 0);
     S.setSetting(p.index, A, 'rowsA4L', 8);
     expect(S.PAGE_FORMATS.map(count)).toEqual([0, 6, 8]);

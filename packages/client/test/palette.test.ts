@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { KNX_LIBRARY, LIBRARY, LOXONE_LIBRARY, type SymbolDef } from '@voltaro/shared';
-import { groupOpen, noteUsed, readGroups, readUsed, readView, recentSymbols, searchLibraries, sectionsOf, writeGroups, writeView, RECENT_SHOWN, RECENT_STORED } from '../src/editor/palette-state';
+import { KNX_LIBRARY, LIBRARY, LOXONE_LIBRARY, SYMBOL_FAMILIES, type SymbolDef } from '@voltaro/shared';
+import { chosenVariant, entriesOf, groupOpen, noteUsed, readGroups, readUsed, readVariants, readView, recentSymbols, searchLibraries, sectionsOf, writeGroups, writeVariants, writeView, RECENT_SHOWN, RECENT_STORED } from '../src/editor/palette-state';
 
 const library = (id: string, symbols: SymbolDef[]) => ({ id, name: id, symbols });
 const all = [library('basis', LIBRARY), library('knx', KNX_LIBRARY), library('loxone', LOXONE_LIBRARY)];
@@ -75,5 +75,28 @@ it('die Ansicht ist ohne brauchbaren Wert «Kacheln» und wird gemerkt', () => {
   for (const raw of ['kaputt', '"constructor"', '[]']) {
     vi.stubGlobal('localStorage', { getItem: () => raw });
     expect(readView()).toBe('tiles');
+  }
+});
+
+const family = (id: string) => SYMBOL_FAMILIES.find((f) => f.id === id)!;
+
+it('Ausführungen stehen als ein Eintrag an der Stelle des ersten Symbols, der Rest bleibt', () => {
+  const list = LIBRARY.filter((s) => s.category === 'Schutzorgane');
+  const entries = entriesOf(list);
+  expect(entries.map((e) => e.name)).toEqual(['Leitungsschutzschalter', 'FI-Schutzschalter', 'FI/LS-Schalter', 'Sicherung', 'Motorschutzschalter 3-polig', 'Überlastrelais 3-polig', 'Überspannungsableiter']);
+  // Fehlen Symbole eines Bauteils, erscheinen die übrigen einzeln.
+  expect(entriesOf([LIBRARY[0]!])).toEqual([LIBRARY[0]]);
+});
+
+it('gemerkte Ausführung samt Option; Unbrauchbares ergibt die erste', () => {
+  const spd = family('ueberspannung');
+  expect(chosenVariant(spd, {}).symbolId).toBe('basis:ueberspannung-1p');
+  writeVariants({ ueberspannung: 'basis:ueberspannung-3p-melde' });
+  expect(chosenVariant(spd, readVariants())).toMatchObject({ option: true, symbolId: 'basis:ueberspannung-3p-melde', variant: { label: '3P' } });
+  expect(chosenVariant(spd, { ueberspannung: 'basis:ls-1p' }).symbolId).toBe('basis:ueberspannung-1p');
+  expect(chosenVariant(family('ls'), { ls: 'weg' }).symbolId).toBe('basis:ls-1p');
+  for (const raw of ['kaputt', '[]', '{"ls":3}']) {
+    vi.stubGlobal('localStorage', { getItem: () => raw });
+    expect(readVariants()).toEqual({});
   }
 });

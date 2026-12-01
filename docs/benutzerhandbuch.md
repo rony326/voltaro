@@ -198,6 +198,8 @@ Potenziale, Kabel, Projektdaten und Verweise aus anderen Schränken bleiben änd
 ## Bibliotheken
 
 - **Symbolauswahl:** Gruppen lassen sich auf- und zuklappen; der Browser merkt sich den Zustand. Die Suche umfasst alle eingebauten Bibliotheken, die gewählte zuerst. Serverbibliotheken (etwa QElectroTech) werden nur durchsucht, wenn sie gewählt sind. Eingabe nimmt den ersten Treffer, ausser bei gewählter Serverbibliothek.
+- **Ausführungen:** Leitungsschutzschalter, FI, FI/LS, Sicherung und Überspannungsableiter haben je einen Eintrag mit Knöpfen (`1P`, `3P+NT` …; NT = Neutralleitertrenner). Ein Klick auf das Bauteil nimmt die zuletzt gewählte Ausführung (je Browser). «Meldekontakt» gilt für alle Überspannungsableiter. Die Suche zeigt die Symbole einzeln.
+- **Sicherungsgruppe (`3×1P`):** drei einpolige LS ohne Schaltverbindung, ein Betriebsmittel mit einem Kennzeichen und einer Charakteristik. Der Neutralleitertrenner wird von Hand geschaltet und ist darum nicht mit den Polen verbunden.
 - **Kacheln oder Liste:** umschaltbar, je Browser gemerkt. Kürzt eine Kachel den Namen, erscheint er beim Überfahren vollständig; auf Touchgeräten zeigt ihn die Liste.
 - **Zuletzt verwendet:** die sechs zuletzt gesetzten Symbole, je Browser. Symbole aus Serverbibliotheken erscheinen hier in der Fassung, die das Projekt bereits verwendet.
 - Eingebaut: Grundbibliothek, KNX, Loxone, DMX4ALL, Waveshare, Siemens LOGO!, Netzteile und Zähler. **Alle Darstellungen sind fachlich ungeprüft.**

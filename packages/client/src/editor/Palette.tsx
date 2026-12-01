@@ -1,10 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { deleteMacro, deviceBox, DMX4ALL_LIBRARY, KNX_LIBRARY, LIBRARY, LOXONE_LIBRARY, newId, POWER_LIBRARY, readMacros, SIEMENS_LIBRARY, symbolFragment, T, TERMINAL_BLOCKS, WAVESHARE_LIBRARY, type Fragment, type SymbolDef } from '@voltaro/shared';
+import { deleteMacro, deviceBox, DMX4ALL_LIBRARY, KNX_LIBRARY, LIBRARY, LOXONE_LIBRARY, newId, POWER_LIBRARY, readMacros, SIEMENS_LIBRARY, symbolFragment, T, TERMINAL_BLOCKS, WAVESHARE_LIBRARY, type Fragment, type SymbolDef, type SymbolFamily } from '@voltaro/shared';
 import { api, errorText } from '../api';
 import type { LibraryInfo } from '../Libraries';
 import type { ProjectSession } from '../session';
 import { Shapes } from './elements';
-import { groupOpen, matches, readGroups, readUsed, readView, recentSymbols, searchLibraries, sectionsOf, writeGroups, writeView, type Library, type PaletteView } from './palette-state';
+import { chosenVariant, entriesOf, groupOpen, matches, readGroups, readUsed, readVariants, readView, recentSymbols, searchLibraries, sectionsOf, variantSymbol, writeGroups, writeVariants, writeView, type Library, type PaletteView } from './palette-state';
 import type { Tool } from './usePage';
 
 const BUILT_IN: Library[] = [
@@ -51,6 +51,7 @@ export function Palette({ session, tool, symbols: projectSymbols, onPick }: Prop
   const [libraries, setLibraries] = useState<LibraryInfo[]>([]);
   const [groups, setGroups] = useState(readGroups);
   const [view, setView] = useState(readView);
+  const [variants, setVariants] = useState(readVariants);
   const load = () => { api<LibraryInfo[]>('GET', `/libraries?project=${session.project.id}`).then(setLibraries).catch(() => setLibraries([])); };
   useEffect(load, [session.project.id]);
   const local = BUILT_IN.some((l) => l.id === library);
@@ -72,9 +73,26 @@ export function Palette({ session, tool, symbols: projectSymbols, onPick }: Prop
   const item = (key: string, label: string, choose: () => void, icon?: ReactNode) => (
     <button key={key} title={icon ? label : undefined} className={tool.name === 'place' && tool.label === label ? 'symbol active' : 'symbol'} onClick={choose}>{icon}<span>{label}</span></button>
   );
-  const symbolItem = (s: SymbolDef) => item(s.id, s.name, () => pick(s),
-    <svg viewBox={viewBox(s)} aria-hidden="true" stroke="currentColor" fill="none"><Shapes shapes={s.geometry.filter((g) => s.pinLabels !== 'none' || g.t !== 'text')} /></svg>);
+  const picture = (s: SymbolDef) => <svg viewBox={viewBox(s)} aria-hidden="true" stroke="currentColor" fill="none"><Shapes shapes={s.geometry.filter((g) => s.pinLabels !== 'none' || g.t !== 'text')} /></svg>;
+  const symbolItem = (s: SymbolDef) => item(s.id, s.name, () => pick(s), picture(s));
+  const familyItem = (f: SymbolFamily, list: SymbolDef[]) => {
+    const { variant, option, symbolId } = chosenVariant(f, variants);
+    const byId = (id: string) => list.find((s) => s.id === id)!;
+    const choose = (id: string) => { const next = { ...readVariants(), [f.id]: id }; writeVariants(next); setVariants(next); };
+    const current = byId(symbolId), placing = tool.name === 'place' && tool.symbolId === symbolId;
+    return (
+      <div key={f.id} className="family">
+        <button className={placing ? 'symbol active' : 'symbol'} title={current.name} onClick={() => pick(current)}>{picture(current)}<span>{f.name}</span></button>
+        <div className="variants" role="group" aria-label={f.name}>
+          {f.variants.map((v) => { const s = byId(variantSymbol(v, option)); return <button key={v.symbol} title={s.name} aria-label={`${v.label}: ${s.name}`} aria-pressed={v === variant} onClick={() => { choose(s.id); pick(s); }}>{v.label}</button>; })}
+          {f.option && <label><input type="checkbox" checked={option} onChange={(e) => { const s = byId(variantSymbol(variant, e.target.checked)); choose(s.id); if (placing) pick(s); }} />{f.option}</label>}
+        </div>
+      </div>
+    );
+  };
   const items = (list: SymbolDef[]) => <div className={`symbols ${view}`}>{list.map(symbolItem)}</div>;
+  /** Ausserhalb der Suche mit einem Eintrag je Bauteil. */
+  const entries = (list: SymbolDef[]) => <div className={`symbols ${view}`}>{entriesOf(list).map((e) => ('variants' in e ? familyItem(e, list) : symbolItem(e)))}</div>;
   /** Beim Suchen sind alle Gruppen offen; der gemerkte Zustand bleibt. */
   const group = (key: string, title: string, count: number | null, initial: boolean, content: () => ReactNode) => {
     const open = searching || groupOpen(groups, key, initial);
@@ -113,7 +131,7 @@ export function Palette({ session, tool, symbols: projectSymbols, onPick }: Prop
         {shown.map((l) => (
           <div key={l.id}>
             {l.id !== library && <p className="from-library">{l.name}</p>}
-            {sectionsOf(l).map((s, i) => group(s.key, s.category, truncated && l.id === library ? null : s.symbols.length, i === 0, () => items(s.symbols)))}
+            {sectionsOf(l).map((s, i) => group(s.key, s.category, truncated && l.id === library ? null : searching ? s.symbols.length : entriesOf(s.symbols).length, i === 0, () => (searching ? items(s.symbols) : entries(s.symbols))))}
             {!local && l.id === library && truncated && <p className="muted">{T.moreResults(remote.symbols.length, remote.total)}</p>}
           </div>
         ))}

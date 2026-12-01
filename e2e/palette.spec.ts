@@ -70,8 +70,9 @@ test('zuletzt verwendete Symbole stehen zuoberst, erst nach dem Setzen', async (
 
 test('Kacheln und Liste umschalten, der volle Name steht im Hinweis, die Wahl bleibt', async ({ open }) => {
   const page = await sheet(open);
-  const name = 'Leitungsschutzschalter 3-polig';
-  const one = symbol(page, 'Leitungsschutzschalter 1-polig'), three = symbol(page, name);
+  const name = 'Hauptkontakte 3-polig';
+  const one = symbol(page, 'Schliesser'), three = symbol(page, name);
+  await group(page, 'Kontakte').click();
   const top = async () => [(await one.boundingBox())!.y, (await three.boundingBox())!.y] as const;
   await expect(palette(page).getByRole('button', { name: 'Kacheln' })).toHaveAttribute('aria-pressed', 'true');
   await expect(three).toHaveAttribute('title', name);
@@ -101,4 +102,34 @@ test('Klemmenblöcke sind eine eigene Gruppe und auch aus anderen Bibliotheken z
   await click(page, 100, 100);
   await page.keyboard.press('Escape');
   await expect(elements(page, 'placement')).toHaveCount(3);
+});
+
+test('Ausführung wählen: wird gemerkt, der Meldekontakt bleibt, die Suche zeigt einzelne Symbole', async ({ open }) => {
+  const page = await sheet(open);
+  const entry = (name: string) => palette(page).getByRole('button', { name, exact: true });
+  await expect(entry('Leitungsschutzschalter')).toBeVisible();
+  await expect(entry('1P: Leitungsschutzschalter 1-polig')).toHaveAttribute('aria-pressed', 'true');
+  await entry('3×1P: Sicherungsgruppe 3 × LS 1-polig').click();
+  await click(page, 100, 100);
+  await page.keyboard.press('Escape');
+  await expect(elements(page, 'placement')).toHaveCount(1);
+  // Ein Kennzeichen für alle drei LS.
+  await expect(elements(page, 'placement').locator('text').filter({ hasText: /^-/ })).toHaveCount(1);
+  await page.reload();
+  await openPage(page);
+  await entry('Leitungsschutzschalter').click();
+  await expect(page.getByText('Sicherungsgruppe 3 × LS 1-polig · ')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await palette(page).getByLabel('Meldekontakt', { exact: true }).check();
+  await entry('3P+N: Überspannungsableiter 3P+N mit Meldekontakt').click();
+  await expect(palette(page).getByLabel('Meldekontakt', { exact: true })).toBeChecked();
+  await click(page, 200, 100);
+  await page.keyboard.press('Escape');
+  await expect(canvas(page).getByText('14', { exact: true })).toBeVisible();
+  await page.getByLabel('Symbol suchen').fill('schutzschalter 3');
+  await expect(entry('Leitungsschutzschalter 3-polig mit Neutralleitertrenner')).toBeVisible();
+  await expect(entry('Leitungsschutzschalter')).toHaveCount(0);
+  await page.getByLabel('Symbol suchen').fill('Sicherung');
+  await page.getByLabel('Symbol suchen').press('Enter');
+  await expect(page.getByText('Sicherung · ')).toBeVisible();
 });

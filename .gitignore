@@ -10,3 +10,5 @@ playwright-report/
 backups/
 # Speicherabbilder abgestürzter Prozesse
 /core.[0-9]*
+# Datenblätter der Hersteller, nie ins Repo
+/datenblaetter/

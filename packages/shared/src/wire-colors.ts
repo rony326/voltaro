@@ -163,7 +163,7 @@ const shown = (color: string) => (color === WHITE ? WHITE_SHOWN : color);
 const NONE: WireLook = { code: '' };
 
 /** Eintrag der Tabelle; gelöscht oder unbekannt: keine Farbe, kein Kürzel. Eine ungültige Farbe zählt als keine. */
-function entryLook(entry: WireColor | undefined): WireLook {
+export function entryLook(entry: WireColor | undefined): WireLook {
   if (!entry || entry.deleted) return NONE;
   const code = entry.code.value;
   if (!entry.color) return { code };

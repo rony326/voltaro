@@ -159,6 +159,7 @@ Unter «Projektdaten», Abschnitt **Farben** (nur im Bereich «Ganzes Projekt»)
 - Der Standort eines Schranks steht in der Schriftfeldvorlage als `{building}`, `{section}` und `{room}` zur Verfügung. Das Deckblatt des Schranks führt ausgefüllte Angaben auf.
 - «Legenden»: Schrank und Legende wählen, Angaben direkt in der Tabelle ergänzen, Spalten anpassen, als PDF oder CSV ausgeben.
 - «Listen»: Stückliste und Kabelliste.
+- Das Blatt **Farben** führt in der Dokumentation jedes Schranks alle Einträge der Farbtabelle mit Kürzel, Farbmuster und Nutzung (Blätter F1, F2, …, nach der Stückliste). Bei leerer Tabelle entfällt es; schwarzweiss steht anstelle des Musters das Kürzel.
 - «Drucken / PDF»: Schränke und Bestandteile wählen. Massstabsgetreu mit «Tatsächliche Grösse» (100 %) drucken.
 
 ## Zusammenarbeit

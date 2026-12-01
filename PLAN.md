@@ -864,6 +864,7 @@ Der 95-%-Wert lag bei «mit allem» im Zweig bis 17,6 ms (Schienen), `main` bis 
 - **Waveshare:** Relaisklemmen heissen nach ihrer Lage `CH1.1` bis `CH1.3`; welche davon Öffner, Schliesser und gemeinsam ist, bleibt am Gerät zu prüfen. RS485 ist auf den Bildern nicht vorhanden.
 - **Siemens LOGO!:** ein Symbol je Typ für 0BA8 bis 0BA2; bei 24CE und 24RCE ist das Klemmenbild nur für 0BA0 belegt. Nicht enthalten: LOGO!Power, CSM, CMK, CMR, CIM, Contact. Die Nutzungsbedingungen von Siemens sind nicht geprüft; übernommen sind nur technische Bezeichnungen, keine Grafiken oder Texte.
 - **DMX4ALL:** ein Symbol je Produkt; eigene Namen für Relaisklemmen und DMX-Gruppen. Offen: Handbuch zum PixxSplitter DR8 (zugeordnet war das des X9HR), ausgelaufene Produkte (keine Unterlagen), Belegung von Pin 7 und 8 am DMX-PWM 8 (Liste im Blatt lückenhaft), Polung der Versorgung am DMX-LED-Dimmer BB4 MK2 (im Bild liegt die rote Ader an GND; übernommen ist die Beschriftung).
+- **Kenndaten, Vorschläge für Schmelzsicherungen:** Die Werte (Diazed DI/DII/DIII/DIV, Neozed D01 bis D03, NH00 bis NH3 mit gG, bei NH zusätzlich aM) stammen aus dem Gedächtnis und sind **ungeprüft**; der Strombereich von Diazed DI ist wie bei DII **angenommen**. Es sind nur Vorschläge, eigener Text bleibt möglich. Quelle in `packages/shared/src/ratings.ts`. Verträglichkeit: Ältere Programmstände ignorieren das Feld in den Betriebsmitteln; eine Legende mit Spalte «Kenndaten» zeigen Programmstände vor dieser Version nicht an. Vor produktivem Einsatz gegen Norm oder Herstellerangaben prüfen.
 
 ---
 

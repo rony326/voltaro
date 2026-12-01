@@ -63,7 +63,7 @@ export const KINDS = {
     doc: 'loc', mv: ['number'],
     plain: z.looseObject({ order, deletedAt, stripId: z.uuid(), kind: z.enum(TERMINAL_KINDS), level: z.number().int().min(0).max(4), reserve: z.boolean(), bridge: z.string().max(64).nullish() }),
   },
-  devices: { doc: 'loc', mv: ['tag', 'label', 'type', 'purpose', 'manufacturer', 'article', 'busAddress', 'busLine'], plain: z.looseObject({ deletedAt }) },
+  devices: { doc: 'loc', mv: ['tag', 'label', 'type', 'purpose', 'manufacturer', 'article', 'busAddress', 'busLine', 'rating'], plain: z.looseObject({ deletedAt }) },
   placements: {
     // Zusätzlich je Anschluss ein Mehrwertfeld `pin:<id>` und je verschobener Beschriftung `label:<Schlüssel>` = [dx, dy].
     doc: 'page', mv: ['ref'],
@@ -94,7 +94,7 @@ export const ENTITY_KINDS = kindsOf('index') as IndexKind[];
 export const plainFields = (kind: EntityKind): string[] => Object.keys(KINDS[kind].plain.shape);
 export const mvFields = (kind: EntityKind): readonly string[] => KINDS[kind].mv;
 /** Angaben zum Betriebsmittel für Legenden und Stückliste. */
-export const DEVICE_DATA = ['label', 'type', 'purpose', 'manufacturer', 'article', 'busAddress', 'busLine'] as const;
+export const DEVICE_DATA = ['label', 'type', 'purpose', 'manufacturer', 'article', 'busAddress', 'busLine', 'rating'] as const;
 export type DeviceData = (typeof DEVICE_DATA)[number];
 
 export const isMvField = (kind: EntityKind, field: string) => mvFields(kind).includes(field) || (kind === 'placements' && /^pin:[^#]{1,40}$/.test(field));

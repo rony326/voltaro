@@ -1,0 +1,48 @@
+import type { Project } from './refs';
+
+/** Kenndaten-Vorschläge je Symbolkennung ohne Version. Normwerte der Schmelzsicherungen aus dem Gedächtnis, ungeprüft (PLAN §13). */
+const breaker = ['B', 'C'].flatMap((curve) => [6, 10, 13, 16, 20, 25, 32, 40].map((a) => `${curve}${a}`)).concat(['D16', 'K16']);
+const rcd = ['25 A / 30 mA', '40 A / 30 mA', '63 A / 30 mA', '40 A / 300 mA', '63 A / 300 mA'].flatMap((base) => ['A', 'F', 'B'].map((t) => `${base} / Typ ${t}`));
+const rcbo = ['B10', 'B13', 'B16', 'C10', 'C13', 'C16'].map((c) => `${c} / 30 mA / Typ A`);
+const FORMS: { name: string; amps: number[]; nh: boolean }[] = [
+  { name: 'Diazed DI', amps: [2, 4, 6, 10, 16, 20, 25], nh: false },
+  { name: 'Diazed DII', amps: [2, 4, 6, 10, 16, 20, 25], nh: false },
+  { name: 'Diazed DIII', amps: [35, 50, 63], nh: false },
+  { name: 'Diazed DIV', amps: [80, 100], nh: false },
+  { name: 'Neozed D01', amps: [2, 4, 6, 10, 13, 16], nh: false },
+  { name: 'Neozed D02', amps: [20, 25, 35, 50, 63], nh: false },
+  { name: 'Neozed D03', amps: [80, 100], nh: false },
+  { name: 'NH00', amps: [6, 10, 16, 20, 25, 32, 40, 50, 63, 80, 100, 125, 160], nh: true },
+  { name: 'NH0', amps: [6, 10, 16, 20, 25, 32, 40, 50, 63, 80, 100, 125, 160], nh: true },
+  { name: 'NH1', amps: [80, 100, 125, 160, 200, 224, 250], nh: true },
+  { name: 'NH2', amps: [125, 160, 200, 224, 250, 315, 355, 400], nh: true },
+  { name: 'NH3', amps: [315, 400, 500, 630], nh: true },
+];
+const fuses = FORMS.flatMap((f) => (f.nh ? ['gG', 'aM'] : ['gG']).flatMap((cls) => f.amps.map((a) => `${f.name} ${cls} ${a} A`)));
+
+const STANDARD: Record<string, string[]> = {
+  'basis:ls-1p': breaker, 'basis:ls-3p': breaker, 'basis:fi-4p': rcd, 'basis:fils-2p': rcbo, 'basis:sicherung': fuses, 'basis:sicherung-3p': fuses,
+};
+const baseId = (symbolKey: string) => symbolKey.split('@')[0]!;
+
+/** Standardwerte der Symbolart, danach die verwendeten Werte (ohne Doppelte). Für Symbole ohne Vorschläge leer. */
+export function ratingSuggestions(symbolKey: string, used: Iterable<string> = []): string[] {
+  const standard = STANDARD[baseId(symbolKey)];
+  if (!standard) return [];
+  const seen = new Set(standard);
+  const extra: string[] = [];
+  for (const v of used) if (v && !seen.has(v)) { seen.add(v); extra.push(v); }
+  return [...standard, ...extra];
+}
+
+/** Im Projekt eingetragene Kenndaten der Betriebsmittel dieser Symbolart (Darstellung des Betriebsmittels). */
+export function usedRatings(project: Project, symbolKey: string): string[] {
+  const base = baseId(symbolKey);
+  const values = new Set<string>();
+  for (const [deviceId, list] of project.byDevice) {
+    const device = project.devices.get(deviceId);
+    const value = device && !device.deleted ? device.data?.rating?.value : '';
+    if (value && list[0] && baseId(list[0].placement.s) === base) values.add(value);
+  }
+  return [...values].sort((a, b) => a.localeCompare(b, 'de-CH', { numeric: true }));
+}

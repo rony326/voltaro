@@ -170,6 +170,15 @@ export const T = {
   refFormat: 'Verweisformat', refFormatNames: { '.': '13.1 (Seite.Pfad)', '/': '13/1 (Seite/Pfad)' },
   /** Projekteinstellung `wireCodes`. */
   wireCodes: 'Farbkürzel anzeigen',
+  colorTable: 'Farben', secondColor: 'Zweite Farbe', colorUsage: 'Nutzung', colorCode: 'Kürzel', applyColorTemplate: 'Standardtabelle übernehmen',
+  colorUsageHint: 'Die Angaben zur Nutzung sind gegen keine Norm geprüft.',
+  newColorCode: 'Neues Kürzel', newColorValue: 'Neuer Farbwert', newColorUsage: 'Neue Nutzung', addColor: 'Farbe anlegen',
+  /** Auswahl am Potenzial und an der Leitung. */
+  chooseColor: 'Farbe wählen', noColorChoice: 'keine', ownColor: 'eigene Farbe', deletedColor: 'gelöschte Farbe',
+  colorOption: (code: string, usage: string) => (usage ? `${code} – ${usage}` : code),
+  colorInvalid: (rule: string) => `Ungültige Farbe: ${rule}.`, colorCodeRule: (max: number) => `Kürzel mit 1 bis ${max} Zeichen`,
+  colorValueRule: 'Farbwert der Form #rrggbb', color2ValueRule: 'zweiter Farbwert der Form #rrggbb', colorUsageRule: 'Nutzung mit höchstens 200 Zeichen',
+  colorGone: 'Die Farbe ist gelöscht.',
   minLength: (n: number) => `Mindestens ${n} Zeichen`, role: 'Rolle', add: 'Hinzufügen', more: 'Mehr laden', unknownUser: 'System', new: 'neu', loading: 'Lade …',
 } as const;
 

@@ -19,6 +19,8 @@ export type DialogName = 'review' | 'comments' | 'members' | 'history' | 'settin
 interface Props {
   user: User; selected: string | null; name: DialogName; project: ProjectInfo; session: ProjectSession; onClose: () => void; onRefresh: () => Promise<void>;
   onShowComment: (pageId: string, element: string | null) => void;
+  /** Eintrag der Farbtabelle, zu dem ein Prüfhinweis geführt hat. */
+  colorFocus: string | null;
 }
 
 export function Dialogs(props: Props) {
@@ -31,7 +33,7 @@ export function Dialogs(props: Props) {
       {props.name === 'review' ? <Review session={props.session} />
         : props.name === 'comments' ? <Comments {...props} />
         : props.name === 'libraries' ? <Libraries project={props.project} session={props.session} user={props.user} />
-        : props.name === 'export' ? <ExportDialog session={props.session} selected={props.selected} /> : props.name === 'data' ? <ProjectData session={props.session} />
+        : props.name === 'export' ? <ExportDialog session={props.session} selected={props.selected} /> : props.name === 'data' ? <ProjectData session={props.session} colorFocus={props.colorFocus} />
         : props.name === 'legends' ? <Legends session={props.session} selected={props.selected} /> : props.name === 'lists' ? <Lists session={props.session} selected={props.selected} />
         : props.name === 'members' ? <Members {...props} /> : props.name === 'settings' ? <Settings session={props.session} />
         : props.name === 'terminals' ? <Terminals session={props.session} selected={props.selected} /> : props.name === 'cables' ? <Cables session={props.session} />

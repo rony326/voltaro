@@ -4,7 +4,7 @@ import {
 import type * as Y from 'yjs';
 import { NumberingFields } from './NumberingFields';
 import { MvField } from './MvField';
-import { OwnRailSet } from './editor/Rails';
+import { OwnRailSet, PotentialStyle } from './editor/Rails';
 import type { ProjectSession, Snapshot } from './session';
 
 export function Details({ session, snap, selected }: { session: ProjectSession; snap: Snapshot; selected: string | null }) {
@@ -15,6 +15,7 @@ export function Details({ session, snap, selected }: { session: ProjectSession; 
     <div className="details">
       <h3>{KIND_NAMES.potentials}</h3>
       <MvField session={session} handle={session.main} peers={snap.peers} issues={snap.issues} readOnly={snap.readOnly} kind="potentials" id={potential.id} field="name" value={potential.name} />
+      <PotentialStyle session={session} snap={snap} potentialId={potential.id} />
     </div>
   );
   const set = selected ? snap.index.railSets.get(selected) : undefined;

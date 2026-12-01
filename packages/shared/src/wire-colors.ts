@@ -10,7 +10,7 @@ import { byOrder, initIndexDoc, readIndex, type Potential, type ProjectIndex, ty
 import { resolveMv } from './mv';
 import type { PageModel } from './page';
 import { displayPotentials } from './pass-through';
-import { COLOR_USAGE } from './texts';
+import { COLOR_USAGE, T } from './texts';
 
 export interface WireColorEntry { code: string; color: string; color2: string | null; usage: string }
 
@@ -33,7 +33,10 @@ export const WIRE_COLOR_TEMPLATE: readonly WireColorEntry[] = ([
 /** Welcher Eintrag der Vorlage zu einem Potenzial dieses Namens gehört. */
 export const TEMPLATE_BY_POTENTIAL: Record<'L1' | 'L2' | 'L3' | 'N' | 'PE', string> = { L1: 'BR', L2: 'SW', L3: 'GR', N: 'HBL', PE: 'GNGE' };
 
-const MAX_CODE = 20;
+export const MAX_COLOR_CODE = 20;
+
+/** Abgelehnte Eingabe zur Farbtabelle; die Oberfläche zeigt den Text. */
+export class WireColorError extends Error {}
 
 /** Lebende Einträge in ihrer Reihenfolge. */
 export const sortedWireColors = (index: ProjectIndex): WireColor[] => [...index.wireColors.values()].filter((c) => !c.deleted).sort(byOrder);
@@ -51,21 +54,21 @@ export function templateColorId(index: ProjectIndex, potentialName: string): Id 
 function checked(input: Partial<WireColorEntry>): Partial<WireColorEntry> {
   const { code, color, color2, usage } = input;
   const result: Partial<WireColorEntry> = {};
-  const fail = (what: string) => new Error(`Ungültige Farbe: ${what}.`);
+  const fail = (what: string) => new WireColorError(T.colorInvalid(what));
   if (code !== undefined) {
     result.code = code.trim();
-    if (!result.code || result.code.length > MAX_CODE) throw fail(`Kürzel mit 1 bis ${MAX_CODE} Zeichen`);
+    if (!result.code || result.code.length > MAX_COLOR_CODE) throw fail(T.colorCodeRule(MAX_COLOR_CODE));
   }
   if (color !== undefined) {
-    if (!COLOR_PATTERN.test(color)) throw fail('Farbwert der Form #rrggbb');
+    if (!COLOR_PATTERN.test(color)) throw fail(T.colorValueRule);
     result.color = color;
   }
   if (color2 !== undefined) {
-    if (color2 !== null && !COLOR_PATTERN.test(color2)) throw fail('zweiter Farbwert der Form #rrggbb');
+    if (color2 !== null && !COLOR_PATTERN.test(color2)) throw fail(T.color2ValueRule);
     result.color2 = color2;
   }
   if (usage !== undefined) {
-    if (!KINDS.wireColors.plain.shape.usage.safeParse(usage).success) throw fail('Nutzung mit höchstens 200 Zeichen');
+    if (!KINDS.wireColors.plain.shape.usage.safeParse(usage).success) throw fail(T.colorUsageRule);
     result.usage = usage;
   }
   return result;
@@ -91,7 +94,7 @@ export function createWireColor(
 }
 
 export function updateWireColor(indexDoc: Y.Doc, ctx: CommandContext, id: Id, patch: Partial<WireColorEntry>): AppliedCommand {
-  if (existing(indexDoc, id).deleted) throw new Error('Die Farbe ist gelöscht.');
+  if (existing(indexDoc, id).deleted) throw new WireColorError(T.colorGone);
   const { code, ...plain } = checked(patch);
   return run(indexDoc, ctx, 'Farbe ändern', (r) => {
     if (code !== undefined) setCode(r, id, code);

@@ -61,18 +61,20 @@ test('Schienensatz setzen, ziehen, übernehmen und mehrpolig verbinden', async (
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
 
-  // Eigene Linienfarbe einer Leitung, klein geschrieben.
+  // Eine Leitung weicht mit einem Eintrag der Farbtabelle ab.
   await click(page, 100, 100);
   const props = page.getByRole('region', { name: 'Eigenschaften' });
   await expect(props.getByRole('heading', { name: 'Verbindung' })).toBeVisible();
-  await props.getByLabel('Linienfarbe').fill('#00AA00');
-  await expect(canvas(page).locator('[data-kind="connection"].selected .colored').first()).toHaveAttribute('style', /color: (rgb\(0, 170, 0\)|#00aa00)/);
+  const line = props.getByLabel('Linienfarbe', { exact: true });
+  const shown = canvas(page).locator('[data-kind="connection"].selected .colored').first();
+  await line.selectOption({ label: 'RT – Steuerspannung AC' });
+  await expect(shown).toHaveAttribute('style', /color: (rgb\(211, 47, 47\)|#d32f2f)/);
   // Eine zweite Wahl gleich danach wird ebenfalls geschrieben.
-  await props.getByLabel('Linienfarbe').fill('#0000CC');
-  await expect(canvas(page).locator('[data-kind="connection"].selected .colored').first()).toHaveAttribute('style', /color: (rgb\(0, 0, 204\)|#0000cc)/);
+  await line.selectOption({ label: 'DBL – Steuerspannung DC (+)' });
+  await expect(shown).toHaveAttribute('style', /color: (rgb\(13, 47, 129\)|#0d2f81)/);
   // Ohne eigene Farbe gilt wieder die des Potenzials L1 aus der Farbtabelle (BR).
-  await props.getByRole('button', { name: 'Keine Farbe' }).click();
-  await expect(canvas(page).locator('[data-kind="connection"].selected .colored').first()).toHaveAttribute('style', /color: (rgb\(139, 69, 19\)|#8b4513)/);
+  await line.selectOption({ label: 'keine' });
+  await expect(shown).toHaveAttribute('style', /color: (rgb\(139, 69, 19\)|#8b4513)/);
   await page.keyboard.press('Escape');
 
   // N-Schiene ziehen: Der Abgriff folgt schon in der Vorschau.
@@ -289,10 +291,10 @@ test('Schiene auswählen, Eigenschaften ändern und Prüfhinweis anspringen', as
   await expect(props.getByRole('heading', { name: 'Schiene' })).toBeVisible();
   await props.getByLabel('Linienart').selectOption('dash');
   await expect(canvas(page).locator('[data-kind="rail"].selected polyline[stroke-dasharray]')).toHaveCount(1);
-  await props.getByLabel('Farbe', { exact: true }).fill('#AA2200');
-  await expect(canvas(page).locator('[data-kind="rail"].selected .colored').first()).toHaveAttribute('style', /color: (rgb\(170, 34, 0\)|#aa2200)/);
-  await props.getByLabel('Farbe', { exact: true }).fill('#2200AA');
-  await expect(canvas(page).locator('[data-kind="rail"].selected .colored').first()).toHaveAttribute('style', /color: (rgb\(34, 0, 170\)|#2200aa)/);
+  await props.getByLabel('Farbe', { exact: true }).selectOption({ label: 'RT – Steuerspannung AC' });
+  await expect(canvas(page).locator('[data-kind="rail"].selected .colored').first()).toHaveAttribute('style', /color: (rgb\(211, 47, 47\)|#d32f2f)/);
+  await props.getByLabel('Farbe', { exact: true }).selectOption({ label: 'VI – frei' });
+  await expect(canvas(page).locator('[data-kind="rail"].selected .colored').first()).toHaveAttribute('style', /color: (rgb\(123, 31, 162\)|#7b1fa2)/);
 
   // Pfeiltasten verschieben nur bis an den Rand der Zeichenfläche (oben 20 mm).
   await canvas(page).focus();

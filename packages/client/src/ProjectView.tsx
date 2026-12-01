@@ -32,6 +32,7 @@ function Workspace({ project, user, session, onLeave, onRefresh, onLogout }: Pro
   const [selected, setSelected] = useState<string | null>(null);
   const [dialog, setDialog] = useState<DialogName | null>(null);
   const [focus, setFocus] = useState<string | null>(null);
+  const [colorFocus, setColorFocus] = useState<string | null>(null);
   const [picking, setPicking] = useState<Navigation['picking']>(null);
   const select = useCallback((id: string | null) => { setSelected(id); session.present('selection', id); }, [session]);
   const focused = useCallback(() => setFocus(null), []);
@@ -49,6 +50,7 @@ function Workspace({ project, user, session, onLeave, onRefresh, onLogout }: Pro
   /** Führt von einem Hinweis zur betroffenen Stelle. */
   const show = (issue: CheckIssue) => {
     if (issue.kind === 'cables' || issue.kind === 'cores') { setDialog('cables'); return; }
+    if (issue.kind === 'wireColors') { setColorFocus(issue.id); setDialog('data'); return; }
     if (issue.kind === 'terminals' && !issue.pageId) { setDialog('terminals'); return; }
     if (issue.kind === 'terminals') {
       const drawn = [...snap.project.byDevice.values()].flat().find((l) => l.placement.t === issue.id);
@@ -136,7 +138,7 @@ function Workspace({ project, user, session, onLeave, onRefresh, onLogout }: Pro
         </main>
       )}
       {!dialog && <UndoOffer session={session} snap={snap} />}
-      {dialog && <Dialogs name={dialog} user={user} selected={selected} session={session} project={project} onClose={() => setDialog(null)} onRefresh={onRefresh}
+      {dialog && <Dialogs name={dialog} user={user} selected={selected} session={session} project={project} onClose={() => { setDialog(null); setColorFocus(null); }} onRefresh={onRefresh} colorFocus={colorFocus}
         onShowComment={(pageId, element) => { if (element) jump(pageId, element); else select(pageId); }} />}
     </div>
   );

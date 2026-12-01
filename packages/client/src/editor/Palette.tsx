@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { deleteMacro, deviceBox, DMX4ALL_LIBRARY, KNX_LIBRARY, LIBRARY, LOXONE_LIBRARY, newId, POWER_LIBRARY, readMacros, SIEMENS_LIBRARY, symbolFragment, T, TERMINAL_BLOCKS, WAVESHARE_LIBRARY, type Fragment, type SymbolDef, type SymbolFamily } from '@voltaro/shared';
+import { deleteMacro, deviceBox, DMX4ALL_LIBRARY, KNX_LIBRARY, LIBRARY, LOXONE_LIBRARY, newId, POWER_LIBRARY, readMacros, SIEMENS_LIBRARY, symbolFragment, T, TERMINAL_BLOCKS, WAGO_LIBRARY, WAVESHARE_LIBRARY, type Fragment, type SymbolDef, type SymbolFamily } from '@voltaro/shared';
 import { api, errorText } from '../api';
 import type { LibraryInfo } from '../Libraries';
 import type { ProjectSession } from '../session';
@@ -10,6 +10,7 @@ import type { Tool } from './usePage';
 const BUILT_IN: Library[] = [
   { id: 'basis', name: T.basicLibrary, symbols: LIBRARY }, { id: 'knx', name: T.knxLibrary, symbols: KNX_LIBRARY }, { id: 'loxone', name: T.loxoneLibrary, symbols: LOXONE_LIBRARY },
   { id: 'power', name: T.powerLibrary, symbols: POWER_LIBRARY }, { id: 'dmx4all', name: T.dmx4allLibrary, symbols: DMX4ALL_LIBRARY }, { id: 'waveshare', name: T.waveshareLibrary, symbols: WAVESHARE_LIBRARY }, { id: 'siemens', name: T.siemensLibrary, symbols: SIEMENS_LIBRARY },
+  { id: 'wago', name: T.wagoLibrary, symbols: WAGO_LIBRARY },
 ];
 
 /** Ausschnitt, der das ganze Symbol zeigt. */

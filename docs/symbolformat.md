@@ -28,4 +28,6 @@ Rohes SVG ist nicht Teil des Formats. Drehen und Spiegeln: zuerst an der senkrec
 
 **Im Projekt:** Beim ersten Platzieren wird das Symbol unter `id@version` ins Strukturdokument kopiert. Spätere Änderungen der Bibliothek verändern bestehende Pläne nicht.
 
+**Funktion:** steckt im Bibliotheksteil der Kennung (`…-coil:`, `…-contact:`, `…-terminal:`, `…-link:`, `…-view:`). `view` ist eine Ansicht ohne elektrische Bedeutung (Front) und nie Hauptdarstellung neben einem Schemasymbol.
+
 **Grundbibliothek:** `packages/shared/src/library.ts`, 41 selbst gezeichnete Symbole, `review: unverified`. Die Kennbuchstaben sind vom Auftraggeber bestätigt (IEC 81346-2:2019). Die Darstellung ist nicht gegen IEC 60617 geprüft.

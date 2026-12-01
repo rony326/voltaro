@@ -10,7 +10,7 @@ import type { ProjectSession } from './session';
 
 type Draw = 'line' | 'rect' | 'circle' | 'text' | 'pin';
 const AREA = 6000, FINE = 50;
-const ROLES: SymbolFunction[] = ['other', 'coil', 'contact', 'terminal', 'link'];
+const ROLES: SymbolFunction[] = ['other', 'coil', 'contact', 'terminal', 'link', 'view'];
 
 interface Draft { key: string; name: string; category: string; letter: string; role: SymbolFunction; geometry: Shape[]; pins: Pin[]; labels: boolean; source: string; license: string; author: string }
 const empty = (): Draft => ({ key: hash(newId()), name: '', category: 'Eigene Symbole', letter: 'K', role: 'other', geometry: [], pins: [], labels: false, source: 'Eigene Zeichnung', license: 'proprietär', author: '' });

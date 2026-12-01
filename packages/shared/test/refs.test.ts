@@ -84,6 +84,20 @@ describe('Querverweise', () => {
     expect(p.project().designation(deviceId)).toBe('=A1+S1-1Q2');
     expect(p.project().annotations.get(contact)![0]!.jump).toEqual({ pageId: a.id, placementId: coil });
   });
+  it('nimmt eine Ansicht nie als Hauptdarstellung, auch wenn sie vor dem Schemasymbol steht', () => {
+    const p = plant();
+    const a = p.page(p.s1, '1'), b = p.page(p.s1, '2');
+    const symbol = (id: string) => S.symbolFragment(S.WAGO_LIBRARY.find((s) => s.id === id)!);
+    const front = S.insertFragment(a.target, A, symbol('wago-view:750-430'), [5000, 5000]).ids[0]!;
+    const module = S.insertFragment(b.target, A, symbol('wago:750-430'), [9000, 9000]).ids[0]!;
+    const deviceId = b.model().placements.get(module)!.deviceId!;
+    const alone = a.model().placements.get(front)!.deviceId!;
+    expect(p.project().byDevice.get(alone)!.map((l) => l.placement.id)).toEqual([front]);
+    S.assignToDevice(a.doc, A, p.project(), front, deviceId, p.s1.id);
+    expect(p.project().byDevice.get(deviceId)!.map((l) => l.placement.id)).toEqual([module, front]);
+    expect(p.project().byDevice.get(alone)).toBeUndefined();
+    expect([a.checks('no-device'), p.project().issues]).toEqual([[], []]);
+  });
   it('markiert Freitext als ungeprüft und meldet gelöschte Ziele', () => {
     const p = plant();
     const a = p.page(p.s1, '1');

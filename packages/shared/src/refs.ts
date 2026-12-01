@@ -8,7 +8,7 @@ import type { Id } from './ids';
 import { T } from './texts';
 import { schemeFor, suggestTag } from './naming';
 import { endpointKey, MAX_WIRES, pathAt, pathCount, type Connection, type Device, type Endpoint, type PageModel } from './page';
-import { keyFunction, symbolFunction, type Shape, type SymbolDef } from './symbols';
+import { keyFunction, symbolFunction, type Shape, type SymbolDef, type SymbolFunction } from './symbols';
 import type { Terminal } from './terminals';
 import { symbolLetter } from './fragment';
 import { contactDuplicates, isContact } from './contacts';
@@ -542,13 +542,15 @@ export class ProjectResolver {
     const rank = new Map(ordered.map((id, i) => [id, i]));
     const position = (a: Located, b: Located) => rank.get(a.pageId)! - rank.get(b.pageId)! || a.placement.y - b.placement.y || a.placement.x - b.placement.x || (a.placement.id < b.placement.id ? -1 : 1);
     const fn = (l: Located) => symbolFunction(l.symbol);
+    // Die Spule führt das Gerät an, Ansichten stehen zuletzt.
+    const order = (l: Located) => ({ coil: 0, view: 2 } as Partial<Record<SymbolFunction, number>>)[fn(l)] ?? 1;
     const representations = new Map<Id, Located[]>();
     const byDeviceGet = (deviceId: Id) => {
       let list = representations.get(deviceId);
       if (!list) {
         const source = devicePages.get(deviceId);
         if (!source) return undefined;
-        list = [...source.values()].flat().sort((a, b) => Number(fn(b) === 'coil') - Number(fn(a) === 'coil') || position(a, b));
+        list = [...source.values()].flat().sort((a, b) => order(a) - order(b) || position(a, b));
         representations.set(deviceId, list);
       }
       return list;

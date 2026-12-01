@@ -70,8 +70,9 @@ test('Schienensatz setzen, ziehen, übernehmen und mehrpolig verbinden', async (
   // Eine zweite Wahl gleich danach wird ebenfalls geschrieben.
   await props.getByLabel('Linienfarbe').fill('#0000CC');
   await expect(canvas(page).locator('[data-kind="connection"].selected .colored').first()).toHaveAttribute('style', /color: (rgb\(0, 0, 204\)|#0000cc)/);
+  // Ohne eigene Farbe gilt wieder die des Potenzials L1 aus der Farbtabelle (BR).
   await props.getByRole('button', { name: 'Keine Farbe' }).click();
-  await expect(canvas(page).locator('[data-kind="connection"].selected .colored')).toHaveCount(0);
+  await expect(canvas(page).locator('[data-kind="connection"].selected .colored').first()).toHaveAttribute('style', /color: (rgb\(139, 69, 19\)|#8b4513)/);
   await page.keyboard.press('Escape');
 
   // N-Schiene ziehen: Der Abgriff folgt schon in der Vorschau.

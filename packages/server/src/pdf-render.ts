@@ -1,8 +1,8 @@
 import PDFDocument from 'pdfkit';
-import { arcPath, dashPattern, LINE_WIDTH, SHEETS, type Image, type PageFormat, type Shape } from '@voltaro/shared';
+import { arcPath, LINE_WIDTH, lineStrokes, SHEETS, type Image, type PageFormat, type Shape } from '@voltaro/shared';
 
 export interface PdfPage { format: PageFormat; bookmark: string; section: string; pageId?: string; shapes: Shape[]; images: Image[] }
-/** `blackWhite`: Farben der Potenziale und Leitungen übergehen, alles schwarz. */
+/** `blackWhite`: Farben der Potenziale und Leitungen übergehen, alles schwarz; zweifarbige Linien im ursprünglichen Muster. */
 export interface PdfInput { title: string; fontPath: string; pages: Iterable<PdfPage>; destinations: ReadonlySet<string>; blackWhite?: boolean }
 
 /** 1/100 mm in PDF-Punkte. */
@@ -51,14 +51,18 @@ export function renderPdf({ title, fontPath, pages, destinations, blackWhite = f
       } else if (s.t === 'arc') doc.lineWidth(LINE_WIDTH).path(arcPath(s)).stroke();
       else {
         doc.lineWidth(s.w ?? LINE_WIDTH);
-        const pattern = dashPattern(s.dash);
-        if (pattern) doc.dash(pattern);
-        const [first, ...rest] = s.pts;
-        doc.moveTo(first![0], first![1]);
-        for (const p of rest) doc.lineTo(p[0], p[1]);
-        if (s.closed) doc.closePath();
-        if (s.fill) doc.fillAndStroke(); else doc.stroke();
-        if (pattern) doc.undash();
+        for (const [j, stroke] of lineStrokes(s, blackWhite).entries()) {
+          // Die erste Farbe setzt `color` oben; weitere Striche tragen ihre eigene.
+          if (j > 0 && stroke.color) doc.save().strokeColor(stroke.color);
+          if (stroke.dash) doc.dash(stroke.dash, { phase: stroke.offset });
+          const [first, ...rest] = s.pts;
+          doc.moveTo(first![0], first![1]);
+          for (const p of rest) doc.lineTo(p[0], p[1]);
+          if (s.closed) doc.closePath();
+          if (s.fill && j === 0) doc.fillAndStroke(); else doc.stroke();
+          if (stroke.dash) doc.undash();
+          if (j > 0 && stroke.color) doc.restore();
+        }
       }
       if (color) doc.restore();
     }

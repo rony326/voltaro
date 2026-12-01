@@ -168,6 +168,8 @@ export const T = {
   color: 'Farbe', noColor: 'Keine Farbe', lineColor: 'Linienfarbe', potentialStyleHint: 'Gilt für das ganze Potenzial: alle Schienen und Leitungen darauf.',
   rows: 'Zeilen je Blatt', rowsHint: '0 = keine Zeilen. Gilt auch für bestehende Seiten; freigegebene Revisionen bleiben unverändert.',
   refFormat: 'Verweisformat', refFormatNames: { '.': '13.1 (Seite.Pfad)', '/': '13/1 (Seite/Pfad)' },
+  /** Projekteinstellung `wireCodes`. */
+  wireCodes: 'Farbkürzel anzeigen',
   minLength: (n: number) => `Mindestens ${n} Zeichen`, role: 'Rolle', add: 'Hinzufügen', more: 'Mehr laden', unknownUser: 'System', new: 'neu', loading: 'Lade …',
 } as const;
 

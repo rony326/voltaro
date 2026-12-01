@@ -50,7 +50,7 @@ for (const kind of ['ohne', 'kette', 'schienen', 'stern'] as const) for (const w
     const a = performance.now();
     const routes = S.wireRoutes(shown, symbols, potentials);
     const b = performance.now();
-    S.wireStyles(shown, potentials); const colors = S.wireColors(shown, potentials); S.branchShapes(shown, symbols, colors, routes);
+    S.wireStyles(shown, potentials); const looks = S.wireLooks(shown, { potentials, wireColors: new Map() }); S.wireCodes(shown, looks, routes.paths); S.branchShapes(shown, symbols, looks, routes);
     const c = performance.now();
     if (i >= 10) { routing.push(b - a); all.push(c - a); }
   }

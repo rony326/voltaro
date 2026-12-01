@@ -7,6 +7,7 @@ import { emptyPage, FRAME, pathCount, rowCount, SHEETS, type PageModel } from '.
 import { FIELD_LABELS, fieldValues, LEGEND_FIELD_NAMES, legendColumns, readLegends, readLogo, readRevisions, SITE_LABELS, TITLE_HEIGHT, titleTemplate, type Legend, type Logo } from './project-data';
 import { refFormat, type Project, type ProjectDevice } from './refs';
 import { pageShapes, sheetImages, sheetShapes, type TitleInfo } from './scene';
+import { readWireCodes } from './wire-colors';
 import type { Shape, SymbolDef } from './symbols';
 import { terminalPlan, terminalPlanSheets } from './terminal-plan';
 import { T } from './texts';
@@ -228,7 +229,7 @@ export function buildDocumentation(context: DocContext, options: DocOptions = {}
         body: (title) => {
           const model = context.pages.get(page.id) ?? emptyPage();
           return {
-            shapes: pageShapes({ model, symbols: context.symbols, devices: project.devices, format: page.format, paths, rows, title, continuation: project.continuation, annotations: project.annotations, potentials: project.index.potentials, terminals: project.terminals, cables: project.index }),
+            shapes: pageShapes({ model, symbols: context.symbols, devices: project.devices, format: page.format, paths, rows, title, continuation: project.continuation, annotations: project.annotations, potentials: project.index.potentials, wireColors: project.index.wireColors, wireCodes: readWireCodes(context.indexDoc), terminals: project.terminals, cables: project.index }),
             images: sheetImages(page.format, title),
           };
         },

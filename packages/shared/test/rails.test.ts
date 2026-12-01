@@ -912,10 +912,10 @@ describe('Darstellung', () => {
     const p = plant(), page = p.page(p.s1, '1');
     S.createPotential(p.index, A, 'N', { style: 'dash' });
     const r = p.rail(page, 'N', 3000);
-    const fuse = page.place('sicherung', 90, 60);
-    page.tap(r, 9000, fuse);
+    const contact = page.place('schliesser', 90, 60);
+    page.tap(r, 9000, contact, '13');
     const free = S.createJunction(page.doc, A, [9000, 9000]).id;
-    S.connect(page.doc, A, S.readSymbols(p.index), { type: 'pin', placement: fuse, pin: '2' }, { type: 'junction', id: free });
+    S.connect(page.doc, A, S.readSymbols(p.index), { type: 'pin', placement: contact, pin: '14' }, { type: 'junction', id: free });
     const list = shapes(p, page);
     const rail = lines(list).find((s) => s.pts[0]![1] === 3000 && s.pts[1]![1] === 3000 && s.pts[0]![0] !== s.pts[1]![0])!;
     expect(rail.dash).toBe(true);

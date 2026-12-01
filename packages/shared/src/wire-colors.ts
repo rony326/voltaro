@@ -6,8 +6,10 @@ import * as Y from 'yjs';
 import { appendOrder, moveEntity, run, type AppliedCommand, type CommandContext, type CreateResult, type Recorder } from './commands';
 import { COLOR_PATTERN, KINDS } from './entities';
 import type { Id } from './ids';
-import { byOrder, initIndexDoc, readIndex, type ProjectIndex, type WireColor } from './index-doc';
+import { byOrder, initIndexDoc, readIndex, type Potential, type ProjectIndex, type WireColor } from './index-doc';
 import { resolveMv } from './mv';
+import type { PageModel } from './page';
+import { displayPotentials } from './pass-through';
 import { COLOR_USAGE } from './texts';
 
 export interface WireColorEntry { code: string; color: string; color2: string | null; usage: string }
@@ -145,4 +147,58 @@ export function newProjectIndex(): Y.Doc {
   initIndexDoc(doc);
   applyColorTemplate(doc, { userId: 'vorlage', now: Date.now });
   return doc;
+}
+
+// ---------------------------------------------------------------- Aussehen
+
+/** Wie eine Leitung oder Schiene erscheint. Ohne `color` schwarz; `code` leer = kein Kürzel. */
+export interface WireLook { color?: string; color2?: string; code: string }
+
+/** Weiss bliebe auf dem Blatt unsichtbar und wird hellgrau gezeichnet. */
+const WHITE = '#ffffff', WHITE_SHOWN = '#c0c0c0';
+const shown = (color: string) => (color === WHITE ? WHITE_SHOWN : color);
+const NONE: WireLook = { code: '' };
+
+/** Eintrag der Tabelle; gelöscht oder unbekannt: keine Farbe, kein Kürzel. Eine ungültige Farbe zählt als keine. */
+function entryLook(entry: WireColor | undefined): WireLook {
+  if (!entry || entry.deleted) return NONE;
+  const code = entry.code.value;
+  if (!entry.color) return { code };
+  return { color: shown(entry.color), ...(entry.color2 ? { color2: shown(entry.color2) } : {}), code };
+}
+
+/** Aussehen eines Potenzials: sein Eintrag, sonst seine freie Farbe. */
+export function potentialLook(potential: Potential | undefined, index: Pick<ProjectIndex, 'wireColors'> | undefined): WireLook {
+  if (!potential) return NONE;
+  if (potential.colorId) return entryLook(index?.wireColors.get(potential.colorId));
+  return potential.color ? { color: shown(potential.color), code: '' } : NONE;
+}
+
+/**
+ * Aussehen je Leitung, nur wo sie Farbe oder Kürzel hat. Rangfolge: Eintrag an der Leitung, freie Linienfarbe,
+ * Eintrag am Potenzial, freie Potenzialfarbe. Das Potenzial kommt aus `displayPotentials` (auch durch durchgehende
+ * Pole); widersprüchliche Gruppen bleiben schwarz. Das Textfeld Aderfarbe färbt nichts.
+ */
+export function wireLooks(model: PageModel, index?: Pick<ProjectIndex, 'potentials' | 'wireColors'>): Map<Id, WireLook> {
+  const result = new Map<Id, WireLook>();
+  const potentials = displayPotentials(model);
+  for (const c of model.connections.values()) {
+    const potential = potentials.get(c.id);
+    const look = c.colorId ? entryLook(index?.wireColors.get(c.colorId))
+      : c.lineColor ? { color: shown(c.lineColor), code: '' }
+      : potential ? potentialLook(index?.potentials.get(potential), index) : NONE;
+    if (look.color || look.code) result.set(c.id, look);
+  }
+  return result;
+}
+
+/** Farbe für Punkte und Schrift: die erste, ausser sie ist Weiss und es gibt eine zweite. */
+export const dotColor = (look: WireLook | undefined): string | undefined =>
+  look?.color === WHITE_SHOWN && look.color2 ? look.color2 : look?.color;
+
+/** Projekteinstellung «Farbkürzel anzeigen», Vorgabe ein. */
+export const readWireCodes = (indexDoc: Y.Doc): boolean => indexDoc.getMap('settings').get('wireCodes') !== false;
+
+export function setWireCodes(indexDoc: Y.Doc, ctx: CommandContext, on: boolean): AppliedCommand {
+  return run(indexDoc, ctx, 'Einstellung ändern', (r) => r.setting('wireCodes', on));
 }

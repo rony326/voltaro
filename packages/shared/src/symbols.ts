@@ -18,14 +18,15 @@ type StoredLine = Extract<SymbolShape, { t: 'line' }>;
 type Colored = { color?: string };
 /**
  * Wie im Symbolformat; Linien dürfen zur Laufzeit zusätzlich strichpunktiert sein (Schienen, Leitungen), Linien,
- * Kreise und Texte farbig. Das Symbolformat selbst kennt keine Farbe.
+ * Kreise und Texte farbig. Eine farbige Linie kann eine zweite Farbe tragen (`color2`): abwechselnde Abschnitte, bei
+ * gestrichelten Linien abwechselnde Striche (`lineStrokes`). Das Symbolformat selbst kennt keine Farbe.
  */
 export type Shape =
   | Extract<SymbolShape, { t: 'arc' }>
   | (Extract<SymbolShape, { t: 'circle' }> & Colored)
   /** `label`: Schlüssel einer verschiebbaren Beschriftung (`LABEL_KEY`); Texte der Symbolzeichnung haben keinen. */
   | (Extract<SymbolShape, { t: 'text' }> & Colored & { label?: string })
-  | (Omit<StoredLine, 'dash'> & { dash?: boolean | 'dashdot' | undefined } & Colored);
+  | (Omit<StoredLine, 'dash'> & { dash?: boolean | 'dashdot' | undefined; color2?: string } & Colored);
 
 export const pinSchema = z.object({ id: z.string().min(1).max(40), name: z.string().max(40), x: coord, y: coord, dir: z.enum(['up', 'right', 'down', 'left']), required: z.boolean().default(false) });
 export type Pin = z.infer<typeof pinSchema>;

@@ -9,6 +9,7 @@ import type { ProjectDocs } from './project-file';
 import { labelOffset, T } from './texts';
 import { extractPage, resolveProject, type Project, type ProjectDevice, type ProjectTerminal } from './refs';
 import { pageShapes } from './scene';
+import { readWireCodes } from './wire-colors';
 import { readSymbols, type Shape, type SymbolDef } from './symbols';
 import { readTerminals } from './terminals';
 
@@ -171,7 +172,7 @@ function drawing(state: ProjectState, pageId: Id): Shape[] | null {
   const location = state.index.locations.get(page.locationId);
   return pageShapes({
     model, symbols: state.symbols, devices: project.devices, format: page.format, paths: pathCount(state.indexDoc, location, page.format),
-    rows: rowCount(state.indexDoc, location, page.format), continuation: project.continuation, title: NEUTRAL, annotations: project.annotations, potentials: state.index.potentials, terminals: project.terminals, cables: state.index,
+    rows: rowCount(state.indexDoc, location, page.format), continuation: project.continuation, title: NEUTRAL, annotations: project.annotations, potentials: state.index.potentials, wireColors: state.index.wireColors, wireCodes: readWireCodes(state.indexDoc), terminals: project.terminals, cables: state.index,
   });
 }
 

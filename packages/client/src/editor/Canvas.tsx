@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   symbolFunction, placementTag, coreLabel, sheetImages, add, branchShapes, connect, connectPoles, defaultPoles, asPinTarget, canConnect, lineDash, placeRailSet, planPoles, poles, railSets, railBounds, railSetY, RAIL_PITCH, resizeRail, railShift, fullEnds, applySegmentMove, skippedPoles, connectionRoute, connectionShapes, createText, drawingArea, extractFragment, GRID, insertFragment, junctionDegrees, junctionShapes, moveElements, nearestOnPolyline,
-  LABEL_STEP, columnOffset, symbolKey, moveLabel, orientElements, placeLabel, placementShapes, railShapes, removeElements, resolveEndpoint, route, segmentAt, segmentMove, moveSegment, SHEETS, sheetShapes, snap as toGrid, snapPoint, snapToField, T, transform, UNKNOWN_SYMBOL, wireColors, wireRoutes, wireStyles,
+  LABEL_STEP, columnOffset, symbolKey, moveLabel, orientElements, placeLabel, placementShapes, railShapes, removeElements, resolveEndpoint, route, segmentAt, segmentMove, moveSegment, SHEETS, sheetShapes, snap as toGrid, snapPoint, snapToField, T, transform, UNKNOWN_SYMBOL, readWireCodes, wireCodes, wireLooks, wireRoutes, wireStyles,
   type Fragment, type Id, type PageModel, type PolePlan, type Pt, type Rot, type Shape, type TitleInfo, type WireTarget,
 } from '@voltaro/shared';
 import type { ProjectSession, Snapshot } from '../session';
@@ -445,11 +445,14 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
   for (const peer of peers) for (const id of peer.selected ?? []) marks.set(id, peer.color);
   const degrees = junctionDegrees(shown);
   const styles = useMemo(() => wireStyles(shown, potentials), [shown, potentials]);
-  const colors = useMemo(() => wireColors(shown, potentials), [shown, potentials]);
+  const wireColorTable = snap.index.wireColors;
+  const looks = useMemo(() => wireLooks(shown, { potentials, wireColors: wireColorTable }), [shown, potentials, wireColorTable]);
+  const codesOn = readWireCodes(session.doc);
+  const codes = useMemo(() => wireCodes(shown, looks, routes.paths, codesOn), [shown, looks, routes, codesOn]);
   // Schienen mit Fortsetzung; die Verweise springen wie Querverweise zur Nachbarseite.
   const rails = [...shown.rails.values()].map((rail) => {
     const next = snap.project.continuation(rail.id);
-    const shapes = railShapes(rail, potentials.get(rail.potentialId), next);
+    const shapes = railShapes(rail, potentials.get(rail.potentialId), next, wireColorTable);
     const jumps = shapes.flatMap((s) => (s.t === 'text' && s.to ? [{ shape: s, to: s.to === next.left?.pageId ? next.left : next.right! }] : []));
     return { rail, shapes: shapes.filter((s) => !(s.t === 'text' && s.to)), jumps };
   });
@@ -483,7 +486,7 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
   const { setAutoPoles } = state;
   useEffect(() => { setAutoPoles(autoPoles); }, [autoPoles, setAutoPoles]);
   const skipped = planned?.missing.length ? [...skippedPoles(model, symbols, snap.index, terminals, wire!.from), ...skippedPoles(model, symbols, snap.index, terminals, hover!.target)] : [];
-  const branches = useMemo(() => branchShapes(shown, symbols, colors, routes), [shown, symbols, colors, routes]);
+  const branches = useMemo(() => branchShapes(shown, symbols, looks, routes), [shown, symbols, looks, routes]);
   const branchAt = new Set(branches.flatMap((b) => (b.t === 'circle' ? [b.c.join()] : [])));
   const railGhost = tool.name === 'rail' ? tool.entries.flatMap((e, i): Shape[] => {
     const y = railTop(tool.entries.length, cursor[1]) + i * RAIL_PITCH;
@@ -518,11 +521,11 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
         {rails.map(({ rail, shapes }) => <Element key={rail.id} id={rail.id} kind="rail" shapes={shapes} selected={selection.has(rail.id)} peer={marks.get(rail.id)} hit={[[rail.x1, rail.y], [rail.x2, rail.y]]} box={null} />)}
         {[...shown.connections.values()].map((c) => {
           const path = routes.paths.get(c.id);
-          return path && <Element key={c.id} id={c.id} kind="connection" shapes={connectionShapes(c, path, (c.potentialId && potentials.get(c.potentialId)?.name.value) || '', coreLabel(c.coreId, snap.index), styles.get(c.id), colors.get(c.id))} selected={selection.has(c.id)} peer={marks.get(c.id)} hit={path} box={null} />;
+          return path && <Element key={c.id} id={c.id} kind="connection" shapes={connectionShapes(c, path, (c.potentialId && potentials.get(c.potentialId)?.name.value) || '', coreLabel(c.coreId, snap.index), styles.get(c.id), looks.get(c.id), codes.get(c.id))} selected={selection.has(c.id)} peer={marks.get(c.id)} hit={path} box={null} />;
         })}
         {[...shown.junctions.values()].map((j) => {
           // Ein Abgriff, der zugleich Verzweigung ist, trägt nur deren Punkt.
-          const shapes = branchAt.has(j.pos.join()) ? [] : junctionShapes(shown, potentials, j, degrees.get(j.id) === 1);
+          const shapes = branchAt.has(j.pos.join()) ? [] : junctionShapes(shown, potentials, j, degrees.get(j.id) === 1, wireColorTable);
           return <Element key={j.id} id={j.id} kind="junction" shapes={shapes} selected={selection.has(j.id)} peer={marks.get(j.id)} hit={null} box={[j.pos[0] - 120, j.pos[1] - 120, 240, 240]} />;
         })}
         <g className="branches"><Shapes shapes={branches} /></g>

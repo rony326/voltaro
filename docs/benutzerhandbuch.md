@@ -59,6 +59,8 @@ Ein Verteiler wird also als Schrank angelegt, das Gebäude als Standort eingetra
 | Strg+C, Strg+V, Strg+A | Kopieren, Einfügen, alles auswählen |
 | Strg+Z, Strg+Y | Eigene Änderung rückgängig, wiederholen |
 | Mausrad, Leertaste+Ziehen, F | Zoomen, Verschieben, Blatt einpassen |
+| Zwei Finger (Touch) | Zoomen und Verschieben zugleich; was der erste Finger begonnen hat, gilt nicht |
+| Spreizen auf dem Trackpad | Zoomen unter dem Zeiger (Strg+Rad, feiner als das Mausrad) |
 
 - Symbol links wählen oder suchen, auf das Blatt klicken.
 - **Zeile mittig, Spalte mittig:** Zwei Schalter in der Werkzeugleiste, anfangs aus und je Browser gemerkt. Sie wirken beim Platzieren (samt Vorschau, auch Einfügen und Text) und beim Verschieben mit der Maus; Feldmitten werden auf 2,5 mm gerundet. **Zeile mittig** rastet den Einfügepunkt auf die Mitte der Zeile. **Spalte mittig** rastet bei Symbolen den linkesten Anschluss auf die Mitte der Spalte, und zwar den linkesten unter jenen, die nach Drehen und Spiegeln nach oben oder unten zeigen, sonst den linkesten überhaupt; ohne Anschluss (auch bei Texten und Verbindungspunkten) den Einfügepunkt. So stehen etwa U1 eines Motors und der erste Pol eines Schalters in derselben Flucht. Die ausgeschaltete Richtung rastet wie gewohnt; ausserhalb des Zeichenfelds gilt das nächste Feld, ohne Zeilen im Heftrand bleibt die Höhe beim Raster. Beim Verschieben rastet das angefasste Element ein, die übrige Auswahl wandert um denselben Betrag. Bei einem eingefügten Ausschnitt mit mehreren Elementen ist der Einfügepunkt seine linke obere Ecke; für die Spalte zählt der linkeste solche Anschluss aller Symbole des Ausschnitts. Pfeiltasten verschieben weiterhin um 2,5 mm; wer eine Leitung oder Schiene anfasst, verschiebt wie ohne Schalter.

@@ -808,6 +808,16 @@ Der 95-%-Wert lag bei «mit allem» im Zweig bis 17,6 ms (Schienen), `main` bis 
 - **F-12 (30.11.2026):** Freigaben sperren die Seiten **und die Betriebsmittel** (Schrankdokument) des Schranks; die Revision selbst ist unveränderlich. Die eigene Arbeit darf man freigeben.
 - **F-17, teilweise (30.11.2026):** OIDC-Anbieter ist **authentik**. Zur Gruppenzuordnung keine Antwort. Umgesetzt ist die strengste Variante: Anmeldung nur für Konten, die ein Admin angelegt hat; keine Rollen aus Gruppen. Am 30.11.2026 bestätigt: Es bleibt dabei, Gruppen vergeben keine Rollen.
 
+**Sicherheitsprüfung vom 01.12.2026 (Lesen von Server, Anmeldung, Rechten, Importen, PDF, Auslieferung; kein Angriffstest, kein Docker)** — keine kritische Lücke, `npm audit` ohne Befund. Offen, alle klein:
+
+- **S-01 HSTS:** `deploy/nginx.conf` setzt keinen `Strict-Transport-Security`. TLS endet laut `docs/betrieb.md` im vorgelagerten Proxy; dort muss der Header gesetzt werden. In die Betriebsanleitung schreiben.
+- **S-02 Sperre als Störung:** 8 Fehlversuche sperren ein Konto 5 Minuten, auch durch Dritte, die nur die Adresse kennen. Bewusste Abwägung, durch die IP-Begrenzung gedämpft. Entscheid des Auftraggebers offen.
+- **S-03 Sitzungen:** Abgelaufene Einträge der Tabelle `session` werden nur beim Prüfen ignoriert, nicht gelöscht. Aufräumen nachziehen.
+- **S-04 Kontenabfrage:** Ein Projekt-Admin erfährt beim Hinzufügen eines Mitglieds, ob die Adresse ein Konto hat (`user-not-found`). Im geschlossenen Werkzeug vertretbar.
+- **S-05 Kopfzeilen:** `Permissions-Policy` und `Cross-Origin-Opener-Policy` fehlen (Härtung).
+- **S-06 OIDC `trustEmail`:** Die Verknüpfung über die E-Mail ist nur sicher, wenn der Anbieter Adressen prüft. `docs/anmeldung-authentik.md` soll das ausdrücklich sagen.
+- **Nicht geprüft:** Last und Dauerbetrieb, Docker und Compose, Angriffstest gegen einen laufenden Server.
+
 **Vor Phase 1 nötig**
 
 | Nr. | Frage | Mein Vorschlag |

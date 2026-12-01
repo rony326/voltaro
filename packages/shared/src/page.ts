@@ -39,7 +39,7 @@ export interface PageModel {
  * Querverweis je Ziel, Freitextverweis, Kontaktspiegelzeile je Kontakt und Rückverweis am Kontakt. Gespeichert als
  * flaches Feld `label:<Schlüssel>` an der Darstellung, damit zwei Benutzer verschiedene Texte gleichzeitig verschieben.
  */
-export const LABEL_KEY = /^(tag|rating|potential|note|coil|pin:[^#]{1,40}|(ref|mirror):[0-9a-f-]{36})$/;
+export const LABEL_KEY = /^(tag|rating|purpose|potential|note|coil|pin:[^#]{1,40}|(ref|mirror):[0-9a-f-]{36})$/;
 export const LABEL_FIELD = 'label:';
 /** Schrittweite der Verschiebung: 0,5 mm. */
 export const LABEL_STEP = 50;

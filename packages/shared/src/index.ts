@@ -22,6 +22,7 @@ export * from './contacts';
 export * from './table';
 export * from './terminals';
 export * from './terminal-plan';
+export * from './block-edit';
 export * from './project-data';
 export * from './layout';
 export * from './documentation';

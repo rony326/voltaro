@@ -55,7 +55,7 @@ export type SymbolDef = z.infer<typeof symbolSchema>;
 export type SymbolFunction = 'coil' | 'contact' | 'link' | 'terminal' | 'view' | 'other';
 const FUNCTIONS: Record<string, SymbolFunction> = {
   'basis:schuetz-spule': 'coil', 'basis:relais-spule': 'coil', 'basis:hauptkontakte-3p': 'contact', 'basis:schliesser': 'contact', 'basis:oeffner': 'contact',
-  'basis:wechsler': 'contact', 'basis:abbruch': 'link', 'basis:klemme': 'terminal',
+  'basis:wechsler': 'contact', 'basis:abbruch': 'link', 'basis:klemme': 'terminal', 'basis:klemmenkasten': 'terminal',
   'basis:relais-ansprech': 'coil', 'basis:relais-rueckfall': 'coil', 'basis:relais-ansprech-rueckfall': 'coil', 'basis:schrittschalter': 'coil',
   'basis:schliesser-ansprech': 'contact', 'basis:schliesser-rueckfall': 'contact', 'basis:oeffner-ansprech': 'contact', 'basis:oeffner-rueckfall': 'contact',
   // Führen wie eine Spule die Hilfskontakte des Geräts im Kontaktspiegel.
@@ -71,6 +71,10 @@ export function keyFunction(key: string): SymbolFunction {
   return FUNCTIONS[id] ?? suffix ?? 'other';
 }
 export const symbolFunction = (symbol: SymbolDef | undefined): SymbolFunction => (symbol ? keyFunction(symbol.id) : 'other');
+
+/** Kästchen eines Klemmenblocks (`terminal-blocks.ts`); eine Klemme wie `basis:klemme`, nur anders gezeichnet. */
+export const BLOCK_SYMBOL = 'basis:klemmenkasten';
+export const isBlockBox = (symbolKey: string): boolean => symbolKey.split('@')[0] === BLOCK_SYMBOL;
 
 export const symbolKey = (s: { id: string; version: number }) => `${s.id}@${s.version}`;
 

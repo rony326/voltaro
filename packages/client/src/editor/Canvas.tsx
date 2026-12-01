@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  symbolFunction, placementTag, placementRating, coilRefAt, coreLabel, sheetImages, add, branchShapes, connect, connectPoles, defaultPoles, asPinTarget, canConnect, lineDash, placeRailSet, planPoles, poles, railSets, railBounds, railSetY, RAIL_PITCH, resizeRail, railShift, fullEnds, applySegmentMove, skippedPoles, connectionRoute, connectionShapes, createText, drawingArea, extractFragment, GRID, insertFragment, junctionDegrees, junctionShapes, moveElements, nearestOnPolyline,
-  LABEL_STEP, columnOffset, symbolKey, moveLabel, orientElements, placeLabel, placementShapes, railShapes, removeElements, resolveEndpoint, route, segmentAt, segmentMove, moveSegment, SHEETS, sheetShapes, snap as toGrid, snapPoint, snapToField, T, transform, UNKNOWN_SYMBOL, readWireCodes, wireCodes, wireLooks, wireRoutes, wireStyles,
+  symbolFunction, blockMembers, removeWithBlocks as sharedRemoveWithBlocks, placementTag, placementRating, coilRefAt, coreLabel, sheetImages, add, branchShapes, connect, connectPoles, defaultPoles, asPinTarget, canConnect, lineDash, placeRailSet, planPoles, poles, railSets, railBounds, railSetY, RAIL_PITCH, resizeRail, railShift, fullEnds, applySegmentMove, skippedPoles, connectionRoute, connectionShapes, createText, drawingArea, extractFragment, GRID, insertFragment, junctionDegrees, junctionShapes, moveElements, nearestOnPolyline,
+  LABEL_STEP, columnOffset, symbolKey, moveLabel, orientElements, placeLabel, placementShapes, railShapes, resolveEndpoint, route, segmentAt, segmentMove, moveSegment, SHEETS, sheetShapes, snap as toGrid, snapPoint, snapToField, T, transform, UNKNOWN_SYMBOL, readWireCodes, wireCodes, wireLooks, wireRoutes, wireStyles,
   type Fragment, type Id, type PageModel, type PolePlan, type Pt, type Rot, type Shape, type TitleInfo, type WireTarget,
 } from '@voltaro/shared';
 import type { ProjectSession, Snapshot } from '../session';
@@ -255,6 +255,7 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
     setWire(null);
   };
 
+  const removeWithBlocks = (ids: Id[]) => sharedRemoveWithBlocks({ pageDoc: handle.doc, locationDoc: location.doc, locationId: page.locationId }, session.ctx, ids, (s) => snap.project.byDevice.get(s));
   const insert = (fragment: Fragment, at: Pt) => session.insert(() => insertFragment({ indexDoc: session.doc, locationDoc: location.doc, pageDoc: handle.doc, locationId: page.locationId, pageId: page.id }, session.ctx, fragment, at));
 
   /** Die beiden aufliegenden Finger in Bildpunkten der Zeichenfläche. */
@@ -319,9 +320,11 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
     }
     const id = (e.target as Element_).closest('[data-id]')?.getAttribute('data-id');
     if (!id) { start({ type: 'box', start: at, end: at, add: e.shiftKey }, e); return; }
+    // Ein Klemmenblock wird als Ganzes gewählt.
+    const members = blockMembers(model, id);
     const next = new Set(selection);
-    if (e.shiftKey) { if (next.has(id)) next.delete(id); else next.add(id); select(next); return; }
-    if (!next.has(id)) { next.clear(); next.add(id); select(next); }
+    if (e.shiftKey) { const on = next.has(id); for (const m of members) { if (on) next.delete(m); else next.add(m); } select(next); return; }
+    if (!next.has(id)) { next.clear(); for (const m of members) next.add(m); select(next); }
     if (snap.readOnly) return;
     // Sind nur Leitungen gewählt, wird das angefasste Teilstück gezogen; sonst wandert die Auswahl.
     const wired = [...next].every((i) => model.connections.has(i)) ? model.connections.get(id) : undefined;
@@ -428,7 +431,8 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
         ...[...model.connections.values()].filter((c) => connectionRoute(model, symbols, c)?.every(inside)).map((c) => c.id),
         ...[...model.rails.values()].filter((r) => inside([r.x1, r.y]) && inside([r.x2, r.y])).map((r) => r.id),
       ];
-      select(g.add ? [...selection, ...found] : found);
+      const whole = [...new Set(found.flatMap((i) => blockMembers(model, i)))];
+      select(g.add ? [...selection, ...whole] : whole);
     }
   };
 
@@ -457,7 +461,7 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
         done();
         if (tool.name === 'place') setRotation((r) => ((r + 90) % 360) as Rot);
         else if (ids.length) session.run(() => orientElements(handle.doc, session.ctx, ids, key === 'r' ? 'rotate' : 'mirror'));
-      } else if ((key === 'delete' || key === 'backspace') && ids.length) { done(); session.run(() => removeElements(handle.doc, session.ctx, ids)); }
+      } else if ((key === 'delete' || key === 'backspace') && ids.length) { done(); session.run(() => removeWithBlocks(ids)); }
       else if (key === 'enter' && wire) { done(); finishWire({ type: 'free', point: snapPoint(cursor) }); }
       else if (key.startsWith('arrow') && ids.length) {
         done();
@@ -531,7 +535,7 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
   const resizable = tool.name === 'select' && !snap.readOnly && selection.size === 1 ? shown.rails.get([...selection][0]!) : undefined;
   const grip = 10 / view.scale;
   const ghostShapes = ghost ? [
-    ...ghost.placements.flatMap((p) => placementShapes({ id: p.ref, pos: add(p.pos, spot(cursor)), rot: p.rot, mirror: p.mirror, symbol: p.symbol, deviceId: null, locationId: null, ...(p.labels ? { labels: p.labels } : {}) }, ghost.symbols.find((s) => `${s.id}@${s.version}` === p.symbol) ?? UNKNOWN_SYMBOL, '')),
+    ...ghost.placements.flatMap((p) => placementShapes({ id: p.ref, pos: add(p.pos, spot(cursor)), rot: p.rot, mirror: p.mirror, symbol: p.symbol, deviceId: null, locationId: null, ...(p.labels ? { labels: p.labels } : {}) }, ghost.symbols.find((s) => `${s.id}@${s.version}` === p.symbol) ?? UNKNOWN_SYMBOL, p.terminalNumber ?? '')),
     ...ghost.connections.flatMap((c): Shape[] => {
       const end = (e: (typeof c)['a']): Pt | null => {
         if ('junction' in e) return ghost.junctions.find((j) => j.ref === e.junction)?.pos ?? null;

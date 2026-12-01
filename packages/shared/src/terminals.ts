@@ -53,6 +53,15 @@ export function createStrip(doc: Y.Doc, ctx: CommandContext, tag: string): Creat
   return { id, applied: combine('Klemmenleiste anlegen', device, createTerminal(doc, ctx, { stripId: id }).applied) };
 }
 
+/** Löscht eine Leiste samt ihren Klemmen (weich). */
+export function deleteStrip(doc: Y.Doc, ctx: CommandContext, stripId: Id): AppliedCommand {
+  const now = ctx.now();
+  return run(doc, ctx, 'Klemmenleiste löschen', (r) => {
+    r.plain('devices', stripId, 'deletedAt', now);
+    for (const t of stripTerminals(doc, stripId)) r.plain('terminals', t.id, 'deletedAt', now);
+  });
+}
+
 /** Verschiebt vor eine andere Klemme der Leiste oder ans Ende. */
 export function moveTerminal(doc: Y.Doc, ctx: CommandContext, id: Id, beforeId: Id | null): AppliedCommand {
   const self = readTerminals(doc).get(id);

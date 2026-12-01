@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
 import {
-  assignContactNames, assignToDevice, deviceChoices, combine, computeNets, CORE_COLORS, createDevice, planContactRenumber, extractFragment, KIND_NAMES, namingFor, orientElements, pathAt, removeElements, resetLabels, resetRoute, saveMacro, setPlain, suggestTag, symbolLetter, T, takenTags,
-  EMPTY_MV, DEVICE_DATA, ratingSuggestions, usedRatings, symbolFunction, TAP_STYLES, type Connection, type EntityKind, type Id,
+  assignContactNames, assignToDevice, deviceChoices, combine, computeNets, CORE_COLORS, createDevice, planContactRenumber, extractFragment, KIND_NAMES, namingFor, orientElements, pathAt, resetLabels, resetRoute, saveMacro, setPlain, suggestTag, symbolLetter, T, takenTags,
+  EMPTY_MV, blockMembers, isBlockBox, removeWithBlocks, DEVICE_DATA, ratingSuggestions, usedRatings, symbolFunction, TAP_STYLES, type Connection, type EntityKind, type Id,
 } from '@voltaro/shared';
 import { MvField } from '../MvField';
 import type { ProjectSession, Snapshot } from '../session';
 import type { Navigation } from './Canvas';
+import { BlockEditor } from './BlockEditor';
 import { CoreSelect, TerminalAssignment } from './Assignments';
 import { RailDetails } from './Rails';
 import { ColorSelect } from '../WireColors';
@@ -36,6 +37,8 @@ export function ElementDetails({ session, snap, state, nav }: { session: Project
   const rail = ids.length === 1 ? model.rails.get(id) : undefined;
   const symbol = placement && symbols.get(placement.symbol);
   const device = placement?.deviceId ? devices.get(placement.deviceId) : undefined;
+  // Ein ganzer Klemmenblock ist gewählt: Seine Klemmen lassen sich hier bearbeiten.
+  const block = ids.length > 0 && model.placements.get(id) && blockMembers(model, id).length === ids.length && ids.every((i) => blockMembers(model, id).includes(i)) && isBlockBox(model.placements.get(id)!.symbol);
   const nets = placement || connection ? computeNets(model, symbols) : [];
   const [deviceQuery, setDeviceQuery] = useState('');
   const deviceOption = (deviceId: Id) => T.deviceOption(snap.project.designation(deviceId), snap.project.devices.get(deviceId)?.data?.purpose?.value);
@@ -76,17 +79,18 @@ export function ElementDetails({ session, snap, state, nav }: { session: Project
   const actions = !readOnly && <div className="actions">
         {[...selection].some((s) => model.placements.has(s)) && <>
           <button onClick={() => session.run(() => orientElements(handle.doc, session.ctx, ids, 'rotate'))}>{T.rotate}</button>
-          <button onClick={() => session.run(() => orientElements(handle.doc, session.ctx, ids, 'mirror'))}>{T.mirror}</button>
+          {!block && <button onClick={() => session.run(() => orientElements(handle.doc, session.ctx, ids, 'mirror'))}>{T.mirror}</button>}
         </>}
         {ids.some((s) => model.placements.get(s)?.labels) && <button onClick={() => session.run(() => resetLabels(handle.doc, session.ctx, ids))}>{T.resetLabels}</button>}
         {ids.some((s) => model.connections.get(s)?.via.length) && <button onClick={() => session.run(() => resetRoute(handle.doc, session.ctx, ids))}>{T.resetRoute}</button>}
-        <button onClick={() => session.run(() => removeElements(handle.doc, session.ctx, ids))}>{T.delete}</button>
+        <button onClick={() => session.run(() => removeWithBlocks({ pageDoc: handle.doc, locationDoc: state.location.doc, locationId: state.page.locationId }, session.ctx, ids, (s) => snap.project.byDevice.get(s)))}>{T.delete}</button>
       </div>;
 
   return (
     <div className="details">
-      <h3>{ids.length > 1 ? T.selected(ids.length) : placement ? (symbol?.name ?? KIND_NAMES.placements) : connection ? KIND_NAMES.connections : text ? KIND_NAMES.texts : rail ? KIND_NAMES.rails : KIND_NAMES.junctions}</h3>
+      <h3>{block ? T.terminalBlockTool : ids.length > 1 ? T.selected(ids.length) : placement ? (symbol?.name ?? KIND_NAMES.placements) : connection ? KIND_NAMES.connections : text ? KIND_NAMES.texts : rail ? KIND_NAMES.rails : KIND_NAMES.junctions}</h3>
       {others.map((p) => <p key={p.clientId} className="hint" style={{ borderColor: p.color }}>{T.editingElement(p.name)}</p>)}
+      {block && <BlockEditor session={session} snap={snap} state={state} boxId={id} />}
       {!placement && actions}
       {placement && <>
         {device && <MvField key={device.id} session={session} handle={state.deviceHandle(device.id)} peers={state.deviceHandle(device.id).peers} issues={state.issues} readOnly={readOnly} kind="devices" id={device.id} field="tag" value={device.tag} label={T.deviceTag} />}

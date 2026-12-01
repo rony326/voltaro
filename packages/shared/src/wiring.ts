@@ -6,7 +6,7 @@ import { readIndex } from './index-doc';
 import { autoPotential, endPotentials, endRole, poleRole } from './multipole';
 import { canConnect, connectionRoute, endpointKey, LABEL_FIELD, LABEL_KEY, LABEL_STEP, MAX_WIRES, pinSlot, pinWires, readPage, resolveEndpoint, type Connection, type Endpoint, type PageModel } from './page';
 import { shiftedRails } from './rails';
-import type { SymbolDef } from './symbols';
+import { isBlockBox, type SymbolDef } from './symbols';
 import type { Terminal } from './terminals';
 
 export type WireTarget =
@@ -333,7 +333,9 @@ export function orientElements(doc: Y.Doc, ctx: CommandContext, ids: Selection, 
     for (const id of ids) {
       const p = model.placements.get(id);
       if (!p) continue;
-      if (change === 'rotate') r.plain('placements', id, 'rot', ((p.rot + 90) % 360));
+      // Kästchen eines Klemmenblocks wenden nur (intern oben oder unten) und lassen sich nicht spiegeln.
+      if (isBlockBox(p.symbol)) { if (change === 'rotate') r.plain('placements', id, 'rot', ((p.rot + 180) % 360)); }
+      else if (change === 'rotate') r.plain('placements', id, 'rot', ((p.rot + 90) % 360));
       else {
         r.plain('placements', id, 'mirror', !p.mirror);
         // Spiegeln wirkt an der senkrechten Achse des Blatts, auch bei gedrehten Symbolen.

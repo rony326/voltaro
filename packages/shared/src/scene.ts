@@ -5,11 +5,11 @@ import type { Id } from './ids';
 import type { Cable, Core, Potential, WireColor } from './index-doc';
 import { displayPotentials } from './pass-through';
 import { dotColor, potentialLook, wireLooks, type WireLook } from './wire-colors';
-import { titleBlock, type Image } from './layout';
+import { textWidth, titleBlock, type Image } from './layout';
 import { DEFAULT_TITLE, type Logo, type TitleCell } from './project-data';
 import type { RailContinuation } from './refs';
 import type { Terminal } from './terminals';
-import type { Shape, SymbolDef } from './symbols';
+import { isBlockBox, type Shape, type SymbolDef } from './symbols';
 
 /** Gemeinsame Formen für Bildschirm (SVG) und PDF. */
 export const LINE_WIDTH = 35;
@@ -57,11 +57,28 @@ export function placeLabel(shape: Text, key: string, p: Pick<Placement, 'labels'
 /** Abstand der Kenndaten unter dem Kennzeichen in 1/100 mm. */
 export const RATING_GAP = 350;
 
+/** Platz für den Namen im Kästchen eines Klemmenblocks in 1/100 mm. */
+const BLOCK_INNER = 450;
+/** Name mittig im Kästchen, immer waagrecht; lange Namen werden kleiner (bis 1,5 mm) und zuletzt mit «…» gekürzt. */
+function blockName(p: Pick<Placement, 'pos'>, name: string): Text {
+  let size = 250;
+  while (size > 150 && textWidth(name, size) > BLOCK_INNER) size -= 25;
+  let text = name;
+  if (textWidth(text, size) > BLOCK_INNER) {
+    const cut = [...name];
+    while (cut.length > 1 && textWidth(`${cut.join('')}…`, size) > BLOCK_INNER) cut.pop();
+    text = `${cut.join('')}…`;
+  }
+  return { t: 'text', at: [p.pos[0], p.pos[1] + Math.round(size * 0.35)], text, size, anchor: 'middle' };
+}
+
 /** Symbol samt Anschlussbezeichnungen und Kennzeichen; diese tragen ihren Schlüssel und folgen ihrer Verschiebung. */
 export function placementShapes(p: Placement, symbol: SymbolDef | undefined, tag: string, rating = '', clear?: Pt): Shape[] {
   const s = symbol ?? UNKNOWN_SYMBOL;
   // Texte der Symbolzeichnung (etwa im Gerätekasten) sind keine Beschriftungen und bleiben fest.
   const shapes = s.geometry.map((g) => transformShape(g, p, s.pinLabels === 'none'));
+  // Im Kästchen eines Klemmenblocks steht die Klemmennummer (`tag`); Kennzeichen und Zweck gehören dem Block (`refs.ts`).
+  if (isBlockBox(p.symbol)) { if (tag) shapes.push(blockName(p, tag)); return shapes; }
   for (const pin of s.pins) {
     const name = p.pinNames?.[pin.id]?.value ?? pin.name;
     // Klemmen zeigen ihre Nummer im Kennzeichen; die Anschlüsse 1 und 2 nur, wenn sie benannt sind.
@@ -499,7 +516,8 @@ export function placementTag(p: Placement, devices: Map<Id, Device>, terminals?:
   const tag = devices.get(p.deviceId)?.tag.value ?? '?';
   if (!p.terminalId) return tag;
   const terminal = terminals?.get(p.terminalId);
-  return `${tag}:${terminal && !terminal.deleted ? terminal.number.value : '?'}`;
+  const number = terminal && !terminal.deleted ? terminal.number.value : '?';
+  return isBlockBox(p.symbol) ? number : `${tag}:${number}`;
 }
 
 export interface TitleInfo {

@@ -7,7 +7,7 @@ import { newId, type Id } from './ids';
 import type { MvValue } from './mv';
 import { byAge, endpointKey, LABEL_FIELD, LABEL_KEY, readDevices, readPage, type Device, type Endpoint, type PageModel } from './page';
 import { namingFor, RUNNING, suggestTag, takenTags } from './naming';
-import { freezeSymbol, keyFunction, readSymbols, symbolFunction, symbolKey, symbolSchema, type SymbolDef } from './symbols';
+import { isBlockBox, freezeSymbol, keyFunction, readSymbols, symbolFunction, symbolKey, symbolSchema, type SymbolDef } from './symbols';
 import { createTerminal, readTerminals, type Terminal } from './terminals';
 import { contactDigits, contactNames, contactOrdinal, nextOrdinal } from './contacts';
 
@@ -21,6 +21,8 @@ export const fragmentSchema = z.object({
   placements: z.array(z.object({ ref, pos: point, rot: rotation, mirror: z.boolean(), symbol: z.string().max(120), device: ref.optional(), potential: z.uuid().optional(), pins: z.record(z.string().max(40), z.string().max(200)).optional(),
     /** Klemmenart; fehlt sie, entsteht eine gewöhnliche Klemme. */
     terminalKind: z.enum(TERMINAL_KINDS).optional(),
+    /** Nummer der Klemme (Name im Klemmenblock); fehlt sie, zählt die Leiste weiter. */
+    terminalNumber: z.string().max(40).optional(),
     /** Verschobene Beschriftungen; Schlüssel mit Verweis auf ein Element nennen dessen `ref`. */
     labels: z.record(z.string().max(80), point).refine((l) => Object.keys(l).length <= 300).optional() })).max(2000),
   /** `rail`: Potenzial der Schiene, an der der Punkt abgreift. Schienen selbst gehören nicht zum Ausschnitt. */
@@ -71,6 +73,7 @@ export function extractFragment(model: PageModel, symbols: Map<string, SymbolDef
     placements: placements.map((p) => ({ ref: p.id, pos: rel(p.pos), rot: p.rot, mirror: p.mirror, symbol: p.symbol, ...(p.deviceId ? { device: p.deviceId } : {}), ...(p.potentialId ? { potential: p.potentialId } : {}),
       ...(copiedPins(p).length ? { pins: Object.fromEntries(copiedPins(p)) } : {}),
       ...(terminalKind(p) ? { terminalKind: terminalKind(p) } : {}),
+      ...(isBlockBox(p.symbol) && p.terminalId && terminals?.get(p.terminalId) ? { terminalNumber: terminals.get(p.terminalId)!.number.value } : {}),
       ...(p.labels ? { labels: p.labels } : {}),
     })),
     junctions: junctions.map((j) => {
@@ -104,8 +107,10 @@ export function insertFragment(target: InsertTarget, ctx: CommandContext, input:
   const deviceRefs = new Map<string, { letter: string; x: number }>(); // Gerät im Ausschnitt -> Kennbuchstabe und Lage
   const isTerminal = (p: Fragment['placements'][number]) => symbolFunction(symbols.get(p.symbol)) === 'terminal';
   const terminalPlacements = fragment.placements.filter(isTerminal);
+  const loose = terminalPlacements.filter((p) => !isBlockBox(p.symbol));
   for (const p of fragment.placements) {
-    if (isTerminal(p)) { delete p.device; continue; }
+    // Kästchen eines Blocks behalten ihre Leiste: Je Leiste des Ausschnitts entsteht eine neue.
+    if (isTerminal(p) && !isBlockBox(p.symbol)) { delete p.device; continue; }
     const symbol = symbols.get(p.symbol);
     const letter = symbol ? symbolLetter(target.indexDoc, symbol) : '';
     if (letter) { const key = p.device ?? newId(); p.device = key; if (!deviceRefs.has(key)) deviceRefs.set(key, { letter, x: p.pos[0] + at[0] }); }
@@ -124,19 +129,20 @@ export function insertFragment(target: InsertTarget, ctx: CommandContext, input:
   const terminalIds = new Map<string, Id>();
   let strip: Id | undefined;
   const stripCommand = run(target.locationDoc, ctx, 'Klemmen anlegen', (r) => {
-    if (!terminalPlacements.length) return;
+    if (!loose.length) return;
     const live = readDevices(target.locationDoc);
     const existing = [...readTerminals(target.locationDoc).values()].filter((t) => !t.deleted && live.get(t.stripId)?.deleted === false);
     strip = target.stripId && live.has(target.stripId) ? target.stripId : existing.map((t) => t.stripId).sort().at(-1);
     if (!strip) {
-      const symbol = symbols.get(terminalPlacements[0]!.symbol)!;
+      const symbol = symbols.get(loose[0]!.symbol)!;
       const naming = target.pageId ? namingFor(target.indexDoc, target.pageId) : null;
-      const tag = suggestTag(naming?.scheme ?? RUNNING, { letter: symbolLetter(target.indexDoc, symbol), page: naming?.page ?? '', path: naming?.pathAt(terminalPlacements[0]!.pos[0] + at[0]) ?? 0 }, takenTags(live.values()));
+      const tag = suggestTag(naming?.scheme ?? RUNNING, { letter: symbolLetter(target.indexDoc, symbol), page: naming?.page ?? '', path: naming?.pathAt(loose[0]!.pos[0] + at[0]) ?? 0 }, takenTags(live.values()));
       strip = r.create('devices', {}, { tag }, 'auto');
     }
   });
   const terminalCommands = terminalPlacements.map((p) => {
-    const made = createTerminal(target.locationDoc, ctx, { stripId: strip!, ...(p.terminalKind ? { kind: p.terminalKind } : {}) });
+    const box = isBlockBox(p.symbol);
+    const made = createTerminal(target.locationDoc, ctx, { stripId: box ? devices.get(p.device!)! : strip!, ...(p.terminalKind ? { kind: p.terminalKind } : {}), ...(box && p.terminalNumber ? { number: p.terminalNumber } : {}) });
     terminalIds.set(p.ref, made.id);
     return made.applied;
   });
@@ -148,7 +154,7 @@ export function insertFragment(target: InsertTarget, ctx: CommandContext, input:
       const pins: Record<string, string | { value: string; mode: 'auto' }> = Object.fromEntries(Object.entries(p.pins ?? {}).map(([pin, name]) => [`pin:${pin}`, name]));
       for (const [pin, name] of Object.entries(auto.get(p) ?? {})) pins[`pin:${pin}`] = { value: name, mode: 'auto' };
       const terminalId = terminalIds.get(p.ref);
-      const owner = terminalId ? strip : deviceId;
+      const owner = terminalId && !p.device ? strip : deviceId;
       const id = r.create('placements', { terminalId, pos: move(p.pos), rot: p.rot, mirror: p.mirror, symbol: p.symbol, deviceId: owner, locationId: owner ? target.locationId : undefined, potentialId: p.potential }, pins);
       placements.set(p.ref, id);
       ids.push(id);

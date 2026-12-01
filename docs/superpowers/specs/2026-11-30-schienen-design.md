@@ -155,6 +155,9 @@ Vom Auftraggeber bestätigt. [A] Geht den früheren Abschnitten vor.
 - Fadenkreuz auch beim Schienen- und Textwerkzeug.
 - Wird ein Teilstück an einem Schienenabgriff zur Seite gezogen, wandert der Abgriff auf der Schiene mit.
 - Eigene Schienensätze lassen sich umbenennen und löschen; eingebaute nicht.
+- **«Spalte mittig»** rastet nicht den Symbolursprung ein, sondern den **linkesten Anschluss** (bevorzugt unter den nach oben oder unten zeigenden Anschlüssen; ohne Anschluss den Ursprung). So stehen U1 eines Motors und der erste Pol eines Schalters in derselben Flucht. Gilt beim Platzieren, Einfügen und Verschieben. «Zeile mittig» bleibt beim Ursprung.
+- **Schienen einfügen** bei aktivem «Zeile mittig»: Der ganze Satz liegt mittig in der Zeile unter dem Zeiger.
+- **QElectroTech-Texte:** um 90 oder 270 Grad gedrehte Texte stehen senkrecht; Schriftgrössen ab 0,5 mm bleiben erhalten; läge das Kennzeichen innerhalb der Zeichnung, kommt es links daneben. Neuimport nötig.
 
 ### Fortsetzung
 

@@ -46,17 +46,18 @@ export function straighten(points: Pt[]): Pt[] {
 
 /**
  * Verschiebt das Teilstück `segment` eines rechtwinkligen Linienzugs quer zu seiner Richtung um `offset`. Die Enden
- * bleiben: Dort, und wo der Nachbar auf derselben Geraden liegt, entsteht eine neue Ecke.
+ * bleiben: Dort, und wo der Nachbar auf derselben Geraden liegt, entsteht eine neue Ecke. `carried` nennt je Ende des
+ * Teilstücks, ob ein Ende des Linienzugs dort mitwandert (Schienenabgriff); dann entsteht dort keine Ecke.
  */
-export function shiftSegment(points: Pt[], segment: number, offset: number): Pt[] {
+export function shiftSegment(points: Pt[], segment: number, offset: number, carried: [boolean, boolean] = [false, false]): Pt[] {
   const a = points[segment]!, b = points[segment + 1]!;
   const axis = a[1] === b[1] ? 1 : 0;
   const moved = (p: Pt): Pt => (axis === 1 ? [p[0], p[1] + offset] : [p[0] + offset, p[1]]);
-  const stays = (neighbour: Pt | undefined, end: Pt) => !neighbour || neighbour[axis] === end[axis];
+  const stays = (neighbour: Pt | undefined, end: Pt, moves: boolean) => (neighbour ? neighbour[axis] === end[axis] : !moves);
   return straighten([
     ...points.slice(0, segment),
-    ...(stays(points[segment - 1], a) ? [a] : []), moved(a),
-    moved(b), ...(stays(points[segment + 2], b) ? [b] : []),
+    ...(stays(points[segment - 1], a, carried[0]) ? [a] : []), moved(a),
+    moved(b), ...(stays(points[segment + 2], b, carried[1]) ? [b] : []),
     ...points.slice(segment + 2),
   ]);
 }

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  symbolFunction, placementTag, coreLabel, sheetImages, add, branchShapes, connect, connectPoles, defaultPoles, asPinTarget, canConnect, lineDash, placeRailSet, planPoles, poles, railSets, railBounds, railSetY, RAIL_PITCH, resizeRail, skippedPoles, connectionRoute, connectionShapes, createText, drawingArea, extractFragment, GRID, insertFragment, junctionDegrees, junctionShapes, moveElements, nearestOnPolyline,
-  LABEL_STEP, moveLabel, orientElements, placeLabel, placementShapes, railShapes, removeElements, resolveEndpoint, route, segmentAt, segmentVia, moveSegment, SHEETS, sheetShapes, snap as toGrid, snapPoint, snapToField, T, transform, UNKNOWN_SYMBOL, wireColors, wireRoutes, wireStyles,
+  symbolFunction, placementTag, coreLabel, sheetImages, add, branchShapes, connect, connectPoles, defaultPoles, asPinTarget, canConnect, lineDash, placeRailSet, planPoles, poles, railSets, railBounds, railSetY, RAIL_PITCH, resizeRail, applySegmentMove, skippedPoles, connectionRoute, connectionShapes, createText, drawingArea, extractFragment, GRID, insertFragment, junctionDegrees, junctionShapes, moveElements, nearestOnPolyline,
+  LABEL_STEP, moveLabel, orientElements, placeLabel, placementShapes, railShapes, removeElements, resolveEndpoint, route, segmentAt, segmentMove, moveSegment, SHEETS, sheetShapes, snap as toGrid, snapPoint, snapToField, T, transform, UNKNOWN_SYMBOL, wireColors, wireRoutes, wireStyles,
   type Fragment, type Id, type PageModel, type PolePlan, type Pt, type Rot, type Shape, type TitleInfo, type WireTarget,
 } from '@voltaro/shared';
 import type { ProjectSession, Snapshot } from '../session';
@@ -151,17 +151,17 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
     return [Math.round(v.x + (e.clientX - box.left) / v.scale), Math.round(v.y + (e.clientY - box.top) / v.scale)];
   };
 
-  /** Neue Zwischenpunkte der gezogenen Leitung; `null`, wenn sich nichts ändert oder der Weg inzwischen ein anderer ist. */
+  /** Was das Ziehen des Teilstücks ändert; `null`, wenn nichts oder der Weg inzwischen ein anderer ist. */
   const dragged = (g: Extract<Gesture, { type: 'segment' }>) => {
     const c = model.connections.get(g.id);
-    return c && JSON.stringify(connectionRoute(model, symbols, c)) === g.path ? segmentVia(model, symbols, g.id, g.segment, g.offset) : null;
+    return c && JSON.stringify(connectionRoute(model, symbols, c)) === g.path ? segmentMove(model, symbols, g.id, g.segment, g.offset) : null;
   };
 
   const shown = useMemo(() => {
     if (gesture?.type === 'move') return shifted(model, new Set(gesture.ids), gesture.delta);
     if (gesture?.type === 'segment') {
-      const via = dragged(gesture);
-      return via ? { ...model, connections: new Map(model.connections).set(gesture.id, { ...model.connections.get(gesture.id)!, via }) } : model;
+      const change = dragged(gesture);
+      return change ? applySegmentMove(model, change) : model;
     }
     const held = gesture?.type === 'label' && gesture.moved ? model.placements.get(gesture.id) : undefined;
     if (gesture?.type === 'label' && held) return { ...model, placements: new Map(model.placements).set(held.id, { ...held, labels: { ...held.labels, [gesture.key]: gesture.offset } }) };

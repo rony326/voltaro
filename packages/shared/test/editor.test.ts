@@ -307,13 +307,10 @@ describe('Teilstücke ziehen', () => {
     S.moveSegment(s.target.pageDoc, A, s.symbols(), id, 1, 5750 - path()[1]![1]);
     expect(path()).toEqual([[5000, 5750], [10000, 5750]]);
   });
-  it('verschiebt weder Verbindungspunkte noch Abgriffe', () => {
+  it('verschiebt keine freien Verbindungspunkte', () => {
     const s = sheet();
     const f = s.place('ls-1p', 5000, 5000);
-    const potential = S.createPotential(s.target.indexDoc, A, 'L1').id;
-    S.run(s.target.pageDoc, A, 'Schiene', (r) => { r.create('rails', { potentialId: potential, y: 12000, x1: 2000, x2: 20000 }); });
-    const rail = [...s.model().rails.keys()][0]!;
-    s.wire(s.pin(f, '2'), { type: 'rail', rail, x: 5000 });
+    s.wire(s.pin(f, '2'), { type: 'free', point: [5000, 12000] });
     const id = [...s.model().connections.keys()][0]!;
     S.moveSegment(s.target.pageDoc, A, s.symbols(), id, 0, 1000);
     expect([...s.model().junctions.values()][0]!.pos).toEqual([5000, 12000]);
@@ -358,6 +355,122 @@ describe('Teilstücke ziehen', () => {
   it('findet das Teilstück unter dem Zeiger ohne Raster', () => {
     const path: S.Pt[] = [[0, 0], [0, 1000], [250, 1000], [250, 2000]];
     expect([S.segmentAt(path, [40, 940]), S.segmentAt(path, [120, 1030]), S.segmentAt(path, [290, 1060]), S.segmentAt([[0, 0]], [0, 0])]).toEqual([0, 1, 2, null]);
+  });
+});
+
+describe('Teilstücke an Schienenabgriffen ziehen', () => {
+  /** Schiene L1 auf 120 mm von 20 bis 200 mm, ein Schalter darüber (Anschluss 2 bei 50/57,5). */
+  function railed() {
+    const s = sheet();
+    const potential = S.createPotential(s.target.indexDoc, A, 'L1').id;
+    const rail = (y: number, x1 = 2000, x2 = 20000) => S.createRail(s.target.pageDoc, A, { potentialId: potential, y, x1, x2 }).id;
+    const top = rail(12000);
+    const f = s.place('ls-1p', 5000, 5000);
+    /** Neue Leitung; liefert ihre Kennung. */
+    const wire = (from: S.WireTarget, to: S.WireTarget, via: S.Pt[] = []) => {
+      const before = new Set(s.model().connections.keys());
+      S.connect(s.target.pageDoc, A, s.symbols(), from, to, via);
+      return [...s.model().connections.keys()].find((id) => !before.has(id))!;
+    };
+    const tap = (x: number, y = 12000) => [...s.model().junctions.values()].find((j) => j.pos[0] === x && j.pos[1] === y);
+    const path = (id: string) => S.connectionRoute(s.model(), s.symbols(), s.model().connections.get(id)!)!;
+    const move = (id: string, segment: number, offset: number) => S.moveSegment(s.target.pageDoc, A, s.symbols(), id, segment, offset);
+    const onRail = (x: number, railId = top): S.WireTarget => ({ type: 'rail', rail: railId, x });
+    return { ...s, top, rail, f, wire, tap, path, move, onRail };
+  }
+  const rectangular = (path: S.Pt[]) => path.slice(1).every((p, i) => (p[0] === path[i]![0]) !== (p[1] === path[i]![1]));
+
+  it('nimmt den Abgriff beim waagrechten Ziehen mit, ohne zusätzliche Ecke an der Schiene', () => {
+    const s = railed();
+    const via: S.Pt[] = [[5000, 8000], [10000, 8000]];
+    const id = s.wire(s.pin(s.f, '2'), s.onRail(10000), via);
+    const junction = s.tap(10000)!.id;
+    s.move(id, 2, 1100);
+    expect(s.model().junctions.get(junction)!.pos).toEqual([11000, 12000]);
+    expect(s.path(id)).toEqual([[5000, 5750], [5000, 8000], [11000, 8000], [11000, 12000]]);
+    // Waagrechte Teilstücke wandern nur in der Höhe; der Abgriff bleibt.
+    s.move(id, 1, 500);
+    expect(s.model().junctions.get(junction)!.pos).toEqual([11000, 12000]);
+    expect(s.path(id)).toEqual([[5000, 5750], [5000, 8500], [11000, 8500], [11000, 12000]]);
+  });
+  it('lässt das andere Ende angeschlossen: neue Ecke am Anschluss', () => {
+    const s = railed();
+    const id = s.wire(s.pin(s.f, '2'), s.onRail(5000));
+    s.move(id, 0, 1000);
+    expect(s.tap(6000)).toBeDefined();
+    expect(s.path(id)).toEqual([[5000, 5750], [6000, 5750], [6000, 12000]]);
+  });
+  it('gilt auch, wenn die Leitung an der Schiene beginnt', () => {
+    const s = railed();
+    const id = s.wire(s.onRail(5000), s.pin(s.f, '2'));
+    s.move(id, 0, 1000);
+    expect(s.tap(6000)).toBeDefined();
+    expect(s.path(id)).toEqual([[6000, 12000], [6000, 5750], [5000, 5750]]);
+  });
+  it('begrenzt den Abgriff auf die Schiene', () => {
+    const s = railed();
+    const id = s.wire(s.pin(s.f, '2'), s.onRail(5000));
+    s.move(id, 0, -10000);
+    expect(s.path(id)).toEqual([[5000, 5750], [2000, 5750], [2000, 12000]]);
+    expect(s.move(id, 1, -500).changes).toEqual([]);
+    s.move(id, 1, 50000);
+    expect(s.path(id)).toEqual([[5000, 5750], [20000, 5750], [20000, 12000]]);
+  });
+  it('holt einen Abgriff ausserhalb der Schiene nur in Richtung Schiene', () => {
+    const s = railed();
+    const id = s.wire(s.pin(s.f, '2'), s.onRail(5000));
+    S.resizeRail(s.target.pageDoc, A, s.top, 7500, 20000);
+    expect(s.move(id, 0, -500).changes).toEqual([]);
+    s.move(id, 0, 500);
+    expect(s.tap(5500)).toBeDefined();
+  });
+  it('weitere Leitungen am selben Abgriff bleiben angeschlossen und rechtwinklig, in einem Rückgängig-Schritt', () => {
+    const s = railed();
+    const k = s.place('schliesser', 15000, 16000), g = s.place('schliesser', 10000, 18000), h = s.place('schliesser', 18000, 16000);
+    const dragged = s.wire(s.pin(s.f, '2'), s.onRail(10000), [[5000, 8000], [10000, 8000]]);
+    const junction = s.tap(10000)!.id;
+    const at: S.WireTarget = { type: 'junction', id: junction };
+    // Eine läuft senkrecht weg, eine gerade zum Anschluss darunter, eine der Schiene entlang (selbsttätig).
+    const down = s.wire(at, s.pin(k, '13'), [[10000, 14000], [15000, 14000]]);
+    const straight = s.wire(s.pin(g, '13'), at);
+    const along = s.wire(at, s.pin(h, '13'));
+    const state = () => ({ tap: s.model().junctions.get(junction)!.pos, paths: [dragged, down, straight, along].map(s.path) });
+    const before = state();
+    const history = new S.CommandHistory(A);
+    history.push(s.move(dragged, 2, 1000));
+    const after = state();
+    expect(after.tap).toEqual([11000, 12000]);
+    expect(after.paths).toEqual([
+      [[5000, 5750], [5000, 8000], [11000, 8000], [11000, 12000]],
+      [[11000, 12000], [11000, 14000], [15000, 14000], [15000, 15250]],
+      [[10000, 17250], [11000, 17250], [11000, 12000]],
+      [[11000, 12000], [18000, 12000], [18000, 15250]],
+    ]);
+    expect(after.paths.every(rectangular)).toBe(true);
+    // Die selbsttätig geführte Leitung bleibt selbsttätig.
+    expect(s.model().connections.get(along)!.via).toEqual([]);
+    expect(history.undo()!.skipped).toBe(0);
+    expect(state()).toEqual(before);
+    expect(history.canUndo).toBe(false);
+    history.redo();
+    expect(state()).toEqual(after);
+  });
+  it('zwischen zwei Schienen wandern beide Abgriffe, so weit beide Schienen reichen', () => {
+    const s = railed();
+    const lower = s.rail(16000, 2000, 8000);
+    const id = s.wire(s.onRail(5000), s.onRail(5000, lower));
+    s.move(id, 0, 10000);
+    expect(s.path(id)).toEqual([[8000, 12000], [8000, 16000]]);
+    expect([s.tap(8000), s.tap(8000, 16000)].every(Boolean)).toBe(true);
+    expect(s.model().connections.get(id)!.via).toEqual([]);
+  });
+  it('an einer gelöschten Schiene bleibt der Verbindungspunkt stehen', () => {
+    const s = railed();
+    const id = s.wire(s.pin(s.f, '2'), s.onRail(5000));
+    S.removeRails(s.target.pageDoc, A, [s.top]);
+    s.move(id, 0, 1000);
+    expect(s.tap(5000)).toBeDefined();
+    expect(s.path(id)).toEqual([[5000, 5750], [6000, 5750], [6000, 12000], [5000, 12000]]);
   });
 });
 

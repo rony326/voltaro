@@ -194,29 +194,93 @@ export function moveElements(doc: Y.Doc, ctx: CommandContext, ids: Selection, de
 /** So viele Zwischenpunkte fasst eine Verbindung (Schema `via`). */
 const MAX_VIA = 200;
 
+export interface SegmentMove {
+  /** Neue Zwischenpunkte je Verbindung. */
+  via: Map<Id, Pt[]>;
+  /** Neue Lage der mitgewanderten Schienenabgriffe. */
+  junctions: Map<Id, Pt>;
+}
+
+/** Der Abgriff an einem Leitungsende samt seiner Schiene; ohne lebende Schiene `null`. */
+function tapEnd(model: PageModel, e: Endpoint) {
+  const junction = 'junction' in e ? model.junctions.get(e.junction) : undefined;
+  const rail = junction?.railId ? model.rails.get(junction.railId) : undefined;
+  return junction && rail ? { junction, rail } : null;
+}
+
 /**
- * Zwischenpunkte, nachdem das Teilstück `segment` (gezählt im Weg von `connectionRoute`) quer um `offset` aufs Raster
- * verschoben wurde. `null`, wenn sich nichts ändert oder mehr Punkte entstünden, als eine Verbindung fasst.
+ * Was sich ändert, wenn das Teilstück `segment` (gezählt im Weg von `connectionRoute`) quer um `offset` aufs Raster
+ * verschoben wird. Endet es waagrecht verschoben an einem Schienenabgriff, wandert der Abgriff mit, höchstens bis zum
+ * Schienenende; die übrigen Leitungen dort folgen. `null`, wenn sich nichts ändert oder mehr Zwischenpunkte entstünden,
+ * als eine Verbindung fasst.
  */
-export function segmentVia(model: PageModel, symbols: Map<string, SymbolDef>, connectionId: Id, segment: number, offset: number): Pt[] | null {
+export function segmentMove(model: PageModel, symbols: Map<string, SymbolDef>, connectionId: Id, segment: number, offset: number): SegmentMove | null {
   const c = model.connections.get(connectionId);
   const a = c && resolveEndpoint(model, symbols, c.a), b = c && resolveEndpoint(model, symbols, c.b);
   if (!c || !a || !b) return null;
   const path = route(a.pos, a.dir, b.pos, b.dir, c.via);
-  const by = snap(offset);
+  let by = snap(offset);
   if (by === 0 || !Number.isInteger(segment) || segment < 0 || segment + 1 >= path.length) return null;
-  const next = shiftSegment(path, segment, by);
+  const upright = path[segment]![0] === path[segment + 1]![0];
+  const taps = [segment === 0 ? c.a : null, segment + 2 === path.length ? c.b : null].map((e) => (e && upright ? tapEnd(model, e) : null));
+  // Ein Abgriff ausserhalb seiner Schiene lässt sich nur auf sie zu bewegen.
+  for (const t of taps) if (t) by = Math.max(Math.min(0, t.rail.x1 - t.junction.pos[0]), Math.min(Math.max(0, t.rail.x2 - t.junction.pos[0]), by));
+  if (by === 0) return null;
+  const junctions = new Map<Id, Pt>(taps.flatMap((t) => (t ? [[t.junction.id, [t.junction.pos[0] + by, t.junction.pos[1]] as Pt]] : [])));
+  const next = shiftSegment(path, segment, by, [!!taps[0], !!taps[1]]);
+  const [from, to] = [next[0]!, next.at(-1)!];
   let via = next.slice(1, -1);
   // Ohne Zwischenpunkt führt die Automatik gleich gerichtete Anschlüsse aussen herum: Ein Punkt hält die Gerade.
-  if (!via.length && route(a.pos, a.dir, b.pos, b.dir).length > 2)
-    via = [a.pos[0] === b.pos[0] ? [a.pos[0], snap((a.pos[1] + b.pos[1]) / 2)] : [snap((a.pos[0] + b.pos[0]) / 2), a.pos[1]]];
-  return via.length > MAX_VIA ? null : via;
+  if (!via.length && route(from, a.dir, to, b.dir).length > 2)
+    via = [from[0] === to[0] ? [from[0], snap((from[1] + to[1]) / 2)] : [snap((from[0] + to[0]) / 2), from[1]]];
+  if (via.length > MAX_VIA) return null;
+  const result: SegmentMove = { via: new Map([[c.id, via]]), junctions };
+  if (junctions.size) followTaps(model, symbols, result, c.id, by);
+  return result;
 }
 
-/** Zieht ein Teilstück einer Leitung quer zu seiner Richtung; die Enden bleiben angeschlossen. */
+/**
+ * Führt die übrigen Leitungen an mitgewanderten Abgriffen nach: Ein senkrechtes Teilstück am Abgriff wandert mit, damit
+ * die Leitung weiter von dort senkrecht abgeht. Sonst genügt die neue Lage des Abgriffs.
+ */
+function followTaps(model: PageModel, symbols: Map<string, SymbolDef>, result: SegmentMove, dragged: Id, by: number): void {
+  const carried = (e: Endpoint) => 'junction' in e && result.junctions.has(e.junction);
+  const upright = (p: Pt[], i: number) => p[i]![0] === p[i + 1]![0];
+  const moved: PageModel = { ...model, junctions: new Map(model.junctions) };
+  for (const [id, pos] of result.junctions) moved.junctions.set(id, { ...moved.junctions.get(id)!, pos });
+  for (const c of model.connections.values()) {
+    const [atA, atB] = [carried(c.a), carried(c.b)];
+    if (c.id === dragged || (!atA && !atB)) continue;
+    let path = connectionRoute(model, symbols, c);
+    if (!path || path.length < 2) continue;
+    const straight = path.length === 2;
+    let changed = false;
+    if (atA && upright(path, 0)) { path = shiftSegment(path, 0, by, [true, atB && straight]); changed = true; }
+    if (atB && !(changed && straight) && upright(path, path.length - 2)) { path = shiftSegment(path, path.length - 2, by, [false, true]); changed = true; }
+    if (!changed) continue;
+    const via = path.slice(1, -1);
+    // Führt die Automatik ohnehin so, bleibt die Leitung selbsttätig geführt.
+    if (!c.via.length && JSON.stringify(connectionRoute(moved, symbols, c)) === JSON.stringify(path)) continue;
+    if (via.length <= MAX_VIA) result.via.set(c.id, via);
+  }
+}
+
+/** Die Seite mit verschobenem Teilstück, als Vorschau. */
+export function applySegmentMove(model: PageModel, move: SegmentMove): PageModel {
+  const junctions = new Map(model.junctions), connections = new Map(model.connections);
+  for (const [id, pos] of move.junctions) junctions.set(id, { ...junctions.get(id)!, pos });
+  for (const [id, via] of move.via) connections.set(id, { ...connections.get(id)!, via });
+  return { ...model, junctions, connections };
+}
+
+/** Zieht ein Teilstück einer Leitung quer zu seiner Richtung; die Enden bleiben angeschlossen, Schienenabgriffe wandern mit. */
 export function moveSegment(doc: Y.Doc, ctx: CommandContext, symbols: Map<string, SymbolDef>, connectionId: Id, segment: number, offset: number): AppliedCommand {
-  const via = segmentVia(readPage(doc), symbols, connectionId, segment, offset);
-  return run(doc, ctx, 'Leitung verschieben', (r) => { if (via) r.plain('connections', connectionId, 'via', via); });
+  const move = segmentMove(readPage(doc), symbols, connectionId, segment, offset);
+  return run(doc, ctx, 'Leitung verschieben', (r) => {
+    if (!move) return;
+    for (const [id, pos] of move.junctions) r.plain('junctions', id, 'pos', pos);
+    for (const [id, via] of move.via) r.plain('connections', id, 'via', via);
+  });
 }
 
 /** Verwirft die Zwischenpunkte; die Leitungen werden wieder selbsttätig geführt. */

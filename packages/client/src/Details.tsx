@@ -1,5 +1,5 @@
 import {
-  FIELD_NAMES, firstParent, KIND_NAMES, MAX_PATHS, moveEntity, PAGE_FORMAT_NAMES, PAGE_FORMATS, PAGE_TYPE_NAMES, pathCount, setPlain, T, validFormat, type MvValue,
+  FIELD_NAMES, firstParent, KIND_NAMES, MAX_PATHS, MAX_ROWS, rowCount, moveEntity, PAGE_FORMAT_NAMES, PAGE_FORMATS, PAGE_TYPE_NAMES, pathCount, setPlain, T, validFormat, type MvValue,
 } from '@voltaro/shared';
 import type * as Y from 'yjs';
 import { NumberingFields } from './NumberingFields';
@@ -35,6 +35,15 @@ export function Details({ session, snap, selected }: { session: ProjectSession; 
               onChange={(e) => { if (confirm(T.confirmPaths)) session.run(() => setPlain(session.doc, session.ctx, { kind: 'locations', id: item.id, field: `paths${f}` }, e.target.value ? Number(e.target.value) : null)); }}>
               <option value="">{T.projectValue(pathCount(session.doc, undefined, f))}</option>
               {Array.from({ length: MAX_PATHS }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}
+            </select>
+          </label>))}
+        <h3>{T.rows}</h3>
+        {PAGE_FORMATS.map((f) => (
+          <label className="plain" key={f}>{PAGE_FORMAT_NAMES[f]}
+            <select aria-label={`${T.rows} ${PAGE_FORMAT_NAMES[f]}`} value={item.rows[f] ?? ''} disabled={readOnly}
+              onChange={(e) => session.run(() => setPlain(session.doc, session.ctx, { kind: 'locations', id: item.id, field: `rows${f}` }, e.target.value === '' ? null : Number(e.target.value)))}>
+              <option value="">{T.projectValue(rowCount(session.doc, undefined, f))}</option>
+              {Array.from({ length: MAX_ROWS + 1 }, (_, i) => <option key={i} value={i}>{i}</option>)}
             </select>
           </label>))}
         <h3>{T.numbering}</h3>

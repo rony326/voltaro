@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { checkPage, pathCount, readPage, rowCount, readSymbols, type CheckIssue, type Fragment, type Id, type Page, type PageModel, type ProjectDevice, type SymbolDef } from '@voltaro/shared';
+import { checkPage, pathCount, readPage, rowCount, readSymbols, type CheckIssue, type Fragment, type Id, type Page, type PageModel, type ProjectDevice, type RailEntry, type SymbolDef } from '@voltaro/shared';
 import type { DocHandle, Peer, ProjectSession, Snapshot } from '../session';
 
-export type Tool = { name: 'select' } | { name: 'wire' } | { name: 'text' } | { name: 'place'; fragment: Fragment; label: string };
+/** `poles: null` = Polzahl der angeklickten Geräte. `entries`: Schienen des gewählten Satzes, Namen schon geändert. */
+export type Tool = { name: 'select' } | { name: 'wire'; poles: number | null } | { name: 'text' } | { name: 'place'; fragment: Fragment; label: string } | { name: 'rail'; entries: RailEntry[] };
 
 export interface PageState {
   page: Page; handle: DocHandle; location: DocHandle; ready: boolean; model: PageModel; symbols: Map<string, SymbolDef>;
@@ -39,7 +40,7 @@ export function usePage(session: ProjectSession, snap: Snapshot, page: Page): Pa
   const [selected, setSelected] = useState<ReadonlySet<Id>>(new Set());
   const [tool, setTool] = useState<Tool>({ name: 'select' });
   // Gelöschtes fällt aus der Auswahl.
-  const selection = useMemo(() => new Set([...selected].filter((id) => model.placements.has(id) || model.connections.has(id) || model.junctions.has(id) || model.texts.has(id))), [selected, model]);
+  const selection = useMemo(() => new Set([...selected].filter((id) => model.placements.has(id) || model.connections.has(id) || model.junctions.has(id) || model.texts.has(id) || model.rails.has(id))), [selected, model]);
   const select = useCallback((ids: Iterable<Id>) => setSelected(new Set(ids)), []);
   const key = [...selection].join();
   useEffect(() => { handle.present('selected', key ? key.split(',') : []); }, [handle, key]);

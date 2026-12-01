@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  symbolFunction, placementTag, coreLabel, sheetImages, add, branchShapes, connect, connectionRoute, connectionShapes, createText, drawingArea, extractFragment, GRID, insertFragment, junctionDegrees, junctionShapes, moveElements, nearestOnPolyline,
+  symbolFunction, placementTag, coreLabel, sheetImages, add, branchShapes, connect, connectPoles, defaultPoles, lineDash, placeRailSet, planPoles, railSets, railBounds, railSetY, resizeRail, skippedPoles, connectionRoute, connectionShapes, createText, drawingArea, extractFragment, GRID, insertFragment, junctionDegrees, junctionShapes, moveElements, nearestOnPolyline,
   orientElements, placementShapes, railShapes, removeElements, resolveEndpoint, route, SHEETS, sheetShapes, snap as toGrid, snapPoint, T, transform, UNKNOWN_SYMBOL, wireColors, wirePath, wireStyles,
-  type Fragment, type Id, type PageModel, type Pt, type Rot, type Shape, type TitleInfo, type WireTarget,
+  type Fragment, type Id, type PageModel, type PolePlan, type Pt, type Rot, type Shape, type TitleInfo, type WireTarget,
 } from '@voltaro/shared';
 import type { ProjectSession, Snapshot } from '../session';
 import { Element, Shapes } from './elements';
@@ -12,18 +12,28 @@ interface View { x: number; y: number; scale: number }
 type Gesture =
   | { type: 'pan'; screen: Pt; view: View }
   | { type: 'move'; start: Pt; delta: Pt; ids: Id[] }
-  | { type: 'box'; start: Pt; end: Pt; add: boolean };
+  | { type: 'box'; start: Pt; end: Pt; add: boolean }
+  | { type: 'resize'; id: Id; end: 'x1' | 'x2'; x: number };
 
 let clipboard: Fragment | null = null;
 
-/** Verschiebt eine Vorschau lokal; ins Dokument geschrieben wird erst beim Loslassen. */
-function shifted(model: PageModel, ids: Set<Id>, delta: Pt): PageModel {
+/**
+ * Verschiebt eine Vorschau lokal; ins Dokument geschrieben wird erst beim Loslassen. Wie `moveElements`: Schienen nur
+ * senkrecht, Abgriffe in der Höhe ihrer Schiene, waagrecht nur, wenn sie selbst ausgewählt sind.
+ */
+export function shifted(model: PageModel, ids: Set<Id>, delta: Pt): PageModel {
   const move = <E extends { id: Id; pos: Pt }>(map: Map<Id, E>) => new Map([...map].map(([id, e]) => [id, ids.has(id) ? { ...e, pos: add(e.pos, delta) } : e]));
+  const rails = new Map([...model.rails].map(([id, r]) => [id, ids.has(id) ? { ...r, y: r.y + delta[1] } : r]));
+  const junctions = new Map([...model.junctions].map(([id, j]) => {
+    const rail = j.railId ? rails.get(j.railId) : undefined;
+    if (!rail) return [id, ids.has(id) ? { ...j, pos: add(j.pos, delta) } : j];
+    return [id, { ...j, pos: [j.pos[0] + (ids.has(id) ? delta[0] : 0), rail.y] as Pt }];
+  }));
   const connections = new Map([...model.connections].map(([id, c]) => {
     const both = [c.a, c.b].every((e) => ids.has('junction' in e ? e.junction : e.placement));
     return [id, both ? { ...c, via: c.via.map((p) => add(p, delta)) } : c];
   }));
-  return { ...model, placements: move(model.placements), junctions: move(model.junctions), texts: move(model.texts), connections };
+  return { ...model, placements: move(model.placements), junctions, texts: move(model.texts), connections, rails };
 }
 
 function bounds(shapes: Shape[]): [number, number, number, number] {
@@ -111,28 +121,52 @@ export function Canvas({ session, snap, state, title, nav }: Props) {
     return [Math.round(v.x + (e.clientX - box.left) / v.scale), Math.round(v.y + (e.clientY - box.top) / v.scale)];
   };
 
-  const shown = useMemo(() => (gesture?.type === 'move' ? shifted(model, new Set(gesture.ids), gesture.delta) : model), [model, gesture]);
+  const shown = useMemo(() => {
+    if (gesture?.type === 'move') return shifted(model, new Set(gesture.ids), gesture.delta);
+    const rail = gesture?.type === 'resize' ? model.rails.get(gesture.id) : undefined;
+    if (gesture?.type === 'resize' && rail) return { ...model, rails: new Map(model.rails).set(rail.id, { ...rail, [gesture.end]: gesture.x }) };
+    return model;
+  }, [model, gesture]);
+  const limits = railBounds(page.format);
 
-  /** Worauf eine Leitung an dieser Stelle trifft. */
+  /** Worauf eine Leitung an dieser Stelle trifft: ein Anschluss vor einem Punkt vor Leitung oder Schiene. */
   const targetAt = (at: Pt): { target: WireTarget; at: Pt } => {
     const tolerance = Math.max(160, 8 / live.current.scale);
     const near = (p: Pt) => Math.hypot(p[0] - at[0], p[1] - at[1]);
     let best: { target: WireTarget; at: Pt; d: number } | null = null;
     const offer = (target: WireTarget, p: Pt, d = near(p)) => { if (d <= tolerance && (!best || d < best.d)) best = { target, at: p, d }; };
     for (const p of model.placements.values()) for (const pin of symbols.get(p.symbol)?.pins ?? []) offer({ type: 'pin', placement: p.id, pin: pin.id }, resolveEndpoint(model, symbols, { placement: p.id, pin: pin.id })!.pos);
-    for (const j of model.junctions.values()) offer({ type: 'junction', id: j.id }, j.pos);
-    if (!best) for (const c of model.connections.values()) {
-      const path = connectionRoute(model, symbols, c);
-      const hit = path && nearestOnPolyline(path, at);
-      if (hit) offer({ type: 'wire', connection: c.id, point: hit.point }, hit.point, hit.distance);
+    if (!best) for (const j of model.junctions.values()) offer({ type: 'junction', id: j.id }, j.pos);
+    if (!best) {
+      for (const c of model.connections.values()) {
+        const path = connectionRoute(model, symbols, c);
+        const hit = path && nearestOnPolyline(path, at);
+        if (hit) offer({ type: 'wire', connection: c.id, point: hit.point }, hit.point, hit.distance);
+      }
+      for (const r of model.rails.values()) {
+        const x = Math.min(r.x2, Math.max(r.x1, toGrid(at[0])));
+        if (at[0] >= r.x1 - tolerance && at[0] <= r.x2 + tolerance) offer({ type: 'rail', rail: r.id, x }, [x, r.y], Math.abs(at[1] - r.y) + Math.abs(at[0] - Math.min(r.x2, Math.max(r.x1, at[0]))));
+      }
     }
     const found = best as { target: WireTarget; at: Pt } | null;
     return found ?? { target: { type: 'free', point: snapPoint(at) }, at: snapPoint(at) };
   };
 
+  const terminals = snap.project.terminals;
+  /** Polzahl: gewählt, sonst die grössere der beiden angeklickten Geräte. */
+  const poleCount = (from: WireTarget, to: WireTarget | null) =>
+    (tool.name === 'wire' && tool.poles) || Math.max(defaultPoles(model, symbols, from), to ? defaultPoles(model, symbols, to) : 1);
+  const plan = (from: WireTarget, to: WireTarget, via: Pt[]): PolePlan | null => {
+    const count = poleCount(from, to);
+    return count > 1 && to.type !== 'free' ? planPoles(model, symbols, snap.index, terminals, from, to, count, via) : null;
+  };
+
   const finishWire = (to: WireTarget) => {
     if (!wire) return;
-    session.insert(() => connect(handle.doc, session.ctx, symbols, wire.from, to, wire.via, { indexDoc: session.doc, terminals: snap.project.terminals }) ?? { applied: { label: '', changes: [] } });
+    const link = { indexDoc: session.doc, terminals };
+    const planned = plan(wire.from, to, wire.via);
+    if (planned) session.run(() => connectPoles(handle.doc, session.ctx, symbols, planned, link) ?? { label: '', changes: [] });
+    else session.insert(() => connect(handle.doc, session.ctx, symbols, wire.from, to, wire.via, link) ?? { applied: { label: '', changes: [] } });
     setWire(null);
   };
 
@@ -155,6 +189,11 @@ export function Canvas({ session, snap, state, title, nav }: Props) {
       return;
     }
     if (tool.name === 'place' && ghost) { insert(ghost, snapPoint(at)); return; }
+    if (tool.name === 'rail') {
+      const made = session.insert(() => placeRailSet({ indexDoc: session.doc, pageDoc: handle.doc, format: page.format }, session.ctx, tool.entries, railSetY(page.format, tool.entries.length, at[1])));
+      if (made) select(made.ids);
+      return;
+    }
     if (tool.name === 'text') {
       const made = session.insert(() => createText(handle.doc, session.ctx, snapPoint(at), T.newText));
       if (made) { select([made.id]); setTool({ name: 'select' }); }
@@ -186,8 +225,17 @@ export function Canvas({ session, snap, state, title, nav }: Props) {
     }
     const at = world(e);
     if (tool.name !== 'select') setCursor(at);
-    if (g?.type === 'move') {
+    if (g?.type === 'resize') {
+      const rail = model.rails.get(g.id);
+      if (rail) {
+        const x = g.end === 'x1' ? Math.max(limits.x1, Math.min(rail.x2 - GRID, toGrid(at[0]))) : Math.min(limits.x2, Math.max(rail.x1 + GRID, toGrid(at[0])));
+        if (x !== g.x) update({ ...g, x });
+      }
+    } else if (g?.type === 'move') {
       const d: Pt = [toGrid(at[0] - g.start[0]), toGrid(at[1] - g.start[1])];
+      // Schienen bleiben auf der Zeichenfläche.
+      const ys = g.ids.flatMap((id) => { const r = model.rails.get(id); return r ? [r.y] : []; });
+      if (ys.length) d[1] = Math.max(limits.top - Math.min(...ys), Math.min(limits.bottom - Math.max(...ys), d[1]));
       if (d[0] !== g.delta[0] || d[1] !== g.delta[1]) { update({ ...g, delta: d }); handle.present('drag', d); }
     } else if (g?.type === 'box') update({ ...g, end: at });
     if (performance.now() - lastSent.current > 50) { lastSent.current = performance.now(); handle.present('cursor', at); }
@@ -197,12 +245,17 @@ export function Canvas({ session, snap, state, title, nav }: Props) {
     const g = gestureRef.current;
     update(null);
     if (g?.type === 'move') { handle.present('drag', null); session.run(() => moveElements(handle.doc, session.ctx, g.ids, g.delta)); }
+    if (g?.type === 'resize') {
+      const rail = model.rails.get(g.id);
+      if (rail && rail[g.end] !== g.x) session.run(() => resizeRail(handle.doc, session.ctx, g.id, g.end === 'x1' ? g.x : rail.x1, g.end === 'x2' ? g.x : rail.x2));
+    }
     if (g?.type === 'box') {
       const [x1, x2] = [g.start[0], g.end[0]].sort((a, b) => a - b), [y1, y2] = [g.start[1], g.end[1]].sort((a, b) => a - b);
       const inside = (p: Pt) => p[0] >= x1! && p[0] <= x2! && p[1] >= y1! && p[1] <= y2!;
       const found = [
         ...[...model.placements.values(), ...model.junctions.values(), ...model.texts.values()].filter((el) => inside(el.pos)).map((el) => el.id),
         ...[...model.connections.values()].filter((c) => connectionRoute(model, symbols, c)?.every(inside)).map((c) => c.id),
+        ...[...model.rails.values()].filter((r) => inside([r.x1, r.y]) && inside([r.x2, r.y])).map((r) => r.id),
       ];
       select(g.add ? [...selection, ...found] : found);
     }
@@ -220,11 +273,13 @@ export function Canvas({ session, snap, state, title, nav }: Props) {
       if (key === 'escape') { done(); if (nav.picking) nav.cancelPick(); else if (wire) setWire(null); else if (tool.name !== 'select') setTool({ name: 'select' }); else select([]); }
       else if (command && key === 'c' && ids.length) { done(); clipboard = extractFragment(model, symbols, ids, devices); }
       else if (command && key === 'v' && clipboard && !snap.readOnly) { done(); setRotation(0); setTool({ name: 'place', fragment: clipboard, label: T.paste }); }
-      else if (command && key === 'a') { done(); select([...model.placements.keys(), ...model.connections.keys(), ...model.junctions.keys(), ...model.texts.keys()]); }
+      else if (command && key === 'a') { done(); select([...model.placements.keys(), ...model.connections.keys(), ...model.junctions.keys(), ...model.texts.keys(), ...model.rails.keys()]); }
       else if (command || e.altKey) return;
       else if (key === 'f') { done(); adjusted.current = false; fit(size.w, size.h); }
       else if (snap.readOnly) return;
-      else if (key === 'w') { done(); setTool({ name: 'wire' }); }
+      else if (key === 'w') { done(); if (tool.name !== 'wire') setTool({ name: 'wire', poles: null }); }
+      else if (key === 's') { done(); setWire(null); if (tool.name !== 'rail') setTool({ name: 'rail', entries: railSets(snap.index)[0]!.entries }); }
+      else if (tool.name === 'wire' && /^[0-5]$/.test(key)) { done(); setTool({ name: 'wire', poles: Number(key) || null }); }
       else if (key === 't') { done(); setTool({ name: 'text' }); }
       else if (key === 'v') { done(); setWire(null); setTool({ name: 'select' }); }
       else if (key === 'r' || key === 'x') {
@@ -271,6 +326,19 @@ export function Canvas({ session, snap, state, title, nav }: Props) {
   });
   const area = drawingArea(page.format);
   const hover = tool.name === 'wire' ? targetAt(cursor) : null;
+  // Mehrpolige Vorschau: alle Leitungen, Pole ohne Gegenstück rot, übersprungene Phasen gestrichelt rot.
+  const dirOf = (t: WireTarget) => (t.type === 'pin' ? resolveEndpoint(model, symbols, t)?.dir ?? null : null);
+  const planned = wire && hover ? plan(wire.from, hover.target, wire.via) : null;
+  const skipped = planned?.missing.length ? [...skippedPoles(model, symbols, snap.index, terminals, wire!.from), ...skippedPoles(model, symbols, snap.index, terminals, hover!.target)] : [];
+  const branches = branchShapes(shown, symbols, colors);
+  const branchAt = new Set(branches.flatMap((b) => (b.t === 'circle' ? [b.c.join()] : [])));
+  const railGhost = tool.name === 'rail' ? tool.entries.flatMap((e, i): Shape[] => {
+    const y = railSetY(page.format, tool.entries.length, cursor[1]) + i * 750;
+    const dash = lineDash(e.style);
+    return [{ t: 'line', pts: [[limits.x1, y], [limits.x2, y]], ...(dash ? { dash } : {}) }, { t: 'text', at: [limits.x1 + 100, y - 80], text: e.name || '?', size: 220, anchor: 'start' }];
+  }) : null;
+  const resizable = tool.name === 'select' && !snap.readOnly && selection.size === 1 ? shown.rails.get([...selection][0]!) : undefined;
+  const grip = 10 / view.scale;
   const ghostShapes = ghost ? [
     ...ghost.placements.flatMap((p) => placementShapes({ id: p.ref, pos: add(p.pos, snapPoint(cursor)), rot: p.rot, mirror: p.mirror, symbol: p.symbol, deviceId: null, locationId: null }, ghost.symbols.find((s) => `${s.id}@${s.version}` === p.symbol) ?? UNKNOWN_SYMBOL, '')),
     ...ghost.connections.flatMap((c): Shape[] => {
@@ -300,10 +368,11 @@ export function Canvas({ session, snap, state, title, nav }: Props) {
           return path && <Element key={c.id} id={c.id} kind="connection" shapes={connectionShapes(c, path, (c.potentialId && potentials.get(c.potentialId)?.name.value) || '', coreLabel(c.coreId, snap.index), styles.get(c.id), colors.get(c.id))} selected={selection.has(c.id)} peer={marks.get(c.id)} hit={path} box={null} />;
         })}
         {[...shown.junctions.values()].map((j) => {
-          const shapes = junctionShapes(shown, potentials, j, degrees.get(j.id) === 1);
+          // Ein Abgriff, der zugleich Verzweigung ist, trägt nur deren Punkt.
+          const shapes = branchAt.has(j.pos.join()) ? [] : junctionShapes(shown, potentials, j, degrees.get(j.id) === 1);
           return <Element key={j.id} id={j.id} kind="junction" shapes={shapes} selected={selection.has(j.id)} peer={marks.get(j.id)} hit={null} box={[j.pos[0] - 120, j.pos[1] - 120, 240, 240]} />;
         })}
-        <g className="branches"><Shapes shapes={branchShapes(shown, symbols, colors)} /></g>
+        <g className="branches"><Shapes shapes={branches} /></g>
         {[...shown.placements.values()].map((p) => {
           const symbol = symbols.get(p.symbol);
           const shapes = placementShapes(p, symbol, placementTag(p, devices, snap.project.terminals));
@@ -324,9 +393,16 @@ export function Canvas({ session, snap, state, title, nav }: Props) {
             </g>)))}
         </g>
         <g className="overlay">
-          {wire && hover && <polyline className="preview" points={route(wire.at, wire.from.type === 'pin' ? resolveEndpoint(model, symbols, wire.from)?.dir ?? null : null, hover.at, hover.target.type === 'pin' ? resolveEndpoint(model, symbols, hover.target)?.dir ?? null : null, wire.via).map((p) => p.join(',')).join(' ')} />}
+          {wire && hover && !planned && <polyline className="preview" points={route(wire.at, dirOf(wire.from), hover.at, dirOf(hover.target), wire.via).map((p) => p.join(',')).join(' ')} />}
+          {planned?.pairs.map((pair, i) => <polyline key={i} className="preview" data-testid="pole-preview" points={route(pair.from.at, dirOf(pair.from.target), pair.to.at, dirOf(pair.to.target), pair.via).map((p) => p.join(',')).join(' ')} />)}
+          {planned?.missing.map((pole, i) => <circle key={i} className="pole-missing" data-testid="pole-missing" cx={pole.at[0]} cy={pole.at[1]} r={180} />)}
+          {skipped.map((pole, i) => <circle key={i} className="pole-skipped" data-testid="pole-skipped" cx={pole.at[0]} cy={pole.at[1]} r={180} />)}
+          {railGhost && <g className="ghost"><Shapes shapes={railGhost} /></g>}
           {hover && hover.target.type !== 'free' && <circle className="snap" cx={hover.at[0]} cy={hover.at[1]} r={150} />}
           {ghostShapes && <g className="ghost"><Shapes shapes={ghostShapes} /></g>}
+          {resizable && (['x1', 'x2'] as const).map((end) => (
+            <rect key={end} className="rail-end" data-testid="rail-end" aria-label={T.railEnd} x={resizable[end] - grip / 2} y={resizable.y - grip / 2} width={grip} height={grip}
+              onPointerDown={(e) => { if (e.button !== 0) return; e.stopPropagation(); host.current!.focus(); start({ type: 'resize', id: resizable.id, end, x: resizable[end] }, e); }} />))}
           {gesture?.type === 'box' && <rect className="box" x={Math.min(gesture.start[0], gesture.end[0])} y={Math.min(gesture.start[1], gesture.end[1])} width={Math.abs(gesture.end[0] - gesture.start[0])} height={Math.abs(gesture.end[1] - gesture.start[1])} />}
           {peers.map((peer) => peer.drag && peer.selected?.map((id) => {
             const el = model.placements.get(id) ?? model.texts.get(id);

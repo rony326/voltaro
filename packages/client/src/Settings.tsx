@@ -1,5 +1,5 @@
 import { useState, useSyncExternalStore } from 'react';
-import { LIBRARY, MAX_PATHS, PAGE_FORMAT_NAMES, PAGE_FORMATS, PAGE_PATH, pathCount, setSetting, readSymbols, symbolLetter, T, validFormat } from '@voltaro/shared';
+import { LIBRARY, MAX_PATHS, MAX_ROWS, refFormat, rowCount, PAGE_FORMAT_NAMES, PAGE_FORMATS, PAGE_PATH, pathCount, setSetting, readSymbols, symbolLetter, T, validFormat } from '@voltaro/shared';
 import { NumberingFields } from './NumberingFields';
 import type { ProjectSession } from './session';
 
@@ -17,6 +17,20 @@ export function Settings({ session }: { session: ProjectSession }) {
             {Array.from({ length: MAX_PATHS }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}
           </select>
         </label>))}
+      <h3>{T.rows}</h3>
+      <p className="muted">{T.rowsHint}</p>
+      {PAGE_FORMATS.map((f) => (
+        <label className="plain" key={f}>{PAGE_FORMAT_NAMES[f]}
+          <select aria-label={`${T.rows} ${PAGE_FORMAT_NAMES[f]}`} value={rowCount(session.doc, undefined, f)} disabled={snap.readOnly} onChange={(e) => set(`rows${f}`, Number(e.target.value))}>
+            {Array.from({ length: MAX_ROWS + 1 }, (_, i) => <option key={i} value={i}>{i}</option>)}
+          </select>
+        </label>))}
+      <h3>{T.refFormat}</h3>
+      <label className="plain">{T.refFormat}
+        <select aria-label={T.refFormat} value={refFormat(session.doc)} disabled={snap.readOnly} onChange={(e) => set('refFormat', e.target.value)}>
+          {(['.', '/'] as const).map((f) => <option key={f} value={f}>{T.refFormatNames[f]}</option>)}
+        </select>
+      </label>
       <h3>{T.numbering}</h3>
       <NumberingFields readOnly={snap.readOnly} format={(session.doc.getMap('settings').get('numberFormat') as string | undefined) ?? ''} start={(session.doc.getMap('settings').get('numberStart') as number | undefined) ?? null}
         fallback={PAGE_PATH.format} onFormat={(v) => { if (!v || validFormat(v)) set('numberFormat', v || null); }} onStart={(v) => set('numberStart', v)} />

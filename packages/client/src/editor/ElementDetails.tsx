@@ -7,7 +7,11 @@ import { MvField } from '../MvField';
 import type { ProjectSession, Snapshot } from '../session';
 import type { Navigation } from './Canvas';
 import { CoreSelect, TerminalAssignment } from './Assignments';
+import { ColorField, RailDetails } from './Rails';
 import { PotentialSelect, References } from './References';
+
+/** So viele Betriebsmittel lassen sich in einer Auswahlliste überblicken; der Rest über die Suche. */
+const DEVICE_LIMIT = 100;
 import type { PageState } from './usePage';
 
 function PlainInput({ label, value, readOnly, onSave }: { label: string; value: string; readOnly: boolean; onSave: (v: string) => void }) {
@@ -28,6 +32,7 @@ export function ElementDetails({ session, snap, state, nav }: { session: Project
   const placement = ids.length === 1 ? model.placements.get(id) : undefined;
   const connection: Connection | undefined = ids.length === 1 ? model.connections.get(id) : undefined;
   const text = ids.length === 1 ? model.texts.get(id) : undefined;
+  const rail = ids.length === 1 ? model.rails.get(id) : undefined;
   const symbol = placement && symbols.get(placement.symbol);
   const device = placement?.deviceId ? devices.get(placement.deviceId) : undefined;
   const nets = placement || connection ? computeNets(model, symbols) : [];
@@ -40,16 +45,18 @@ export function ElementDetails({ session, snap, state, nav }: { session: Project
   // Höchstens so viele Einträge, wie sich in einer Auswahlliste überblicken lassen; der Rest über die Suche.
   const currentDevice = ids.length === 1 ? model.placements.get(id)?.deviceId : undefined;
   const { project } = snap;
-  const allDevices = useMemo(() => {
-    const found = currentDevice ? [project.devices.get(currentDevice)].filter((d) => d !== undefined) : [];
+  const { list: allDevices, total: deviceTotal } = useMemo(() => {
+    if (!currentDevice) return { list: [], total: 0 };
     const needle = deviceQuery.toLowerCase();
-    if (currentDevice) for (const d of project.devices.values()) {
-      if (d.id === currentDevice || d.deleted || !project.byDevice.has(d.id) || (needle && ![project.designation(d.id), d.data?.purpose?.value].some((text) => text?.toLowerCase().includes(needle)))) continue;
-      if (found.length > 100) break;
-      found.push(d);
-    }
-    const label = new Map(found.map((d) => [d.id, project.designation(d.id)]));
-    return found.sort((a, b) => label.get(a.id)!.localeCompare(label.get(b.id)!, 'de-CH', { numeric: true }));
+    const option = (deviceId: Id) => T.deviceOption(project.designation(deviceId), project.devices.get(deviceId)?.data?.purpose?.value);
+    // Erst ganz filtern und sortieren, dann kürzen; das aktuelle Betriebsmittel bleibt immer drin.
+    const matching = [...project.devices.values()].filter((d) => d.id !== currentDevice && !d.deleted && project.byDevice.has(d.id)
+      && (!needle || [project.designation(d.id), d.data?.purpose?.value, option(d.id)].some((t) => t?.toLowerCase().includes(needle))));
+    const label = new Map(matching.map((d) => [d.id, project.designation(d.id)]));
+    matching.sort((a, b) => label.get(a.id)!.localeCompare(label.get(b.id)!, 'de-CH', { numeric: true }));
+    const current = project.devices.get(currentDevice);
+    const list = [...(current ? [current] : []), ...matching.slice(0, DEVICE_LIMIT)];
+    return { list: list.sort((a, b) => project.designation(a.id).localeCompare(project.designation(b.id), 'de-CH', { numeric: true })), total: matching.length };
     // Betriebsmittel und Struktur bestimmen die Liste; die übrige Auswertung ändert sie nicht.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project.devices, project.index, currentDevice, deviceQuery]);
@@ -78,7 +85,7 @@ export function ElementDetails({ session, snap, state, nav }: { session: Project
 
   return (
     <div className="details">
-      <h3>{ids.length > 1 ? T.selected(ids.length) : placement ? (symbol?.name ?? KIND_NAMES.placements) : connection ? KIND_NAMES.connections : text ? KIND_NAMES.texts : KIND_NAMES.junctions}</h3>
+      <h3>{ids.length > 1 ? T.selected(ids.length) : placement ? (symbol?.name ?? KIND_NAMES.placements) : connection ? KIND_NAMES.connections : text ? KIND_NAMES.texts : rail ? KIND_NAMES.rails : KIND_NAMES.junctions}</h3>
       {others.map((p) => <p key={p.clientId} className="hint" style={{ borderColor: p.color }}>{T.editingElement(p.name)}</p>)}
       {!placement && actions}
       {placement && <>
@@ -93,6 +100,7 @@ export function ElementDetails({ session, snap, state, nav }: { session: Project
             onChange={(e) => { const d = devices.get(e.target.value)!; session.run(() => assign(id, d.id, d.locationId)); }}>
             {allDevices.map((d) => <option key={d.id} value={d.id}>{deviceOption(d.id)}</option>)}
           </select></label>
+          {deviceTotal > DEVICE_LIMIT && <p className="muted" data-testid="device-more">{T.moreResults(DEVICE_LIMIT, deviceTotal)}</p>}
           {!readOnly && (snap.project.byDevice.get(device.id)?.length ?? 0) > 1 && <button onClick={detach}>{T.detach}</button>}
           {contactPlan.length > 0 && <details className="contact-renumber"><summary>{T.renumberContacts}</summary>
             <p className="muted">{T.renumberContactsHint}</p>
@@ -120,9 +128,11 @@ export function ElementDetails({ session, snap, state, nav }: { session: Project
         </select></label>
         <PlainInput key={`q${id}`} label={T.crossSection} value={connection.crossSection} readOnly={readOnly} onSave={(v) => set('connections', 'crossSection', v.trim().slice(0, 20))} />
         <CoreSelect session={session} snap={snap} state={state} id={id} />
+        <ColorField label={T.lineColor} value={connection.lineColor ?? null} readOnly={readOnly} onChange={(c) => set('connections', 'lineColor', c)} />
         <PotentialSelect session={session} snap={snap} state={state} kind="connections" id={id} value={connection.potentialId ?? null} />
         <p className="muted">{T.net}: {netText(nets.find((n) => n.connections.includes(id))?.pins ?? []) || '–'}</p>
       </>}
+      {rail && <RailDetails session={session} snap={snap} state={state} id={id} />}
       {text && <PlainInput key={id} label={KIND_NAMES.texts} value={text.text} readOnly={readOnly} onSave={(v) => set('texts', 'text', v)} />}
       {!readOnly && ids.some((s) => model.placements.has(s)) && <details className="macro-save"><summary>{T.macro}</summary><form className="row" onSubmit={(e) => { e.preventDefault(); saveMacro(session.doc, name.trim(), extractFragment(model, symbols, ids, devices)); setName(''); }}>
         <input aria-label={T.macroName} placeholder={T.macroName} required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />

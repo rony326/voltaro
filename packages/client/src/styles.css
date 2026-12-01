@@ -120,3 +120,13 @@ h1 { letter-spacing: -.015em; line-height: 1.2; }
 }
 @media (prefers-color-scheme: dark) and (prefers-contrast: more) { :root { --line: #8a9a92; --muted: #cbd8d1; } }
 @media (prefers-reduced-motion: reduce) { .undo-offer { transition: opacity 150ms ease; } @starting-style { .undo-offer { transform: translateX(-50%); } } }
+/* Schienen und mehrpolige Leitung */
+.overlay .rail-end { pointer-events: all; cursor: ew-resize; fill: #fff; stroke: #0b6bcb; stroke-width: 25; }
+.pole-missing { fill: rgb(200 30 30 / .15); stroke: #c81e1e; stroke-width: 45; }
+.pole-skipped { fill: none; stroke: #c81e1e; stroke-width: 35; stroke-dasharray: 80 60; }
+.rail-sets .set-list { display: grid; grid-template-columns: 1fr 1fr; gap: .15rem; margin: .4rem 0; } .rail-sets .set-list .symbol { justify-content: center; text-align: center; border-color: var(--line); }
+.rail-sets > .primary { width: 100%; margin: .2rem 0 .4rem; white-space: normal; }
+.rail-names { margin: .4rem 0; padding-left: 1.4rem; } .rail-names li { margin: .15rem 0; } .rail-names li::marker { color: var(--muted); font-size: .8rem; }
+.rail-sets .row { display: flex; flex-direction: column; gap: .3rem; } .rail-sets .row input { width: 100%; }
+.color-field { display: flex; align-items: end; gap: .4rem; } .color-field .plain { flex: 1; } .color-field input[type=color] { width: 3rem; height: 1.8rem; padding: 0 .1rem; } .color-field input.unset { opacity: .45; }
+.potential-style { border-left: 2px solid var(--line); padding-left: .5rem; margin: .3rem 0; } .potential-style .muted { font-size: .78rem; margin: .2rem 0; }

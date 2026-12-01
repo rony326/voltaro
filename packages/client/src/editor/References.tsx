@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { createPotential, linkValue, parseRef, qualifiedRef, refFormat, setPlain, setValue, sortedPotentials, symbolFunction, T, type EntityKind, type Id } from '@voltaro/shared';
 import type { ProjectSession, Snapshot } from '../session';
+import { PotentialStyle } from './Rails';
 import type { Navigation } from './Canvas';
 import type { PageState } from './usePage';
 
@@ -12,6 +13,7 @@ export function PotentialSelect({ session, state, snap, kind, id, value }: { ses
       <label className="plain">{T.potential}<select value={value ?? ''} disabled={snap.readOnly} onChange={(e) => session.run(() => assign(e.target.value || null))}>
         <option value="">–</option>{sortedPotentials(snap.index).map((p) => <option key={p.id} value={p.id}>{p.name.value}</option>)}
       </select></label>
+      {value && <PotentialStyle session={session} snap={snap} potentialId={value} />}
       {!snap.readOnly && <form className="row" onSubmit={(e) => {
         e.preventDefault();
         // Ein vorhandenes Potenzial gleichen Namens wird verwendet, statt ein zweites anzulegen.

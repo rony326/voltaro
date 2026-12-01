@@ -1,0 +1,135 @@
+import type { Page } from '@playwright/test';
+import { addCabinet, expect, team, test, tree } from './helpers';
+import { at, canvas, click, elements, openPage, place } from './editor';
+
+type Open = Parameters<typeof team>[0];
+async function sheet(open: Open) {
+  const t = await team(open, []);
+  const { page } = t.admin;
+  await addCabinet(page);
+  await addPage(page);
+  return page;
+}
+async function addPage(page: Page) {
+  const row = tree(page).locator('.node.locations').first();
+  await row.hover();
+  await row.getByRole('button', { name: '+ Seite' }).click();
+  await expect(canvas(page)).toBeVisible();
+}
+const chooser = (page: Page) => page.getByRole('complementary', { name: 'Schienensätze' });
+/** Abgriff (Punkt) auf dieser Höhe in Millimetern. */
+const tapAt = (page: Page, y: number) => canvas(page).locator(`[data-kind="junction"] circle[cy="${y * 100}"]`);
+
+test('Schienensatz setzen, ziehen, übernehmen und mehrpolig verbinden', async ({ open }) => {
+  const page = await sheet(open);
+
+  // Satz wählen und setzen: vier Schienen ab 60 mm.
+  await canvas(page).click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('s');
+  await chooser(page).getByRole('button', { name: '3L+N', exact: true }).click();
+  await click(page, 100, 60);
+  await expect(elements(page, 'rail')).toHaveCount(4);
+  await expect(elements(page, 'rail').filter({ hasText: 'L1' })).toHaveCount(1);
+  await page.keyboard.press('Escape');
+
+  await place(page, 'FI-Schutzschalter 4', 100, 150);
+  await place(page, 'Leitungsschutzschalter 3', 200, 150);
+
+  // W, 4, L1: Vorschau zeigt fehlende Pole rot, dann vier Leitungen zum FI.
+  await page.keyboard.press('w');
+  await page.keyboard.press('4');
+  await click(page, 100, 60);
+  const ls = await at(page, 200, 142.5);
+  await page.mouse.move(ls.x, ls.y, { steps: 3 });
+  await expect(canvas(page).getByTestId('pole-missing').first()).toBeVisible();
+  await click(page, 100, 142.5);
+  await expect(elements(page, 'connection')).toHaveCount(4);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+
+  // N-Schiene ziehen: Der Abgriff folgt schon in der Vorschau.
+  await expect(tapAt(page, 82.5)).toHaveCount(1);
+  const from = await at(page, 60, 82.5), to = await at(page, 60, 90);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 6 });
+  await expect(tapAt(page, 90)).toHaveCount(1);
+  await page.mouse.up();
+  await expect(tapAt(page, 90)).toHaveCount(1);
+  await expect(canvas(page).locator('[data-kind="rail"].selected')).toHaveCount(1);
+  await page.keyboard.press('Control+z');
+  await expect(tapAt(page, 82.5)).toHaveCount(1);
+  await page.keyboard.press('Control+z');
+  await expect(elements(page, 'connection')).toHaveCount(0);
+  await expect(elements(page, 'rail')).toHaveCount(4);
+
+  // Zweite Seite: Schienen der Vorseite übernehmen; der Verweis springt zurück.
+  await addPage(page);
+  await openPage(page, 1);
+  await expect(elements(page, 'rail')).toHaveCount(0);
+  await canvas(page).click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('s');
+  await chooser(page).getByRole('button', { name: 'Schienen der Vorseite übernehmen' }).click();
+  await expect(elements(page, 'rail')).toHaveCount(4);
+  await expect(canvas(page).getByTestId('rail-ref')).toHaveCount(4);
+  await canvas(page).getByTestId('rail-ref').first().click();
+  await expect(canvas(page).locator('[data-kind="rail"].selected')).toHaveCount(1);
+  await expect(elements(page, 'placement')).toHaveCount(2);
+
+  // DALI mit geänderten Namen setzen und als eigenen Satz speichern.
+  await openPage(page, 1);
+  await canvas(page).click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('s');
+  await chooser(page).getByRole('button', { name: 'DALI', exact: true }).click();
+  await chooser(page).getByLabel('Schiene 1', { exact: true }).fill('DA+ 2');
+  await chooser(page).getByLabel('Schiene 2', { exact: true }).fill('DA- 2');
+  await click(page, 100, 150);
+  await expect(elements(page, 'rail')).toHaveCount(6);
+  await expect(elements(page, 'rail').filter({ hasText: 'DA+ 2' })).toHaveCount(1);
+  await expect(elements(page, 'rail').filter({ hasText: 'DA- 2' })).toHaveCount(1);
+  await chooser(page).getByLabel('Name des Schienensatzes').fill('DALI 2');
+  await chooser(page).getByRole('button', { name: 'Als Satz speichern' }).click();
+  await expect(chooser(page).getByRole('button', { name: 'DALI 2', exact: true })).toBeVisible();
+});
+
+test('Schiene auswählen, Eigenschaften ändern und Prüfhinweis anspringen', async ({ open }) => {
+  const page = await sheet(open);
+  await canvas(page).click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('s');
+  await chooser(page).getByRole('button', { name: 'L+N+PE', exact: true }).click();
+  await click(page, 100, 60);
+  await expect(elements(page, 'rail')).toHaveCount(3);
+  await expect(canvas(page).locator('[data-kind="rail"].selected')).toHaveCount(3);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+
+  await click(page, 60, 60);
+  const props = page.getByRole('region', { name: 'Eigenschaften' });
+  await expect(props.getByRole('heading', { name: 'Schiene' })).toBeVisible();
+  await props.getByLabel('Linienart').selectOption('dash');
+  await expect(canvas(page).locator('[data-kind="rail"].selected polyline[stroke-dasharray]')).toHaveCount(1);
+  await props.getByLabel('Farbe', { exact: true }).fill('#AA2200');
+  await expect(canvas(page).locator('[data-kind="rail"].selected .colored').first()).toHaveAttribute('style', /color: (rgb\(170, 34, 0\)|#aa2200)/);
+
+  // Endgriff ziehen kürzt die Schiene.
+  const handle = canvas(page).getByTestId('rail-end').last();
+  await expect(handle).toHaveCount(1);
+  const box = (await handle.boundingBox())!;
+  const target = await at(page, 300, 60);
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(target.x, target.y, { steps: 6 });
+  await page.mouse.up();
+  await expect(canvas(page).locator('[data-kind="rail"].selected polyline.hit')).toHaveAttribute('points', /30000,6000$/);
+
+  // Eine zweite Schiene auf gleicher Höhe überlappt: Der Hinweis wählt die Schiene aus.
+  await page.keyboard.press('s');
+  await chooser(page).getByRole('button', { name: 'L+N+PE', exact: true }).click();
+  await click(page, 100, 60);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await expect(canvas(page).locator('[data-kind="rail"].selected')).toHaveCount(0);
+  const checks = page.getByRole('region', { name: 'Prüfungen' });
+  await checks.getByRole('button', { name: /überlappt/ }).first().click();
+  await expect(canvas(page).locator('[data-kind="rail"].selected')).toHaveCount(1);
+});

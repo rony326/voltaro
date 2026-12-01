@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react';
-import { fieldValues, issueText, readLogo, T, titleTemplate, type CheckIssue, type Page } from '@voltaro/shared';
+import { fieldValues, issueText, railSets, readLogo, T, titleTemplate, type CheckIssue, type Page } from '@voltaro/shared';
 import { Checks } from '../Checks';
 import { PageComments } from '../Comments';
 import { Details } from '../Details';
@@ -7,6 +7,7 @@ import type { ProjectSession, Snapshot } from '../session';
 import { Canvas, type Navigation } from './Canvas';
 import { ElementDetails } from './ElementDetails';
 import { Palette } from './Palette';
+import { RailChooser } from './Rails';
 import { usePage, type Tool } from './usePage';
 
 interface Props {
@@ -30,7 +31,10 @@ export function PageWorkspace({ session, snap: current, page, nav, onIssue, focu
     fields: fieldValues(session.doc, page.locationId), template: titleTemplate(session.doc), logo: readLogo(session.doc),
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [session, project, plantTag, locationTag, pageNumber, pageName, page.locationId, revision]);
-  const tools: [Tool['name'], string, Tool][] = [['select', T.toolSelect, { name: 'select' }], ['wire', T.toolWire, { name: 'wire' }], ['text', T.toolText, { name: 'text' }]];
+  const tools: [Tool['name'], string, Tool][] = [
+    ['select', T.toolSelect, { name: 'select' }], ['wire', T.toolWire, { name: 'wire', poles: null }], ['rail', T.toolRail, { name: 'rail', entries: railSets(snap.index)[0]!.entries }], ['text', T.toolText, { name: 'text' }],
+  ];
+  const { tool } = state;
   const { ready, select } = state;
   useEffect(() => {
     if (!focus || !ready) return;
@@ -42,14 +46,17 @@ export function PageWorkspace({ session, snap: current, page, nav, onIssue, focu
       <section className="pane editor" aria-label={T.editor}>
         <div className="toolbar" role="toolbar">
           {lock && <span className="tag released">{T.releasedPage(lock.label)}</span>}
-          {!snap.readOnly && tools.map(([name, label, tool]) => <button key={name} aria-pressed={state.tool.name === name} onClick={() => state.setTool(tool)}>{label}</button>)}
-          {state.tool.name === 'place' && <span className="tag">{state.tool.label} · {T.placeHint}</span>}
+          {!snap.readOnly && tools.map(([name, label, tool]) => <button key={name} aria-pressed={state.tool.name === name} onClick={() => { if (state.tool.name !== name) state.setTool(tool); }}>{label}</button>)}
+          {tool.name === 'place' && <span className="tag">{tool.label} · {T.placeHint}</span>}
+          {tool.name === 'wire' && <span className="tag" data-testid="wire-hint"><b>{T.poles(tool.poles, null)}</b> · {T.wireHint}</span>}
+          {tool.name === 'rail' && <span className="tag">{T.railPlaceHint}</span>}
           {nav.picking && <span className="tag">{T.pickHint} <button onClick={nav.cancelPick}>{T.cancel}</button></span>}
           <span className="spacer" />
           <a className="button" href={`/api/projects/${session.project.id}/pdf?page=${page.id}`} download>{T.pdfPage}</a>
         </div>
         <div className="drawing">
-          {!snap.readOnly && <Palette session={session} tool={state.tool} onPick={(fragment, label) => state.setTool({ name: 'place', fragment, label })} />}
+          {tool.name === 'rail' && <RailChooser session={session} snap={snap} state={state} tool={tool} />}
+          {!snap.readOnly && tool.name !== 'rail' && <Palette session={session} tool={state.tool} onPick={(fragment, label) => state.setTool({ name: 'place', fragment, label })} />}
           {state.ready ? <Canvas key={page.id} session={session} snap={snap} state={state} title={title} nav={nav} />
             : <p className="center">{snap.status === 'connected' ? T.loading : T.pageNotLocal}</p>}
         </div>

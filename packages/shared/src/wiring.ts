@@ -57,6 +57,17 @@ export function asPinTarget(model: PageModel, symbols: Map<string, SymbolDef>, t
 }
 
 /**
+ * Die Enden, wegen derer die Grenze von `MAX_WIRES` Leitern eine Leitung abweist. Beide Enden an derselben Klemmenseite
+ * (zwei Darstellungen) sind zwei weitere Leiter; dann zählt das Ziel.
+ */
+export function fullEnds(model: PageModel, symbols: Map<string, SymbolDef>, from: WireTarget, to: WireTarget): ('from' | 'to')[] {
+  const [a, b] = [asPinTarget(model, symbols, from), asPinTarget(model, symbols, to)];
+  const full = ([['from', a], ['to', b]] as const).flatMap(([end, t]) => (canConnect(model, t) ? [] : [end]));
+  if (full.length || a.type !== 'pin' || b.type !== 'pin' || (a.placement === b.placement && a.pin === b.pin)) return full;
+  return pinSlot(model, a.placement, a.pin) === pinSlot(model, b.placement, b.pin) && pinWires(model, a.placement, a.pin) + 2 > MAX_WIRES ? ['to'] : [];
+}
+
+/**
  * Zieht eine Verbindung. `null`, wenn nichts Sinnvolles entsteht (gleicher Endpunkt, schon vorhanden, Ziel weg) oder
  * ein Anschluss schon `MAX_WIRES` Leiter trägt; dann ändert sich nichts.
  * Mit `link` erhält eine Leitung an N oder PE dieses Potenzial; ein dafür angelegtes Potenzial gehört zum selben Rückgängig-Schritt.
@@ -89,10 +100,8 @@ export function connect(
     if (endpointKey(ka) === endpointKey(kb) || [...model.connections.values()].some((c) => [endpointKey(c.a), endpointKey(c.b)].sort().join() === keys)) return null;
   }
   const [a, b] = [asPinTarget(model, symbols, from), asPinTarget(model, symbols, to)];
-  if (!canConnect(model, a) || !canConnect(model, b)) return null;
-  // Beide Enden an derselben Klemmenseite (zwei Darstellungen) sind zwei weitere Leiter.
-  if (a.type === 'pin' && b.type === 'pin' && pinSlot(model, a.placement, a.pin) === pinSlot(model, b.placement, b.pin)
-    && pinWires(model, a.placement, a.pin) + 2 > MAX_WIRES) return null;
+  if (fullEnds(model, symbols, a, b).length) return null;
+  if (a.type === 'pin' && b.type === 'pin' && a.placement === b.placement && a.pin === b.pin) return null;
   if (from.type === 'wire' && to.type === 'wire' && from.connection === to.connection) return null;
   if (from.type === 'free' && to.type === 'free' && eq(from.point, to.point)) return null;
   if (from.type === 'rail' && to.type === 'rail' && from.rail === to.rail && from.x === to.x) return null;

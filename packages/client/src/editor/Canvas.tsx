@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  symbolFunction, placementTag, coreLabel, sheetImages, add, branchShapes, connect, connectPoles, defaultPoles, asPinTarget, canConnect, lineDash, placeRailSet, planPoles, poles, railSets, railBounds, railSetY, RAIL_PITCH, resizeRail, applySegmentMove, skippedPoles, connectionRoute, connectionShapes, createText, drawingArea, extractFragment, GRID, insertFragment, junctionDegrees, junctionShapes, moveElements, nearestOnPolyline,
+  symbolFunction, placementTag, coreLabel, sheetImages, add, branchShapes, connect, connectPoles, defaultPoles, asPinTarget, canConnect, lineDash, placeRailSet, planPoles, poles, railSets, railBounds, railSetY, RAIL_PITCH, resizeRail, fullEnds, applySegmentMove, skippedPoles, connectionRoute, connectionShapes, createText, drawingArea, extractFragment, GRID, insertFragment, junctionDegrees, junctionShapes, moveElements, nearestOnPolyline,
   LABEL_STEP, moveLabel, orientElements, placeLabel, placementShapes, railShapes, removeElements, resolveEndpoint, route, segmentAt, segmentMove, moveSegment, SHEETS, sheetShapes, snap as toGrid, snapPoint, snapToField, T, transform, UNKNOWN_SYMBOL, wireColors, wireRoutes, wireStyles,
   type Fragment, type Id, type PageModel, type PolePlan, type Pt, type Rot, type Shape, type TitleInfo, type WireTarget,
 } from '@voltaro/shared';
@@ -78,7 +78,8 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
   const [gesture, setGesture] = useState<Gesture | null>(null);
   const gestureRef = useRef<Gesture | null>(null);
   const [cursor, setCursor] = useState<Pt>([0, 0]);
-  const [wire, setWire] = useState<{ from: WireTarget; at: Pt; via: Pt[] } | null>(null);
+  /** Begonnene Leitung; `refused`: Ein Abschluss scheiterte an einem vollen Anschluss. */
+  const [wire, setWire] = useState<{ from: WireTarget; at: Pt; via: Pt[]; refused?: boolean } | null>(null);
   const [rotation, setRotation] = useState<Rot>(0);
   const space = useRef(false);
   /** Einfügepunkt zum Zeiger: aufs Raster oder, je Schalter, auf die Feldmitte. */
@@ -233,7 +234,7 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
     const link = { indexDoc: session.doc, terminals };
     const planned = plan(wire.from, to, wire.via);
     // Wegen voller Anschlüsse ginge nichts: Die begonnene Leitung bleibt am Zeiger.
-    if (planned ? !planned.pairs.length && planned.missing.some((p) => full(p.target)) : full(to)) return;
+    if (planned ? !planned.pairs.length && planned.missing.some((p) => full(p.target)) : fullEnds(model, symbols, wire.from, to).length) { setWire({ ...wire, refused: true }); return; }
     if (planned) session.run(() => connectPoles(handle.doc, session.ctx, symbols, planned, link) ?? { label: '', changes: [] });
     else session.insert(() => connect(handle.doc, session.ctx, symbols, wire.from, to, wire.via, link) ?? { applied: { label: '', changes: [] } });
     setWire(null);
@@ -272,7 +273,7 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
       const hit = targetAt(at);
       if (!wire) { if (!blocked(hit.target)) setWire({ from: hit.target, at: hit.at, via: [] }); }
       else if (hit.target.type !== 'free' || e.detail === 2) finishWire(hit.target);
-      else setWire({ ...wire, via: [...wire.via, hit.at] });
+      else setWire({ from: wire.from, at: wire.at, via: [...wire.via, hit.at] });
       return;
     }
     // Beschriftungen eines Symbols werden für sich gezogen; mit Umschalt wählt der Klick wie gewohnt.
@@ -460,7 +461,11 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
   const missing = (planned?.missing ?? []).filter((pole) => !full(pole.target)).map((pole): Pt => (pole.target.type === 'rail' && railX !== null ? [railX, pole.at[1]] : pole.at));
   // Volle Anschlüsse unter dem Zeiger und in der Vorschau, jeder einmal.
   const hoverFull = !!hover && full(hover.target);
-  const fullAt = [...new Map([...(hoverFull ? [hover.at] : []), ...(planned?.missing ?? []).filter((p) => full(p.target)).map((p) => p.at)].map((p) => [p.join(), p])).values()];
+  // Enden, an denen die begonnene Leitung scheitert. Mehrpolig über freier Fläche (Zwischenpunkte) erst nach einem
+  // abgewiesenen Abschluss: Mit einem Ziel entstehen die freien Pole.
+  const rejected = wire && hover && !planned && (wire.refused || hover.target.type !== 'free' || poleCount(wire.from, null) === 1)
+    ? fullEnds(model, symbols, wire.from, hover.target).map((end) => (end === 'from' ? wire.at : hover.at)) : [];
+  const fullAt = [...new Map([...(hoverFull ? [hover.at] : []), ...rejected, ...(planned?.missing ?? []).filter((p) => full(p.target)).map((p) => p.at)].map((p) => [p.join(), p])).values()];
   const autoPoles = tool.name === 'wire' && hover ? poleCount(wire?.from ?? hover.target, wire ? hover.target : null) : null;
   const { setAutoPoles } = state;
   useEffect(() => { setAutoPoles(autoPoles); }, [autoPoles, setAutoPoles]);

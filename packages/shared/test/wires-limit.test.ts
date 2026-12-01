@@ -91,6 +91,26 @@ describe('Höchstens zwei Leiter je Anschluss', () => {
     expect(t.connect(pin(c, '2'), pin(term, '1'))).toBeNull();
   });
 
+  it('nennt die Enden, die wegen der Grenze abweisen', () => {
+    const t = setup(), [f, a, b, c] = t.fuses();
+    const full = (from: S.WireTarget, to: S.WireTarget) => S.fullEnds(t.page.model(), t.symbols(), from, to);
+    const free: S.WireTarget = { type: 'free', point: [20000, 20000] };
+    t.connect(pin(f, '2'), pin(a, '1'));
+    // Dasselbe Ende zweimal ist kein voller Anschluss.
+    expect(full(pin(f, '2'), pin(f, '2'))).toEqual([]);
+    t.connect(pin(f, '2'), pin(b, '1'));
+    expect(full(pin(f, '2'), free)).toEqual(['from']);
+    expect(full(pin(c, '1'), pin(f, '2'))).toEqual(['to']);
+    expect(full(pin(f, '2'), pin(f, '2'))).toEqual(['from', 'to']);
+    expect(full(pin(c, '1'), free)).toEqual([]);
+    // Zwei Darstellungen derselben Klemmenseite: Das Ziel nimmt die Leitung nicht an.
+    const term = t.page.place('klemme', 90, 200), again = t.page.place('klemme', 130, 200);
+    S.setPlain(t.page.doc, A, { kind: 'placements', id: again, field: 'terminalId' }, t.page.model().placements.get(term)!.terminalId!);
+    expect(full(pin(term, '1'), pin(again, '1'))).toEqual([]);
+    t.connect(pin(a, '2'), pin(term, '1'));
+    expect(full(pin(term, '1'), pin(again, '1'))).toEqual(['to']);
+  });
+
   it('zeichnet beim mehrpoligen Verbinden volle Pole nicht', () => {
     const t = setup();
     const rails = ['L1', 'L2', 'L3'].map((name, i) => t.p.rail(t.page, name, 3000 + i * 750));

@@ -612,7 +612,7 @@ Abweichungen innerhalb der vorgegebenen Reihenfolge [Vorschlag]: Das Format der 
 *Bewusst fehlt*
 
 - Senkrechte Schienen und Schienen ausserhalb von Stromlaufplänen; Potenziale, die selbsttätig durch Geräte weiterlaufen (ausser N und PE); Zeilen in Verweisen; selbsttätiges Ersetzen bestehender Abbruchstellen.
-- Eigene Schienensätze lassen sich nicht umbenennen oder löschen.
+- Eigene Schienensätze liessen sich zu diesem Stand nicht umbenennen oder löschen (nachgeholt in der Nacharbeit vom 01.12.2026).
 - Leitungs- und Schienenbeschriftungen sowie Texte innerhalb von Symbolzeichnungen sind nicht verschiebbar. Das gilt auch für feste Texte in der Zeichnung importierter QElectroTech-Symbole. Entscheid des Auftraggebers: Sie bleiben fest, Verschieben ist nicht nötig; das eigentliche Problem, das Kennzeichen auf dem Symbol, ist mit den verschiebbaren Beschriftungen gelöst.
 - Klemmenblöcke, Loxone-Darstellung (samt Kanalzuordnung), WAGO, Netzwerk und weitere Herstellersymbole: je eigener Entwurf.
 

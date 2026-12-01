@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
-  COLOR_PATTERN, copyRails, createRailSet, LINE_STYLES, railSets, readPage, setPlain, sortedPotentials, T, TAP_STYLES, type Id, type Page, type RailEntry,
+  COLOR_PATTERN, copyRails, createRailSet, deleteRailSet, LINE_STYLES, railSets, readPage, renameRailSet, setPlain, sortedPotentials, T, TAP_STYLES, type Id, type Page, type RailEntry,
 } from '@voltaro/shared';
 import type { ProjectSession, Snapshot } from '../session';
 import type { PageState, Tool } from './usePage';
@@ -74,6 +74,30 @@ function previousPage(snap: Snapshot, page: Page): Page | undefined {
   return pages.slice(0, Math.max(0, at)).reverse().find((p) => p.type === 'schematic');
 }
 
+/** Umbenennen und Löschen des gewählten eigenen Satzes. Gleichzeitig gesetzte Namen werden zur Wahl gestellt. */
+function OwnRailSet({ session, snap, id, onRemove }: { session: ProjectSession; snap: Snapshot; id: Id; onRemove: () => void }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const [missing, setMissing] = useState(false);
+  const name = snap.index.railSets.get(id)!.name;
+  const rename = (value: string) => {
+    setMissing(!value.trim());
+    if (!value.trim()) return;
+    session.run(() => renameRailSet(session.doc, session.ctx, id, value));
+    setDraft(null);
+  };
+  return (
+    <>
+      <form className="row" onSubmit={(e) => { e.preventDefault(); rename(draft ?? name.value); }}>
+        <label className="plain">{T.railSetNewName}<input maxLength={100} value={draft ?? name.value} onChange={(e) => setDraft(e.target.value)} /></label>
+        <button>{T.renameRailSet}</button>
+        <button type="button" onClick={onRemove}>{T.deleteRailSet}</button>
+      </form>
+      {name.conflict && <div className="hint conflict" role="group" aria-label={T.conflict}><p>{T.conflict}</p>{name.candidates.map((c) => <button key={c.id} onClick={() => rename(c.v)}>{T.use}: {c.v}</button>)}</div>}
+      {missing && <p className="hint">{T.railSetNameMissing}</p>}
+    </>
+  );
+}
+
 /** Auswahl des Schienensatzes mit änderbaren Namen; ersetzt die Symbolpalette, solange das Werkzeug aktiv ist. */
 export function RailChooser({ session, snap, state, tool }: { session: ProjectSession; snap: Snapshot; state: PageState; tool: Extract<Tool, { name: 'rail' }> }) {
   const sets = useMemo(() => railSets(snap.index), [snap.index]);
@@ -93,6 +117,12 @@ export function RailChooser({ session, snap, state, tool }: { session: ProjectSe
     if (tool.entries.some((e) => !e.name.trim() || e.name.trim().length > 100)) { setMessage(T.railNamesMissing); return; }
     const made = session.insert(() => createRailSet(session.doc, session.ctx, trimmed.slice(0, 100), tool.entries));
     if (made) { setChosen(made.id); setName(''); setMessage(T.railSetSaved(trimmed)); }
+  };
+  const own = sets.find((s) => s.id === chosen && !s.builtIn);
+  const removeSet = (id: string, label: string) => {
+    session.remove(T.deletedNamed(label), () => deleteRailSet(session.doc, session.ctx, id));
+    setMessage(null);
+    choose(sets[0]!.id);
   };
   const copy = () => {
     if (!before) return;
@@ -114,6 +144,7 @@ export function RailChooser({ session, snap, state, tool }: { session: ProjectSe
         <input aria-label={T.railSetName} placeholder={T.railSetPlaceholder} maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
         <button>{T.saveRailSet}</button>
       </form>
+      {own && <OwnRailSet key={own.id} session={session} snap={snap} id={own.id} onRemove={() => removeSet(own.id, own.name)} />}
       {message && <p className="hint">{message}</p>}
     </aside>
   );

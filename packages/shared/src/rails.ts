@@ -1,6 +1,6 @@
 /** Schienen, Abgriffe und Schienensätze. Die Höhe eines Abgriffs gehört der Schiene; `readPage` setzt sie ein. */
 import type * as Y from 'yjs';
-import { appendOrder, combine, createPotential, run, type AppliedCommand, type CommandContext, type CreateResult } from './commands';
+import { appendOrder, combine, createPotential, run, setValue, type AppliedCommand, type CommandContext, type CreateResult } from './commands';
 import { GRID, KINDS, type PageFormat } from './entities';
 import type { Pt } from './geometry';
 import { newId, type Id } from './ids';
@@ -106,6 +106,26 @@ export function createRailSet(indexDoc: Y.Doc, ctx: CommandContext, name: string
     id = r.create('railSets', { order: appendOrder([...readIndex(indexDoc).railSets.values()]), entries: list }, { name: checkedName });
   });
   return { id, applied };
+}
+
+/** Eigener Satz; eingebaute und unbekannte lassen sich nicht ändern. */
+function ownSet(indexDoc: Y.Doc, id: Id) {
+  const set = readIndex(indexDoc).railSets.get(id);
+  if (!set) throw new Error('Nur eigene Schienensätze lassen sich ändern.');
+  return set;
+}
+
+export function renameRailSet(indexDoc: Y.Doc, ctx: CommandContext, id: Id, name: string): AppliedCommand {
+  const trimmed = name.trim();
+  if (ownSet(indexDoc, id).deleted) throw new Error('Der Schienensatz ist gelöscht.');
+  if (!trimmed || trimmed.length > 100) throw new Error('Ungültiger Schienensatz: Name mit 1 bis 100 Zeichen.');
+  return setValue(indexDoc, ctx, { kind: 'railSets', id, field: 'name' }, trimmed);
+}
+
+/** Löscht einen eigenen Satz weich. Platzierte Schienen und Potenziale bleiben. */
+export function deleteRailSet(indexDoc: Y.Doc, ctx: CommandContext, id: Id): AppliedCommand {
+  const { deleted } = ownSet(indexDoc, id);
+  return run(indexDoc, ctx, 'Schienensatz löschen', (r) => { if (!deleted) r.plain('railSets', id, 'deletedAt', ctx.now()); });
 }
 
 /**

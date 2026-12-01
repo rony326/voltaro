@@ -75,11 +75,12 @@ Ein Verteiler wird also als Schrank angelegt, das Gebäude als Standort eingetra
 
 Eine Schiene ist eine durchgehende waagrechte Sammelleitung eines Potenzials, etwa L1, N, PE, 24 V oder eine Busader.
 
-1. Werkzeug «Schiene» (Taste S) wählen. Links erscheinen die **Schienensätze**: 3L+N, 3L+N+PE, L+N+PE, 24V/0V, KNX, LoxLink, Tree, DALI und eigene.
+1. Werkzeug «Schiene» (Taste S) wählen. Links erscheinen die **Schienensätze**: 3L+N, 3L+N+PE, L+N+PE, 24V/0V, KNX, LoxLink (`LoxLink BU`, `LoxLink WH`), Tree, DALI und eigene.
 2. Namen bei Bedarf ändern (etwa `DA+ 2`). Vorhandene Potenziale gleichen Namens werden verwendet, sonst angelegt.
 3. Auf der gewünschten Höhe auf das Blatt klicken. Die Schienen entstehen im Abstand von 7,5 mm über fast die ganze Blattbreite.
 
-- «Als Satz speichern» hält die aktuellen Namen als eigenen Satz im Projekt fest. Eigene Sätze lassen sich noch nicht umbenennen oder löschen.
+- «Als Satz speichern» hält die aktuellen Namen als eigenen Satz im Projekt fest. Wählt man einen eigenen Satz, lässt er sich darunter umbenennen («Satz umbenennen») oder löschen («Satz löschen», im Hinweis am unteren Rand oder mit «Rückgängig» zurückholbar). Platzierte Schienen und ihre Potenziale bleiben. Haben zwei Personen gleichzeitig umbenannt, fragt der Editor dort, welcher Name gilt. Eingebaute Sätze sind unveränderlich.
+- Projekte mit Potenzialen aus dem früheren LoxLink-Satz (`LoxLink +`, `LoxLink -`) behalten diese unverändert; der Satz legt bei Bedarf `LoxLink BU` und `LoxLink WH` daneben an.
 - Auf einer Seite ohne Schienen übernimmt «Schienen der Vorseite übernehmen» die der vorherigen Seite des Schranks. Die Kopien sind eigenständig.
 - Verschieben geht nur senkrecht (ziehen oder Pfeiltasten), die Enden einer gewählten Schiene zieht man waagrecht. **Abgriffe folgen der Höhe**, ihre waagrechte Lage bleibt.
 - Löschen oder Verkürzen lässt die Leitungen stehen. Die Prüfung meldet Abgriffe ausserhalb oder an gelöschten Schienen, ausserdem Schienen ohne gültiges Potenzial, ohne Länge oder übereinanderliegende Schienen. Ausser dem fehlenden Potenzial gilt das jeweils nur für die geöffnete Seite. «Rückgängig» stellt alles wieder her.

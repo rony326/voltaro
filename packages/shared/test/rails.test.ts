@@ -107,6 +107,53 @@ describe('Schienensätze', () => {
     expect(S.readIndex(p.index).potentials.get(old)).toEqual(before);
     expect(potentials(p).map((x) => `${x.name.value}|${x.tap}`).sort()).toEqual(['LoxLink +|dot', 'LoxLink BU|loop', 'LoxLink WH|loop']);
   });
+  it('eigenen Satz umbenennen: ein Rückgängig-Schritt, Einträge bleiben', () => {
+    const p = plant();
+    const entries: S.RailEntry[] = [{ name: 'A', style: 'dash', tap: 'loop' }];
+    const id = S.createRailSet(p.index, A, 'Eigen', entries).id;
+    const own = () => S.railSets(S.readIndex(p.index)).filter((s) => !s.builtIn);
+    const applied = S.renameRailSet(p.index, A, id, '  Neu  ');
+    expect(own()).toEqual([{ id, name: 'Neu', entries, builtIn: false }]);
+    expect(S.renameRailSet(p.index, A, id, 'Neu').changes).toEqual([]);
+    expect(S.undoCommand(A, applied).skipped).toBe(0);
+    expect(own()[0]!.name).toBe('Eigen');
+    for (const bad of ['', '  ', 'x'.repeat(101)]) expect(() => S.renameRailSet(p.index, A, id, bad)).toThrow();
+    expect(own()[0]!.name).toBe('Eigen');
+  });
+  it('gleichzeitiges Umbenennen bleibt als Widerspruch sichtbar und lässt sich lösen', () => {
+    const p = plant();
+    const id = S.createRailSet(p.index, A, 'Eigen', [{ name: 'A', style: 'solid', tap: 'dot' }]).id;
+    const other = new Y.Doc();
+    sync(p.index, other);
+    S.renameRailSet(p.index, A, id, 'Anna');
+    S.renameRailSet(other, B, id, 'Beat');
+    sync(p.index, other);
+    const name = () => S.readIndex(p.index).railSets.get(id)!.name;
+    expect([name().conflict, name().candidates.map((c) => c.v).sort()]).toEqual([true, ['Anna', 'Beat']]);
+    S.renameRailSet(p.index, A, id, name().value);
+    expect(name().conflict).toBe(false);
+  });
+  it('eigenen Satz weich löschen und zurückholen; Schienen und Potenziale bleiben', () => {
+    const p = plant(), page = p.page(p.s1, '1');
+    const id = S.createRailSet(p.index, A, 'Eigen', [{ name: 'A', style: 'solid', tap: 'dot' }]).id;
+    place(p, page, S.railSets(S.readIndex(p.index)).at(-1)!.entries);
+    const applied = S.deleteRailSet(p.index, A, id);
+    expect(S.railSets(S.readIndex(p.index)).filter((s) => !s.builtIn)).toEqual([]);
+    expect(S.readIndex(p.index).railSets.get(id)).toMatchObject({ deleted: true });
+    expect([rails(page).length, potentials(p).length]).toEqual([1, 1]);
+    expect(S.deleteRailSet(p.index, A, id).changes).toEqual([]);
+    expect(() => S.renameRailSet(p.index, A, id, 'Neu')).toThrow();
+    S.undoCommand(A, applied);
+    expect(S.railSets(S.readIndex(p.index)).at(-1)).toMatchObject({ id, name: 'Eigen' });
+  });
+  it('eingebaute und unbekannte Sätze lassen sich weder umbenennen noch löschen', () => {
+    const p = plant();
+    for (const id of [builtIn(p, 'KNX').id, S.newId()]) {
+      expect(() => S.renameRailSet(p.index, A, id, 'Neu')).toThrow();
+      expect(() => S.deleteRailSet(p.index, A, id)).toThrow();
+    }
+    expect(S.readIndex(p.index).railSets.size).toBe(0);
+  });
   it('geänderte Namen wirken nicht auf die eingebauten Sätze zurück', () => {
     const p = plant();
     builtIn(p, 'DALI').entries[0]!.name = 'DA+ 1';

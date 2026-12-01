@@ -1,0 +1,82 @@
+import { describe, expect, it } from 'vitest';
+import * as S from '../src';
+
+const schematic = () => S.WAGO_LIBRARY.filter((s) => s.id.startsWith('wago:'));
+const fronts = () => S.WAGO_LIBRARY.filter((s) => s.id.startsWith('wago-view:'));
+const find = (slug: string) => S.WAGO_LIBRARY.find((s) => s.id === `wago:${slug}`)!;
+const front = (slug: string) => S.WAGO_LIBRARY.find((s) => s.id === `wago-view:${slug}`)!;
+const pins = (slug: string) => find(slug).pins.map((p) => p.name);
+const points = (s: S.SymbolDef) => s.geometry.flatMap((g) => (g.t === 'line' ? g.pts : g.t === 'text' ? [g.at] : [[g.c[0] - g.r, g.c[1] - g.r], [g.c[0] + g.r, g.c[1] + g.r]]));
+const corner = (s: S.SymbolDef) => { const body = s.geometry[0]!; if (body.t !== 'line') throw new Error(s.id); return body.pts[2]!; };
+
+describe('WAGO 750', () => {
+  it('liefert gültige, ungeprüfte Symbole und zu jedem die Front', () => {
+    expect(fronts().map((s) => [s.id.split(':')[1], s.name])).toEqual(schematic().map((s) => [s.id.split(':')[1], s.name]));
+    expect(new Set(S.WAGO_LIBRARY.map((s) => s.id)).size).toBe(S.WAGO_LIBRARY.length);
+    expect(new Set(schematic().map((s) => s.name)).size).toBe(schematic().length);
+    for (const s of S.WAGO_LIBRARY) {
+      expect(S.symbolSchema.safeParse(s).error, s.id).toBeUndefined();
+      expect([s.review, s.version, s.letter], s.id).toEqual(['unverified', 1, 'K']);
+      expect(s.name, s.id).toMatch(/^WAGO 75[03]-\d/);
+      expect(s.source, s.id).toMatch(/^(Datenblatt WAGO d07[53]\w+|Handbuch WAGO m0750\w+)_0de\.pdf, abgerufen 01\.12\.2026: .*nicht gegengeprüft$/);
+    }
+    expect(find('750-1405').source).toContain('d07501405_00000000_0de.pdf');
+    expect(find('753-646').source).toContain('d07530646_00000000_0de.pdf');
+    expect(S.VENDOR_LIBRARIES.wago).toBe(S.WAGO_LIBRARY);
+  });
+  it('zählt je Kategorie', () => {
+    const count: Record<string, number> = {};
+    for (const s of schematic()) count[s.category] = (count[s.category] ?? 0) + 1;
+    expect(count).toEqual({ 'WAGO PFC': 21, 'WAGO KNX': 3, 'WAGO DI': 46, 'WAGO DO': 37, 'WAGO AI': 47, 'WAGO AO': 15, 'WAGO Endmodule': 4 });
+  });
+  it('hat Anschlüsse im Raster und mit eindeutiger Kennung', () => {
+    for (const s of schematic()) {
+      expect(new Set(s.pins.map((p) => p.id)).size, s.id).toBe(s.pins.length);
+      expect(new Set(s.pins.map((p) => `${p.x},${p.y}`)).size, s.id).toBe(s.pins.length);
+      expect(s.pins.every((p) => p.x % S.GRID === 0 && p.y % S.GRID === 0), s.id).toBe(true);
+    }
+  });
+  it('gibt Digitalmodule wieder', () => {
+    expect(pins('750-400')).toEqual(['1 DI 1', '2 24 V', '3 0 V', '4 Erde', '5 DI 2', '6 24 V', '7 0 V', '8 Erde']);
+    expect(pins('750-430')).toEqual(['1 DI 1', '2 DI 3', '3 DI 5', '4 DI 7', '5 DI 2', '6 DI 4', '7 DI 6', '8 DI 8']);
+    expect(pins('750-1405')).toEqual(Array.from({ length: 16 }, (_, i) => `${i + 1} DI ${i + 1}`));
+    expect(pins('750-1415').slice(6, 10)).toEqual(['7 DI 7', '8 DI 8', '9 24 V', '10 24 V']);
+    expect(pins('750-1400')).toEqual(['Stecker 1–20', '21 24 V', '22 0 V']);
+    expect(pins('750-514')).toEqual(['14', '11', '12', 'Erde', '24', '21', '22', 'Erde']);
+    expect(pins('750-523')).toEqual(['1 DO', '2 DO', '3 L', '4 L']);
+    expect(pins('750-535')).toEqual(['DO 1', '0 V', 'DO 2', '0 V']);
+    expect(pins('750-435')).toEqual(['DI', 'UV']);
+  });
+  it('gibt Analogmodule wieder und lässt unbezeichnete Klemmen weg', () => {
+    expect(pins('750-467')).toEqual(['1 AI 1', '3 Masse', '4 Schirm', '5 AI 2', '7 Masse', '8 Schirm']);
+    expect(pins('750-482-000-001')).toEqual(['1 +HART 1', '3 -HART 1', '4 Schirm', '5 +HART 2', '7 -HART 2', '8 Schirm']);
+    expect(pins('750-455')).not.toEqual(pins('750-455-020-000'));
+    expect(pins('750-564').slice(0, 3)).toEqual(['1 +AO 1', '2 +S 1', '3 +AO 2']);
+  });
+  it('gibt Controller, KNX und Endmodule wieder', () => {
+    const feed = ['1 24 V', '2 +', '3 -', '4 Erde', '5 0 V', '6 +', '7 -', '8 Erde'];
+    expect(pins('750-8101')).toEqual(['X1 ETHERNET', 'X2 ETHERNET', ...feed]);
+    expect(pins('750-8100')).toEqual(['X1 ETHERNET', 'X2 ETHERNET', '1 24 V', '2 0 V']);
+    expect(pins('750-8203')).toEqual(['X1 ETHERNET', 'X2 ETHERNET', 'X4.2 CAN_L', 'X4.3 GND', 'X4.5 Schirm', 'X4.7 CAN_H', ...feed]);
+    expect(pins('750-8210').slice(0, 4)).toEqual(['X1 ETHERNET', 'X2 ETHERNET', 'X11 ETHERNET', 'X12 ETHERNET']);
+    expect(pins('750-8302')).toEqual(['X1 ETHERNET', 'X2 ETHERNET', 'X3.3 A', 'X3.5 FB_GND', 'X3.6 FB_5V', 'X3.8 B', 'X3 Schirm', ...feed]);
+    expect(pins('753-646')).toEqual(['2 Prog', '3 +KNX', '4 -KNX', '6 Prog', '7 +KNX', '8 -KNX']);
+    expect(pins('750-600')).toEqual([]);
+    expect(pins('750-600-000-001')).toEqual(['1', '2', '3', '4', '5', '6', '7', '8']);
+    expect(pins('750-627')).toEqual(['RJ-45']);
+  });
+  it('zeichnet Fronten ohne Anschlüsse, bündig im Raster und 100 mm hoch', () => {
+    for (const s of fronts()) {
+      expect([s.pins.length, S.symbolFunction(s)], s.id).toEqual([0, 'view']);
+      const [w, h] = corner(s);
+      expect([h, w % S.GRID], s.id).toEqual([10_000, 0]);
+      expect(points(s).every(([x, y]) => x! >= 0 && x! <= w && y! >= 0 && y! <= h), s.id).toBe(true);
+      for (const t of s.geometry) if (t.t === 'text') {
+        expect(t.size, `${s.id} ${t.text}`).toBeGreaterThanOrEqual(80);
+        const half = S.textWidth(t.text, t.size) / 2;
+        expect(t.anchor === 'middle' && t.at[0] - half >= -1 && t.at[0] + half <= w + 1, `${s.id} ${t.text}`).toBe(true);
+      }
+    }
+    expect(['750-430', '750-439', '750-628', '750-8202', '750-8206'].map((n) => corner(front(n))[0])).toEqual([1250, 2500, 2500, 7750, 11_250]);
+  });
+});

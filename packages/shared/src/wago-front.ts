@@ -1,0 +1,102 @@
+import { GRID } from './entities';
+import { textWidth } from './layout';
+import type { SymbolDef, SymbolShape as Shape } from './symbols';
+
+/** Klemme der Front: Nummer und Bezeichnung, beides darf fehlen. */
+export interface Clamp { number: string; label: string }
+export interface FrontSpec {
+  type: string; clamps: Clamp[][]; /** Breite in mm. */ width: number;
+  /** Klemmen nur am unteren Rand. */
+  low?: boolean;
+  /** Flachbandstecker über den Klemmen. */
+  plug?: boolean;
+  /** Controller und Koppler: SUB-D oben, Netzwerkbuchsen unten (`jacks`) und allenfalls oben (`upper`). */
+  controller?: { plugs: string[]; jacks: string[]; upper?: string[] };
+}
+const HEIGHT = 10_000, MODULE = 1250, THIN = 18, JACK = 1000, COLUMN = 1150;
+
+/** Kurzform wie auf dem Schild am Modul: `S` für Schirm, `M` für Masse, `S1+` für die Fühlerleitung; `H` für HART ist eigen. */
+const tile = (label: string) => label.replace(/^Schirm/, 'S').replace(/^Masse$/, 'M').replace(/^([+-])Sense AO (\d)$/, 'S$2$1').replace(/^([+-]?)HART (\d) ?/, '$1H$2');
+
+/**
+ * Vereinfachte Front eines anreihbaren Moduls, selbst gezeichnet: 100 mm hoch, Breite auf das Raster gerundet, damit
+ * Module bündig aneinanderstossen. Einfügepunkt oben links, keine Anschlüsse, kein Logo.
+ */
+export function wagoFront(meta: Pick<SymbolDef, 'id' | 'name' | 'category' | 'letter' | 'source'>, spec: FrontSpec): SymbolDef {
+  const width = Math.max(MODULE, Math.round((spec.width * 100) / GRID) * GRID);
+  const geometry: Shape[] = [];
+  const rect = (x: number, y: number, w: number, h: number, stroke?: number) => {
+    const [x1, y1, x2, y2] = [x, y, x + w, y + h].map(Math.round) as [number, number, number, number];
+    geometry.push({ t: 'line', closed: true, pts: [[x1, y1], [x2, y1], [x2, y2], [x1, y2]], ...(stroke ? { w: stroke } : {}) });
+  };
+  const circle = (x: number, y: number, r: number) => { geometry.push({ t: 'circle', c: [Math.round(x), Math.round(y)], r }); };
+  /** Mittiger Text; die Schrift schrumpft, bis er in `room` passt. */
+  const text = (value: string, x: number, y: number, room: number, size: number) => {
+    if (value) geometry.push({ t: 'text', at: [Math.round(x), Math.round(y)], text: value, size: Math.max(50, Math.min(size, Math.floor(room / textWidth(value, 1)))), anchor: 'middle' });
+  };
+  rect(0, 0, width, HEIGHT);
+
+  const { controller, clamps } = spec;
+  const columns = clamps[0]?.length ?? 0;
+  // Die Einspeisung eines Controllers ist ein Klemmenmodul am rechten Rand; eine einzelne Zeile (ECO) sitzt im Gehäuse.
+  const strip = controller ? (clamps.length > 1 ? MODULE : 0) : width;
+  const left = width - strip;
+  if (strip) {
+    if (controller) rect(left, 0, strip, HEIGHT, THIN);
+    const units = Math.round(strip / MODULE);
+    for (let i = 0; i < units; i++) {
+      const x = left + i * MODULE;
+      if (i) geometry.push({ t: 'line', w: THIN, pts: [[x, 0], [x, HEIGHT - 500]] });
+      rect(x + 100, 150, MODULE - 200, 500, THIN);
+      rect(x + 225, 850, MODULE - 450, 900, THIN);
+      for (let r = 0; r < 4; r++) for (const dx of [425, 825]) circle(x + dx, 980 + r * 215, 60);
+    }
+    const dense = clamps.length > 4, top = spec.low ? 7900 : 2000;
+    const pitch = spec.low ? 1500 : 7500 / Math.max(clamps.length, 1), cell = strip / Math.max(columns, 1);
+    const field = pitch * (dense ? 0.4 : 0.28), radius = dense ? 170 : 260;
+    clamps.forEach((row, i) => row.forEach((clamp, c) => {
+      const x = left + c * cell, y = top + i * pitch, mid = x + cell / 2, cy = y + pitch * 0.7;
+      rect(x + 50, y, cell - 100, field, THIN);
+      text(tile(clamp.label), mid, y + field / 2 + 70, cell - 160, dense ? 170 : 200);
+      circle(mid, cy, radius);
+      text(clamp.number, mid, cy + 60, 2 * radius - 60, 160);
+    }));
+    if (!columns && !spec.plug) for (let i = 0; i < 4; i++) rect(left + 100, 2000 + i * 1875, strip - 200, 1500, THIN);
+  }
+  if (spec.plug) {
+    rect(225, 2100, width - 450, 5400);
+    for (let i = 0; i < 10; i++) for (const dx of [500, 750]) circle(dx, 2450 + i * 520, 50);
+  }
+  if (controller) {
+    const { plugs, jacks, upper = [] } = controller;
+    plugs.forEach((name, i) => {
+      const x = 200 + i * COLUMN, mid = x + 500;
+      text(name, mid, 800, JACK, 200);
+      rect(x + 100, 900, 800, 2600, THIN);
+      circle(mid, 1100, 110);
+      circle(mid, 3300, 110);
+      for (let k = 0; k < 5; k++) circle(mid - 100, 1600 + k * 300, 45);
+      for (let k = 0; k < 4; k++) circle(mid + 100, 1750 + k * 300, 45);
+    });
+    // Buchsen liegen unter dem letzten Stecker, mit oberen Buchsen in eigener Spalte.
+    const at = Math.min(200, Math.max(50, (left || width) - JACK - 50)) + Math.max(0, plugs.length - (upper.length ? 0 : 1)) * COLUMN;
+    const jack = (name: string, y: number) => { rect(at, y, JACK, JACK, THIN); rect(at + 200, y + 150, 600, 500, THIN); text(name, at + 500, y + 900, 900, 180); };
+    upper.forEach((name, i) => jack(name, 900 + i * COLUMN));
+    jacks.forEach((name, i) => jack(name, 7100 + i * COLUMN));
+    if (!strip) (clamps[0] ?? []).forEach((c, i) => { rect(at, 5000 + i * 600, JACK, 500, THIN); text(`${c.number} ${c.label}`, at + 500, 5000 + i * 600 + 320, 900, 180); });
+    // Typ, Anzeigen, Kartenschacht und Schalter im übrigen Feld.
+    const from = at + JACK + 200, room = left - from;
+    if (room >= 1200) {
+      rect(from, 150, room - 100, 500, THIN);
+      for (let k = 0; k < 6; k++) rect(from + 150, 1000 + k * 350, 200, 160, THIN);
+      rect(left - 600, 4200, 350, 2800, THIN);
+      rect(from + 150, 7700, 350, 1200, THIN);
+      text(spec.type, from + room / 2, 9600, room - 200, 260);
+    } else text(spec.type, width / 2, 9830, width - 150, 200);
+  } else text(spec.type, width / 2, 9830, width - 150, 200);
+
+  return {
+    format: 1, ...meta, version: 1, geometry, pins: [], pinLabels: 'none', tagAt: { at: [Math.round(width / 2), -150], anchor: 'middle' },
+    license: 'proprietär', author: 'Voltaro', review: 'unverified',
+  };
+}

@@ -51,7 +51,8 @@ export const symbolSchema = z.object({
   review: z.enum(['unverified', 'verified']),
 });
 export type SymbolDef = z.infer<typeof symbolSchema>;
-export type SymbolFunction = 'coil' | 'contact' | 'link' | 'terminal' | 'other';
+/** `view`: Ansicht eines Geräts ohne elektrische Bedeutung (Front), nie Hauptdarstellung neben einem Schemasymbol. */
+export type SymbolFunction = 'coil' | 'contact' | 'link' | 'terminal' | 'view' | 'other';
 const FUNCTIONS: Record<string, SymbolFunction> = {
   'basis:schuetz-spule': 'coil', 'basis:relais-spule': 'coil', 'basis:hauptkontakte-3p': 'contact', 'basis:schliesser': 'contact', 'basis:oeffner': 'contact',
   'basis:wechsler': 'contact', 'basis:abbruch': 'link', 'basis:klemme': 'terminal',
@@ -66,7 +67,7 @@ const FUNCTIONS: Record<string, SymbolFunction> = {
  */
 export function keyFunction(key: string): SymbolFunction {
   const id = key.split('@')[0]!;
-  const suffix = /-(coil|contact|link|terminal):/.exec(id)?.[1] as SymbolFunction | undefined;
+  const suffix = /-(coil|contact|link|terminal|view):/.exec(id)?.[1] as SymbolFunction | undefined;
   return FUNCTIONS[id] ?? suffix ?? 'other';
 }
 export const symbolFunction = (symbol: SymbolDef | undefined): SymbolFunction => (symbol ? keyFunction(symbol.id) : 'other');

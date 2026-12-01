@@ -14,6 +14,7 @@ export * from './rails';
 export * from './wire-colors';
 export * from './pass-through';
 export * from './fragment';
+export * from './terminal-blocks';
 export * from './naming';
 export * from './refs';
 export * from './contacts';

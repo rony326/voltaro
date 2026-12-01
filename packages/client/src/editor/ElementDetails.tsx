@@ -131,7 +131,7 @@ export function ElementDetails({ session, snap, state, nav }: { session: Project
       </>}
       {rail && <RailDetails session={session} snap={snap} state={state} id={id} />}
       {text && <PlainInput key={id} label={KIND_NAMES.texts} value={text.text} readOnly={readOnly} onSave={(v) => set('texts', 'text', v)} />}
-      {!readOnly && ids.some((s) => model.placements.has(s)) && <details className="macro-save"><summary>{T.macro}</summary><form className="row" onSubmit={(e) => { e.preventDefault(); saveMacro(session.doc, name.trim(), extractFragment(model, symbols, ids, devices)); setName(''); }}>
+      {!readOnly && ids.some((s) => model.placements.has(s)) && <details className="macro-save"><summary>{T.macro}</summary><form className="row" onSubmit={(e) => { e.preventDefault(); saveMacro(session.doc, name.trim(), extractFragment(model, symbols, ids, devices, snap.project.terminals)); setName(''); }}>
         <input aria-label={T.macroName} placeholder={T.macroName} required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
         <button>{T.saveMacro}</button>
       </form></details>}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { deleteMacro, deviceBox, DMX4ALL_LIBRARY, KNX_LIBRARY, LIBRARY, LOXONE_LIBRARY, newId, POWER_LIBRARY, readMacros, symbolFragment, T, type Fragment, type SymbolDef } from '@voltaro/shared';
+import { deleteMacro, deviceBox, DMX4ALL_LIBRARY, KNX_LIBRARY, LIBRARY, LOXONE_LIBRARY, newId, POWER_LIBRARY, readMacros, symbolFragment, T, TERMINAL_BLOCKS, WAVESHARE_LIBRARY, type Fragment, type SymbolDef } from '@voltaro/shared';
 import { api, errorText } from '../api';
 import type { LibraryInfo } from '../Libraries';
 import type { ProjectSession } from '../session';
@@ -8,7 +8,7 @@ import type { Tool } from './usePage';
 
 const BUILT_IN: Record<string, { name: string; symbols: SymbolDef[] }> = {
   basis: { name: T.basicLibrary, symbols: LIBRARY }, knx: { name: T.knxLibrary, symbols: KNX_LIBRARY }, loxone: { name: T.loxoneLibrary, symbols: LOXONE_LIBRARY },
-  power: { name: T.powerLibrary, symbols: POWER_LIBRARY }, dmx4all: { name: T.dmx4allLibrary, symbols: DMX4ALL_LIBRARY },
+  power: { name: T.powerLibrary, symbols: POWER_LIBRARY }, dmx4all: { name: T.dmx4allLibrary, symbols: DMX4ALL_LIBRARY }, waveshare: { name: T.waveshareLibrary, symbols: WAVESHARE_LIBRARY },
 };
 
 /** Ausschnitt, der das ganze Symbol zeigt. */
@@ -47,6 +47,7 @@ export function Palette({ session, tool, onPick }: { session: ProjectSession; to
   const match = (text: string) => query.toLowerCase().split(/\s+/).every((w) => text.toLowerCase().includes(w));
   const symbols = local ? local.symbols.filter((s) => match(`${s.name} ${s.category} ${s.letter}`)) : remote.symbols;
   const categories = [...new Set(symbols.map((s) => s.category))];
+  const blocks = library === 'basis' ? TERMINAL_BLOCKS.filter((b) => match(`${b.name} ${T.terminalBlocks}`)) : [];
   const macros = readMacros(session.doc).filter((m) => match(m.name));
   const item = (key: string, label: string, fragment: Fragment, icon?: React.ReactNode) => (
     <button key={key} className={tool.name === 'place' && tool.label === label ? 'symbol active' : 'symbol'} onClick={() => onPick(fragment, label)}>{icon}<span>{label}</span></button>
@@ -71,6 +72,7 @@ export function Palette({ session, tool, onPick }: { session: ProjectSession; to
       {!local && remote.error && <p className="hint">{T.libraryOffline}</p>}
       {categories.map((c) => <div key={c}><h3>{c}</h3>{symbols.filter((s) => s.category === c).map((s) => item(s.id, s.name, symbolFragment(s),
         <svg viewBox={viewBox(s)} aria-hidden="true" stroke="currentColor" fill="none"><Shapes shapes={s.geometry.filter((g) => s.pinLabels !== 'none' || g.t !== 'text')} /></svg>))}</div>)}
+      {blocks.length > 0 && <div><h3>{T.terminalBlocks}</h3>{blocks.map((b) => item(b.id, b.name, b.fragment))}</div>}
       {!local && !remote.error && symbols.length === 0 && <p className="muted">{T.noSymbols}</p>}
       {!local && remote.total > symbols.length && <p className="muted">{T.moreResults(symbols.length, remote.total)}</p>}
       <p className="muted">{T.unverified}</p>

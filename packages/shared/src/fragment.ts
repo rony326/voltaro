@@ -1,14 +1,14 @@
 import type * as Y from 'yjs';
 import { z } from 'zod';
 import { combine, run, type AppliedCommand, type CommandContext } from './commands';
-import { DEVICE_DATA, point, rotation, TAP_STYLES } from './entities';
+import { DEVICE_DATA, point, rotation, TAP_STYLES, TERMINAL_KINDS } from './entities';
 import { add, snapPoint, type Pt } from './geometry';
 import { newId, type Id } from './ids';
 import type { MvValue } from './mv';
 import { byAge, endpointKey, LABEL_FIELD, LABEL_KEY, readDevices, readPage, type Device, type Endpoint, type PageModel } from './page';
 import { namingFor, RUNNING, suggestTag, takenTags } from './naming';
 import { freezeSymbol, keyFunction, readSymbols, symbolFunction, symbolKey, symbolSchema, type SymbolDef } from './symbols';
-import { createTerminal, readTerminals } from './terminals';
+import { createTerminal, readTerminals, type Terminal } from './terminals';
 import { contactDigits, contactNames, contactOrdinal, nextOrdinal } from './contacts';
 
 /** Ausschnitt einer Seite: für Kopieren, Einfügen und Makros. */
@@ -19,6 +19,8 @@ export const fragmentSchema = z.object({
   data: z.record(z.string(), z.record(z.string(), z.string().max(200))).optional(),
   symbols: z.array(symbolSchema).max(200),
   placements: z.array(z.object({ ref, pos: point, rot: rotation, mirror: z.boolean(), symbol: z.string().max(120), device: ref.optional(), potential: z.uuid().optional(), pins: z.record(z.string().max(40), z.string().max(200)).optional(),
+    /** Klemmenart; fehlt sie, entsteht eine gewöhnliche Klemme. */
+    terminalKind: z.enum(TERMINAL_KINDS).optional(),
     /** Verschobene Beschriftungen; Schlüssel mit Verweis auf ein Element nennen dessen `ref`. */
     labels: z.record(z.string().max(80), point).refine((l) => Object.keys(l).length <= 300).optional() })).max(2000),
   /** `rail`: Potenzial der Schiene, an der der Punkt abgreift. Schienen selbst gehören nicht zum Ausschnitt. */
@@ -29,7 +31,7 @@ export const fragmentSchema = z.object({
 export type Fragment = z.infer<typeof fragmentSchema>;
 
 /** Relativ zur linken oberen Ecke. Verbindungen kommen mit, wenn beide Enden zum Ausschnitt gehören. */
-export function extractFragment(model: PageModel, symbols: Map<string, SymbolDef>, selection: Iterable<Id>, deviceMap?: Map<Id, Device>): Fragment {
+export function extractFragment(model: PageModel, symbols: Map<string, SymbolDef>, selection: Iterable<Id>, deviceMap?: Map<Id, Device>, terminals?: ReadonlyMap<Id, Terminal>): Fragment {
   const chosen = new Set(selection);
   const placements = [...model.placements.values()].filter((p) => chosen.has(p.id));
   const included = new Set<Id>([...placements.map((p) => p.id), ...[...model.junctions.keys()].filter((id) => chosen.has(id))]);
@@ -51,6 +53,7 @@ export function extractFragment(model: PageModel, symbols: Map<string, SymbolDef
   const origin = snapPoint([Math.min(...all.map((p) => p[0]), Infinity), Math.min(...all.map((p) => p[1]), Infinity)]);
   const rel = ([x, y]: Pt): Pt => [x - origin[0], y - origin[1]];
   const used = new Set(placements.map((p) => p.symbol));
+  const terminalKind = (p: (typeof placements)[number]) => (p.terminalId ? terminals?.get(p.terminalId)?.kind : undefined);
   // Automatische Anschlussnummern eines Kontakts folgen aus der Zuordnung zum Gerät und kommen nicht mit; der Ausschnitt kennt keinen Modus.
   const copiedPins = (p: (typeof placements)[number]) => {
     const digits = contactDigits(p.symbol);
@@ -67,6 +70,7 @@ export function extractFragment(model: PageModel, symbols: Map<string, SymbolDef
     symbols: [...used].flatMap((k) => symbols.get(k) ?? []),
     placements: placements.map((p) => ({ ref: p.id, pos: rel(p.pos), rot: p.rot, mirror: p.mirror, symbol: p.symbol, ...(p.deviceId ? { device: p.deviceId } : {}), ...(p.potentialId ? { potential: p.potentialId } : {}),
       ...(copiedPins(p).length ? { pins: Object.fromEntries(copiedPins(p)) } : {}),
+      ...(terminalKind(p) ? { terminalKind: terminalKind(p) } : {}),
       ...(p.labels ? { labels: p.labels } : {}),
     })),
     junctions: junctions.map((j) => {
@@ -132,7 +136,7 @@ export function insertFragment(target: InsertTarget, ctx: CommandContext, input:
     }
   });
   const terminalCommands = terminalPlacements.map((p) => {
-    const made = createTerminal(target.locationDoc, ctx, { stripId: strip! });
+    const made = createTerminal(target.locationDoc, ctx, { stripId: strip!, ...(p.terminalKind ? { kind: p.terminalKind } : {}) });
     terminalIds.set(p.ref, made.id);
     return made.applied;
   });

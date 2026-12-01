@@ -55,7 +55,7 @@ Verbinden: Anschluss oder Leitung anklicken, optional Zwischenpunkte setzen, Zie
 
 ## Symbole und Bibliotheken
 
-- Eingebaut: Grundbibliothek, KNX (Spannungsversorgung), Loxone, DMX4ALL, Netzteile und Zähler (Weidmüller, Pulse, Eastron, Shelly). **Alle Darstellungen und Anschlüsse sind ungeprüft.** Die Anschlüsse von Loxone, DMX4ALL, Netzteilen und Zählern sind aus den Datenblättern abgelesen (Quelle am Symbol), aber nicht gegengeprüft.
+- Eingebaut: Grundbibliothek, KNX (Spannungsversorgung), Loxone, DMX4ALL, Waveshare, Netzteile und Zähler (Weidmüller, Pulse, Eastron, Shelly). **Alle Darstellungen und Anschlüsse sind ungeprüft.** Die Anschlüsse von Loxone, DMX4ALL, Netzteilen und Zählern sind aus den Datenblättern abgelesen (Quelle am Symbol), aber nicht gegengeprüft.
 - **QElectroTech:** Mit `QET_AUTO_IMPORT=true` in `.env` lädt der erste Start die Sammlung von github.com. Von Hand oder aktualisieren:
 
   ```bash

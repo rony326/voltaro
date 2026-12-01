@@ -407,7 +407,7 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
       const ids = [...selection];
       const done = () => e.preventDefault();
       if (key === 'escape') { done(); if (nav.picking) nav.cancelPick(); else if (wire) setWire(null); else if (tool.name !== 'select') setTool({ name: 'select' }); else select([]); }
-      else if (command && key === 'c' && ids.length) { done(); clipboard = extractFragment(model, symbols, ids, devices); }
+      else if (command && key === 'c' && ids.length) { done(); clipboard = extractFragment(model, symbols, ids, devices, terminals); }
       else if (command && key === 'v' && clipboard && !snap.readOnly) { done(); setRotation(0); setTool({ name: 'place', fragment: clipboard, label: T.paste }); }
       else if (command && key === 'a') { done(); select([...model.placements.keys(), ...model.connections.keys(), ...model.junctions.keys(), ...model.texts.keys(), ...model.rails.keys()]); }
       else if (command || e.altKey) return;

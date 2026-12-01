@@ -87,3 +87,42 @@ test('Kopieren und Einfügen erzeugt eine zweite Leiste mit neuem Kennzeichen', 
   expect(tags).toHaveLength(2);
   expect(new Set(tags).size).toBe(2);
 });
+
+test('Block bearbeiten: umbenennen, einfügen, verschieben, entfernen, Rückgängig', async ({ open }) => {
+  const page = await sheet(open);
+  await define(page, 'L1 L3');
+  await form(page).getByRole('button', { name: 'Setzen' }).click();
+  await click(page, 100, 100);
+  await page.keyboard.press('Escape');
+  await click(page, 100, 100);
+  const edit = page.getByRole('region', { name: 'Klemmen des Blocks' });
+  await expect(edit).toBeVisible();
+  const names = () => edit.locator('ol input').evaluateAll((all) => all.map((e) => (e as HTMLInputElement).value));
+  expect(await names()).toEqual(['L1', 'L3']);
+  // Einfügen schlägt eine freie Nummer vor, die sich gleich umbenennen lässt.
+  await edit.getByRole('button', { name: 'Danach einfügen L1' }).click();
+  await expect(boxes(page)).toHaveCount(3);
+  const second = edit.getByLabel('Klemme 2', { exact: true });
+  await second.fill('L2');
+  await second.press('Enter');
+  await expect.poll(names).toEqual(['L1', 'L2', 'L3']);
+  expect((await canvas(page).locator('text').allTextContents()).filter((t) => ['L1', 'L2', 'L3'].includes(t))).toEqual(expect.arrayContaining(['L1', 'L2', 'L3']));
+  // Doppelter Name wird abgewiesen, der alte bleibt.
+  await edit.getByLabel('Klemme 3', { exact: true }).fill('L1');
+  await edit.getByLabel('Klemme 3', { exact: true }).press('Enter');
+  await expect(edit.getByRole('alert')).toContainText('schon vergeben');
+  await edit.getByLabel('Klemme 3', { exact: true }).press('Escape');
+  await edit.getByRole('button', { name: 'Nach rechts L1' }).click();
+  await expect.poll(names).toEqual(['L2', 'L1', 'L3']);
+  await edit.getByRole('button', { name: 'Vorn einfügen' }).click();
+  await expect(boxes(page)).toHaveCount(4);
+  await edit.getByRole('button', { name: 'Entfernen L1' }).click();
+  await expect(boxes(page)).toHaveCount(3);
+  await expect(page.getByText('mit Kästchen und Leitungen entfernt')).toBeVisible();
+  await page.locator('.undo-offer').getByRole('button', { name: 'Rückgängig' }).click();
+  await expect(boxes(page)).toHaveCount(4);
+  // Auch nach dem Neuladen steht alles gleich.
+  await page.reload();
+  await openPage(page);
+  await expect(boxes(page)).toHaveCount(4);
+});

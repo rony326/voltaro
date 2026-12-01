@@ -154,3 +154,98 @@ describe('Klemmenblock: Anzeige', () => {
     expect(S.placementTag(s.page.model().placements.get(single.ids[0]!)!, devices, S.readTerminals(s.p.s1.doc))).toMatch(/^-12X\d:\d+$/);
   });
 });
+
+describe('Klemmenblock bearbeiten', () => {
+  const edit = (s: ReturnType<typeof setup>) => ({ pageDoc: s.page.doc, locationDoc: s.p.s1.doc, locationId: s.p.s1.id });
+  const row = (s: ReturnType<typeof setup>) => s.placed().map((q) => ({ x: q.pos[0] - 10000, n: s.terminals().get(q.terminalId!)!.number.value, k: s.terminals().get(q.terminalId!)!.kind }));
+  /** Namen der Klemmen der Leiste in ihrer Reihenfolge. */
+  const stripOrder = (s: ReturnType<typeof setup>) => S.stripTerminals(s.p.s1.doc, s.strips()[0]!).map((t) => t.number.value);
+
+  it('fügt nach einem Kästchen ein: die folgenden rücken nach rechts, Leitungen bleiben an ihren Klemmen', () => {
+    const s = setup();
+    s.insert(['L1', 'L3']);
+    const [a, c] = s.placed();
+    const lone = s.page.place('ls-1p', 50, 40);
+    s.page.wire(lone, '2', c!.id, '1');
+    const made = S.insertBlockTerminal(edit(s), A, a!.id, 'after', 'L2')!;
+    expect(made).not.toBeNull();
+    expect(row(s)).toEqual([{ x: 0, n: 'L1', k: 'standard' }, { x: 500, n: 'L2', k: 'standard' }, { x: 1000, n: 'L3', k: 'standard' }]);
+    expect(stripOrder(s)).toEqual(['L1', 'L2', 'L3']);
+    const model = s.page.model();
+    expect([...model.connections.values()].filter((w) => 'placement' in w.b && w.b.placement === c!.id)).toHaveLength(1);
+    expect(model.placements.get(c!.id)!.pos[0]).toBe(11000);
+    expect(model.placements.get(made.id)!.deviceId).toBe(s.strips()[0]);
+    expect(S.blockMembers(model, a!.id)).toHaveLength(3);
+  });
+  it('fügt vor dem ersten und hinter dem letzten ein, N und PE bekommen die Klemmenart', () => {
+    const s = setup();
+    s.insert(['L']);
+    const first = s.placed()[0]!;
+    S.insertBlockTerminal(edit(s), A, first.id, 'before', 'N');
+    S.insertBlockTerminal(edit(s), A, s.placed().at(-1)!.id, 'after', 'PE');
+    expect(row(s)).toEqual([{ x: 0, n: 'N', k: 'n' }, { x: 500, n: 'L', k: 'standard' }, { x: 1000, n: 'PE', k: 'pe' }]);
+    expect(stripOrder(s)).toEqual(['N', 'L', 'PE']);
+    expect(s.placed()[1]!.id).toBe(first.id);
+  });
+  it('weist ungültige, doppelte und zu viele Namen ab und ändert nichts', () => {
+    const s = setup();
+    s.insert(['L', 'N']);
+    const id = s.placed()[0]!.id;
+    for (const bad of ['', 'L', 'a b', 'x'.repeat(S.BLOCK_NAME_MAX + 1)]) expect(S.insertBlockTerminal(edit(s), A, id, 'after', bad), bad).toBeNull();
+    expect(row(s)).toHaveLength(2);
+    const full = setup();
+    full.insert(Array.from({ length: S.BLOCK_MAX }, (_, i) => `K${i}`));
+    expect(S.insertBlockTerminal(edit(full), A, full.placed()[0]!.id, 'after', 'Neu')).toBeNull();
+    expect(full.placed()).toHaveLength(S.BLOCK_MAX);
+  });
+  it('tauscht mit dem Nachbarn samt Reihenfolge der Leiste; am Rand geschieht nichts', () => {
+    const s = setup();
+    s.insert(['A', 'B', 'C']);
+    const [a, b] = s.placed();
+    expect(S.moveBlockTerminal(edit(s), A, a!.id, -1)).toBeNull();
+    expect(S.moveBlockTerminal(edit(s), A, s.placed()[2]!.id, 1)).toBeNull();
+    expect(S.moveBlockTerminal(edit(s), A, b!.id, -1)).not.toBeNull();
+    expect(row(s).map((r) => r.n)).toEqual(['B', 'A', 'C']);
+    expect(stripOrder(s)).toEqual(['B', 'A', 'C']);
+  });
+  it('entfernt Kästchen und Klemme, der Rest rückt nach links, Rückgängig stellt alles her', () => {
+    const s = setup();
+    s.insert(['A', 'B', 'C']);
+    const [, b] = s.placed();
+    expect(S.removeBlockTerminal(edit(s), A, 'unbekannt')).toBeNull();
+    const done = S.removeBlockTerminal(edit(s), A, b!.id)!;
+    expect(row(s)).toEqual([{ x: 0, n: 'A', k: 'standard' }, { x: 500, n: 'C', k: 'standard' }]);
+    expect(stripOrder(s)).toEqual(['A', 'C']);
+    S.undoCommand(A, done);
+    expect(row(s).map((r) => [r.x, r.n])).toEqual([[0, 'A'], [500, 'B'], [1000, 'C']]);
+    expect(stripOrder(s)).toEqual(['A', 'B', 'C']);
+  });
+  it('das letzte Kästchen lässt sich nicht einzeln entfernen', () => {
+    const s = setup();
+    s.insert(['A']);
+    expect(S.removeBlockTerminal(edit(s), A, s.placed()[0]!.id)).toBeNull();
+  });
+  it('benennt um, prüft Namen und setzt die Klemmenart', () => {
+    const s = setup();
+    s.insert(['A', 'B']);
+    const [a, b] = s.placed();
+    expect(S.renameBlockTerminal(s.p.s1.doc, A, b!.terminalId!, 'A')).toBeNull();
+    expect(S.renameBlockTerminal(s.p.s1.doc, A, b!.terminalId!, 'x y')).toBeNull();
+    expect(S.renameBlockTerminal(s.p.s1.doc, A, a!.terminalId!, 'A')).not.toBeNull();
+    S.renameBlockTerminal(s.p.s1.doc, A, b!.terminalId!, 'PE');
+    expect(row(s)).toEqual([{ x: 0, n: 'A', k: 'standard' }, { x: 500, n: 'PE', k: 'pe' }]);
+    S.renameBlockTerminal(s.p.s1.doc, A, b!.terminalId!, 'L2');
+    expect(row(s)[1]).toEqual({ x: 500, n: 'L2', k: 'standard' });
+  });
+  it('ein senkrecht gestapelter Block ist keine Reihe und lässt sich hier nicht umbauen', () => {
+    const s = setup();
+    s.insert(['A', 'B']);
+    const [a, b] = s.placed();
+    S.moveElements(s.page.doc, A, [b!.id], [-500, 500]);
+    expect(S.blockMembers(s.page.model(), a!.id)).toHaveLength(2);
+    expect(S.blockRow(s.page.model(), a!.id)).toBeNull();
+    expect(S.insertBlockTerminal(edit(s), A, a!.id, 'after', 'C')).toBeNull();
+    expect(S.moveBlockTerminal(edit(s), A, a!.id, 1)).toBeNull();
+    expect(S.removeBlockTerminal(edit(s), A, a!.id)).toBeNull();
+  });
+});

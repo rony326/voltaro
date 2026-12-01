@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  symbolFunction, blockMembers, deleteStrip, isBlockBox, combine, placementTag, placementRating, coilRefAt, coreLabel, sheetImages, add, branchShapes, connect, connectPoles, defaultPoles, asPinTarget, canConnect, lineDash, placeRailSet, planPoles, poles, railSets, railBounds, railSetY, RAIL_PITCH, resizeRail, railShift, fullEnds, applySegmentMove, skippedPoles, connectionRoute, connectionShapes, createText, drawingArea, extractFragment, GRID, insertFragment, junctionDegrees, junctionShapes, moveElements, nearestOnPolyline,
-  LABEL_STEP, columnOffset, symbolKey, moveLabel, orientElements, placeLabel, placementShapes, railShapes, removeElements, resolveEndpoint, route, segmentAt, segmentMove, moveSegment, SHEETS, sheetShapes, snap as toGrid, snapPoint, snapToField, T, transform, UNKNOWN_SYMBOL, readWireCodes, wireCodes, wireLooks, wireRoutes, wireStyles,
+  symbolFunction, blockMembers, removeWithBlocks as sharedRemoveWithBlocks, placementTag, placementRating, coilRefAt, coreLabel, sheetImages, add, branchShapes, connect, connectPoles, defaultPoles, asPinTarget, canConnect, lineDash, placeRailSet, planPoles, poles, railSets, railBounds, railSetY, RAIL_PITCH, resizeRail, railShift, fullEnds, applySegmentMove, skippedPoles, connectionRoute, connectionShapes, createText, drawingArea, extractFragment, GRID, insertFragment, junctionDegrees, junctionShapes, moveElements, nearestOnPolyline,
+  LABEL_STEP, columnOffset, symbolKey, moveLabel, orientElements, placeLabel, placementShapes, railShapes, resolveEndpoint, route, segmentAt, segmentMove, moveSegment, SHEETS, sheetShapes, snap as toGrid, snapPoint, snapToField, T, transform, UNKNOWN_SYMBOL, readWireCodes, wireCodes, wireLooks, wireRoutes, wireStyles,
   type Fragment, type Id, type PageModel, type PolePlan, type Pt, type Rot, type Shape, type TitleInfo, type WireTarget,
 } from '@voltaro/shared';
 import type { ProjectSession, Snapshot } from '../session';
@@ -251,13 +251,7 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
     setWire(null);
   };
 
-  /** Löscht die Auswahl; die Leiste eines Klemmenblocks geht mit, wenn sonst nichts mehr von ihr gezeichnet ist. */
-  const removeWithBlocks = (ids: Id[]) => {
-    const gone = new Set(ids);
-    const strips = new Set(ids.flatMap((i) => { const p = model.placements.get(i); return p && isBlockBox(p.symbol) && p.deviceId ? [p.deviceId] : []; }));
-    const dropped = [...strips].filter((s) => (snap.project.byDevice.get(s) ?? []).every((l) => gone.has(l.placement.id)));
-    return combine('Löschen', removeElements(handle.doc, session.ctx, ids), ...dropped.map((s) => deleteStrip(location.doc, session.ctx, s)));
-  };
+  const removeWithBlocks = (ids: Id[]) => sharedRemoveWithBlocks({ pageDoc: handle.doc, locationDoc: location.doc, locationId: page.locationId }, session.ctx, ids, (s) => snap.project.byDevice.get(s));
   const insert = (fragment: Fragment, at: Pt) => session.insert(() => insertFragment({ indexDoc: session.doc, locationDoc: location.doc, pageDoc: handle.doc, locationId: page.locationId, pageId: page.id }, session.ctx, fragment, at));
 
   const down = (e: React.PointerEvent) => {

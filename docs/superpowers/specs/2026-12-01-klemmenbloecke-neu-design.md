@@ -61,5 +61,5 @@ Befehle samt Umkehr und gleichzeitiger Änderung; Klemmenplan, mehrpoliges Verbi
 Umgesetzt: Darstellung, Definieren (Formular mit Vorlagen), Ganzer Block für Auswählen, Verschieben, Kopieren, Löschen mit Leiste, Wenden mit R, Vorlagen als Makro.
 Abweichungen vom Entwurf, vom Auftraggeber noch nicht bestätigt:
 - Keine gespeicherte `blockId`; die Gruppe folgt aus Leiste und Nachbarschaft (5 mm). Kästchen, die auseinandergerückt werden, bilden getrennte Gruppen, jede mit eigenem Kennzeichen.
-- Klemmen am gesetzten Block einfügen, verschieben, entfernen: nur im Klemmeneditor, das Kästchen entsteht dort nicht mit. Eigener Schritt, falls gewünscht.
+- Klemmen am gesetzten Block einfügen, tauschen, umbenennen, entfernen: umgesetzt (`block-edit.ts`, Eigenschaften «Klemmen des Blocks»), nur für Blöcke in einer waagrechten Reihe. Beim Entfernen gehen die Leitungen des Kästchens mit (Hinweis mit «Rückgängig»), nicht «offen stehen». Klemmen, die nur im Klemmeneditor angelegt werden, haben weiterhin kein Kästchen.
 - Wenden dreht nur um 180 Grad (intern oben oder unten); 90 Grad und Spiegeln gibt es für Blöcke nicht.

@@ -1,11 +1,11 @@
 import type * as Y from 'yjs';
 import { z } from 'zod';
 import { combine, run, type AppliedCommand, type CommandContext } from './commands';
-import { DEVICE_DATA, point, rotation } from './entities';
+import { DEVICE_DATA, point, rotation, TAP_STYLES } from './entities';
 import { add, snapPoint, type Pt } from './geometry';
 import { newId, type Id } from './ids';
 import type { MvValue } from './mv';
-import { endpointKey, readDevices, readPage, type Device, type Endpoint, type PageModel } from './page';
+import { byAge, endpointKey, readDevices, readPage, type Device, type Endpoint, type PageModel } from './page';
 import { namingFor, RUNNING, suggestTag, takenTags } from './naming';
 import { freezeSymbol, keyFunction, readSymbols, symbolFunction, symbolKey, symbolSchema, type SymbolDef } from './symbols';
 import { createTerminal, readTerminals } from './terminals';
@@ -21,7 +21,7 @@ export const fragmentSchema = z.object({
   placements: z.array(z.object({ ref, pos: point, rot: rotation, mirror: z.boolean(), symbol: z.string().max(120), device: ref.optional(), potential: z.uuid().optional(), pins: z.record(z.string().max(40), z.string().max(200)).optional() })).max(2000),
   /** `rail`: Potenzial der Schiene, an der der Punkt abgreift. Schienen selbst gehören nicht zum Ausschnitt. */
   junctions: z.array(z.object({ ref, pos: point, rail: z.uuid().optional() })).max(2000),
-  connections: z.array(z.object({ a: fragmentEnd, b: fragmentEnd, via: z.array(point).max(200), color: z.string().max(20), crossSection: z.string().max(20), potential: z.uuid().optional(), lineColor: z.string().max(20).optional() })).max(4000),
+  connections: z.array(z.object({ a: fragmentEnd, b: fragmentEnd, via: z.array(point).max(200), color: z.string().max(20), crossSection: z.string().max(20), potential: z.uuid().optional(), lineColor: z.string().max(20).optional(), join: z.enum(TAP_STYLES).optional() })).max(4000),
   texts: z.array(z.object({ pos: point, text: z.string().max(500), size: z.number().int().min(100).max(2000) })).max(500),
 });
 export type Fragment = z.infer<typeof fragmentSchema>;
@@ -43,7 +43,8 @@ export function extractFragment(model: PageModel, symbols: Map<string, SymbolDef
   }
   const junctions = [...model.junctions.values()].filter((j) => included.has(j.id));
   const texts = [...model.texts.values()].filter((t) => chosen.has(t.id));
-  const connections = [...model.connections.values()].filter((c) => included.has(idOf(c.a)) && included.has(idOf(c.b)));
+  // Nach Alter, damit eingefügt dieselbe Leitung die erste an ihrem Anschluss bleibt.
+  const connections = [...model.connections.values()].filter((c) => included.has(idOf(c.a)) && included.has(idOf(c.b))).sort(byAge);
   const all = [...placements, ...junctions, ...texts].map((e) => e.pos);
   const origin = snapPoint([Math.min(...all.map((p) => p[0]), Infinity), Math.min(...all.map((p) => p[1]), Infinity)]);
   const rel = ([x, y]: Pt): Pt => [x - origin[0], y - origin[1]];
@@ -69,7 +70,7 @@ export function extractFragment(model: PageModel, symbols: Map<string, SymbolDef
       const potential = j.railId ? model.rails.get(j.railId)?.potentialId : undefined;
       return { ref: j.id, pos: rel(j.pos), ...(potential ? { rail: potential } : {}) };
     }),
-    connections: connections.map((c) => ({ a: c.a, b: c.b, via: c.via.map(rel), color: c.color, crossSection: c.crossSection, ...(c.potentialId ? { potential: c.potentialId } : {}), ...(c.lineColor ? { lineColor: c.lineColor } : {}) })),
+    connections: connections.map((c) => ({ a: c.a, b: c.b, via: c.via.map(rel), color: c.color, crossSection: c.crossSection, ...(c.potentialId ? { potential: c.potentialId } : {}), ...(c.lineColor ? { lineColor: c.lineColor } : {}), ...(c.join ? { join: c.join } : {}) })),
     texts: texts.map((t) => ({ pos: rel(t.pos), text: t.text, size: t.size })),
   };
 }
@@ -169,7 +170,7 @@ export function insertFragment(target: InsertTarget, ctx: CommandContext, input:
     };
     for (const c of fragment.connections) {
       const a = end(c.a), b = end(c.b);
-      if (a && b && endpointKey(a) !== endpointKey(b)) r.create('connections', { a, b, via: c.via.map(move), color: c.color, crossSection: c.crossSection, potentialId: c.potential, lineColor: c.lineColor }, { number: { value: '', mode: 'auto' } });
+      if (a && b && endpointKey(a) !== endpointKey(b)) r.create('connections', { a, b, via: c.via.map(move), color: c.color, crossSection: c.crossSection, potentialId: c.potential, lineColor: c.lineColor, join: c.join }, { number: { value: '', mode: 'auto' } });
     }
     for (const t of fragment.texts) ids.push(r.create('texts', { pos: move(t.pos), text: t.text, size: t.size }));
   });

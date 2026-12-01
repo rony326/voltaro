@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import {
   assignContactNames, assignToDevice, deviceChoices, combine, computeNets, CORE_COLORS, createDevice, planContactRenumber, extractFragment, KIND_NAMES, namingFor, orientElements, pathAt, removeElements, resetRoute, saveMacro, setPlain, suggestTag, symbolLetter, T, takenTags,
-  EMPTY_MV, DEVICE_DATA, symbolFunction, type Connection, type EntityKind, type Id,
+  EMPTY_MV, DEVICE_DATA, symbolFunction, TAP_STYLES, type Connection, type EntityKind, type Id,
 } from '@voltaro/shared';
 import { MvField } from '../MvField';
 import type { ProjectSession, Snapshot } from '../session';
@@ -119,6 +119,12 @@ export function ElementDetails({ session, snap, state, nav }: { session: Project
         <CoreSelect session={session} snap={snap} state={state} id={id} />
         <ColorField label={T.lineColor} value={connection.lineColor ?? null} readOnly={readOnly} onChange={(c) => set('connections', 'lineColor', c)} />
         <PotentialSelect session={session} snap={snap} state={state} kind="connections" id={id} value={connection.potentialId ?? null} />
+        {('placement' in connection.a || 'placement' in connection.b) && <>
+          <label className="plain">{T.pinJoin}<select aria-label={T.pinJoin} value={connection.join ?? ''} disabled={readOnly} onChange={(e) => set('connections', 'join', e.target.value || null)}>
+            <option value="">{T.pinJoinDefault}</option>{TAP_STYLES.map((s) => <option key={s} value={s}>{T.tapStyleNames[s]}</option>)}
+          </select></label>
+          <p className="muted">{T.pinJoinHint}</p>
+        </>}
         <p className="muted">{T.net}: {netText(nets.find((n) => n.connections.includes(id))?.pins ?? []) || '–'}</p>
       </>}
       {rail && <RailDetails session={session} snap={snap} state={state} id={id} />}

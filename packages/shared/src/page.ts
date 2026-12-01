@@ -1,8 +1,8 @@
 import type * as Y from 'yjs';
-import { DEVICE_DATA, GRID, readColor, type DeviceData, type EntityKind, type PageFormat } from './entities';
+import { DEVICE_DATA, GRID, readColor, type DeviceData, type EntityKind, type PageFormat, type TapStyle, TAP_STYLES } from './entities';
 import { entityMap, readEntities, type InvalidEntity, type Location } from './index-doc';
 import { route, snap, snapPoint, transform, transformDir, add, type Dir, type Pt, type Rot } from './geometry';
-import type { Id } from './ids';
+import { isId, type Id } from './ids';
 import { flatEntries, resolveMv, type MvValue } from './mv';
 import type { SymbolDef } from './symbols';
 
@@ -20,7 +20,11 @@ export interface Placement {
 /** Mit `railId` ein Abgriff; dessen Höhe kommt aus der Schiene. */
 export interface Junction { id: Id; pos: Pt; railId?: Id | null }
 export interface Rail { id: Id; potentialId: Id; y: number; x1: number; x2: number }
-export interface Connection { id: Id; a: Endpoint; b: Endpoint; via: Pt[]; color: string; crossSection: string; number: MvValue; splitFrom: Id | null; potentialId?: Id | null; coreId?: Id | null; lineColor?: string | null }
+export interface Connection { id: Id; a: Endpoint; b: Endpoint; via: Pt[]; color: string; crossSection: string; number: MvValue; splitFrom: Id | null; potentialId?: Id | null; coreId?: Id | null; lineColor?: string | null;
+  /** Darstellung an Anschlüssen mit mehreren Leitungen; `null` = Vorgabe. */
+  join?: TapStyle | null;
+  /** Beim Teilen entstandene Hälften: die ursprüngliche Verbindung. */
+  origin?: Id | null }
 export interface PageText { id: Id; pos: Pt; text: string; size: number }
 export interface PageModel {
   placements: Map<Id, Placement>; junctions: Map<Id, Junction>; connections: Map<Id, Connection>; texts: Map<Id, PageText>; rails: Map<Id, Rail>; invalid: InvalidEntity[];
@@ -59,7 +63,7 @@ export function readPage(doc: Y.Doc): PageModel {
     model.junctions.set(id, { id, pos: y === undefined ? pos : [pos[0], y], ...(railId ? { railId } : {}) });
   }
   for (const { id, plain, mv } of live('connections'))
-    model.connections.set(id, { id, a: plain.a as Endpoint, b: plain.b as Endpoint, via: plain.via as Pt[], color: plain.color as string, crossSection: plain.crossSection as string, number: mv('number'), splitFrom: (plain.splitFrom as Id | undefined) ?? null, potentialId: (plain.potentialId as Id | undefined) ?? null, coreId: (plain.coreId as Id | undefined) ?? null, lineColor: readColor(plain.lineColor) });
+    model.connections.set(id, { id, a: plain.a as Endpoint, b: plain.b as Endpoint, via: plain.via as Pt[], color: plain.color as string, crossSection: plain.crossSection as string, number: mv('number'), splitFrom: (plain.splitFrom as Id | undefined) ?? null, potentialId: (plain.potentialId as Id | undefined) ?? null, coreId: (plain.coreId as Id | undefined) ?? null, lineColor: readColor(plain.lineColor), join: TAP_STYLES.find((s) => s === plain.join) ?? null, origin: isId(plain.origin) ? plain.origin : null });
   for (const { id, plain } of live('texts')) model.texts.set(id, { id, pos: plain.pos as Pt, text: plain.text as string, size: plain.size as number });
   return model;
 }
@@ -86,6 +90,36 @@ export function resolveEndpoint(model: PageModel, symbols: Map<string, SymbolDef
 export function connectionRoute(model: PageModel, symbols: Map<string, SymbolDef>, c: Connection): Pt[] | null {
   const a = resolveEndpoint(model, symbols, c.a), b = resolveEndpoint(model, symbols, c.b);
   return a && b ? route(a.pos, a.dir, b.pos, b.dir, c.via) : null;
+}
+
+/** Anlagereihenfolge: Kennungen steigen mit der Zeit (UUIDv7). Geteilte Leitungen zählen wie ihr Ursprung. */
+export function byAge(a: Connection, b: Connection): number {
+  const [x, y] = [a.origin ?? a.id, b.origin ?? b.id];
+  return x < y ? -1 : x > y ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+}
+
+/**
+ * Leitungsenden, die durchgeschlauft gezeichnet werden. Hängen mehrere Verbindungen am selben Anschluss, läuft die
+ * älteste, die nicht auf «durchgeschlauft» steht (sonst die älteste), normal; jede weitere ohne «Punkt» schräg.
+ */
+export function pinLoops(model: PageModel, symbols: Map<string, SymbolDef>): Map<Id, ('a' | 'b')[]> {
+  const pins = new Map<string, { c: Connection; end: 'a' | 'b' }[]>();
+  for (const c of [...model.connections.values()].sort(byAge)) {
+    if (!resolveEndpoint(model, symbols, c.a) || !resolveEndpoint(model, symbols, c.b)) continue;
+    for (const end of ['a', 'b'] as const) {
+      const e = c[end];
+      if (!('placement' in e)) continue;
+      const key = endpointKey(e);
+      const list = pins.get(key);
+      if (list) list.push({ c, end }); else pins.set(key, [{ c, end }]);
+    }
+  }
+  const result = new Map<Id, ('a' | 'b')[]>();
+  for (const list of pins.values()) {
+    const lead = list.find((x) => x.c.join !== 'loop') ?? list[0]!;
+    for (const x of list) if (x !== lead && x.c.join !== 'dot') result.set(x.c.id, [...(result.get(x.c.id) ?? []), x.end].sort());
+  }
+  return result;
 }
 
 export function junctionDegrees(model: PageModel): Map<Id, number> {
@@ -145,8 +179,9 @@ export function computeNets(model: PageModel, symbols: Map<string, SymbolDef>): 
 /**
  * Punkte, an denen sich die Leitungen eines Netzes verzweigen (mindestens drei Richtungen): dort steht ein
  * Verbindungspunkt, ob an einem eigenen Objekt oder dort, wo sich zwei Leitungen eines Anschlusses trennen.
+ * `paths` sind die Wege, nach denen gezählt wird, sonst die logischen; schräge Stücke zählen nicht.
  */
-export function branchPoints(model: PageModel, symbols: Map<string, SymbolDef>): Pt[] {
+export function branchPoints(model: PageModel, symbols: Map<string, SymbolDef>, paths?: Map<Id, Pt[]>): Pt[] {
   const result: Pt[] = [];
   for (const net of computeNets(model, symbols)) {
     if (net.connections.length < 2) continue;
@@ -155,10 +190,11 @@ export function branchPoints(model: PageModel, symbols: Map<string, SymbolDef>):
     const lines: [Lines, Lines] = [new Map<number, [number, number][]>(), new Map<number, [number, number][]>()];
     const vertices = new Map<string, Pt>();
     for (const id of net.connections) {
-      const path = connectionRoute(model, symbols, model.connections.get(id)!)!;
+      const path = paths?.get(id) ?? connectionRoute(model, symbols, model.connections.get(id)!)!;
       for (const p of path) vertices.set(p.join(), p);
       for (let i = 0; i + 1 < path.length; i++) {
         const [a, b] = [path[i]!, path[i + 1]!];
+        if (a[0] !== b[0] && a[1] !== b[1]) continue;
         const axis = a[0] === b[0] ? 0 : 1;
         const other = 1 - axis;
         const list = lines[axis].get(a[axis]) ?? [];

@@ -402,3 +402,203 @@ describe('Einrasten auf die Felder', () => {
     }
   });
 });
+
+describe('Abschlaufen an Anschlüssen', () => {
+  const TITLE = { project: '', plant: '', location: '', pageNumber: '1', pageName: '' };
+  /** Sicherung bei (100 mm, 50 mm); ihr Anschluss 2 liegt unten bei (10000, 5750). */
+  function setup() {
+    const s = sheet();
+    const f = s.place('sicherung', 10000, 5000);
+    /** Leitung vom Anschluss zu einem neuen Schliesser; liefert die neue Verbindung. */
+    const to = (x: number, y = 10000) => {
+      const k = s.place('schliesser', x, y);
+      return added(() => s.wire(s.pin(f, '2'), s.pin(k, '13')));
+    };
+    const added = (action: () => unknown) => {
+      const before = new Set(s.model().connections.keys());
+      action();
+      return [...s.model().connections.keys()].find((id) => !before.has(id))!;
+    };
+    const shapes = () => S.pageShapes({ model: s.model(), symbols: s.symbols(), devices: s.devices(), format: 'A3L', paths: 10, title: TITLE });
+    const dots = () => shapes().flatMap((x) => (x.t === 'circle' && x.fill ? [x.c.join()] : []));
+    const paths = () => S.wirePaths(s.model(), s.symbols(), undefined);
+    const logical = (id: string) => S.connectionRoute(s.model(), s.symbols(), s.model().connections.get(id)!)!;
+    const loops = () => Object.fromEntries(S.pinLoops(s.model(), s.symbols()));
+    const join = (id: string, value: string | null) => S.setPlain(s.target.pageDoc, A, { kind: 'connections', id, field: 'join' }, value);
+    return { ...s, f, to, added, shapes, dots, paths, logical, loops, join };
+  }
+
+  it('führt die zweite Leitung am Anschluss schräg und ohne Punkt, die erste normal', () => {
+    const s = setup();
+    const first = s.to(12500), second = s.to(7500);
+    expect(s.loops()).toEqual({ [second]: ['a'] });
+    expect(s.paths().get(first)).toEqual(s.logical(first));
+    expect(s.paths().get(second)).toEqual([[10000, 5750], [9750, 6000], [9750, 7500], [7500, 7500], [7500, 9250]]);
+    expect(s.dots()).toEqual([]);
+    // Bildschirm und PDF zeichnen dieselben Formen.
+    expect(s.shapes()).toContainEqual({ t: 'line', pts: s.paths().get(second) });
+  });
+  it('zeichnet mit «Punkt» wie bisher, und die Vorgabe lässt sich wiederherstellen', () => {
+    const s = setup();
+    s.to(12500);
+    const second = s.to(7500);
+    s.join(second, 'dot');
+    expect(s.loops()).toEqual({});
+    expect(s.paths().get(second)).toEqual(s.logical(second));
+    expect(s.dots()).toEqual(['10000,7500']);
+    s.join(second, null);
+    expect(s.dots()).toEqual([]);
+  });
+  it('führt mit «durchgeschlauft» an der ersten Leitung die nächste normal', () => {
+    const s = setup();
+    const first = s.to(12500), second = s.to(7500);
+    s.join(first, 'loop');
+    expect(s.loops()).toEqual({ [first]: ['a'] });
+    // Sind alle so eingestellt, bleibt trotzdem die erste die normale.
+    s.join(second, 'loop');
+    expect(s.loops()).toEqual({ [second]: ['a'] });
+  });
+  it('lässt eine einzelne Leitung immer normal und die verbleibende nach dem Löschen der ersten', () => {
+    const s = setup();
+    const first = s.to(12500);
+    s.join(first, 'loop');
+    expect(s.loops()).toEqual({});
+    s.join(first, null);
+    const second = s.to(7500);
+    S.removeElements(s.target.pageDoc, A, [first]);
+    expect(s.loops()).toEqual({});
+    expect(s.paths().get(second)).toEqual(s.logical(second));
+  });
+  it('behält beim Abzweig mitten auf einer Leitung den Punkt, auch auf der durchgeschlauften', () => {
+    const s = setup();
+    const first = s.to(12500), second = s.to(7500);
+    const lamp = s.place('meldeleuchte', 15000, 15000);
+    s.wire({ type: 'wire', connection: first, point: [12500, 8500] }, s.pin(lamp, 'X1'));
+    expect(s.dots()).toEqual(['12500,8500']);
+    // Die Hälften der ersten Leitung bleiben die ältere: Die zweite läuft weiter schräg.
+    expect(Object.keys(s.loops())).toEqual([second]);
+    const other = s.place('meldeleuchte', 5000, 15000);
+    s.wire({ type: 'wire', connection: second, point: [7500, 8500] }, s.pin(other, 'X1'));
+    expect(s.dots().sort()).toEqual(['12500,8500', '7500,8500']);
+    expect(Object.values(s.loops())).toEqual([['a']]);
+  });
+  it('behält den Punkt, wenn der Abzweig auf dem ersten Teilstück der durchgeschlauften Leitung sitzt', () => {
+    const s = setup();
+    s.to(12500);
+    // Gerade nach unten: Die Verbindung wird 2,5 mm daneben geführt und mitten darauf angezapft.
+    const straight = s.to(10000, 15000);
+    const lamp = s.place('meldeleuchte', 5000, 20000);
+    s.wire({ type: 'wire', connection: straight, point: [10000, 11000] }, s.pin(lamp, 'X1'));
+    expect(s.dots()).toContain('10000,11000');
+    expect(s.dots()).not.toContain('10000,5750');
+  });
+  it('ändert weder Netzliste noch Auszug', () => {
+    const s = setup();
+    s.to(12500);
+    const second = s.to(7500);
+    const looped = [S.computeNets(s.model(), s.symbols()), S.extractPage(s.model())];
+    s.join(second, 'dot');
+    expect([S.computeNets(s.model(), s.symbols()), S.extractPage(s.model())]).toEqual(looped);
+  });
+  it('staffelt mehrere Leitungen und trennt gleich verlaufende ohne Punkt', () => {
+    const s = setup();
+    const first = s.to(12500), second = s.to(7500), third = s.to(5000);
+    expect(s.paths().get(second)).toEqual([[10000, 5750], [9750, 6000], [9750, 7500], [7500, 7500], [7500, 9250]]);
+    expect(s.paths().get(third)).toEqual([[10000, 5750], [9500, 6000], [9500, 7000], [5000, 7000], [5000, 9250]]);
+    expect(s.paths().get(first)).toEqual(s.logical(first));
+    // Auch auf derselben Seite wie die erste.
+    const fourth = s.to(15000);
+    expect(s.paths().get(fourth)).toEqual([[10000, 5750], [10250, 6000], [10250, 7250], [15000, 7250], [15000, 9250]]);
+    expect(s.dots()).toEqual([]);
+  });
+  it('führt eine gerade Leitung daneben und rechtwinklig an ihr anderes Ende zurück', () => {
+    const s = setup();
+    s.to(12500);
+    const straight = s.to(10000, 15000);
+    // Die erste biegt nach rechts ab, die gerade weicht nach links aus.
+    expect(s.paths().get(straight)).toEqual([[10000, 5750], [9750, 6000], [9750, 14000], [10000, 14000], [10000, 14250]]);
+    expect(s.dots()).toEqual([]);
+  });
+  it('behandelt sehr kurze erste Teilstücke und seitlich wegführende Leitungen', () => {
+    const s = setup();
+    s.to(12500);
+    const drawn = (via: S.Pt[], x = 5000) => {
+      const k = s.place('schliesser', x, 10000);
+      const id = s.added(() => S.connect(s.target.pageDoc, A, s.symbols(), s.pin(s.f, '2'), s.pin(k, '13'), via));
+      const path = s.paths().get(id)!, ends = [s.logical(id)[0], s.logical(id).at(-1)];
+      S.removeElements(s.target.pageDoc, A, [id, k]);
+      expect([path[0], path.at(-1)]).toEqual(ends);
+      return path;
+    };
+    // Ecke schon nach 2,5 mm: eine Schräge direkt auf das Querstück.
+    expect(drawn([[10000, 6000], [5000, 6000]]).slice(0, 2)).toEqual([[10000, 5750], [9750, 6000]]);
+    // Kürzer als 2,5 mm (neben dem Raster): Die Schräge wird flacher, nie rückwärts.
+    expect(drawn([[10000, 5850], [5000, 5850]]).slice(0, 2)).toEqual([[10000, 5750], [9750, 5850]]);
+    // Seitlich aus dem Anschluss: Schräge nach aussen, in Richtung des Anschlusses.
+    const side = S.createJunction(s.target.pageDoc, A, [5000, 5750]).id;
+    const id = s.added(() => s.wire(s.pin(s.f, '2'), { type: 'junction', id: side }));
+    expect(s.paths().get(id)).toEqual([[10000, 5750], [9750, 6000], [5250, 6000], [5250, 5750], [5000, 5750]]);
+  });
+  it('läuft eine gerade Leitung an beiden Anschlüssen schräg, wenn an beiden schon eine hängt', () => {
+    const s = setup();
+    s.to(12500);
+    const k = s.place('schliesser', 10000, 15000), lamp = s.place('meldeleuchte', 5000, 20000);
+    s.wire(s.pin(k, '13'), s.pin(lamp, 'X1'));
+    const straight = s.added(() => s.wire(s.pin(s.f, '2'), s.pin(k, '13')));
+    const path = s.paths().get(straight)!;
+    expect(path).toHaveLength(4);
+    expect([path[0], path.at(-1)]).toEqual([[10000, 5750], [10000, 14250]]);
+    expect(path[1]![0]).toBe(path[2]![0]);
+  });
+  it('läuft an beiden Anschlüssen schräg, wenn an beiden schon eine Leitung hängt', () => {
+    const s = setup();
+    s.to(12500);
+    const k = s.place('schliesser', 7500, 10000), lamp = s.place('meldeleuchte', 5000, 15000);
+    s.wire(s.pin(k, '13'), s.pin(lamp, 'X1'));
+    const both = s.added(() => s.wire(s.pin(s.f, '2'), s.pin(k, '13')));
+    expect(s.loops()[both]).toEqual(['a', 'b']);
+    const path = s.paths().get(both)!;
+    const slanted = (i: number) => path[i]![0] !== path[i + 1]![0] && path[i]![1] !== path[i + 1]![1];
+    expect([slanted(0), slanted(path.length - 2)]).toEqual([true, true]);
+    expect([path[0], path.at(-1)]).toEqual([[10000, 5750], [7500, 9250]]);
+  });
+  it('läuft gerade an eine durchgeschlaufte Schiene an beiden Enden schräg nach rechts ein', () => {
+    const s = setup();
+    s.to(12500);
+    const potential = S.createPotential(s.target.indexDoc, A, 'LoxLink +', { tap: 'loop' }).id;
+    const rail = S.createRail(s.target.pageDoc, A, { potentialId: potential, y: 15000, x1: 5000, x2: 15000 }).id;
+    const id = s.added(() => s.wire(s.pin(s.f, '2'), { type: 'rail', rail, x: 10000 }));
+    const path = S.wirePaths(s.model(), s.symbols(), S.readIndex(s.target.indexDoc).potentials).get(id)!;
+    expect(path).toEqual([[10000, 5750], [9750, 6000], [9750, 14750], [10000, 15000]]);
+  });
+  it('ist unabhängig von der Reihenfolge im Dokument', () => {
+    const s = setup();
+    s.to(12500); s.to(7500); s.to(5000);
+    const model = s.model();
+    const reversed = { ...model, connections: new Map([...model.connections].reverse()) };
+    expect(S.pinLoops(reversed, s.symbols())).toEqual(S.pinLoops(model, s.symbols()));
+    expect(S.wirePaths(reversed, s.symbols(), undefined)).toEqual(S.wirePaths(model, s.symbols(), undefined));
+  });
+  it('liest unbekannte Werte als Vorgabe, ohne die Leitung zu verlieren', () => {
+    const s = setup();
+    const first = s.to(12500);
+    s.join(first, 'sonstwie');
+    expect(s.model().connections.get(first)!.join).toBeNull();
+    expect(s.model().invalid).toEqual([]);
+  });
+  it('kopiert Einstellung und Reihenfolge mit dem Ausschnitt', () => {
+    const s = setup();
+    const first = s.to(12500), second = s.to(7500);
+    s.join(first, 'loop');
+    const model = s.model();
+    const reversed = { ...model, connections: new Map([...model.connections].reverse()) };
+    const fragment = S.extractFragment(reversed, s.symbols(), [...model.placements.keys()]);
+    expect(fragment.connections.map((c) => c.join)).toEqual(['loop', undefined]);
+    expect(S.fragmentSchema.parse(fragment).connections[0]!.join).toBe('loop');
+    const copy = sheet();
+    S.insertFragment(copy.target, A, fragment, [10000, 5000]);
+    expect([...copy.model().connections.values()].map((c) => c.join)).toEqual(['loop', null]);
+    expect(S.pinLoops(copy.model(), copy.symbols()).size).toBe(1);
+    expect(second).toBeDefined();
+  });
+});

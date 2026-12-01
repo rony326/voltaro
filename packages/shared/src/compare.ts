@@ -1,11 +1,12 @@
 /** Vergleich zweier Projektstände: strukturell je Objekt und grafisch je Seite. */
 import * as Y from 'yjs';
-import { isMvField, kindsOf, type EntityKind, type PageFormat } from './entities';
+import { isMvField, kindsOf, TAP_STYLES, type EntityKind, type PageFormat, type TapStyle } from './entities';
 import type { Id } from './ids';
 import { entityMap, mvSource, readIndex, type ProjectIndex } from './index-doc';
 import { resolveMv } from './mv';
 import { emptyPage, pathCount, readDevices, rowCount, readPage, type PageModel } from './page';
 import type { ProjectDocs } from './project-file';
+import { T } from './texts';
 import { extractPage, resolveProject, type Project, type ProjectDevice, type ProjectTerminal } from './refs';
 import { pageShapes } from './scene';
 import { readSymbols, type Shape, type SymbolDef } from './symbols';
@@ -137,7 +138,10 @@ function structure(before: ProjectDocs, after: ProjectDocs, a: ProjectState, b: 
       for (const field of new Set([...from.keys(), ...to.keys()])) {
         if (from.get(field) === to.get(field)) continue;
         const target = REFERENCES[field];
-        const show = (state: ProjectState, value: string | undefined) => (value && target ? describe(state, target, value, undefined) : (value ?? ''));
+        const show = (state: ProjectState, value: string | undefined) => {
+          if (value && target) return describe(state, target, value, undefined);
+          return (field === 'join' && TAP_STYLES.find((s) => s === value) ? T.tapStyleNames[value as TapStyle] : value) ?? '';
+        };
         fields.push({ field, before: show(a, from.get(field)), after: show(b, to.get(field)) });
       }
       if (fields.length) changes.push({ kind, id, label: describe(b, kind, id, y.pageId), change: 'changed', fields });

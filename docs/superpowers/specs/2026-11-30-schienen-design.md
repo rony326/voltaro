@@ -125,6 +125,10 @@ Vom Auftraggeber am 30.11.2026 bestätigt. [A] Der vorhandene «Verwendungszweck
 
 Vom Auftraggeber am 30.11.2026 bestätigt. [A] Hängen zwei Leitungen am selben Anschluss oder an derselben Klemme, läuft die zweite standardmässig schräg weg, ohne Punkt. Ein Abzweig mitten auf einer Leitung bleibt ein Punkt. Je Leitung zwischen «Punkt» und «durchgeschlauft» umschaltbar. Nur Darstellung; Netzliste und Klemmenplan bleiben gleich.
 
+- Normal läuft die älteste Leitung des Anschlusses, die nicht auf «durchgeschlauft» steht, sonst die älteste. Alter nach Kennung (UUIDv7); beim Teilen erben die Hälften das Alter (`origin`). [V]
+- Das erste Teilstück der übrigen rückt um 2,5 mm je belegter Stelle zur Seite (zur Abbiegung hin) und läuft auf den letzten 2,5 mm schräg ein. Gleich verlaufende Querstücke rücken näher zum Anschluss. Eine gerade Leitung springt vor dem anderen Ende rechtwinklig zurück; an einem durchgeschlauften Abgriff läuft sie dort schräg ein. [V]
+- Verbindungspunkte werden nach dem gezeichneten Weg gesetzt; ein Abzweig an einem eigenen Verbindungspunkt behält seinen Punkt. [V]
+
 ### Einrasten auf die Felder
 
 Vom Auftraggeber am 30.11.2026 bestätigt. [A] Zwei getrennte Schalter «Zeile mittig» und «Spalte mittig», anfangs aus. Beim Platzieren und Verschieben rastet der Einfügepunkt (bei mehrpoligen Geräten der erste Pol) auf die Mitte der Zeile bzw. Spalte, auf 2,5 mm gerundet.
@@ -186,6 +190,7 @@ bei `/`: `+S2 13/1`, damit nicht zwei Schrägstriche aufeinandertreffen. [V]
 |---|---|
 | Seite, neue Art `rails` | `potentialId`, `y`, `x1`, `x2`, `deletedAt`; `x1 < x2`, alles im Raster |
 | Seite, `junctions` | neu `railId` (optional) = Abgriff |
+| Seite, `connections` | neu `join` (`dot`/`loop`, optional) und `origin` (ursprüngliche Leitung beim Teilen, optional) |
 | Struktur, `potentials` | neu `style`, `tap` (optional) |
 | Struktur, neue Art `railSets` | `name` (Mehrwertfeld), `order`, `entries` (Name, Linienart, Abgriffart) |
 | Struktur, Einstellungen und Schrank | `rowsA3L`, `rowsA4P`, `rowsA4L`; nur Projekt: `refFormat` |

@@ -71,10 +71,14 @@ export const KINDS = {
   junctions: { doc: 'page', mv: [], plain: z.looseObject({ deletedAt, pos: point, railId: z.uuid().nullish() }) },
   /** Waagrechte Schiene eines Potenzials; `x1 < x2`, alles im Raster (prüfen die Befehle). */
   rails: { doc: 'page', mv: [], plain: z.looseObject({ deletedAt, potentialId: z.uuid(), y: coord, x1: coord, x2: coord }) },
-  /** `color` ist die Aderfarbe (Kürzel); `lineColor` färbt die Linie (`#rrggbb`, sonst beim Lesen übergangen). */
+  /**
+   * `color` ist die Aderfarbe (Kürzel); `lineColor` färbt die Linie (`#rrggbb`, sonst beim Lesen übergangen).
+   * `join`: Darstellung am Anschluss (`TAP_STYLES`, ohne Angabe die Vorgabe). `origin`: beim Teilen die ursprüngliche
+   * Verbindung; sie bestimmt die Anlagereihenfolge.
+   */
   connections: {
     doc: 'page', mv: ['number'],
-    plain: z.looseObject({ potentialId: z.uuid().nullish(), coreId: z.uuid().nullish(), deletedAt, a: endpoint, b: endpoint, via: z.array(point).max(200), color: z.string().max(20), crossSection: z.string().max(20), splitFrom: z.uuid().nullish(), lineColor: z.string().max(20).nullish() }),
+    plain: z.looseObject({ potentialId: z.uuid().nullish(), coreId: z.uuid().nullish(), deletedAt, a: endpoint, b: endpoint, via: z.array(point).max(200), color: z.string().max(20), crossSection: z.string().max(20), splitFrom: z.uuid().nullish(), lineColor: z.string().max(20).nullish(), join: z.string().max(20).nullish(), origin: z.string().max(64).nullish() }),
   },
   texts: { doc: 'page', mv: [], plain: z.looseObject({ deletedAt, pos: point, text: z.string().max(500), size: z.number().int().min(100).max(2000) }) },
 } as const;

@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { addCabinet, expect, team, test, tree } from './helpers';
-import { at, canvas, click, drag, elements, openPage, place } from './editor';
+import { at, canvas, click, drag, elements, openPage, place, wire } from './editor';
 
 type Open = Parameters<typeof team>[0];
 async function sheet(open: Open) {
@@ -296,6 +296,33 @@ test('Teilstück ziehen, Klick wählt nur aus, Fadenkreuz am Bildschirm und nich
   expect(await wirePoints(other)).toEqual(['100,57.5', '100,120', '150,120', '150,142.5']);
   await other.mouse.up();
   await expect(canvas(other).locator('[data-kind="connection"].selected')).toHaveCount(1);
+});
+
+test('Zweite Leitung am Anschluss läuft schräg ohne Punkt, umschaltbar auf «Punkt»', async ({ open }) => {
+  const page = await sheet(open);
+  await place(page, 'Sicherung', 100, 50);
+  await place(page, 'Sicherung', 125, 120);
+  await place(page, 'Sicherung', 75, 120);
+  await wire(page, [100, 57.5], [125, 112.5]);
+  await wire(page, [100, 57.5], [75, 112.5]);
+  await expect(elements(page, 'connection')).toHaveCount(2);
+  const points = () => elements(page, 'connection').locator('polyline.hit').evaluateAll((lines) => lines.map((l) => l.getAttribute('points')!));
+  const dots = canvas(page).locator('g.branches circle');
+  const looped = '10000,5750 9750,6000 9750,8500 7500,8500 7500,11250';
+  await expect.poll(points).toContain(looped);
+  await expect(dots).toHaveCount(0);
+
+  // Auf dem versetzten Teilstück angeklickt, ist die durchgeschlaufte Leitung gewählt.
+  await click(page, 97.5, 70);
+  const props = page.getByRole('region', { name: 'Eigenschaften' });
+  const join = props.getByLabel('Am Anschluss');
+  await expect(join).toHaveValue('');
+  await join.selectOption({ label: 'Punkt' });
+  await expect(dots).toHaveCount(1);
+  expect(await points()).not.toContain(looped);
+  await page.keyboard.press('Control+z');
+  await expect(dots).toHaveCount(0);
+  await expect.poll(points).toContain(looped);
 });
 
 /** Mitten der Symbolflächen in Millimetern; bei der symmetrischen Sicherung ist das der Einfügepunkt. */

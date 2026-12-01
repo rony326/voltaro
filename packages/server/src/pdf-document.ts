@@ -1,7 +1,7 @@
 import * as Y from 'yjs';
 import {
   buildDocumentation, extractPage, indexDocName, parseDocName, readDevices, readIndex, readLogo, readPage, readSymbols, readTerminals, resolveProject,
-  SHEETS, type DocOptions, type Id, type ProjectDevice, type ProjectTerminal, type Shape,
+  SHEETS, printScale, type DocOptions, type Id, type ProjectDevice, type ProjectTerminal, type Shape,
 } from '@voltaro/shared';
 import { renderPdf, type PdfPage } from './pdf-render';
 
@@ -11,11 +11,15 @@ export interface DocumentInput { projectId: Id; projectName: string; documents: 
 export type DocumentResult = Uint8Array | 'empty' | 'too-large';
 
 /** 100-mm-Strecke zum Nachmessen am unteren Rand. */
-function controlMark(height: number): Shape[] {
-  const y = height - 400;
+function controlMark(height: number, scale: number): Shape[] {
+  // Alle Masse in Zeichenmassen durch den Druckmassstab, damit die Strecke auf dem Papier 100 mm misst.
+  const m = (v: number) => Math.round(v / scale);
+  const y = height - m(400);
   return [
-    { t: 'line', w: 25, pts: [[2000, y], [12000, y]] }, { t: 'line', w: 25, pts: [[2000, y - 150], [2000, y + 150]] }, { t: 'line', w: 25, pts: [[12000, y - 150], [12000, y + 150]] },
-    { t: 'text', at: [12300, y + 90], text: 'Kontrollmass 100 mm', size: 250, anchor: 'start' },
+    { t: 'line', w: m(25), pts: [[m(2000), y], [m(2000) + m(10000), y]] },
+    { t: 'line', w: m(25), pts: [[m(2000), y - m(150)], [m(2000), y + m(150)]] },
+    { t: 'line', w: m(25), pts: [[m(2000) + m(10000), y - m(150)], [m(2000) + m(10000), y + m(150)]] },
+    { t: 'text', at: [m(12300), y + m(90)], text: 'Kontrollmass 100 mm', size: m(250), anchor: 'start' },
   ];
 }
 
@@ -51,7 +55,7 @@ export async function createDocumentPdf({ projectId, projectName, documents, req
       const drawing = sheet.draw();
       yield {
         format: sheet.format, section: sheet.section, bookmark: `${sheet.number} ${sheet.name}`, ...(sheet.pageId ? { pageId: sheet.pageId } : {}),
-        shapes: request.controlMark ? [...drawing.shapes, ...controlMark(SHEETS[sheet.format].height)] : drawing.shapes, images: drawing.images,
+        shapes: request.controlMark ? [...drawing.shapes, ...controlMark(SHEETS[sheet.format].height, printScale(sheet.format))] : drawing.shapes, images: drawing.images,
       };
     }
   }

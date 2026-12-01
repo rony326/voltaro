@@ -3,7 +3,7 @@ import { gzipSync } from 'node:zlib';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { fileURLToPath } from 'node:url';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
-import { importElmt, LIBRARY, libraryFile, placementShapes } from '@voltaro/shared';
+import { importElmt, LIBRARY, libraryFile, placementShapes, printScale } from '@voltaro/shared';
 import { LibraryService } from '../src/libraries';
 import { renderPdf } from '../src/pdf-render';
 import { importQet } from '../src/qet';
@@ -93,6 +93,8 @@ describe('Gedrehte QElectroTech-Texte im PDF', () => {
     const page = await (await getDocument({ data: new Uint8Array(buffer), verbosity: 0 }).promise).getPage(1);
     const items = (await page.getTextContent()).items as { str: string; transform: number[]; width: number }[];
     const mm = (pt: number) => (pt / 72) * 25.4;
+    // A4 wird auf A3-grosser Fläche gezeichnet und im PDF verkleinert: Zeichenmasse mal Druckmassstab.
+    const k = printScale('A4P');
     /** Leserichtung, Grundlinie (x) und senkrechte Ausdehnung in mm ab der linken oberen Blattecke. */
     const placed = (str: string) => {
       const { transform: [a, b, , , e, f], width } = items.find((i) => i.str === str)!;
@@ -101,13 +103,13 @@ describe('Gedrehte QElectroTech-Texte im PDF', () => {
     const up = placed('Aufwaerts'), down = placed('Abwaerts');
     expect([up.upwards, down.upwards]).toEqual([true, true]);
     // 270 Grad: Grundlinie durch den Punkt (90 mm / 100 mm), der Text beginnt dort und läuft nach oben.
-    expect(up.x).toBeCloseTo(90, 1);
-    expect(up.bottom).toBeCloseTo(100, 1);
-    expect(up.top).toBeLessThan(90);
+    expect(up.x).toBeCloseTo(90 * k, 1);
+    expect(up.bottom).toBeCloseTo(100 * k, 1);
+    expect(up.top).toBeLessThan(90 * k);
     // 90 Grad: der Text läuft vom Punkt nach unten; die Grundlinie liegt um die Versalhöhe (2,31 mm) rechts davon.
-    expect(down.x).toBeCloseTo(112.31, 1);
-    expect(down.top).toBeCloseTo(100, 1);
-    expect(down.bottom).toBeGreaterThan(110);
+    expect(down.x).toBeCloseTo(112.31 * k, 1);
+    expect(down.top).toBeCloseTo(100 * k, 1);
+    expect(down.bottom).toBeGreaterThan(110 * k);
   });
 });
 

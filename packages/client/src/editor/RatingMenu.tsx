@@ -16,15 +16,30 @@ export function RatingMenu({ session, snap, state, placementId, at, onClose }: {
   const device = placement?.deviceId ? state.devices.get(placement.deviceId) : undefined;
   const symbolKey = (device && snap.project.byDevice.get(device.id)?.[0]?.placement.s) || placement?.symbol || '';
   const { options, used } = useRatingChoices(snap, symbolKey);
+  const hasDevice = !!device;
   const close = useRef(onClose);
   close.current = onClose;
   // In den sichtbaren Bereich klemmen, sobald die Grösse bekannt ist.
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
-    const { width, height } = el.getBoundingClientRect();
-    setPos([Math.max(4, Math.min(at[0], window.innerWidth - width - 4)), Math.max(4, Math.min(at[1], window.innerHeight - height - 4))]);
-  }, [at, device?.data?.rating?.value]);
+    const clamp = () => {
+      const { width, height } = el.getBoundingClientRect();
+      setPos([Math.max(4, Math.min(at[0], window.innerWidth - width - 4)), Math.max(4, Math.min(at[1], window.innerHeight - height - 4))]);
+    };
+    clamp();
+    const observer = new ResizeObserver(clamp);
+    observer.observe(el);
+    window.addEventListener('resize', clamp);
+    return () => { observer.disconnect(); window.removeEventListener('resize', clamp); };
+  }, [at, hasDevice]);
+  // Fokus ins Fenster, beim Schliessen zurück auf das Blatt.
+  useEffect(() => {
+    const back = document.activeElement as HTMLElement | null;
+    const canvas = document.querySelector<HTMLElement>('[data-testid="canvas"]');
+    box.current?.focus();
+    return () => { (canvas ?? back)?.focus(); };
+  }, []);
   useEffect(() => {
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); close.current(); } };
     const away = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) close.current(); };
@@ -41,7 +56,7 @@ export function RatingMenu({ session, snap, state, placementId, at, onClose }: {
   const field = (f: string) => <MvField key={`${device.id}${f}`} session={session} handle={handle} peers={handle.peers} issues={state.issues} readOnly={readOnly} kind="devices" id={device.id} field={f}
     {...(f === 'rating' && options ? { suggestions: options } : {})} value={device.data?.[f as (typeof FIELDS)[number]] ?? EMPTY_MV} />;
   return (
-    <div ref={box} className="rating-menu" role="dialog" aria-label={T.ratingMenu} style={{ left: pos[0], top: pos[1] }} onContextMenu={(e) => e.preventDefault()}>
+    <div ref={box} className="rating-menu" role="dialog" tabIndex={-1} aria-label={T.ratingMenu} style={{ left: pos[0], top: pos[1] }} onContextMenu={(e) => e.preventDefault()}>
       <h3>{T.ratingMenuTitle(snap.project.designation(device.id))}</h3>
       <RatingSteps symbolKey={symbolKey} value={device.data?.rating?.value ?? ''} used={used} readOnly={readOnly} onSet={(v) => session.run(() => setValue(handle.doc, session.ctx, { kind: 'devices', id: device.id, field: 'rating' }, v))} />
       {field('rating')}

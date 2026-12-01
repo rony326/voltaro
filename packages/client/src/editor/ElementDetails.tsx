@@ -106,7 +106,7 @@ export function ElementDetails({ session, snap, state, nav }: { session: Project
         </>}
         {symbol && symbolFunction(symbol) === 'link' && <PotentialSelect session={session} snap={snap} state={state} kind="placements" id={id} value={placement.potentialId ?? null} />}
         {device && <details className="device-data" open={dataFields.some((f) => device.data?.[f])}><summary>{T.deviceData}</summary>
-          {device && !placement?.terminalId && ratingOptions && <RatingSteps symbolKey={ratingKey} value={device.data?.rating?.value ?? ''} used={usedRatingValues} readOnly={readOnly} onSet={(v) => session.run(() => setValue(state.deviceHandle(device.id).doc, session.ctx, { kind: 'devices', id: device.id, field: 'rating' }, v))} />}
+          {device && !placement?.terminalId && ratingOptions && <RatingSteps key={`${device.id}${ratingKey}`} symbolKey={ratingKey} value={device.data?.rating?.value ?? ''} used={usedRatingValues} readOnly={readOnly} onSet={(v) => session.run(() => setValue(state.deviceHandle(device.id).doc, session.ctx, { kind: 'devices', id: device.id, field: 'rating' }, v))} />}
           {dataFields.map(dataField)}
         </details>}
         <References session={session} snap={snap} state={state} nav={nav} id={id} />

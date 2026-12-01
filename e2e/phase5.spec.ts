@@ -121,6 +121,24 @@ test('Rechtsklick auf Schutzorgane: Kenndaten in Schritten, Angaben, Escape; Kle
   await expect(menu).toHaveCount(0);
 });
 
+test('Kenndaten in Schritten: halbe Wahl gilt nicht fuer ein anderes Betriebsmittel', async ({ open }) => {
+  const { admin: { page } } = await sheet(open, []);
+  await place(page, 'Leitungsschutzschalter 1', 100, 60);
+  await place(page, 'Leitungsschutzschalter 1', 160, 60);
+  // Beide Betriebsmittel haben Angaben, damit der Bereich beim Wechsel geöffnet bleibt.
+  for (const x of [160, 100]) {
+    await click(page, x, 60);
+    await page.getByText('Angaben zum Betriebsmittel').click();
+    await setField(page, 'Typ', 'X');
+  }
+  const steps = page.getByRole('region', { name: 'Eigenschaften' }).getByRole('group', { name: 'Kenndaten in Schritten' });
+  await steps.getByRole('button', { name: 'B', exact: true }).click();
+  await expect(steps).toContainText('B …');
+  await click(page, 160, 60);
+  await expect(steps).not.toContainText('…');
+  await expect(steps.getByRole('button', { name: 'C', exact: true })).toBeVisible();
+});
+
 test('Kenndaten am Symbol: eintippen, sichtbar unter dem Kennzeichen, ziehen, zurücksetzen, im PDF', async ({ open }) => {
   const { admin: { page } } = await sheet(open, []);
   await place(page, 'Leitungsschutzschalter 1', 100, 60);

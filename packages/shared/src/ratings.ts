@@ -1,4 +1,5 @@
 import type { Project } from './refs';
+import { T } from './texts';
 
 /** Kenndaten-Vorschläge je Symbolkennung ohne Version. Normwerte der Schmelzsicherungen aus dem Gedächtnis, ungeprüft (PLAN §13). */
 const breaker = ['B', 'C'].flatMap((curve) => [6, 10, 13, 16, 20, 25, 32, 40].map((a) => `${curve}${a}`)).concat(['D16', 'K16']);
@@ -49,14 +50,15 @@ export function usedRatings(project: Project, symbolKey: string): string[] {
 
 /** Aufteilung eines Vorschlagswerts in seine Teile und die Umkehrung, je Symbolart. Die Werte selbst stehen nur in `STANDARD`. */
 interface Splitter { labels: string[]; split: (value: string) => string[] | null; join: (picks: string[]) => string }
+const N = T.ratingStepNames;
 const FUSE = /^(.+) (gG|aM) (\d+) A$/;
 const SPLITTERS: Record<string, Splitter> = (() => {
-  const ls: Splitter = { labels: ['Charakteristik', 'Nennstrom in A'], split: (v) => { const m = /^([A-Z])(\d+)$/.exec(v); return m ? [m[1]!, m[2]!] : null; }, join: (p) => `${p[0]}${p[1]}` };
-  const fuse: Splitter = { labels: ['Bauform', 'Betriebsklasse', 'Nennstrom in A'], split: (v) => { const m = FUSE.exec(v); return m ? [m[1]!, m[2]!, m[3]!] : null; }, join: (p) => `${p[0]} ${p[1]} ${p[2]} A` };
+  const ls: Splitter = { labels: [N.curve, N.amps], split: (v) => { const m = /^([A-Z])(\d+)$/.exec(v); return m ? [m[1]!, m[2]!] : null; }, join: (p) => `${p[0]}${p[1]}` };
+  const fuse: Splitter = { labels: [N.form, N.fuseClass, N.amps], split: (v) => { const m = FUSE.exec(v); return m ? [m[1]!, m[2]!, m[3]!] : null; }, join: (p) => `${p[0]} ${p[1]} ${p[2]} A` };
   return {
     'basis:ls-1p': ls, 'basis:ls-3p': ls, 'basis:sicherung': fuse, 'basis:sicherung-3p': fuse,
-    'basis:fi-4p': { labels: ['Nennstrom', 'Bemessungsfehlerstrom', 'Typ'], split: (v) => { const m = /^(.+) \/ (.+) \/ Typ (.+)$/.exec(v); return m ? [m[1]!, m[2]!, m[3]!] : null; }, join: (p) => `${p[0]} / ${p[1]} / Typ ${p[2]}` },
-    'basis:fils-2p': { labels: ['Charakteristik', 'Nennstrom in A'], split: (v) => { const m = /^([A-Z])(\d+) \/ 30 mA \/ Typ A$/.exec(v); return m ? [m[1]!, m[2]!] : null; }, join: (p) => `${p[0]}${p[1]} / 30 mA / Typ A` },
+    'basis:fi-4p': { labels: [N.rated, N.residual, N.rcdType], split: (v) => { const m = /^(.+) \/ (.+) \/ Typ (.+)$/.exec(v); return m ? [m[1]!, m[2]!, m[3]!] : null; }, join: (p) => `${p[0]} / ${p[1]} / Typ ${p[2]}` },
+    'basis:fils-2p': { labels: [N.curve, N.amps], split: (v) => { const m = /^([A-Z])(\d+) \/ 30 mA \/ Typ A$/.exec(v); return m ? [m[1]!, m[2]!] : null; }, join: (p) => `${p[0]}${p[1]} / 30 mA / Typ A` },
   };
 })();
 const parts = (symbolKey: string): { splitter: Splitter; rows: string[][] } | null => {

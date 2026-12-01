@@ -48,10 +48,8 @@ function sheet(location: { id: string; doc: Y.Doc }, name: string) {
   const share = (placement: string, as: string) => S.setPlain(pageDoc, ctx, { kind: 'placements', id: placement, field: 'deviceId' }, S.readPage(pageDoc).placements.get(as)!.deviceId);
   const stub = (placement: string, anschluss: string, x: number, y: number, potential: string) => {
     const link = place('abbruch', x, y);
-    const before = new Set(S.readPage(pageDoc).connections.keys());
     wire([link, '1'], [placement, anschluss]);
-    // Das Potenzial steht auch an der Leitung: Von hier aus erben die Leitungen hinter durchgehenden Polen Farbe und Kürzel.
-    for (const id of S.readPage(pageDoc).connections.keys()) if (!before.has(id)) S.setPlain(pageDoc, ctx, { kind: 'connections', id, field: 'potentialId' }, potential);
+    // Das Potenzial der Abbruchstelle ist Quelle: Die Leitungen dahinter erben Farbe und Kürzel (shared/src/pass-through.ts).
     S.setPlain(pageDoc, ctx, { kind: 'placements', id: link, field: 'potentialId' }, potential);
     return { pageId, id: link, doc: pageDoc };
   };

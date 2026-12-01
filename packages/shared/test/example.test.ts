@@ -37,14 +37,11 @@ it('das Beispielprojekt zeigt die Vererbung der Aderfarben', () => {
   const { docs } = S.readProjectFile(new Uint8Array(fs.readFileSync('examples/beispiel.voltaro')));
   const index = S.readIndex(docs.index);
   const page = (name: string) => S.readPage(docs.pages.get([...index.pages.values()].find((p) => p.name.value === name)!.id)!);
-  const codes = (name: string) => {
-    const model = page(name);
-    return [...S.wireLooks(model, index)].map(([id, look]) => [model.connections.get(id)!.potentialId ? 'eigen' : 'geerbt', look.code] as const);
-  };
-  // Motorabgang: Die Abbruchstellen oben geben BR, SW und GR vor; die Leitungen hinter Leitungsschutzschalter und Hauptkontakten erben sie.
-  const motor = codes('Motorabgang Förderband');
-  expect(motor.filter(([kind]) => kind === 'eigen').map(([, code]) => code).sort()).toEqual(['BR', 'GR', 'SW']);
-  expect(motor.filter(([kind]) => kind === 'geerbt').map(([, code]) => code).sort()).toEqual(['BR', 'BR', 'GR', 'GR', 'SW', 'SW']);
+  const codes = (name: string) => [...S.wireLooks(page(name), index).values()].map((look) => look.code);
+  // Motorabgang: Die Abbruchstellen oben (mit ihrem Potenzial als Quelle) geben BR, SW und GR vor; die Leitungen dahinter erben sie.
+  expect(codes('Motorabgang Förderband').sort()).toEqual(['BR', 'BR', 'BR', 'GR', 'GR', 'GR', 'SW', 'SW', 'SW']);
+  // Keine Leitung trägt das Potenzial der Abbruchstelle noch einmal von Hand.
+  expect([...page('Motorabgang Förderband').connections.values()].filter((c) => c.potentialId)).toEqual([]);
   // Buskomponenten: zweifarbiger Eintrag für 0 V.
-  expect(codes('Buskomponenten').some(([, code]) => code === 'WS-DBL')).toBe(true);
+  expect(codes('Buskomponenten').includes('WS-DBL')).toBe(true);
 });

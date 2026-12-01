@@ -4,6 +4,7 @@
  */
 import type { Id } from './ids';
 import { pinSlot, type PageModel } from './page';
+import { keyFunction } from './symbols';
 
 const THREE: readonly [string, string][] = [['1', '2'], ['3', '4'], ['5', '6']];
 const ONE: readonly [string, string][] = [['1', '2']];
@@ -61,6 +62,12 @@ export function displayPotentials(model: PageModel): Map<Id, Id> {
   const mark = (key: string, potential: Id) => { const root = nets.find(key); const set = own.get(root); if (set) set.add(potential); else own.set(root, new Set([potential])); };
   for (const j of model.junctions.values()) { const rail = j.railId ? model.rails.get(j.railId) : undefined; if (rail) mark(`j:${j.id}`, rail.potentialId); }
   for (const c of model.connections.values()) if (c.potentialId) mark(`c:${c.id}`, c.potentialId);
+  // Das Potenzial einer Abbruchstelle gilt für das Netz, das an ihrem Anschluss endet, wie eines von Hand an der Leitung.
+  for (const c of model.connections.values()) for (const e of [c.a, c.b]) {
+    if (!('placement' in e)) continue;
+    const placement = model.placements.get(e.placement);
+    if (placement?.potentialId && keyFunction(placement.symbol) === 'link') mark(`c:${c.id}`, placement.potentialId);
+  }
 
   // Netze ohne eigenes Potenzial über Polpaare zu Gruppen; Quellnetze an einem Polpaar merken.
   const groups = unionFind();

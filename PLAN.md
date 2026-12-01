@@ -366,6 +366,8 @@ Entwurf: `docs/superpowers/specs/2026-11-30-schienen-design.md`. Weg «Schiene a
 - Standortfelder je Schrank (Gebäude, Gebäudeteil, Raum) und Baumansicht «nach Standort» (Auftraggeber, 30.11.2026).
 - Zeilen A–F im Heftrand, Anzahl je Projekt und Schrank. Verweise `13.1` oder `13/1` je Projekt.
 
+Umgesetzt am 01.12.2026, wartet auf Abnahme; Protokoll und Messwerte in Abschnitt 12. Das Ziel von höchstens 50 ms Median je Verschiebung bei 2000 Seiten mit Schienen ist **verfehlt** (54 bis 57 ms).
+
 Danach, je mit eigenem Entwurf: Klemmenblöcke, Loxone-Darstellung, WAGO und Netzwerk.
 
 **Loxone-Darstellung:** Muster am 30.11.2026 vom Auftraggeber angenommen (`docs/superpowers/specs/2026-11-30-loxone-muster.svg`, 1:1, 5-mm-Raster). Die Annahme gilt für das Aussehen, nicht für die Anschlüsse. Vor der Umsetzung zu klären:
@@ -591,6 +593,77 @@ Abweichungen innerhalb der vorgegebenen Reihenfolge [Vorschlag]: Das Format der 
 - Kennbuchstaben von mir vorgeschlagen (K Steuern, S Bedienen, B Messen, E Leuchten, M Antriebe, P Melden).
 - Nicht übernommen: Antennen, Einbauhalterung, zwei Datenblätter fremder Hersteller. Die früheren Platzhalter ohne Datenblatt (u. a. Motion Sensor Tree, AC Control, Hörmann Tree, Door Lock Air, Wallbox 22 kW, Modbus Tree) sind entfernt.
 - Symbolversion 2; Projekte behalten ihre eingefrorenen Platzhalter, bis man sie ersetzt.
+
+**Schienen, mehrpolige Leitung, Zeilen (Abschnitt 7.2), Stand 01.12.2026: umgesetzt, wartet auf Abnahme.** Zweig `schienen`.
+
+*Was geht*
+
+- Schienensätze (acht eingebaute, eigene je Projekt), Werkzeug «Schiene», Übernahme von der Vorseite, Verschieben und Kürzen; Abgriffe folgen der Höhe.
+- Weiterführung mit Pfeil und Verweis je Schrank und Potenzial, auch im PDF; Linienart, Abgriffart (Punkt, durchgeschlauft) und Farbe je Potenzial; PDF wahlweise schwarzweiss.
+- Netze, neue Prüfungen, Klemmenplanziele, Kopieren und Makros mit Abgriffen.
+- Mehrpolige Leitung mit 1 bis 5 Polen; N und PE werden beim Zeichnen selbst übernommen.
+- Zeilen A–F im Heftrand, Verweisformat `13.1` oder `13/1`.
+- Fortlaufende Anschlussnummern der Hilfskontakte, Zeitrelais, Schrittschalter, verzögerte Kontakte.
+- Verwendungszweck in der Betriebsmittelauswahl, Standortfelder und Baumansicht «nach Standort».
+- Fadenkreuz, ziehbare Teilstücke, Einrasten auf Zeilen- und Spaltenmitte, Abschlaufen an Anschlüssen, verschiebbare Beschriftungen.
+- Dateiformat Version 7 (Testdatei `v6.voltaro`), Seitenauszug Version 5, `MIN_CLIENT_SCHEMA` bleibt 6.
+- Beispielprojekt mit den Seiten «Kraftabgänge» und «Buskomponenten». Die Vorlage lag dafür nicht vor; die Seiten folgen nur der Beschreibung im Entwurf, neutral benannt.
+
+*Bewusst fehlt*
+
+- Senkrechte Schienen und Schienen ausserhalb von Stromlaufplänen; Potenziale, die selbsttätig durch Geräte weiterlaufen (ausser N und PE); Zeilen in Verweisen; selbsttätiges Ersetzen bestehender Abbruchstellen.
+- Eigene Schienensätze lassen sich nicht umbenennen oder löschen.
+- Leitungs- und Schienenbeschriftungen sowie Texte innerhalb von Symbolzeichnungen sind nicht verschiebbar. Das betrifft auch feste Texte in importierten QElectroTech-Symbolen, die Anlass für den Wunsch waren: Entscheid steht aus.
+- Klemmenblöcke, Loxone-Darstellung (samt Kanalzuordnung), WAGO, Netzwerk und weitere Herstellersymbole: je eigener Entwurf.
+
+*Bekannte Mängel, aus den Prüfungen der einzelnen Aufgaben offen*
+
+- In den Werkzeugen Verbinden, Platzieren, Text und Schiene fangen Verweistexte Klicks ab: Ein Klick darauf setzt nichts, bei einem Verweis springt er.
+- Zwischenpunkte einer Leitung folgen einer verschobenen Schiene nicht. Zieht man das Teilstück an einem Abgriff quer, kann es auf der Schiene zu liegen kommen.
+- Mehrpolig: PEN gilt als Phase. Wird für ein fehlendes N oder PE nachgegriffen, kann eine Phase wegfallen, ohne als fehlend markiert zu werden. Phasen vor dem angeklickten Pol bleiben unverbunden.
+- Einfügen zwischen zwei bereits verbundenen Abgriffen kann eine doppelte Leitung erzeugen.
+- Die Prüfungen zu Abgriffen, Überlappung und Länge von Schienen gelten, wie «offenes Ende», nur auf der geöffneten Seite.
+- «Rückgängig» nach einem Schienensatz oder einem selbsttätigen N oder PE kann ein inzwischen anderswo genutztes Potenzial löschen. Zeichnen zwei Personen gleichzeitig, können zwei Potenziale «N» entstehen.
+- Aus «keine Farbe» lässt sich Schwarz nicht direkt wählen.
+
+*Entwicklungsdatenbanken:* Der Aufbau der Seitenauszüge hat sich auf dem Zweig mehrfach geändert, einmal ohne Versionswechsel. Der Stand 5 baut ältere Auszüge beim Öffnen neu auf; mit einer Datenbank aus einem früheren Stand dieses Zweigs ist das nicht erprobt. Fehlen dort Seiten in Verweisen oder Prüfungen, die Entwicklungsdatenbank neu aufbauen. Vorhandene Kontakte werden nicht selbsttätig neu nummeriert.
+
+*Ungeprüft*
+
+- Symbolzeichnungen (auch die neuen Zeitrelais und Kontakte) und Linienarten sind nicht gegen Normen geprüft; keine Aussage zur Normkonformität.
+- Anschlüsse und Zuordnung der Busadern im Beispielprojekt (KNX, Loxone) sind ungeprüft.
+- Docker und Compose wurden mit diesem Stand **nicht** ausgeführt (kein Docker hier).
+- Die QElectroTech-Sammlung wurde nicht eingelesen.
+- Keine Sichtprüfung durch den Auftraggeber, auch nicht der Darstellungsentscheide beim Abschlaufen (Versatz 2,5 mm, Rücksprung).
+- Vor dem Zusammenführen: `main` enthält eine Korrektur an QElectroTech-Anschlussstrichen (`f086f40`), die in diesem Zweig noch fehlt.
+
+*Testergebnis, 01.12.2026:* `npm run check` ohne Befund, Vitest 472/472 in 29 Dateien (darunter der Zufallstest mit Schienen, 40 Startwerte, drei Kopien), `npm run build` erfolgreich, Playwright 53/53.
+
+*Leistung bei 2000 Seiten* (Ziel: Median höchstens 50 ms je Verschiebung, **mit Schienen verfehlt**)
+
+Messbedingungen: virtuelle Maschine mit 4 Kernen und 8 GB ohne GPU, Node 22; gebaute Oberfläche in Chromium ohne Fenster (1280 × 720), Server und PostgreSQL auf demselben Rechner, ein Benutzer. Projekt aus `scripts/make-large.ts` mit 2000 Seiten, 50 Schränken und 40 Symbolen je Seite; mit Schienen zusätzlich 4 je Seite und 10 Abgriffe (49 statt 39 Leitungen, 9 durchgeschlaufte Anschlüsse). Gemessen von der Pfeiltaste (waagrecht, ein abgegriffenes Symbol) bis zum nächsten Bild; je Durchgang 40 Verschiebungen nach 4 zum Einlaufen, drei Durchgänge abwechselnd.
+
+| Durchgang | ohne Schienen: Median / 95 % / höchstens | 4 Schienen je Seite: Median / 95 % / höchstens |
+|---|---|---|
+| 1 | 22 / 32 / 32 ms | **57** / 127 / 139 ms |
+| 2 | 21 / 26 / 32 ms | **56** / 137 / 177 ms |
+| 3 | 21 / 30 / 34 ms | **54** / 98 / 104 ms |
+
+- Der frühere Wert von 41 ms (Phase 3) ist nicht direkt vergleichbar: anderer Programmstand und andere Messung.
+- Ursache laut Einzelmessung der Rechenschritte (Node, ohne Bildschirm): Die Hinweisliste wird bei jeder Änderung über alle Seiten neu gebildet. Mit Schienen dauert das 61 ms statt 2 ms (rund 20 000 Potenzialeinträge der Abgriffe und 8000 Schienen). Die übrigen Schritte zusammen: rund 6 ms ohne, 9 ms mit Schienen. **Nicht behoben.** Denkbar, nicht erprobt: die Widerspruchsprüfung je Schrank zwischenspeichern.
+- Öffnen des Projekts bis zur ersten Seite 11 bis 18 s, Import 11 bis 12 s.
+- Nicht gemessen: senkrechtes Verschieben, Verschieben von Schienen, mehrere Benutzer, PDF und Freigabe mit Schienen, Geräte mit vielen Kontakten (im Lastprojekt hat jedes Gerät einen).
+
+*Leitungsführung beim Ziehen* (`wireRoutes` in `shared/src/scene.ts`): eine Seite, ein Symbol wird gezogen, Median aus 80 Schritten, zwei Läufe, derselbe Rechner, Node ohne Bildschirm. «mit allem» zählt Farben, Linienarten und Verbindungspunkte dazu, nicht das Zeichnen im Browser.
+
+| Anordnung | 50 Leitungen | 100 Leitungen | 200 Leitungen |
+|---|---|---|---|
+| nichts durchzuschlaufen | 0,4 ms | 0,3 ms | 0,5 ms |
+| Kette, je Anschluss zwei Leitungen | 1,7–1,9 ms (mit allem 2,6–2,8) | 3,0 ms (4,8–4,9) | 8,0–8,4 ms (11,1–11,7) |
+| Abgriffe an Schienen und Kette | 1,7 ms (2,6–2,7), 49 Leitungen | 3,2–3,6 ms (4,9–5,4), 99 | 7,8–8,2 ms (11,2–12,0), 199 |
+| alle an einem Anschluss | 1,2 ms (1,9–2,0) | 2,2–2,3 ms (3,8–3,9) | 4,4–4,6 ms (8,3–8,4) |
+
+Der 95-%-Wert von `wireRoutes` blieb unter 10 ms. In der Prüfung zum Abschlaufen war zusätzlich eine gezielt ungünstige Anordnung mit 399 Leitungen und rund 510 ms aufgefallen; sie wurde hier nicht erneut gemessen.
 
 **Offen über alle Phasen:** Compose, Images und nginx einmal mit `deploy/check-compose.sh` geprüft (F-11); Proxy-Beispiele, TLS und Anmeldung über OIDC im Container nie ausgeführt. Keine unabhängige Code- oder Sicherheitsprüfung. QElectroTech-Import nie mit der echten Sammlung (F-05), Loxone nicht gegengeprüft, KNX ungeprüft (F-06), Symbole fachlich ungeprüft, Schriftfeld und Klemmenplan nicht gegen Normen geprüft (F-04). authentik nur gegen einen Testanbieter. F-08, F-10 und die Bestätigung von F-13, F-14 stehen aus. Nicht gebaut: grafischer Vorlageneditor, automatische Adernummern, Beschriftungsstreifen, Gesamt-Stückliste, Verschieben einzelner Formen im Symboleditor, Bibliotheken für Makros über Projekte hinweg.
 

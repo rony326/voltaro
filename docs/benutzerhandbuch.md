@@ -19,6 +19,22 @@ In der Projektliste entsteht ein neues Projekt, oder man liest eine Projektdatei
 
 Anlage (`=A1`) → Schrank (`+S1`) → Seiten. Links im Projektbaum anlegen, umsortieren und löschen. Rechts stehen die Eigenschaften des gewählten Objekts, darunter die Prüfungen. Ein Klick auf einen Hinweis führt zur Stelle.
 
+### Anlage, Schrank und Standort
+
+- Die **Anlage** gliedert nach der Funktion: was zusammen eine Aufgabe erfüllt.
+- Der **Schrank** (im Kennzeichen `+`) ist das, was gebaut und dokumentiert wird: ein Verteiler oder Schaltschrank mit eigenen Seiten, Klemmenleisten und eigener Blattfolge.
+- **Gebäude, Gebäudeteil und Raum** sagen, wo der Schrank steht. Sie sind Angaben am Schrank, keine Ebenen im Kennzeichen.
+
+Beispiel: Ein Betrieb hat ein Wohnhaus und eine Halle.
+
+| Anlage | Schrank | Gebäude | Gebäudeteil | Raum |
+|---|---|---|---|---|
+| `=A1` Energieverteilung | `+S1` Hauptverteiler | Wohnhaus | Keller | Technikraum |
+| `=A1` Energieverteilung | `+S2` Unterverteiler | Halle | Erdgeschoss | Elektroraum |
+| `=A2` Gebäudeautomation | `+S1` Automationsverteiler | Wohnhaus | Keller | Technikraum |
+
+Ein Verteiler wird also als Schrank angelegt, das Gebäude als Standort eingetragen. «nach Standort» zeigt dann Wohnhaus und Halle als Gliederung, während die Kennzeichen (`=A1+S2`) gleich bleiben. Soll das Gebäude selbst im Kennzeichen stehen, kann man dafür eine Anlage anlegen; Voltaro schreibt das nicht vor.
+
 ### Projektbaum nach Standort
 
 - In den Eigenschaften eines Schranks lassen sich unter «Standort» freiwillig **Gebäude**, **Gebäudeteil** und **Raum** eintragen. Bereits verwendete Werte werden vorgeschlagen.
@@ -36,7 +52,8 @@ Anlage (`=A1`) → Schrank (`+S1`) → Seiten. Links im Projektbaum anlegen, ums
 
 | Taste | Wirkung |
 |---|---|
-| V, W, T | Auswählen, Verbinden, Text |
+| V, W, S, T | Auswählen, Verbinden, Schiene, Text |
+| 1 bis 5, 0 | beim Verbinden: Polzahl; 0 = wie das Gerät |
 | R, X | Drehen, Spiegeln |
 | Entf, Pfeile | Löschen, Verschieben um 2,5 mm |
 | Strg+C, Strg+V, Strg+A | Kopieren, Einfügen, alles auswählen |
@@ -52,6 +69,46 @@ Anlage (`=A1`) → Schrank (`+S1`) → Seiten. Links im Projektbaum anlegen, ums
 - **Beschriftungen verschieben:** Kennzeichen, Anschlussbezeichnungen, Querverweise (auch der Potenzialname an einer Abbruchstelle), jede Zeile des Kontaktspiegels und der Rückverweis am Kontakt lassen sich im Werkzeug «Auswählen» einzeln mit der Maus ziehen, unabhängig vom Symbol, in Schritten von 0,5 mm. Erst ab 3 Bildschirmpunkten Bewegung wird gezogen; ein Klick auf einen Verweis springt wie bisher zum Ziel, mit Umschalt wirkt der Klick wie auf dem Symbol. Die Verschiebung gilt je Darstellung und je Text, wandert beim Verschieben des Symbols mit und bleibt beim Drehen in Blattrichtung gleich. Bildschirm und PDF zeigen dasselbe; Kopieren, Einfügen und Makros nehmen sie mit. Texte innerhalb der Symbolzeichnung (etwa im Gerätekasten) bleiben fest, ebenso Leitungs- und Schienenbeschriftungen. «Beschriftungen zurücksetzen» unter «Eigenschaften» stellt alle Texte der gewählten Symbole in einem Schritt an ihre Vorgabelage zurück. Zwei Personen können gleichzeitig verschiedene Texte verschieben, ohne dass etwas verloren geht.
 - Eine markierte Gruppe lässt sich als Makro speichern.
 - **Gerätekasten** für beliebige Geräte mit frei benannten Anschlüssen.
+
+## Schienen
+
+Eine Schiene ist eine durchgehende waagrechte Sammelleitung eines Potenzials, etwa L1, N, PE, 24 V oder eine Busader.
+
+1. Werkzeug «Schiene» (Taste S) wählen. Links erscheinen die **Schienensätze**: 3L+N, 3L+N+PE, L+N+PE, 24V/0V, KNX, LoxLink, Tree, DALI und eigene.
+2. Namen bei Bedarf ändern (etwa `DA+ 2`). Vorhandene Potenziale gleichen Namens werden verwendet, sonst angelegt.
+3. Auf der gewünschten Höhe auf das Blatt klicken. Die Schienen entstehen im Abstand von 7,5 mm über fast die ganze Blattbreite.
+
+- «Als Satz speichern» hält die aktuellen Namen als eigenen Satz im Projekt fest. Eigene Sätze lassen sich noch nicht umbenennen oder löschen.
+- Auf einer Seite ohne Schienen übernimmt «Schienen der Vorseite übernehmen» die der vorherigen Seite des Schranks. Die Kopien sind eigenständig.
+- Verschieben geht nur senkrecht (ziehen oder Pfeiltasten), die Enden einer gewählten Schiene zieht man waagrecht. **Abgriffe folgen der Höhe**, ihre waagrechte Lage bleibt.
+- Löschen oder Verkürzen lässt die Leitungen stehen. Die Prüfung meldet Abgriffe ausserhalb oder an gelöschten Schienen, ausserdem Schienen ohne gültiges Potenzial, ohne Länge oder übereinanderliegende Schienen. Ausser dem fehlenden Potenzial gilt das jeweils nur für die geöffnete Seite. «Rückgängig» stellt alles wieder her.
+- **Abgreifen:** Beim Verbinden auf die Schiene klicken. Dort entsteht ein Abgriff, oder die Leitung endet dort.
+- **Linienart, Abgriffart und Farbe** gehören zum Potenzial und gelten für alle seine Schienen und Leitungen; man ändert sie in den Eigenschaften einer Schiene. Abgriff «Punkt» oder «durchgeschlauft» (die letzten 2,5 mm laufen schräg, ohne Punkt). Vorgaben der eingebauten Sätze: N gestrichelt, PE strichpunktiert, LoxLink durchgeschlauft. Linienarten sind Darstellung, keine Normaussage.
+- **Weiterführung:** Hat die nächste oder vorherige Seite **desselben Schranks** eine Schiene desselben Potenzials, stehen am Ende Pfeil und Verweis. Sie entstehen selbst und stimmen auch nach dem Einschieben, Umsortieren und Löschen von Seiten. Dazwischen dürfen Seiten fehlen. Ein Klick springt, im PDF als Link. Liegen mehrere Schienen eines Potenzials auf einer Seite, trägt nur die äusserste den Pfeil. Über Schrankgrenzen geht es mit Klemme oder Abbruchstelle weiter.
+- **Klemmenplan:** Führt eine Klemme auf eine Schiene mit Abgriff «Punkt», ist das Ziel der Potenzialname; bei «durchgeschlauft» sind es die Nachbarn auf der Schiene, am Rand der Verweis zur Nachbarseite.
+- **Kopieren und Makros** nehmen Abgriffe mit, Schienen nicht. Beim Einfügen hängt sich ein Abgriff an die Schiene desselben Potenzials, sofern sie an dieser Stelle liegt, sonst wird er ein freier Verbindungspunkt.
+
+## Mehrpolige Leitung
+
+Statt jeden Pol einzeln zu ziehen:
+
+1. «Verbinden» (W), bei Bedarf die Polzahl mit 1 bis 5 wählen. Vorgegeben ist die Polzahl des angeklickten Geräts, wenn es oben und unten gleich viele Anschlüsse (2 bis 5) hat, sonst 1.
+2. Den **ersten Pol** anklicken, dann das Ziel des ersten Pols. Das geht zwischen Schienen, Geräten und Klemmen.
+
+- Zugeordnet wird der Reihe nach: Schienen von oben nach unten, Anschlüsse und Klemmen von links nach rechts. N und PE gehen immer an N und PE; ein zweipoliger FI/LS ab L2 verbindet also L2 und N.
+- Die Vorschau zeigt alle Leitungen vor dem Klick. Ein Pol ohne Gegenstück ist rot und wird nicht gezeichnet; Phasen vor dem angeklickten Pol bleiben unverbunden (gestrichelt rot).
+- Es entstehen einzelne Verbindungen mit eigener Nummer, Farbe und Kabelader. Ein «Rückgängig» nimmt alle zusammen zurück.
+- Ecken werden gestaffelt. Bei ungewöhnlichen Lagen (etwa stark gedrehten Zielen) das Ergebnis ansehen und Teilstücke bei Bedarf auseinanderziehen.
+
+### N, PE und Farben
+
+- Beginnt oder endet eine neue Leitung an N oder PE (Schiene, Anschluss oder Klemme), erhält sie dieses Potenzial selbst, auch hinter Geräten. Bringt das Netz schon ein anderes Potenzial mit, wird nichts gesetzt; Widersprüche meldet die Prüfung.
+- Ohne gewählte Farbe ist alles schwarz. Die Farbe eines Potenzials färbt Schienen und Leitungen; unter «Linienfarbe» weicht eine einzelne Leitung ab. Die Aderfarbe (Kürzel) färbt nichts. Der PDF-Export kann alles schwarzweiss ausgeben.
+
+## Zeilen und Verweisformat
+
+- Links vom Rahmen stehen die **Zeilen A, B, …** zur Orientierung; Spalten sind die Pfade oben. Unter «Einstellungen» je Format (0 bis 10, 0 = aus; Vorgabe 6 bei A3 quer und A4 hoch, 4 bei A4 quer), je Schrank übersteuerbar. Auch bestehende Seiten zeigen sie; freigegebene Revisionen bleiben unverändert. Verweise nennen keine Zeile.
+- «Verweisformat» (Einstellungen, je Projekt): `13.1` oder `13/1`, überall gleich (Blatt, Klemmenplan, Listen, PDF). In einen anderen Schrank heisst es bei `/` `+S2 13/1`.
 
 ## Bezeichnungen und Verweise
 

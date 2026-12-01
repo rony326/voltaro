@@ -64,6 +64,8 @@ Der Produktname kommt ausschliesslich aus `app.config.json`.
 - Mehrwertfelder, die erst nach dem Anlegen entstehen, immer flach speichern (`isLazyField`), nie als nachträgliches Y.Array.
 - Verweise, Kontaktspiegel und projektweite Prüfungen nur in `shared/src/refs.ts`. Die Auswertung ist schrittweise: Was je Seite berechnet wird, gehört in `build`, Projektweites darf nicht über alle Elemente laufen. Leistung messen mit `scripts/make-large.ts`.
 - Ändert sich der Aufbau der Seitenauszüge, `EXTRACT_VERSION` erhöhen.
+- Schienen: Befehle in `shared/src/rails.ts`. Die Höhe eines Abgriffs (`junctions.railId`) gehört der Schiene, `readPage` setzt sie ein; `pos` liefert nur x. Fortsetzungen werden in `refs.ts` je Schrank und Potenzial abgeleitet, nie gespeichert. Gelöschte Schienen lassen Leitungen und Abgriffe stehen.
+- Verweistexte (Seite und Pfad) nie selbst zusammensetzen: `project.pageRef` bzw. `refText` beachten das Projektformat (`13.1` oder `13/1`), vor einen fremden Schrank gehört `qualifiedRef`.
 - Klemmenplan nur aus `shared/src/terminal-plan.ts`. Dokumentation, Listen und Legenden nur aus `shared/src/documentation.ts`; Tabellenblätter über `paginateTable`.
 - Bilder aus Benutzerdaten nur nach `parseLogo`.
 - Die Funktion eines Symbols steckt in seiner Kennung (`keyFunction`); neue Funktionen auch im Seitenauszug berücksichtigen.

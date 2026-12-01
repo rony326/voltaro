@@ -79,6 +79,7 @@ const BUILT_IN: [name: string, potentials: string[]][] = [
   ['L+N+PE', ['L', 'N', 'PE']],
   ['3L', ['L1', 'L2', 'L3']],
   ['N+PE', ['N', 'PE']],
+  ['PE', ['PE']],
   ['24V/0V', ['24V DC', '0V']],
   ['KNX', ['KNX +', 'KNX -']],
   ['LoxLink', ['LoxLink BU', 'LoxLink WH']],

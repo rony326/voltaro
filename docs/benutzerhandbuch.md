@@ -75,7 +75,7 @@ Ein Verteiler wird also als Schrank angelegt, das Gebäude als Standort eingetra
 
 Eine Schiene ist eine durchgehende waagrechte Sammelleitung eines Potenzials, etwa L1, N, PE, 24 V oder eine Busader.
 
-1. Werkzeug «Schiene» (Taste S) wählen. Links erscheinen die **Schienensätze**: 3L+N, 3L+N+PE, L+N+PE, 3L (nur L1 bis L3), N+PE (getrennt davon), 24V/0V, KNX, LoxLink (`LoxLink BU`, `LoxLink WH`), Tree, DALI und eigene.
+1. Werkzeug «Schiene» (Taste S) wählen. Links erscheinen die **Schienensätze**: 3L+N, 3L+N+PE, L+N+PE, 3L (nur L1 bis L3), N+PE (getrennt davon), PE (einzeln), 24V/0V, KNX, LoxLink (`LoxLink BU`, `LoxLink WH`), Tree, DALI und eigene.
 2. Namen bei Bedarf ändern (etwa `DA+ 2`). Vorhandene Potenziale gleichen Namens werden verwendet, sonst angelegt.
 3. Auf der gewünschten Höhe auf das Blatt klicken. Die Schienen entstehen im Abstand von 7,5 mm über fast die ganze Blattbreite, die oberste auf Höhe des Zeigers. Ist «Zeile mittig» eingeschaltet, liegt stattdessen der ganze Satz mittig in der Zeile unter dem Zeiger (Mitte zwischen erster und letzter Schiene, auf 2,5 mm gerundet), schon in der Vorschau; nahe am Rand bleibt er auf der Zeichenfläche. Das Verschieben bestehender Schienen ändert sich dadurch nicht.
 

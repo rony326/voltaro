@@ -47,7 +47,7 @@ Pfeil zeigt auf eine Seite, die nicht weiterführt.
 
 ### Schienensätze
 
-- Eingebaut: 3L+N, 3L+N+PE, L+N+PE, 3L, N+PE, 24V/0V, KNX, LoxLink, Tree, DALI. Eigene Sätze je Projekt. [A]
+- Eingebaut: 3L+N, 3L+N+PE, L+N+PE, 3L, N+PE, PE, 24V/0V, KNX, LoxLink, Tree, DALI. Eigene Sätze je Projekt. [A]
 - Beim Wählen sind die Namen vor dem Platzieren änderbar (`DA+ 1`, `DA+ 2`). Gleichnamige Potenziale werden verwendet, sonst angelegt. [V]
 - Namen in den Sätzen: `KNX +`/`KNX -`, `LoxLink +`/`LoxLink -`, `Tree WH`/`Tree GN`, `DA+`/`DA-`, `24V DC`/`0V`. [V]
 

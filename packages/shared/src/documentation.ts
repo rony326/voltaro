@@ -108,10 +108,10 @@ export const asLines = (table: ListTable): string[][] => [table.columns.map((c) 
 
 export function partsList(context: DocContext, locationId: Id): ListTable {
   return {
-    columns: [{ label: 'Kennzeichen', width: 12 }, { label: 'Bezeichnung', width: 18 }, { label: 'Menge', width: 6 }, { label: 'Typ', width: 18 }, { label: 'Hersteller', width: 12 }, { label: 'Artikelnummer', width: 12 }, { label: 'Verwendungszweck', width: 22 }],
+    columns: [{ label: 'Kennzeichen', width: 12 }, { label: 'Bezeichnung', width: 16 }, { label: 'Menge', width: 6 }, { label: 'Typ', width: 14 }, { label: 'Kenndaten', width: 14 }, { label: 'Hersteller', width: 12 }, { label: 'Artikelnummer', width: 12 }, { label: 'Verwendungszweck', width: 14 }],
     rows: cabinetDevices(context, locationId).map(({ device, symbol }) => {
       const terminals = context.project.strip(device.id).length;
-      return { cells: [device.tag.value, terminals ? 'Klemmenleiste' : (symbol?.name ?? ''), String(terminals || 1), data(device, 'type'), data(device, 'manufacturer'), data(device, 'article'), data(device, 'purpose')] };
+      return { cells: [device.tag.value, terminals ? 'Klemmenleiste' : (symbol?.name ?? ''), String(terminals || 1), data(device, 'type'), data(device, 'rating'), data(device, 'manufacturer'), data(device, 'article'), data(device, 'purpose')] };
     }),
   };
 }

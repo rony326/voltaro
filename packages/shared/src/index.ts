@@ -23,6 +23,7 @@ export * from './terminal-plan';
 export * from './project-data';
 export * from './layout';
 export * from './documentation';
+export * from './ratings';
 export * from './device-box';
 export * from './vendor';
 export * from './import-qet';

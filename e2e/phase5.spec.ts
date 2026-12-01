@@ -62,6 +62,30 @@ test('Sicherungslegende: Angaben erfassen, bei allen sichtbar, als PDF', async (
   await expect(r.getByRole('dialog').getByRole('button', { name: 'Neue Legende' })).toHaveCount(0);
 });
 
+test('Kenndaten: Vorschlag wählen, eigenen Text tippen, bei Symbolen ohne Vorschläge Freitext', async ({ open }) => {
+  const { admin: { page } } = await sheet(open, []);
+  await place(page, 'Leitungsschutzschalter 1', 100, 60);
+  await place(page, 'Schützspule', 160, 60);
+  await click(page, 100, 60);
+  await page.getByText('Angaben zum Betriebsmittel').click();
+  const field = page.getByRole('region', { name: 'Eigenschaften' }).getByLabel('Kenndaten', { exact: true });
+  const options = page.locator(`datalist[id="${await field.getAttribute('list')}"] option`);
+  await expect(options.first()).toHaveAttribute('value', 'B6');
+  await expect(page.locator(`datalist[id="${await field.getAttribute('list')}"] option[value="C13"]`)).toHaveCount(1);
+  await setField(page, 'Kenndaten', 'C13');
+  await expect(field).toHaveValue('C13');
+  await setField(page, 'Kenndaten', 'Sonderwert 7');
+  await expect(field).toHaveValue('Sonderwert 7');
+  // Der verwendete Wert wird beim nächsten Öffnen mit angeboten.
+  await click(page, 160, 60);
+  await click(page, 100, 60);
+  const again = page.getByRole('region', { name: 'Eigenschaften' }).getByLabel('Kenndaten', { exact: true });
+  await expect(page.locator(`datalist[id="${await again.getAttribute('list')}"] option[value="Sonderwert 7"]`)).toHaveCount(1);
+  // Schützspule: Freitext ohne Dropdown.
+  await click(page, 160, 60);
+  await expect(page.getByRole('region', { name: 'Eigenschaften' }).getByLabel('Kenndaten', { exact: true })).not.toHaveAttribute('list', /.+/);
+});
+
 test('Projektdaten, Logo, Schriftfeld, Revision und vollständige Schrankdokumentation', async ({ open }) => {
   const { admin: { page } } = await sheet(open, []);
   await place(page, 'Sicherung', 100, 60);

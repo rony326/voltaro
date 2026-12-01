@@ -6,6 +6,7 @@ import {
 } from '@voltaro/shared';
 import type { ProjectSession, Snapshot } from '../session';
 import { Element, Shapes } from './elements';
+import { RatingMenu } from './RatingMenu';
 import { noteUsed } from './palette-state';
 import { pinch, wheelScale, type Fingers, type View } from './pinch';
 import type { PageState } from './usePage';
@@ -89,6 +90,16 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
   /** Aufliegende Finger (Bildschirmpunkte) und, solange zwei aufliegen, der Ausschnitt und die Lage beim Auflegen. */
   const touches = useRef(new Map<number, Pt>());
   const pinching = useRef<{ view: View; from: Fingers } | null>(null);
+  /** Rechtsklick-Fenster der Schutzorgane: Darstellung und Bildschirmposition. */
+  const [menu, setMenu] = useState<{ id: Id; at: [number, number] } | null>(null);
+  const contextMenu = (e: React.MouseEvent) => {
+    const id = (e.target as Element_).closest('[data-kind="placement"]')?.getAttribute('data-id');
+    const p = id ? model.placements.get(id) : undefined;
+    if (!id || !p || p.terminalId || !p.deviceId || !devices.has(p.deviceId) || symbols.get(p.symbol)?.category !== 'Schutzorgane' || tool.name !== 'select') { setMenu(null); return; }
+    e.preventDefault();
+    select([id]);
+    setMenu({ id, at: [e.clientX, e.clientY] });
+  };
   // Ein einzelnes Symbol lässt sich vor dem Setzen drehen.
   const ghost = tool.name === 'place' ? { ...tool.fragment, placements: tool.fragment.placements.map((p) => (tool.fragment.placements.length === 1 ? { ...p, rot: rotation } : p)) } : null;
   /** Abstand des Anschlusses, den «Spalte mittig» beim Setzen einrastet, rechts vom Einfügepunkt. */
@@ -549,7 +560,8 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
   ] : null;
 
   return (
-    <div className={`canvas tool-${tool.name}${snap.readOnly ? ' readonly' : ''}`} ref={host} tabIndex={0} data-testid="canvas" aria-label={T.sheet} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
+    <>
+    <div className={`canvas tool-${tool.name}${snap.readOnly ? ' readonly' : ''}`} ref={host} tabIndex={0} data-testid="canvas" aria-label={T.sheet} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onContextMenu={contextMenu}
       onPointerLeave={() => { pointer.current = null; drawCross(); handle.present('cursor', null); }}>
       <svg ref={svg} width={size.w} height={size.h} viewBox={`${view.x} ${view.y} ${size.w / view.scale} ${size.h / view.scale}`} stroke="currentColor" strokeLinecap="round" strokeLinejoin="round"
         data-view={`${view.x},${view.y},${view.scale}`}>
@@ -629,6 +641,8 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
         {skipped.length > 0 && <p>{T.polesSkipped}</p>}
       </div>}
     </div>
+    {menu && <RatingMenu session={session} snap={snap} state={state} placementId={menu.id} at={menu.at} onClose={() => setMenu(null)} />}
+    </>
   );
 }
 type Element_ = globalThis.Element;

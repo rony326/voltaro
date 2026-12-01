@@ -1,4 +1,5 @@
 import type { Project } from './refs';
+import { T } from './texts';
 
 /** Kenndaten-Vorschläge je Symbolkennung ohne Version. Normwerte der Schmelzsicherungen aus dem Gedächtnis, ungeprüft (PLAN §13). */
 const breaker = ['B', 'C'].flatMap((curve) => [6, 10, 13, 16, 20, 25, 32, 40].map((a) => `${curve}${a}`)).concat(['D16', 'K16']);
@@ -46,4 +47,43 @@ export function usedRatings(project: Project, symbolKey: string): string[] {
     if (value && list[0] && baseId(list[0].placement.s) === base) values.add(value);
   }
   return [...values].sort((a, b) => a.localeCompare(b, 'de-CH', { numeric: true }));
+}
+
+/** Aufteilung eines Vorschlagswerts in seine Teile und die Umkehrung, je Symbolart. Die Werte selbst stehen nur in `STANDARD`. */
+interface Splitter { labels: string[]; split: (value: string) => string[] | null; join: (picks: string[]) => string }
+const N = T.ratingStepNames;
+const FUSE = /^(.+) (gG|aM) (\d+) A$/;
+const SPLITTERS: Record<string, Splitter> = (() => {
+  const ls: Splitter = { labels: [N.curve, N.amps], split: (v) => { const m = /^([A-Z])(\d+)$/.exec(v); return m ? [m[1]!, m[2]!] : null; }, join: (p) => `${p[0]}${p[1]}` };
+  const fuse: Splitter = { labels: [N.form, N.fuseClass, N.amps], split: (v) => { const m = FUSE.exec(v); return m ? [m[1]!, m[2]!, m[3]!] : null; }, join: (p) => `${p[0]} ${p[1]} ${p[2]} A` };
+  return {
+    'basis:ls-1p': ls, 'basis:ls-3p': ls, 'basis:sicherung': fuse, 'basis:sicherung-3p': fuse,
+    'basis:fi-4p': { labels: [N.rated, N.residual, N.rcdType], split: (v) => { const m = /^(.+) \/ (.+) \/ Typ (.+)$/.exec(v); return m ? [m[1]!, m[2]!, m[3]!] : null; }, join: (p) => `${p[0]} / ${p[1]} / Typ ${p[2]}` },
+    'basis:fils-2p': { labels: [N.curve, N.amps], split: (v) => { const m = /^([A-Z])(\d+) \/ 30 mA \/ Typ A$/.exec(v); return m ? [m[1]!, m[2]!] : null; }, join: (p) => `${p[0]}${p[1]} / 30 mA / Typ A` },
+  };
+})();
+const parts = (symbolKey: string): { splitter: Splitter; rows: string[][] } | null => {
+  const splitter = SPLITTERS[baseId(symbolKey)];
+  if (!splitter) return null;
+  return { splitter, rows: (STANDARD[baseId(symbolKey)] ?? []).map((v) => splitter.split(v)).filter((r): r is string[] => !!r) };
+};
+
+/** Die Schritte, in denen sich die Kenndaten wählen lassen (alle Werte je Schritt), oder null ohne Schritte. */
+export function ratingSteps(symbolKey: string): { label: string; options: string[] }[] | null {
+  const p = parts(symbolKey);
+  if (!p) return null;
+  return p.splitter.labels.map((label, i) => ({ label, options: [...new Set(p.rows.map((r) => r[i]!))] }));
+}
+
+/** Die zu den bisherigen Wahlen passenden Werte des nächsten Schritts (nur Vorschlagswerte); null, wenn alle Schritte gewählt sind oder es keine gibt. */
+export function ratingStepOptions(symbolKey: string, picks: string[]): string[] | null {
+  const p = parts(symbolKey);
+  if (!p || picks.length >= p.splitter.labels.length) return null;
+  return [...new Set(p.rows.filter((r) => picks.every((x, i) => r[i] === x)).map((r) => r[picks.length]!))];
+}
+
+/** Der Kenndatenwert zu einer vollständigen Wahl; bei unvollständiger Wahl oder fremden Symbolen leer. */
+export function composeRating(symbolKey: string, picks: string[]): string {
+  const p = parts(symbolKey);
+  return p && picks.length === p.splitter.labels.length ? p.splitter.join(picks) : '';
 }

@@ -58,6 +58,45 @@ describe('Vorschläge für Kenndaten', () => {
   });
 });
 
+describe('Kenndaten in Schritten', () => {
+  const all = (key: string): string[] => {
+    const out: string[] = [];
+    const walk = (picks: string[]) => {
+      const options = S.ratingStepOptions(key, picks);
+      if (!options) { out.push(S.composeRating(key, picks)); return; }
+      for (const o of options) walk([...picks, o]);
+    };
+    walk([]);
+    return out;
+  };
+  it('Schritte je Symbolart', () => {
+    expect(S.ratingSteps('basis:ls-1p@1')!.map((s) => s.options)).toEqual([['B', 'C', 'D', 'K'], ['6', '10', '13', '16', '20', '25', '32', '40']]);
+    expect(S.ratingSteps('basis:ls-3p@1')!).toHaveLength(2);
+    expect(S.ratingSteps('basis:fi-4p@1')!.map((s) => s.options)).toEqual([['25 A', '40 A', '63 A'], ['30 mA', '300 mA'], ['A', 'F', 'B']]);
+    expect(S.ratingSteps('basis:fils-2p@3')!.map((s) => s.options)).toEqual([['B', 'C'], ['10', '13', '16']]);
+    const fuse = S.ratingSteps('basis:sicherung@1')!;
+    expect(fuse).toHaveLength(3);
+    expect(fuse[0]!.options).toContain('Diazed DI');
+    expect(fuse[1]!.options).toEqual(['gG', 'aM']);
+  });
+  it('setzt die Wahl zusammen', () => {
+    expect(S.composeRating('basis:ls-1p@1', ['B', '16'])).toBe('B16');
+    expect(S.composeRating('basis:fi-4p@1', ['40 A', '300 mA', 'B'])).toBe('40 A / 300 mA / Typ B');
+    expect(S.composeRating('basis:fils-2p@3', ['C', '13'])).toBe('C13 / 30 mA / Typ A');
+    expect(S.composeRating('basis:sicherung@1', ['NH00', 'aM', '160'])).toBe('NH00 aM 160 A');
+    expect(S.composeRating('basis:ls-1p@1', ['B'])).toBe('');
+  });
+  it('fremde Symbole haben keine Schritte', () => {
+    expect(S.ratingSteps('basis:schuetzspule@1')).toBeNull();
+    expect(S.ratingStepOptions('basis:schuetzspule@1', [])).toBeNull();
+  });
+  it('die Schritte ergeben genau die Vorschläge', () => {
+    for (const key of ['basis:ls-1p@1', 'basis:ls-3p@1', 'basis:fi-4p@1', 'basis:fils-2p@3', 'basis:sicherung@1', 'basis:sicherung-3p@1']) {
+      expect(all(key).sort()).toEqual(S.ratingSuggestions(key).sort());
+    }
+  });
+});
+
 describe('Kenndaten am Betriebsmittel', () => {
   it('ist ein Angabefeld mit Namen, Legendenspalte und Stücklistenspalte', () => {
     expect(S.DEVICE_DATA).toContain('rating');

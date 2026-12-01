@@ -72,6 +72,22 @@ function blockName(p: Pick<Placement, 'pos'>, name: string): Text {
   return { t: 'text', at: [p.pos[0], p.pos[1] + Math.round(size * 0.35)], text, size, anchor: 'middle' };
 }
 
+/** Längste Zeile der Kenndaten beim Umbruch nach Wörtern. */
+export const RATING_LINE = 12;
+
+/** Kenndaten in Zeilen: bei « / » je Teil eine Zeile, sonst Umbruch nach Wörtern (zu lange Wörter bleiben ganz). */
+export function ratingLines(rating: string): string[] {
+  const parts = rating.split(/\s+\/\s+/).map((x) => x.trim()).filter(Boolean);
+  if (parts.length > 1) return parts;
+  const lines: string[] = [];
+  for (const word of rating.split(/\s+/).filter(Boolean)) {
+    const last = lines.length - 1;
+    if (last >= 0 && lines[last]!.length + 1 + word.length <= RATING_LINE) lines[last] += ` ${word}`;
+    else lines.push(word);
+  }
+  return lines;
+}
+
 /** Symbol samt Anschlussbezeichnungen und Kennzeichen; diese tragen ihren Schlüssel und folgen ihrer Verschiebung. */
 export function placementShapes(p: Placement, symbol: SymbolDef | undefined, tag: string, rating = '', clear?: Pt): Shape[] {
   const s = symbol ?? UNKNOWN_SYMBOL;
@@ -91,7 +107,8 @@ export function placementShapes(p: Placement, symbol: SymbolDef | undefined, tag
     shapes.push(placeLabel(shape, 'tag', p));
     // Kenndaten stehen in Blattrichtung unter dem unverschobenen Kennzeichen, gleiche Schrift, eigene Verschiebung.
     // `clear`: unverschobene Lage des Rückverweises am Kontakt; die Kenndaten rücken darunter.
-    if (rating && !p.terminalId) shapes.push(placeLabel({ ...shape, at: [shape.at[0], Math.max(shape.at[1], clear?.[1] ?? shape.at[1]) + RATING_GAP], text: rating }, 'rating', p));
+    // Jede Zeile trägt den Schlüssel `rating`, die Verschiebung gilt für alle gemeinsam.
+    if (rating && !p.terminalId) ratingLines(rating).forEach((text, i) => shapes.push(placeLabel({ ...shape, at: [shape.at[0], Math.max(shape.at[1], clear?.[1] ?? shape.at[1]) + (i + 1) * RATING_GAP], text }, 'rating', p)));
   }
   return shapes;
 }

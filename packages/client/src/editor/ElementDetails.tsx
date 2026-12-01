@@ -1,13 +1,14 @@
 import { useMemo, useState } from 'react';
 import {
   assignContactNames, assignToDevice, deviceChoices, combine, computeNets, CORE_COLORS, createDevice, planContactRenumber, extractFragment, KIND_NAMES, namingFor, orientElements, pathAt, resetLabels, resetRoute, saveMacro, setPlain, suggestTag, symbolLetter, T, takenTags,
-  EMPTY_MV, blockMembers, isBlockBox, removeWithBlocks, DEVICE_DATA, ratingSuggestions, usedRatings, symbolFunction, TAP_STYLES, type Connection, type EntityKind, type Id,
+  EMPTY_MV, blockMembers, isBlockBox, removeWithBlocks, DEVICE_DATA, setValue, symbolFunction, TAP_STYLES, type Connection, type EntityKind, type Id,
 } from '@voltaro/shared';
 import { MvField } from '../MvField';
 import type { ProjectSession, Snapshot } from '../session';
 import type { Navigation } from './Canvas';
 import { BlockEditor } from './BlockEditor';
 import { CoreSelect, TerminalAssignment } from './Assignments';
+import { RatingSteps, useRatingChoices } from './RatingSteps';
 import { RailDetails } from './Rails';
 import { ColorSelect } from '../WireColors';
 import { PotentialSelect, References } from './References';
@@ -46,13 +47,7 @@ export function ElementDetails({ session, snap, state, nav }: { session: Project
   const dataFields = DEVICE_DATA.filter((f) => (f !== 'purpose' || placement?.terminalId) && (f !== 'rating' || !placement?.terminalId));
   // Vorschläge für die Kenndaten nach der Symbolart des Betriebsmittels (seine erste Darstellung), nur wo es Standardwerte gibt.
   const ratingKey = (device && snap.project.byDevice.get(device.id)?.[0]?.placement.s) || placement?.symbol || '';
-  const { devices: projectDevices, byDevice } = snap.project;
-  const ratingOptions = useMemo(() => {
-    const standard = ratingSuggestions(ratingKey);
-    return standard.length ? ratingSuggestions(ratingKey, usedRatings(snap.project, ratingKey)) : undefined;
-    // `snap.project` ändert sich mit jeder Eingabe; die Werte hängen nur an Betriebsmitteln und deren Darstellungen.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [projectDevices, byDevice, ratingKey]);
+  const { options: ratingOptions, used: usedRatingValues } = useRatingChoices(snap, ratingKey);
   const dataField = (field: (typeof DEVICE_DATA)[number]) => device && <MvField key={`${device.id}${field}`} session={session} handle={state.deviceHandle(device.id)} peers={state.deviceHandle(device.id).peers} issues={state.issues} readOnly={readOnly} kind="devices" id={device.id} field={field}
     {...(field === 'rating' && ratingOptions ? { suggestions: ratingOptions } : {})} value={device.data?.[field] ?? EMPTY_MV} />;
   const currentDevice = ids.length === 1 ? model.placements.get(id)?.deviceId : undefined;
@@ -115,6 +110,7 @@ export function ElementDetails({ session, snap, state, nav }: { session: Project
         </>}
         {symbol && symbolFunction(symbol) === 'link' && <PotentialSelect session={session} snap={snap} state={state} kind="placements" id={id} value={placement.potentialId ?? null} />}
         {device && <details className="device-data" open={dataFields.some((f) => device.data?.[f])}><summary>{T.deviceData}</summary>
+          {device && !placement?.terminalId && ratingOptions && <RatingSteps key={`${device.id}${ratingKey}`} symbolKey={ratingKey} value={device.data?.rating?.value ?? ''} used={usedRatingValues} readOnly={readOnly} onSet={(v) => session.run(() => setValue(state.deviceHandle(device.id).doc, session.ctx, { kind: 'devices', id: device.id, field: 'rating' }, v))} />}
           {dataFields.map(dataField)}
         </details>}
         <References session={session} snap={snap} state={state} nav={nav} id={id} />

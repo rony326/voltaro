@@ -193,6 +193,31 @@ describe('Verschiebbare Beschriftungen', () => {
       expect(labelled(drawn(p, page, s), 'rating')).toBeUndefined();
     });
 
+    it('bricht bei « / » in Zeilen untereinander, sonst nach Wörtern (höchstens 12 Zeichen)', () => {
+      const p = plant(), page = p.page(p.s1, '1');
+      const s = page.place('schalter', 90, 60);
+      const lines = () => texts(drawn(p, page, s)).filter((t) => t.label === 'rating');
+      rate(p, page, s, '40 A / 30 mA / Typ A');
+      const a = lines(), tag = labelled(drawn(p, page, s), 'tag')!;
+      expect(a.map((t) => t.text)).toEqual(['40 A', '30 mA', 'Typ A']);
+      expect(a.map((t) => t.at[1])).toEqual([1, 2, 3].map((i) => tag.at[1] + i * S.RATING_GAP));
+      expect(new Set(a.map((t) => t.at[0]))).toEqual(new Set([tag.at[0]]));
+      rate(p, page, s, 'Diazed DI gG 10 A');
+      const b = lines().map((t) => t.text);
+      expect(b).toEqual(['Diazed DI gG', '10 A']);
+      expect(b.every((t) => t.length <= 12)).toBe(true);
+      // Verschieben gilt für alle Zeilen gemeinsam.
+      const before = lines();
+      S.moveLabel(page.doc, A, s, 'rating', [200, 300]);
+      expect(lines().map((t) => t.at)).toEqual(before.map((t) => [t.at[0] + 200, t.at[1] + 300]));
+    });
+
+    it('trennt nur an « / », nicht an einem Schrägstrich ohne Leerzeichen', () => {
+      expect(S.ratingLines('1/2 A')).toEqual(['1/2 A']);
+      expect(S.ratingLines('230V/50Hz')).toEqual(['230V/50Hz']);
+      expect(S.ratingLines('40 A / 30 mA / Typ A')).toEqual(['40 A', '30 mA', 'Typ A']);
+    });
+
     it('verschieben und zurücksetzen unabhängig vom Kennzeichen; Undo; Vergleich', () => {
       const p = plant(), page = p.page(p.s1, '1');
       const s = page.place('schalter', 90, 60);

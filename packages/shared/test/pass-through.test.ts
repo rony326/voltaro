@@ -352,4 +352,75 @@ describe('Projekt mit freien Farben', () => {
     }
     expect(changed).toBeGreaterThan(0);
   });
+  it('das Kürzel steht an einer Leitung ohne Text Aderfarbe, auch wenn die längste einen hat', () => {
+    const t = setup(['L1']);
+    S.applyColorTemplate(t.p.index, A);
+    const k1 = t.page.place('klemme', 100, 100), k2 = t.page.place('klemme', 180, 100);
+    t.wire(t.rail('L1', 10000), t.pin(k1, '1'));
+    const trunk = t.at(k1, '1');
+    S.connect(t.page.doc, A, t.symbols(), t.pin(k2, '1'), { type: 'wire', connection: trunk, point: [10000, 8000] });
+    const net = [...t.page.model().connections.keys()];
+    expect(net.length).toBeGreaterThan(1);
+    const codeTexts = () => texts(t.shapes()).filter((x) => x.includes('BR'));
+    expect(codeTexts()).toHaveLength(1);
+    // Träger des Kürzels: die Leitung mit dem längsten geraden Stück. Mit Text Aderfarbe darauf wandert das Kürzel, es verschwindet nicht.
+    const set = (id: string, value: string) => S.setPlain(t.page.doc, A, { kind: 'connections', id, field: 'color' }, value);
+    const carrier = [...S.wireCodes(t.page.model(), t.looks(), S.wireRoutes(t.page.model(), t.symbols(), t.index().potentials).paths).keys()][0];
+    expect(carrier).toBeDefined();
+    set(carrier!, 'rot');
+    expect(texts(t.shapes())).toContain('rot');
+    expect(codeTexts()).toHaveLength(1);
+  });
+
+  describe('Abbruchstelle mit Potenzial als Quelle', () => {
+    /** Vorlage, L1 → BR, Abbruchstelle mit L1 oben, dann Leitung → LS → Leitung → Motor. */
+    function chain(potential: (t: ReturnType<typeof setup>, l1: S.Id) => S.Id | null = (_t, l1) => l1) {
+      const t = setup();
+      const l1 = t.p.potential('L1');
+      S.applyColorTemplate(t.p.index, A);
+      const brk = t.page.place('abbruch', 50, 40), ls = t.page.place('ls-1p', 100, 60), m = t.page.place('motor-1ph', 100, 120);
+      const set = potential(t, l1);
+      if (set) S.setPlain(t.page.doc, A, { kind: 'placements', id: brk, field: 'potentialId' }, set);
+      t.wire(t.pin(brk, '1'), t.pin(ls, '1'));
+      t.wire(t.pin(ls, '2'), t.pin(m, 'U1'));
+      return { t, l1, brk, ls, m };
+    }
+
+    it('färbt die Leitungen dahinter und lässt Netzliste und netPotentials unberührt', () => {
+      const { t, ls, m } = chain();
+      expect([t.looks().get(t.at(ls, '1'))?.code, t.looks().get(t.at(m, 'U1'))?.code]).toEqual(['BR', 'BR']);
+      expect(S.netPotentials(t.page.model()).size).toBe(0);
+    });
+
+    it('widerspricht ein anderes eigenes Potenzial im selben Netz, bleibt das Netz ohne Farbe', () => {
+      const { t, ls, m } = chain();
+      const l2 = t.p.potential('L2');
+      S.applyColorTemplate(t.p.index, A);
+      S.setPlain(t.page.doc, A, { kind: 'connections', id: t.at(ls, '1'), field: 'potentialId' }, l2);
+      expect(t.looks().has(t.at(ls, '1'))).toBe(false);
+      expect(t.looks().has(t.at(m, 'U1'))).toBe(false);
+    });
+
+    it('ohne Potenzial an der Abbruchstelle bleibt es ohne Farbe', () => {
+      const { t } = chain(() => null);
+      expect(t.looks().size).toBe(0);
+    });
+
+    it('ein gelöschtes Potenzial wirkt wie an Schiene und Leitung weiter (weiches Löschen)', () => {
+      const { t, l1, ls } = chain();
+      S.deleteEntity(t.p.index, A, 'potentials', l1);
+      expect(t.looks().get(t.at(ls, '1'))?.code).toBe('BR');
+    });
+
+    it('unabhängig von der Reihenfolge der Leitungen', () => {
+      const t = setup();
+      const l1 = t.p.potential('L1');
+      S.applyColorTemplate(t.p.index, A);
+      const brk = t.page.place('abbruch', 50, 40), ls = t.page.place('ls-1p', 100, 60), m = t.page.place('motor-1ph', 100, 120);
+      S.setPlain(t.page.doc, A, { kind: 'placements', id: brk, field: 'potentialId' }, l1);
+      t.wire(t.pin(ls, '2'), t.pin(m, 'U1'));
+      t.wire(t.pin(ls, '1'), t.pin(brk, '1'));
+      expect([t.looks().get(t.at(ls, '1'))?.code, t.looks().get(t.at(m, 'U1'))?.code]).toEqual(['BR', 'BR']);
+    });
+  });
 });

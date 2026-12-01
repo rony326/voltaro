@@ -6,7 +6,7 @@ Stand 01.12.2026, vom Auftraggeber freigegeben. [A] = vom Auftraggeber entschied
 
 Farbe und Farbbezeichnung werden einmal am Potenzial gewählt und gelten für alle Leitungen dahinter, ohne Eingabe je Leitung. Das Projekt führt dazu eine eigene Tabelle der Farben und ihrer Nutzung. [A]
 
-Nicht Teil davon: Kabeladern und ihre Farbfelder, Klemmenfarben, Prüfung gegen Normen, Vererbung über Abbruchstellen auf andere Seiten.
+Nicht Teil davon: Kabeladern und ihre Farbfelder, Klemmenfarben, Prüfung gegen Normen, Vererbung über Abbruchstellen auf andere Seiten (das Potenzial einer Abbruchstelle färbt aber die eigene Seite).
 
 ## Ansätze
 
@@ -36,7 +36,7 @@ Je Eintrag: Kürzel, Farbe, zweite Farbe (wahlweise), Nutzung (Freitext), Reihen
 | VI | `#7b1fa2` | | frei |
 
 - Neue Projekte erhalten die Vorlage. Bestehende Projekte erhalten sie über «Standardtabelle übernehmen». [V]
-- Dabei und beim Setzen eines eingebauten Schienensatzes erhalten Potenziale **ohne** Farbe den passenden Eintrag nach Namen (L1, L2, L3, N, PE). Vorhandene Werte bleiben. [V]
+- Dabei und beim Setzen jedes Schienensatzes (auch eigener) erhalten Potenziale **ohne** Farbe den passenden Eintrag nach Namen (L1, L2, L3, N, PE). Vorhandene Werte bleiben. [V]
 
 ## Zuordnung
 
@@ -46,13 +46,14 @@ Je Eintrag: Kürzel, Farbe, zweite Farbe (wahlweise), Nutzung (Freitext), Reihen
 
 ## Vererbung [A]
 
-Farbe, Kürzel und Linienart laufen vom Potenzial (Schiene oder von Hand gesetzt) durch Pole, die denselben Leiter weiterführen, und weiter über die nächsten Leitungen:
+Farbe, Kürzel und Linienart laufen vom Potenzial (Schiene, von Hand an der Leitung oder an einer Abbruchstelle gesetzt) durch Pole, die denselben Leiter weiterführen, und weiter über die nächsten Leitungen:
 
 - Sicherung (1- und 3-polig), Leitungsschutzschalter, FI, FI/LS, Motorschutzschalter, Überlastrelais, Hauptkontakte, Hauptschalter, Klemmen, Steckverbinder (letzte drei einschliesslich Zuordnung [V]).
 - Je Pol getrennt: 1→2, 3→4, 5→6, N→N.
 - Sie endet an Verbrauchern, Wandlern, Spulen, Überspannungsableitern, Steuerkontakten und an Hersteller- oder importierten Symbolen.
 - Eine Leitung mit eigenem Potenzial (Schiene oder von Hand, über Verbindungspunkte bis zum nächsten Gerät) behält es immer. Vererbt wird nur an Leitungen ohne eigenes Potenzial; sie sind Quelle und Grenze zugleich: Hinter ihnen läuft nichts Fremdes weiter.
 - Erreichen eine Leitung ohne eigenes Potenzial über diesen Weg verschiedene Potenziale, bleibt sie schwarz und ohne Kürzel.
+- Das Potenzial einer Abbruchstelle ist Quelle wie eine Schiene: Das Netz an ihrem Anschluss nimmt es als eigenes Potenzial; widerspricht es einem anderen eigenen Potenzial des Netzes, bleibt das Netz schwarz ohne Kürzel. [A]
 - Gilt je Seite. [V]
 - **Nur Darstellung:** Netzliste, Prüfungen, Klemmenplan und Listen ändern sich nicht. [V]
 

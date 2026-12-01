@@ -24,7 +24,7 @@ Ein Symbol ist ein JSON-Objekt. Massgebend ist das Schema `symbolSchema` in `pac
 - `arc`: `c`, `r`, `from`, `to` in Grad, im Uhrzeigersinn ab der x-Achse
 - `text`: `at` (Grundlinie), `text`, `size`, `anchor`, optional `vertical`
 
-Rohes SVG ist nicht Teil des Formats. Drehen und Spiegeln: zuerst an der senkrechten Achse spiegeln, dann im Uhrzeigersinn drehen; Texte bleiben aufrecht.
+Rohes SVG ist nicht Teil des Formats. Drehen und Spiegeln: zuerst an der senkrechten Achse spiegeln, dann im Uhrzeigersinn drehen; Texte bleiben aufrecht, senkrechte (`vertical`, von unten nach oben gelesen) bleiben senkrecht. Beim Spiegeln wechselt nur bei waagrechten Texten `start` mit `end`. Ausnahme: Bei `pinLabels: none` drehen die Texte mit.
 
 **Im Projekt:** Beim ersten Platzieren wird das Symbol unter `id@version` ins Strukturdokument kopiert. Spätere Änderungen der Bibliothek verändern bestehende Pläne nicht.
 

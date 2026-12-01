@@ -31,7 +31,8 @@ function transformShape(s: Shape, p: Placement, along = false): Shape {
     return { ...s, c: at(s.c), from: from + p.rot, to: to + p.rot };
   }
   const swap = s.anchor === 'start' ? 'end' : 'start';
-  if (!along) return { ...s, at: at(s.at), anchor: p.mirror && s.anchor !== 'middle' ? swap : s.anchor }; // Text bleibt aufrecht.
+  // Text bleibt aufrecht. Das Spiegeln an der senkrechten Achse kehrt nur bei waagrechtem Text die Leserichtung um.
+  if (!along) return { ...s, at: at(s.at), anchor: p.mirror && !s.vertical && s.anchor !== 'middle' ? swap : s.anchor };
   // Beschriftungen eines Gerätekastens drehen mit, bleiben aber von links oder unten lesbar.
   const { vertical, ...rest } = s;
   const [dx, dy] = transform(vertical ? [0, -1] : [1, 0], p.rot, p.mirror);

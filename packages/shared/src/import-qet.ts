@@ -12,8 +12,10 @@ export const ELEMENT_LIMIT = 500_000;
 const UNIT = 25;
 /** Länge des Anschlussstrichs, den QElectroTech selbst zeichnet (in dessen Einheiten). */
 const STUB = 4;
+/** Versalhöhe der Schrift im Verhältnis zur Schriftgrösse. */
+const CAP_HEIGHT = 0.7;
 /** Version der Übersetzung; erhöhen, wenn sich das Ergebnis für dieselbe Datei ändert. */
-const VERSION = 2;
+const VERSION = 3;
 
 type Node = Record<string, unknown>;
 const parser = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: '', preserveOrder: true, processEntities: false, parseTagValue: false, parseAttributeValue: false, trimValues: true });
@@ -126,13 +128,22 @@ export function importElmt(source: string, path: string, category: string): Impo
       case 'text': case 'input': case 'dynamic_text': {
         const content = (e.tag === 'dynamic_text' ? e.children.find((c) => c.tag === 'text')?.text : a.text) ?? '';
         const points = Number(a.size) || Number(a.font?.split(',')[1]) || 9;
-        const size = Math.min(2000, Math.max(100, Math.round(points * 33)));
+        const size = Math.min(2000, Math.max(50, Math.round(points * 33)));
         const at: Pt = [mm(number(a.x, 0)), mm(number(a.y, 0)) + (e.tag === 'dynamic_text' ? size : 0)];
         const info = e.children.find((c) => c.tag === 'info_name')?.text ?? (a.tagg === 'label' || e.attrs.text_from === 'ElementInfo' ? 'label' : '');
+        // Grad im Uhrzeigersinn, 0 bis unter 360.
+        const turn = (((Number(a.rotation) || 0) % 360) + 360) % 360;
+        let upright = false;
         if (!tagAt && (info === 'label' || content === '_')) tagAt = { at, anchor: 'start' };
-        else if (e.tag === 'text' && content.trim()) geometry.push({ t: 'text', at, text: content.slice(0, 200), size, anchor: 'start' });
+        else if (e.tag === 'text' && content.trim()) {
+          upright = turn === 90 || turn === 270;
+          // Senkrechter Text liest sich immer von unten nach oben. Bei 90 Grad endet er darum am Punkt, und die
+          // Grundlinie rückt um die Versalhöhe nach rechts, damit er dieselbe Fläche bedeckt wie in der Vorlage.
+          const placed: { at: Pt; anchor: 'start' | 'end' } = turn === 90 ? { at: [at[0] + Math.round(size * CAP_HEIGHT), at[1]], anchor: 'end' } : { at, anchor: 'start' };
+          geometry.push({ t: 'text', ...placed, text: content.slice(0, 200), size, ...(upright ? { vertical: true } : {}) });
+        }
         if (e.tag !== 'text') warnings.add('Platzhaltertexte werden nicht übernommen');
-        if (Number(a.rotation) % 360) warnings.add('Textdrehungen werden nicht übernommen');
+        if (turn && !upright) warnings.add('Textdrehungen werden nicht übernommen');
         break;
       }
       case 'terminal': {
@@ -165,10 +176,15 @@ export function importElmt(source: string, path: string, category: string): Impo
   if (effective !== role) warnings.add('Als gewöhnliches Symbol übernommen: unerwartete Anschlusszahl');
   const letter = effective === 'link' ? '' : effective === 'terminal' ? 'X' : (LETTERS.find(([re]) => re.test(`${path} ${name}`))?.[1] ?? 'U');
   const information = root.children.find((c) => c.tag === 'informations')?.text.trim() ?? '';
-  const xs = geometry.flatMap((s) => (s.t === 'line' ? s.pts.map((p) => p[0]) : s.t === 'circle' ? [s.c[0] - s.r] : []));
+  // Ecken des Rechtecks um die Zeichnung (Linien und Kreise, ohne Texte).
+  const corners = geometry.flatMap((s): Pt[] => (s.t === 'line' ? s.pts : s.t === 'circle' ? [[s.c[0] - s.r, s.c[1] - s.r], [s.c[0] + s.r, s.c[1] + s.r]] : []));
+  const xs = corners.map((p) => p[0]), ys = corners.map((p) => p[1]);
+  const within = (v: number, all: number[]) => v >= Math.min(...all) && v <= Math.max(...all);
+  // Ein Kennzeichen quer über der Zeichnung wäre unlesbar; es kommt wie ein fehlendes links daneben.
+  const covered = tagAt !== undefined && within(tagAt.at[0], xs) && within(tagAt.at[1], ys);
   const parsed = symbolSchema.safeParse({
     format: 1, id: `qet${effective === 'other' ? '' : `-${effective}`}:${hash(path)}`, version: VERSION, name, category: category.slice(0, 200) || 'QElectroTech', letter, geometry, pins,
-    tagAt: tagAt ?? { at: [Math.min(0, ...xs) - 100, 0], anchor: 'end' },
+    tagAt: tagAt && !covered ? tagAt : { at: [Math.min(0, ...xs) - 100, 0], anchor: 'end' },
     source: `QElectroTech: ${path}`.slice(0, 200), license: 'CC-BY-3.0', author: (information.replace(/\s+/g, ' ') || 'QElectroTech-Projekt').slice(0, 100), review: 'unverified',
   });
   if (!parsed.success) {

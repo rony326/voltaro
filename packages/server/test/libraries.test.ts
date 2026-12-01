@@ -1,8 +1,11 @@
 import { createServer } from 'node:http';
 import { gzipSync } from 'node:zlib';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { LIBRARY, libraryFile } from '@voltaro/shared';
+import { fileURLToPath } from 'node:url';
+import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { importElmt, LIBRARY, libraryFile, placementShapes } from '@voltaro/shared';
 import { LibraryService } from '../src/libraries';
+import { renderPdf } from '../src/pdf-render';
 import { importQet } from '../src/qet';
 import { newUser, project, start, type Ctx } from './helpers';
 
@@ -77,6 +80,34 @@ describe('QElectroTech-Import beim Setup', () => {
     await importQet(libraries, s.url);
     await s.close();
     expect((await libraries.list(null)).map((l) => l.symbols)).toEqual([1]);
+  });
+});
+
+describe('Gedrehte QElectroTech-Texte im PDF', () => {
+  it('stehen senkrecht an derselben Stelle wie in der Vorlage', async () => {
+    const text = (x: number, content: string, rotation: number) => `<text x="${x}" y="0" text="${content}" font="Sans,10" rotation="${rotation}"/>`;
+    const { symbol } = importElmt(`<definition type="element"><description><line x1="0" y1="0" x2="1" y2="1"/>${text(-40, 'Aufwaerts', 270)}${text(40, 'Abwaerts', 90)}</description></definition>`, 'a.elmt', '');
+    const shapes = placementShapes({ id: 'p', pos: [10_000, 10_000], rot: 0, mirror: false, symbol: 'x', deviceId: null, locationId: null }, symbol, '');
+    const fontPath = fileURLToPath(new URL('../../shared/fonts/LiberationSans-Regular.ttf', import.meta.url));
+    const buffer = await renderPdf({ title: 'T', fontPath, pages: [{ format: 'A4P', bookmark: '1', section: 'S', shapes, images: [] }], destinations: new Set() });
+    const page = await (await getDocument({ data: new Uint8Array(buffer), verbosity: 0 }).promise).getPage(1);
+    const items = (await page.getTextContent()).items as { str: string; transform: number[]; width: number }[];
+    const mm = (pt: number) => (pt / 72) * 25.4;
+    /** Leserichtung, Grundlinie (x) und senkrechte Ausdehnung in mm ab der linken oberen Blattecke. */
+    const placed = (str: string) => {
+      const { transform: [a, b, , , e, f], width } = items.find((i) => i.str === str)!;
+      return { upwards: Math.abs(a!) < 1e-6 && b! > 0, x: mm(e!), top: 297 - mm(f! + width), bottom: 297 - mm(f!) };
+    };
+    const up = placed('Aufwaerts'), down = placed('Abwaerts');
+    expect([up.upwards, down.upwards]).toEqual([true, true]);
+    // 270 Grad: Grundlinie durch den Punkt (90 mm / 100 mm), der Text beginnt dort und läuft nach oben.
+    expect(up.x).toBeCloseTo(90, 1);
+    expect(up.bottom).toBeCloseTo(100, 1);
+    expect(up.top).toBeLessThan(90);
+    // 90 Grad: der Text läuft vom Punkt nach unten; die Grundlinie liegt um die Versalhöhe (2,31 mm) rechts davon.
+    expect(down.x).toBeCloseTo(112.31, 1);
+    expect(down.top).toBeCloseTo(100, 1);
+    expect(down.bottom).toBeGreaterThan(110);
   });
 });
 

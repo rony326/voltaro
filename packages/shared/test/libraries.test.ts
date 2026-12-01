@@ -117,7 +117,7 @@ describe('QElectroTech-Import', () => {
       [[0, -250], [0, -150]], [[250, 0], [150, 0]], [[0, 250], [0, 150]], [[-250, 0], [-150, 0]],
     ]);
     // Neue Version, damit Projekte nicht die eingefrorene alte Darstellung weiterverwenden.
-    expect(symbol.version).toBe(2);
+    expect(symbol.version).toBe(3);
   });
   it('führt den Strich auch zu einem aufs Raster verschobenen Anschluss', () => {
     const { symbol } = S.importElmt(element('<rect x="-6" y="-6" width="12" height="12"/><terminal x="1" y="-10" orientation="n"/>'), 'a/s.elmt', '');
@@ -138,6 +138,88 @@ describe('QElectroTech-Import', () => {
       [element('<line x1="0" y1="0" x2="1" y2="1"/>'.repeat(600)), /Formen/], ['<a>'.repeat(100) + '</a>'.repeat(100), /verschachtelt|XML/], [' '.repeat(S.ELEMENT_LIMIT + 1), /gross/],
     ];
     for (const [source, reason] of cases) expect(() => S.importElmt(source, 'p.elmt', ''), source.slice(0, 60)).toThrow(reason);
+  });
+});
+
+describe('QElectroTech-Texte', () => {
+  const BOX = '<rect x="-10" y="-20" width="20" height="40"/><circle x="10" y="-5" diameter="10"/>';
+  const imported = (extra: string) => S.importElmt(element(BOX + extra), 'a/text.elmt', '');
+  const texts = (symbol: S.SymbolDef) => symbol.geometry.filter((s) => s.t === 'text');
+  const text = (rotation: string | null, size = 10) => `<text x="-12" y="8" text="Typ" font="Sans,${size}"${rotation === null ? '' : ` rotation="${rotation}"`}/>`;
+  const TURNED = 'Textdrehungen werden nicht übernommen';
+
+  it('stellt um 270 Grad gedrehte Texte senkrecht, von unten nach oben ab demselben Punkt', () => {
+    for (const rotation of ['270', '-90', '630']) {
+      const { symbol, warnings } = imported(text(rotation));
+      expect(texts(symbol), rotation).toEqual([{ t: 'text', at: [-300, 200], text: 'Typ', size: 330, anchor: 'start', vertical: true }]);
+      expect(warnings, rotation).not.toContain(TURNED);
+    }
+  });
+  it('legt um 90 Grad gedrehte Texte an dieselbe Stelle: unterhalb des Punkts, um die Versalhöhe nach rechts', () => {
+    for (const rotation of ['90', '-270']) {
+      const { symbol, warnings } = imported(text(rotation));
+      // Senkrecht gelesen wird von unten nach oben, der Text endet also am Punkt; die Grundlinie liegt 0,7 × 330 rechts davon.
+      expect(texts(symbol), rotation).toEqual([{ t: 'text', at: [-69, 200], text: 'Typ', size: 330, anchor: 'end', vertical: true }]);
+      expect(warnings, rotation).not.toContain(TURNED);
+    }
+  });
+  it('lässt andere Drehungen waagrecht und meldet sie', () => {
+    for (const rotation of ['180', '45', '269']) {
+      const { symbol, warnings } = imported(text(rotation));
+      expect(texts(symbol), rotation).toEqual([{ t: 'text', at: [-300, 200], text: 'Typ', size: 330, anchor: 'start' }]);
+      expect(warnings, rotation).toContain(TURNED);
+    }
+    for (const rotation of [null, '0', '360']) expect(imported(text(rotation)).warnings, String(rotation)).not.toContain(TURNED);
+    // Gedrehte Platzhalter und Kennzeichen werden weiterhin gemeldet.
+    for (const other of ['<dynamic_text x="30" y="0" rotation="270"><text>x</text></dynamic_text>', '<input x="30" y="0" text="_" rotation="270"/>', '<text x="30" y="0" text="_" rotation="90"/>'])
+      expect(imported(other).warnings, other).toContain(TURNED);
+  });
+  it('übernimmt die Schriftgrösse mit 33 je Punkt zwischen 0,5 und 20 mm', () => {
+    const size = (points: number) => texts(imported(text(null, points)).symbol).map((s) => s.size)[0];
+    expect([size(1), size(2), size(3), size(9), size(60), size(100)]).toEqual([50, 66, 99, 297, 1980, 2000]);
+  });
+  it('setzt ein Kennzeichen, das in der Zeichnung läge, links daneben', () => {
+    // Rechteck um die Zeichnung: x -250 (Rechteck) bis 500 (Kreis), y -500 bis 500. Die Grundlinie liegt 297 unter y.
+    const tag = (x: number, y: number) => imported(`<dynamic_text x="${x}" y="${y}"><text>_</text><info_name>label</info_name></dynamic_text>`).symbol.tagAt;
+    const beside = { at: [-350, 0], anchor: 'end' };
+    expect(tag(0, 0)).toEqual(beside);
+    expect(tag(18, 0)).toEqual(beside); // im Kreis, rechts vom Rechteck
+    expect(tag(-10, 0)).toEqual(beside); // auf dem Rand
+    expect(tag(-11, 0)).toEqual({ at: [-275, 297], anchor: 'start' });
+    expect(tag(21, 0)).toEqual({ at: [525, 297], anchor: 'start' });
+    expect(tag(0, -40)).toEqual({ at: [0, -703], anchor: 'start' });
+    expect(tag(0, 20)).toEqual({ at: [0, 797], anchor: 'start' });
+    // Gilt ebenso für ein Kennzeichen aus einem festen Text.
+    expect(imported('<text x="0" y="0" text="_"/>').symbol.tagAt).toEqual(beside);
+  });
+  it('hält senkrechte Texte beim Platzieren, Drehen und Spiegeln an ihrem Punkt', () => {
+    const { symbol } = imported(text('270') + text('90'));
+    const at = (rot: S.Rot, mirror: boolean) => S.placementShapes({ id: 'p', pos: [5000, 5000], rot, mirror, symbol: 'x', deviceId: null, locationId: null }, symbol, '')
+      .flatMap((s) => (s.t === 'text' ? [[s.at, s.anchor, s.vertical]] : []));
+    expect(at(0, false)).toEqual([[[4700, 5200], 'start', true], [[4931, 5200], 'end', true]]);
+    // Spiegeln an der senkrechten Achse ändert die Leserichtung nicht, also auch den Anker nicht.
+    expect(at(0, true)).toEqual([[[5300, 5200], 'start', true], [[5069, 5200], 'end', true]]);
+    // Texte bleiben beim Drehen senkrecht, nur der Punkt wandert mit.
+    expect(at(90, false)).toEqual([[[4800, 4700], 'start', true], [[4800, 4931], 'end', true]]);
+  });
+  it('lässt bei neuer Version platzierte Symbole stehen; das neue lässt sich demselben Betriebsmittel zuordnen', () => {
+    const index = new Y.Doc(), loc = new Y.Doc(), page = new Y.Doc();
+    S.initDoc(index);
+    const plantId = S.createPlant(index, ctx, { tag: '=A1', name: '' }).id;
+    const locationId = S.createLocation(index, ctx, { plantId, tag: '+S1', name: '' }).id;
+    const pageId = S.createPage(index, ctx, { locationId, name: 'M' }).id;
+    const { symbol } = imported('');
+    const place = (s: S.SymbolDef, x: number) => S.insertFragment({ indexDoc: index, locationDoc: loc, pageDoc: page, locationId, pageId }, ctx, S.symbolFragment(s), [x, 5000]).ids[0]!;
+    const old = place({ ...symbol, version: 2 }, 5000), renewed = place(symbol, 10000);
+    expect([...S.readSymbols(index).keys()].sort()).toEqual([`${symbol.id}@2`, `${symbol.id}@3`]);
+    expect(S.readPage(page).placements.get(old)!.symbol).toBe(`${symbol.id}@2`);
+    const deviceId = S.readPage(page).placements.get(old)!.deviceId!;
+    const resolve = () => S.resolveProject({ indexDoc: index, index: S.readIndex(index), symbols: S.readSymbols(index), devices: new Map([...S.readDevices(loc)].map(([d, v]) => [d, { ...v, locationId }])), terminals: new Map(), extracts: new Map([[pageId, S.extractPage(S.readPage(page))]]) });
+    const own = S.readPage(page).placements.get(renewed)!.deviceId!;
+    expect(S.deviceChoices(resolve(), own, '', 10).list.map((d) => d.id)).toContain(deviceId);
+    S.assignToDevice(page, ctx, resolve(), renewed, deviceId, locationId);
+    S.removeElements(page, ctx, [old]);
+    expect([...S.readPage(page).placements.values()].map((p) => [p.id, p.deviceId])).toEqual([[renewed, deviceId]]);
   });
 });
 

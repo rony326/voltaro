@@ -175,6 +175,8 @@ Potenziale, Kabel, Projektdaten und Verweise aus anderen Schränken bleiben änd
 - **Loxone:** Anschlüsse aus den Datenblättern abgelesen, **nicht gegengeprüft**. Beim ausgewählten Symbol steht unter «Quelle» die Artikelnummer des Datenblatts und wie sicher die Angaben sind. «Nach Aderfarbe oder Foto» heisst: Im Datenblatt stehen keine Klemmennamen. Vor dem Verdrahten mit dem Datenblatt vergleichen. `.1`/`.2` und `+`/`-` unterscheiden zwei Klemmen eines Paars. Funk- und Steckergeräte haben keine Anschlüsse.
 - **KNX:** nur die Spannungsversorgung, Anschlüsse Platzhalter.
 - QElectroTech-Symbole erscheinen als eigene Bibliothek, wenn die Administration sie geladen hat.
+- **QElectroTech-Texte:** Um 90 oder 270 Grad gedrehte feste Texte stehen senkrecht und lesen sich von unten nach oben, andere Drehungen bleiben waagrecht (Hinweis im Importbericht). Schriftgrössen gelten von 0,5 bis 20 mm. Läge das Kennzeichen innerhalb der Zeichnung, steht es links daneben.
+- **Neuer Import, bestehende Pläne:** Neue Darstellungen gibt es erst, wenn die Administration die Sammlung neu geladen hat (`import-qet`, siehe README). Bereits platzierte Symbole, kopierte Ausschnitte und Makros behalten die alte. Ersetzen: das Symbol neu aus der Bibliothek platzieren, bei Symbolen mit Kennzeichen (ausser Klemmen) in dessen Eigenschaften unter «Betriebsmittel» das bisherige wählen und **erst danach** das alte Symbol löschen. Mit ihm verschwinden seine Leitungen; sie sind neu zu ziehen. Angaben an der alten Darstellung (Anschlussbezeichnungen, Verweise, verschobene Beschriftungen) werden nicht übernommen.
 - Eigene Bibliotheken: Symbole zeichnen oder aus SVG übernehmen, als Datei weitergeben. Die Suche in Serverbibliotheken braucht eine Verbindung.
 
 ## Projektdatei

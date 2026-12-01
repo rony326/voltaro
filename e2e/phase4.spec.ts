@@ -99,6 +99,9 @@ test('zwei ordnen offline dieselbe Klemme zu: Doppelbelegung wird sichtbar; Lese
   for (const x of [60, 100, 140]) await place(a, 'Sicherung', x, 60);
   for (const x of [60, 100, 140]) await place(a, 'Klemme', x, 120);
   await expect(elements(b, 'placement')).toHaveCount(6);
+  // Eine Leitung an Klemme 1 liegt schon vor dem Trennen: Zusammen werden es drei.
+  await wire(a, [60, 67.5], [60, 117.5]);
+  await expect(elements(b, 'connection')).toHaveCount(1);
   await a.waitForTimeout(500);
   await admin.context.setOffline(true);
   await expect(a.getByTestId('status')).toContainText('Offline');

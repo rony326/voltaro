@@ -174,7 +174,9 @@ describe('Prüfungen für Klemmen und Kabel', () => {
     const t1 = a.place('klemme', 90, 100), f1 = a.place('sicherung', 90, 60);
     const t2 = b.place('klemme', 90, 100), f2 = b.place('sicherung', 90, 60);
     S.setPlain(b.doc, B, { kind: 'placements', id: t2, field: 'terminalId' }, a.terminal(t1).id);
+    const g = a.place('sicherung', 130, 60);
     a.wire(f1, '2', t1, '1');
+    a.wire(g, '2', t1, '1');
     expect(p.codes('terminal-busy')).toEqual([]);
     b.wire(f2, '2', t2, '1');
     expect(p.codes('terminal-busy')).toHaveLength(1);

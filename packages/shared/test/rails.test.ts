@@ -238,7 +238,7 @@ describe('Fortsetzungen und Verweisformat', () => {
     const gone = p.rail(page, 'L1', 3750);
     S.removeRails(page.doc, A, [gone]);
     expect(S.extractPage(S.readPage(page.doc)).r).toEqual([[r, p.potential('L1'), 3000, 2500, 40000]]);
-    expect(S.EXTRACT_VERSION).toBe(5);
+    expect(S.EXTRACT_VERSION).toBe(6);
   });
   it('Nachbarseiten desselben Schranks mit demselben Potenzial', () => {
     const p = plant();

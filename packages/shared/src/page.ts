@@ -5,6 +5,7 @@ import { route, snap, snapPoint, transform, transformDir, add, type Dir, type Pt
 import { isId, type Id } from './ids';
 import { flatEntries, resolveMv, type MvValue } from './mv';
 import type { SymbolDef } from './symbols';
+import type { WireTarget } from './wiring';
 
 export type Endpoint = { placement: Id; pin: string } | { junction: Id };
 export interface Device { id: Id; tag: MvValue; deleted: boolean; data?: Partial<Record<DeviceData, MvValue>> }
@@ -149,6 +150,27 @@ export function pinLoops(model: PageModel, symbols: Map<string, SymbolDef>): Map
   }
   return result;
 }
+
+/** So viele Leiter nimmt ein Geräteanschluss bzw. eine Klemmenseite auf. Schienen und Verbindungspunkte sind unbegrenzt. */
+export const MAX_WIRES = 2;
+
+/** Schlüssel des Anschlusses: Darstellungen derselben Klemme teilen sich ihre Seiten. */
+export const pinSlot = (model: PageModel, placementId: Id, pin: string) => `${model.placements.get(placementId)?.terminalId ?? placementId}:${pin}`;
+
+/** Leiter an einem Anschluss auf dieser Seite; Leitungen, denen ein Ende fehlt, zählen nicht. */
+export function pinWires(model: PageModel, placementId: Id, pin: string): number {
+  const slot = pinSlot(model, placementId, pin);
+  const exists = (e: Endpoint) => ('junction' in e ? model.junctions.has(e.junction) : model.placements.has(e.placement));
+  let count = 0;
+  for (const c of model.connections.values()) {
+    if (!exists(c.a) || !exists(c.b)) continue;
+    for (const e of [c.a, c.b]) if ('placement' in e && e.pin === pin && pinSlot(model, e.placement, e.pin) === slot) count++;
+  }
+  return count;
+}
+
+/** Ob das Ziel eine weitere Leitung aufnimmt. Ein Leitungsende am Anschluss zuvor mit `asPinTarget` auflösen. */
+export const canConnect = (model: PageModel, target: WireTarget): boolean => target.type !== 'pin' || pinWires(model, target.placement, target.pin) < MAX_WIRES;
 
 export function junctionDegrees(model: PageModel): Map<Id, number> {
   const degrees = new Map<Id, number>();

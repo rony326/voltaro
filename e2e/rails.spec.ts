@@ -477,3 +477,60 @@ test('Beschriftungen ziehen: Kennzeichen und Verweis, Klick springt weiterhin, P
   await expect(tag).toHaveAttribute('x', String(x0 + 1000));
   await expect(line).toHaveAttribute('y', String(my + 500));
 });
+
+test('Dritte Leitung am Anschluss: rote Marke, Text, nichts gezeichnet', async ({ open }) => {
+  const page = await sheet(open);
+  await place(page, 'Sicherung', 100, 50);
+  for (const x of [75, 125, 175]) await place(page, 'Sicherung', x, 120);
+  await wire(page, [100, 57.5], [75, 112.5]);
+  await wire(page, [100, 57.5], [125, 112.5]);
+  await expect(elements(page, 'connection')).toHaveCount(2);
+  const mark = canvas(page).getByTestId('pin-full');
+  await page.keyboard.press('w');
+  await page.keyboard.press('1');
+
+  // Als Ziel: Die begonnene Leitung bleibt am Zeiger, gezeichnet wird nichts.
+  await click(page, 175, 112.5);
+  await expect(mark).toHaveCount(0);
+  const taken = await at(page, 100, 57.5);
+  await page.mouse.move(taken.x, taken.y, { steps: 3 });
+  await expect(mark).toBeVisible();
+  await expect(mark.getByText('Anschluss belegt (2 Leiter)')).toBeVisible();
+  await expect(mark.locator('circle')).toHaveCSS('stroke', 'rgb(200, 30, 30)');
+  await click(page, 100, 57.5);
+  await expect(elements(page, 'connection')).toHaveCount(2);
+  await expect(canvas(page).locator('.preview')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+
+  // Als Anfang: Es beginnt keine Leitung.
+  await click(page, 100, 57.5);
+  await expect(mark).toBeVisible();
+  const free = await at(page, 175, 112.5);
+  await page.mouse.move(free.x, free.y, { steps: 3 });
+  await expect(mark).toHaveCount(0);
+  await expect(canvas(page).locator('.preview')).toHaveCount(0);
+  await click(page, 175, 112.5);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await expect(elements(page, 'connection')).toHaveCount(2);
+});
+
+test('Mehrpolig mit vollem Pol: Marke am vollen Anschluss, die übrigen Leitungen entstehen', async ({ open }) => {
+  const page = await sheet(open);
+  await place(page, 'Leitungsschutzschalter 3', 100, 60);
+  await place(page, 'Hauptkontakte', 100, 120);
+  await place(page, 'Sicherung', 200, 120);
+  await place(page, 'Sicherung', 225, 120);
+  // Erster Pol (Einfügepunkt) unten am Schalter: zweimal belegt.
+  await wire(page, [100, 67.5], [200, 112.5]);
+  await wire(page, [100, 67.5], [225, 112.5]);
+  await page.keyboard.press('w');
+  await page.keyboard.press('3');
+  await click(page, 100, 67.5);
+  const target = await at(page, 100, 112.5);
+  await page.mouse.move(target.x, target.y, { steps: 3 });
+  await expect(canvas(page).getByTestId('pin-full').getByText('Anschluss belegt (2 Leiter)')).toBeVisible();
+  await expect(canvas(page).getByTestId('pole-preview')).toHaveCount(2);
+  await click(page, 100, 112.5);
+  await expect(elements(page, 'connection')).toHaveCount(4);
+});

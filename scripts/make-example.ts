@@ -114,7 +114,7 @@ const main = cabinet('+S1', 'Hauptschrank');
   p.wire([on, '14'], [coil, 'A1']);
   p.wire([off, '22'], [hold, '13']);
   p.wire([hold, '14'], [coil, 'A1']);
-  p.wire([coil, 'A1'], [lamp, 'X1']);
+  p.wire([hold, '14'], [lamp, 'X1']);
   p.wire([coil, 'A2'], [n, 'N']);
   p.wire([coil, 'A2'], [lamp, 'X2']);
   const signal = p.place('abbruch', 160, 100);

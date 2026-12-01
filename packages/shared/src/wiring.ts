@@ -4,7 +4,7 @@ import { nearestOnPolyline, route, shiftSegment, simplify, snap, eq, type Pt } f
 import type { Id } from './ids';
 import { readIndex } from './index-doc';
 import { autoPotential, endPotentials, endRole, poleRole } from './multipole';
-import { connectionRoute, endpointKey, LABEL_FIELD, LABEL_KEY, LABEL_STEP, readPage, resolveEndpoint, type Connection, type Endpoint, type PageModel } from './page';
+import { canConnect, connectionRoute, endpointKey, LABEL_FIELD, LABEL_KEY, LABEL_STEP, MAX_WIRES, pinSlot, pinWires, readPage, resolveEndpoint, type Connection, type Endpoint, type PageModel } from './page';
 import { shiftedRails } from './rails';
 import type { SymbolDef } from './symbols';
 import type { Terminal } from './terminals';
@@ -45,8 +45,20 @@ function split(r: Recorder, model: PageModel, symbols: Map<string, SymbolDef>, i
   return junction;
 }
 
+/** Ein Ziel auf einer Leitung, das auf deren Ende an einem Anschluss fällt, ist dieser Anschluss. */
+export function asPinTarget(model: PageModel, symbols: Map<string, SymbolDef>, t: WireTarget): WireTarget {
+  if (t.type !== 'wire') return t;
+  const c = model.connections.get(t.connection);
+  const path = c && connectionRoute(model, symbols, c);
+  const hit = path && nearestOnPolyline(path, t.point);
+  if (!c || !path || !hit) return t;
+  const end = eq(hit.point, path[0]!) ? c.a : eq(hit.point, path.at(-1)!) ? c.b : null;
+  return end && 'placement' in end ? { type: 'pin', placement: end.placement, pin: end.pin } : t;
+}
+
 /**
- * Zieht eine Verbindung. `null`, wenn nichts Sinnvolles entsteht (gleicher Endpunkt, schon vorhanden, Ziel weg).
+ * Zieht eine Verbindung. `null`, wenn nichts Sinnvolles entsteht (gleicher Endpunkt, schon vorhanden, Ziel weg) oder
+ * ein Anschluss schon `MAX_WIRES` Leiter trägt; dann ändert sich nichts.
  * Mit `link` erhält eine Leitung an N oder PE dieses Potenzial; ein dafür angelegtes Potenzial gehört zum selben Rückgängig-Schritt.
  */
 export function connect(
@@ -76,6 +88,11 @@ export function connect(
     const keys = [endpointKey(ka), endpointKey(kb)].sort().join();
     if (endpointKey(ka) === endpointKey(kb) || [...model.connections.values()].some((c) => [endpointKey(c.a), endpointKey(c.b)].sort().join() === keys)) return null;
   }
+  const [a, b] = [asPinTarget(model, symbols, from), asPinTarget(model, symbols, to)];
+  if (!canConnect(model, a) || !canConnect(model, b)) return null;
+  // Beide Enden an derselben Klemmenseite (zwei Darstellungen) sind zwei weitere Leiter.
+  if (a.type === 'pin' && b.type === 'pin' && pinSlot(model, a.placement, a.pin) === pinSlot(model, b.placement, b.pin)
+    && pinWires(model, a.placement, a.pin) + 2 > MAX_WIRES) return null;
   if (from.type === 'wire' && to.type === 'wire' && from.connection === to.connection) return null;
   if (from.type === 'free' && to.type === 'free' && eq(from.point, to.point)) return null;
   if (from.type === 'rail' && to.type === 'rail' && from.rail === to.rail && from.x === to.x) return null;

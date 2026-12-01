@@ -412,7 +412,13 @@ describe('Abschlaufen an Anschlüssen', () => {
     /** Leitung vom Anschluss zu einem neuen Schliesser; liefert die neue Verbindung. */
     const to = (x: number, y = 10000) => {
       const k = s.place('schliesser', x, y);
-      return added(() => s.wire(s.pin(f, '2'), s.pin(k, '13')));
+      if (S.canConnect(s.model(), s.pin(f, '2'))) return added(() => s.wire(s.pin(f, '2'), s.pin(k, '13')));
+      // Mehr als zwei Leiter lassen sich nicht zeichnen, entstehen aber beim gleichzeitigen Arbeiten: Ende nachträglich umhängen.
+      const spare = S.createJunction(s.target.pageDoc, A, [0, 0]).id;
+      const id = added(() => s.wire({ type: 'junction', id: spare }, s.pin(k, '13')));
+      S.setPlain(s.target.pageDoc, A, { kind: 'connections', id, field: 'a' }, { placement: f, pin: '2' });
+      S.setPlain(s.target.pageDoc, A, { kind: 'junctions', id: spare, field: 'deletedAt' }, 1);
+      return id;
     };
     const added = (action: () => unknown) => {
       const before = new Set(s.model().connections.keys());

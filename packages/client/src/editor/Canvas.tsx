@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  symbolFunction, placementTag, coreLabel, sheetImages, add, branchShapes, connect, connectPoles, defaultPoles, lineDash, placeRailSet, planPoles, railSets, railBounds, railSetY, RAIL_PITCH, resizeRail, skippedPoles, connectionRoute, connectionShapes, createText, drawingArea, extractFragment, GRID, insertFragment, junctionDegrees, junctionShapes, moveElements, nearestOnPolyline,
+  symbolFunction, placementTag, coreLabel, sheetImages, add, branchShapes, connect, connectPoles, defaultPoles, asPinTarget, canConnect, lineDash, placeRailSet, planPoles, poles, railSets, railBounds, railSetY, RAIL_PITCH, resizeRail, skippedPoles, connectionRoute, connectionShapes, createText, drawingArea, extractFragment, GRID, insertFragment, junctionDegrees, junctionShapes, moveElements, nearestOnPolyline,
   LABEL_STEP, moveLabel, orientElements, placeLabel, placementShapes, railShapes, removeElements, resolveEndpoint, route, segmentAt, segmentVia, moveSegment, SHEETS, sheetShapes, snap as toGrid, snapPoint, snapToField, T, transform, UNKNOWN_SYMBOL, wireColors, wireRoutes, wireStyles,
   type Fragment, type Id, type PageModel, type PolePlan, type Pt, type Rot, type Shape, type TitleInfo, type WireTarget,
 } from '@voltaro/shared';
@@ -220,10 +220,20 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
     return count > 1 && to.type !== 'free' ? planPoles(model, symbols, snap.index, terminals, from, to, count, via) : null;
   };
 
+  /** Der Anschluss unter dem Ziel trägt schon so viele Leiter, wie er aufnimmt. */
+  const full = (t: WireTarget) => !canConnect(model, asPinTarget(model, symbols, t));
+  /** Von hier lässt sich keine Leitung beginnen: Mehrpolig genügt ein freier Pol. */
+  const blocked = (from: WireTarget) => {
+    const count = poleCount(from, null);
+    return count > 1 ? poles(model, symbols, snap.index, terminals, from, count).every((p) => full(p.target)) : full(from);
+  };
+
   const finishWire = (to: WireTarget) => {
     if (!wire) return;
     const link = { indexDoc: session.doc, terminals };
     const planned = plan(wire.from, to, wire.via);
+    // Wegen voller Anschlüsse ginge nichts: Die begonnene Leitung bleibt am Zeiger.
+    if (planned ? !planned.pairs.length && planned.missing.some((p) => full(p.target)) : full(to)) return;
     if (planned) session.run(() => connectPoles(handle.doc, session.ctx, symbols, planned, link) ?? { label: '', changes: [] });
     else session.insert(() => connect(handle.doc, session.ctx, symbols, wire.from, to, wire.via, link) ?? { applied: { label: '', changes: [] } });
     setWire(null);
@@ -260,7 +270,7 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
     }
     if (tool.name === 'wire') {
       const hit = targetAt(at);
-      if (!wire) setWire({ from: hit.target, at: hit.at, via: [] });
+      if (!wire) { if (!blocked(hit.target)) setWire({ from: hit.target, at: hit.at, via: [] }); }
       else if (hit.target.type !== 'free' || e.detail === 2) finishWire(hit.target);
       else setWire({ ...wire, via: [...wire.via, hit.at] });
       return;
@@ -447,7 +457,10 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
   // Fehlende Schienenpole stehen in der Spalte des ersten Paars, nicht an der ursprünglich angeklickten Stelle.
   const head = planned?.pairs[0];
   const railX = head ? (head.from.target.type === 'rail' ? head.from.at[0] : head.to.target.type === 'rail' ? head.to.at[0] : null) : null;
-  const missing = (planned?.missing ?? []).map((pole): Pt => (pole.target.type === 'rail' && railX !== null ? [railX, pole.at[1]] : pole.at));
+  const missing = (planned?.missing ?? []).filter((pole) => !full(pole.target)).map((pole): Pt => (pole.target.type === 'rail' && railX !== null ? [railX, pole.at[1]] : pole.at));
+  // Volle Anschlüsse unter dem Zeiger und in der Vorschau, jeder einmal.
+  const hoverFull = !!hover && full(hover.target);
+  const fullAt = [...new Map([...(hoverFull ? [hover.at] : []), ...(planned?.missing ?? []).filter((p) => full(p.target)).map((p) => p.at)].map((p) => [p.join(), p])).values()];
   const autoPoles = tool.name === 'wire' && hover ? poleCount(wire?.from ?? hover.target, wire ? hover.target : null) : null;
   const { setAutoPoles } = state;
   useEffect(() => { setAutoPoles(autoPoles); }, [autoPoles, setAutoPoles]);
@@ -527,8 +540,13 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
           {planned?.pairs.map((pair, i) => <polyline key={i} className="preview" data-testid="pole-preview" points={route(pair.from.at, dirOf(pair.from.target), pair.to.at, dirOf(pair.to.target), pair.via).map((p) => p.join(',')).join(' ')} />)}
           {missing.map((at, i) => <circle key={i} className="pole-missing" data-testid="pole-missing" cx={at[0]} cy={at[1]} r={180}><title>{T.polesMissing(missing.length)}</title></circle>)}
           {skipped.map((pole, i) => <circle key={i} className="pole-skipped" data-testid="pole-skipped" cx={pole.at[0]} cy={pole.at[1]} r={180}><title>{T.polesSkipped}</title></circle>)}
+          {fullAt.map(([x, y], i) => (
+            <g key={i} className="pin-full" data-testid="pin-full">
+              <circle cx={x} cy={y} r={180} />
+              {i === 0 && <text x={x + 300} y={y - 250} fontSize={13 / view.scale}>{T.pinFull}</text>}
+            </g>))}
           {railGhost && <g className="ghost"><Shapes shapes={railGhost} /></g>}
-          {hover && hover.target.type !== 'free' && <circle className="snap" cx={hover.at[0]} cy={hover.at[1]} r={150} />}
+          {hover && hover.target.type !== 'free' && !hoverFull && <circle className="snap" cx={hover.at[0]} cy={hover.at[1]} r={150} />}
           {ghostShapes && <g className="ghost"><Shapes shapes={ghostShapes} /></g>}
           {resizable && (['x1', 'x2'] as const).map((end) => (
             <rect key={end} className="rail-end" data-testid="rail-end" aria-label={T.railEnd} x={resizable[end] - grip / 2} y={resizable.y - grip / 2} width={grip} height={grip}

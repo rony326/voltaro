@@ -125,6 +125,7 @@ h1 { letter-spacing: -.015em; line-height: 1.2; }
 .overlay .rail-end { pointer-events: all; cursor: ew-resize; fill: #fff; stroke: #0b6bcb; stroke-width: 25; }
 .pole-missing { fill: rgb(200 30 30 / .15); stroke: #c81e1e; stroke-width: 45; }
 .pole-skipped { fill: none; stroke: #c81e1e; stroke-width: 35; stroke-dasharray: 80 60; }
+.pin-full circle { fill: rgb(200 30 30 / .35); stroke: #c81e1e; stroke-width: 55; } .pin-full text { fill: #c81e1e; stroke: #fff; stroke-width: 3px; paint-order: stroke; vector-effect: non-scaling-stroke; font-weight: 600; }
 .rail-sets .set-list { display: grid; grid-template-columns: 1fr 1fr; gap: .15rem; margin: .4rem 0; } .rail-sets .set-list .symbol { justify-content: center; text-align: center; border-color: var(--line); }
 .rail-sets .set-list .symbol.active { border-color: var(--accent); background: var(--sel); font-weight: 600; }
 .rail-sets > .primary { width: 100%; margin: .2rem 0 .4rem; white-space: normal; }

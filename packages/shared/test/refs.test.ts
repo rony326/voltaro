@@ -136,6 +136,10 @@ describe('Prüfungen', () => {
     expect(p.codes('pin-open').map((i) => i.values[0])).toEqual([`${a.tag(f)}:1`, `${a.tag(f)}:2`]);
     a.wire(f, '2', t, '1');
     a.wire(s, '14', t, '1');
+    expect(p.codes('terminal-busy')).toEqual([]);
+    // Zwei Leiter je Klemmenseite nimmt das Zeichnen an; der dritte entsteht beim Einfügen oder gleichzeitigen Arbeiten.
+    const u = a.place('sicherung', 150, 60);
+    S.run(a.doc, A, 'Überbelegen', (r) => { r.create('connections', { a: { placement: u, pin: '2' }, b: { placement: t, pin: '1' }, via: [], color: '', crossSection: '' }, { number: '' }); });
     expect(p.codes('terminal-busy').map((i) => i.values[0])).toEqual([`${a.tag(t)}:1`]);
     c.place('sicherung', 90, 60);
     expect(p.codes('duplicate')).toEqual([]);

@@ -1,6 +1,7 @@
 import type { Role } from './roles';
 import type { EntityKind, PageFormat, PageType } from './entities';
 import type { CheckIssue } from './checks';
+import { MAX_WIRES } from './page';
 
 /** Alle UI-Texte. Schweizer Rechtschreibung. */
 export const ROLE_NAMES: Record<Role, string> = { admin: 'Admin', editor: 'Bearbeiter', reviewer: 'Prüfer', reader: 'Leser' };
@@ -33,6 +34,7 @@ const ISSUES: Record<CheckIssue['code'], (i: CheckIssue) => string> = {
   'ref-broken': () => 'Verweisziel ist nicht mehr vorhanden',
   'ref-unchecked': (i) => `Ungeprüfter Verweis: ${i.values[0]}`,
   'pin-open': (i) => `Pflichtanschluss ${i.values[0]} ist nicht belegt`,
+  'pin-full': (i) => `Mehr als ${MAX_WIRES} Leiter an ${i.values[0]}`,
   'terminal-busy': (i) => `Klemme ${i.values[0]} ist mehrfach belegt`,
   'terminal-missing': (i) => `Klemmensymbol an ${i.values[0]} ist keiner Klemme zugeordnet`,
   'core-busy': (i) => `Ader ${i.values[0]} ist mehrfach belegt`,
@@ -143,6 +145,7 @@ export const T = {
   railPlaceHint: 'Klicken setzt den Satz, Esc beendet', railSetNameMissing: 'Der Name des Satzes fehlt.', railNamesMissing: 'Jede Schiene braucht einen Namen.',
   railSetSaved: (name: string) => `Satz «${name}» gespeichert.`, railEnd: 'Schienenende ziehen', railRange: (from: string, to: string) => `Von ${from} mm bis ${to} mm`,
   resetRoute: 'Verlauf zurücksetzen', resetLabels: 'Beschriftungen zurücksetzen',
+  pinFull: `Anschluss belegt (${MAX_WIRES} Leiter)`,
   wireHint: '1–5 Polzahl, 0 wie Gerät · Enter endet frei · Esc bricht ab',
   poles: (n: number | null, auto: number | null) => (n === null ? `Pole: wie Gerät${auto ? ` (${auto})` : ''}` : `Pole: ${n}`),
   polesMissing: (n: number) => `${n} ${n === 1 ? 'Pol hat' : 'Pole haben'} kein Gegenstück (rot) und ${n === 1 ? 'wird' : 'werden'} nicht gezeichnet.`,

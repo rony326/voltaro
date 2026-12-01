@@ -7,7 +7,7 @@ import type { SymbolDef } from './symbols';
 
 export type CheckCode =
   | 'conflict' | 'duplicate' | 'orphan' | 'invalid' | 'empty' | 'dangling' | 'open-end' | 'split' | 'no-device' | 'no-symbol'
-  | 'ref-open' | 'ref-broken' | 'ref-unchecked' | 'pin-open' | 'terminal-busy' | 'terminal-missing' | 'core-busy' | 'core-missing' | 'potentials'
+  | 'ref-open' | 'ref-broken' | 'ref-unchecked' | 'pin-open' | 'pin-full' | 'terminal-busy' | 'terminal-missing' | 'core-busy' | 'core-missing' | 'potentials'
   | 'rail-tap' | 'rail-missing' | 'rail-potential' | 'rail-overlap' | 'rail-length' | 'contact-duplicate';
 export interface CheckIssue {
   code: CheckCode;

@@ -7,14 +7,14 @@ import { transform, type Pt } from './geometry';
 import type { Id } from './ids';
 import { T } from './texts';
 import { schemeFor, suggestTag } from './naming';
-import { endpointKey, pathAt, pathCount, type Connection, type Device, type Endpoint, type PageModel } from './page';
+import { endpointKey, MAX_WIRES, pathAt, pathCount, type Connection, type Device, type Endpoint, type PageModel } from './page';
 import { keyFunction, symbolFunction, type Shape, type SymbolDef } from './symbols';
 import type { Terminal } from './terminals';
 import { symbolLetter } from './fragment';
 import { contactDuplicates, isContact } from './contacts';
 
 /** Wird erhöht, wenn sich der Aufbau der Auszüge ändert: Der Server baut sie dann neu. */
-export const EXTRACT_VERSION = 5;
+export const EXTRACT_VERSION = 6;
 const str = z.string().max(200);
 const int = z.number().int();
 const extra = z.object({ p: str.optional(), r: str.optional(), rc: z.array(str).optional(), pn: z.record(z.string(), str).optional(), pf: z.array(str).optional(), t: str.optional() });
@@ -24,7 +24,7 @@ const extra = z.object({ p: str.optional(), r: str.optional(), rc: z.array(str).
  *    Zusatz: p Potenzial, r Verweis, rc widersprüchliche Verweise, pn Anschlussnamen, pf fixierte oder widersprüchliche Anschlussnamen, t Klemme
  * w: je Anschluss alle über Verbindungspunkte erreichbaren Gegenstellen [von, Anschluss, nach (-1 = offen, -2 = Schiene), Anschluss oder Schiene, Adernummer, Ader].
  *    Die Suche endet am Abgriff einer lebenden Schiene.
- * m: Anschlüsse mit mehr als einer direkten Verbindung
+ * m: Anschlüsse mit mehr als einer direkten Verbindung [Element, Anschluss, Anzahl]
  * n: Netze mit Abbruchstelle, Klemme oder Potenzial [[Elemente], [[Potenzial, Objekt, 0 = Symbol, 1 = Verbindung, 2 = Schiene]]]
  * c: belegte Adern [Ader, Verbindung]
  * r: lebende Schienen [id, Potenzial, y, x1, x2]
@@ -33,7 +33,7 @@ const extra = z.object({ p: str.optional(), r: str.optional(), rc: z.array(str).
 export const extractSchema = z.object({
   p: z.array(z.union([z.tuple([str, str, str, int, int, int, int]), z.tuple([str, str, str, int, int, int, int, extra])])),
   w: z.array(z.tuple([int, str, int, str, str, str])),
-  m: z.array(z.tuple([int, str])),
+  m: z.array(z.tuple([int, str, int])),
   n: z.array(z.tuple([z.array(int), z.array(z.tuple([str, str, int]))])),
   c: z.array(z.tuple([str, str])),
   r: z.array(z.tuple([str, str, int, int, int])),
@@ -74,7 +74,7 @@ export function extractPage(model: PageModel): PageExtract {
     if (!key.startsWith('p:')) continue;
     const [, id, ...rest] = key.split(':');
     const from = index.get(id!)!, pin = rest.join(':');
-    if (direct.length > 1) m.push([from, pin]);
+    if (direct.length > 1) m.push([from, pin, direct.length]);
     for (const first of direct) {
       // Durch Verbindungspunkte hindurch bis zu den Anschlüssen.
       const seen = new Set<string>([key]);
@@ -240,11 +240,11 @@ interface Wire { to: number; toPin: string; n: string; core: string }
 interface RailRow { id: Id; potentialId: Id; x1: number; x2: number; taps: RailTap[] }
 /** Schienen eines Potenzials in einem Schrank, je Seite. */
 const railKey = (locationId: Id, potentialId: Id) => `${locationId}|${potentialId}`;
-interface LocalIssue { code: 'pin-open'; located: Located; pin: string }
+interface LocalIssue { code: 'pin-open' | 'pin-full'; located: Located; pin: string }
 interface PageEntry {
   extract: PageExtract; locationId: Id; format: PageFormat; paths: number; symbolCount: number;
   list: Located[]; wires: Map<string, Wire[]>; local: LocalIssue[];
-  links: Located[]; special: Located[]; terminals: Located[]; contacts: Located[]; multi: Set<string>; rails: RailRow[];
+  links: Located[]; special: Located[]; terminals: Located[]; contacts: Located[]; multi: Map<string, number>; rails: RailRow[];
 }
 const NO_TERMINALS = new Map<Id, ProjectTerminal>();
 const wireKey = (placementId: Id, pin: string) => `${placementId}:${pin}`;
@@ -367,7 +367,14 @@ export class ProjectResolver {
     }
     for (const rail of rails) rail.taps.sort((a, b) => a.x - b.x);
     const local: LocalIssue[] = [];
-    const multi = new Set(extract.m.map(([i, pin]) => wireKey(list[i]?.placement.id ?? '', pin)));
+    const multi = new Map<string, number>();
+    for (const [i, pin, count] of extract.m) {
+      const l = list[i];
+      if (!l) continue;
+      multi.set(wireKey(l.placement.id, pin), count);
+      // Klemmen zählen projektweit über alle Darstellungen (`terminal-busy`).
+      if (count > MAX_WIRES && symbolFunction(l.symbol) !== 'terminal') local.push({ code: 'pin-full', located: l, pin });
+    }
     for (const l of list) for (const pin of l.symbol?.pins ?? []) {
       if (pin.required && !wires.has(wireKey(l.placement.id, pin.id))) local.push({ code: 'pin-open', located: l, pin: pin.id });
     }
@@ -689,11 +696,11 @@ export class ProjectResolver {
           if (!terminalOf(l)) issue('terminal-missing', 'placements', l.placement.id, [tagOf(l) ?? l.symbol!.name], { pageId });
           for (const pin of l.symbol!.pins) {
             const key = wireKey(l.placement.id, pin.id);
-            const count = entry.multi.has(key) ? 2 : entry.wires.has(key) ? 1 : 0;
+            const count = entry.multi.get(key) ?? (entry.wires.has(key) ? 1 : 0);
             // Über alle Darstellungen derselben Klemme gezählt.
             const slot = `${terminalOf(l)?.id ?? l.placement.id}:${pin.id}`;
             const before = occupied.get(slot) ?? 0;
-            if (count && before < 2 && before + count > 1) issue('terminal-busy', 'placements', l.placement.id, [endName(l, pin.id)], { pageId, field: pin.id });
+            if (before <= MAX_WIRES && before + count > MAX_WIRES) issue('terminal-busy', 'placements', l.placement.id, [endName(l, pin.id)], { pageId, field: pin.id });
             occupied.set(slot, before + count);
           }
         }

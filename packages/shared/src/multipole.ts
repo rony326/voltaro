@@ -5,10 +5,10 @@ import { GRID } from './entities';
 import { eq, nearestOnPolyline, route, simplify, snap, type Dir, type Pt } from './geometry';
 import type { Id } from './ids';
 import { byOrder, readIndex, type ProjectIndex } from './index-doc';
-import { connectionRoute, endpointKey, netPotentials, resolveEndpoint, type Endpoint, type PageModel } from './page';
+import { connectionRoute, endpointKey, MAX_WIRES, netPotentials, pinSlot, pinWires, resolveEndpoint, type Endpoint, type PageModel } from './page';
 import { keyFunction, type SymbolDef } from './symbols';
 import type { Terminal } from './terminals';
-import { connect, type WireLink, type WireTarget } from './wiring';
+import { asPinTarget, connect, type WireLink, type WireTarget } from './wiring';
 
 export type PoleRole = 'n' | 'pe' | 'phase';
 export interface Pole { target: WireTarget; at: Pt; role: PoleRole }
@@ -251,6 +251,7 @@ function pairUp(a: Candidate[], b: Candidate[], count: number): { pairs: [Candid
 /**
  * Plant die Leitungen. Der Weg des ersten Paars folgt `via`; die anderen laufen parallel dazu, an jeder Ecke um ihren
  * Versatz quer zur Laufrichtung verschoben. Abgriffe an Schienen rücken so, dass ihre Leitung gerade weiterläuft.
+ * Paare an einem vollen Anschluss werden nicht gezeichnet; die Wege der übrigen bleiben, wie sie ohne die Sperre lägen.
  */
 export function planPoles(
   model: PageModel, symbols: Map<string, SymbolDef>, index: ProjectIndex, terminals: Map<Id, Terminal>,
@@ -313,7 +314,28 @@ export function planPoles(
     }
   } else for (const [f, t] of pairs.slice(1)) others.push({ from: plain(f), to: plain(t), via: [] });
   const head: PolePair = { from: plain(refFrom), to: plain(refTo), via: adjusted ? path.slice(1, -1) : via };
-  return { pairs: [head, ...others], missing: [...missing, ...lost].map(plain) };
+  const { free, full } = withinLimit(model, symbols, [head, ...others]);
+  return { pairs: free, missing: [...[...missing, ...lost].map(plain), ...full] };
+}
+
+/** Trennt die Paare ab, die an einem Anschluss mehr als `MAX_WIRES` Leiter ergäben, die eben geplanten mitgezählt. */
+function withinLimit(model: PageModel, symbols: Map<string, SymbolDef>, pairs: PolePair[]): { free: PolePair[]; full: Pole[] } {
+  const planned = new Map<string, number>();
+  const free: PolePair[] = [], full: Pole[] = [];
+  for (const pair of pairs) {
+    const added = new Map<string, number>();
+    const fits = [pair.from, pair.to].every(({ target }) => {
+      const t = asPinTarget(model, symbols, target);
+      if (t.type !== 'pin') return true;
+      const slot = pinSlot(model, t.placement, t.pin);
+      added.set(slot, (added.get(slot) ?? 0) + 1);
+      return pinWires(model, t.placement, t.pin) + (planned.get(slot) ?? 0) + added.get(slot)! <= MAX_WIRES;
+    });
+    if (!fits) { full.push(pair.from, pair.to); continue; }
+    for (const [slot, n] of added) planned.set(slot, (planned.get(slot) ?? 0) + n);
+    free.push(pair);
+  }
+  return { free, full };
 }
 
 /** Legt alle geplanten Leitungen als einzelne Verbindungen an, in einem Rückgängig-Schritt; mit `link` samt N und PE. */

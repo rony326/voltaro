@@ -172,8 +172,9 @@ Potenziale, Kabel, Projektdaten und Verweise aus anderen Schränken bleiben änd
 
 ## Bibliotheken
 
-- Eingebaut: Grundbibliothek, KNX, Loxone. **Alle Darstellungen sind fachlich ungeprüft.**
+- Eingebaut: Grundbibliothek, KNX, Loxone, Netzteile und Zähler. **Alle Darstellungen sind fachlich ungeprüft.**
 - **Loxone:** Anschlüsse aus den Datenblättern abgelesen, **nicht gegengeprüft**. Beim ausgewählten Symbol steht unter «Quelle» die Artikelnummer des Datenblatts und wie sicher die Angaben sind. «Nach Aderfarbe oder Foto» heisst: Im Datenblatt stehen keine Klemmennamen. Vor dem Verdrahten mit dem Datenblatt vergleichen. `.1`/`.2` und `+`/`-` unterscheiden zwei Klemmen eines Paars. Funk- und Steckergeräte haben keine Anschlüsse.
+- **Netzteile und Zähler:** ein Symbol je Typ (Weidmüller PRO MAX, MAX3, TOP1 bis TOP3, Pulse, Eastron SDM630, Shelly Pro 3EM), Anschlüsse **nicht gegengeprüft**. Beim SDM630 stehen die Klemmennummern 1 bis 8; welcher Aussenleiter wo liegt, hängt vom Netz ab. `P1` und `P2` an den Impulsausgängen sind eigene Namen.
 - **KNX:** nur die Spannungsversorgung, Anschlüsse Platzhalter.
 - QElectroTech-Symbole erscheinen als eigene Bibliothek, wenn die Administration sie geladen hat.
 - **QElectroTech-Texte:** Um 90 oder 270 Grad gedrehte feste Texte stehen senkrecht und lesen sich von unten nach oben, andere Drehungen bleiben waagrecht (Hinweis im Importbericht). Schriftgrössen gelten von 0,5 bis 20 mm. Läge das Kennzeichen innerhalb der Zeichnung, steht es links daneben.

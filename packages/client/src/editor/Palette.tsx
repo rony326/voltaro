@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { deleteMacro, deviceBox, KNX_LIBRARY, LIBRARY, LOXONE_LIBRARY, newId, readMacros, symbolFragment, T, type Fragment, type SymbolDef } from '@voltaro/shared';
+import { deleteMacro, deviceBox, KNX_LIBRARY, LIBRARY, LOXONE_LIBRARY, newId, POWER_LIBRARY, readMacros, symbolFragment, T, type Fragment, type SymbolDef } from '@voltaro/shared';
 import { api, errorText } from '../api';
 import type { LibraryInfo } from '../Libraries';
 import type { ProjectSession } from '../session';
@@ -8,6 +8,7 @@ import type { Tool } from './usePage';
 
 const BUILT_IN: Record<string, { name: string; symbols: SymbolDef[] }> = {
   basis: { name: T.basicLibrary, symbols: LIBRARY }, knx: { name: T.knxLibrary, symbols: KNX_LIBRARY }, loxone: { name: T.loxoneLibrary, symbols: LOXONE_LIBRARY },
+  power: { name: T.powerLibrary, symbols: POWER_LIBRARY },
 };
 
 /** Ausschnitt, der das ganze Symbol zeigt. */

@@ -133,7 +133,7 @@ Unter «Projektdaten», Abschnitt **Farben** (nur im Bereich «Ganzes Projekt»)
 
 ## Zeilen und Verweisformat
 
-- Links vom Rahmen stehen die **Zeilen A, B, …** zur Orientierung; Spalten sind die Pfade oben. Unter «Einstellungen» je Format (0 bis 10, 0 = aus; Vorgabe 6 bei A3 quer und A4 hoch, 4 bei A4 quer), je Schrank übersteuerbar. Auch bestehende Seiten zeigen sie; freigegebene Revisionen bleiben unverändert. Verweise nennen keine Zeile.
+- Links vom Rahmen stehen die **Zeilen A, B, …** zur Orientierung; Spalten sind die Pfade oben. Unter «Einstellungen» je Format (0 bis 10, 0 = aus; Vorgabe 6 bei A3 quer, A4 hoch und A4 quer), je Schrank übersteuerbar. Auch bestehende Seiten zeigen sie; freigegebene Revisionen bleiben unverändert. Verweise nennen keine Zeile.
 - «Verweisformat» (Einstellungen, je Projekt): `13.1` oder `13/1`, überall gleich (Blatt, Klemmenplan, Listen, PDF). In einen anderen Schrank heisst es bei `/` `+S2 13/1`.
 
 ## Bezeichnungen und Verweise

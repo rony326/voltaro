@@ -344,7 +344,7 @@ Seite (eigenes Dokument)
 
 - Erlaubt sind 1 bis 10 Pfade je Format [Vorschlag: dieselbe Obergrenze auch für A3].
 - Startwert 10 für alle Formate [Vorschlag].
-- Die Pfade teilen die Zeichenbreite gleichmässig. Bei A4 hoch mit 10 Pfaden bleiben rund 18 mm je Pfad (geschätzt bei 180 mm Zeichenbreite), das ist für Symbole mit Beschriftung eng.
+- Die Pfade teilen die Zeichenbreite gleichmässig. A4 wird auf A3-grosser Zeichenfläche gezeichnet (A4 quer wie A3 quer, A4 hoch wie A3 hoch, 297 mm breit) und im PDF auf echtes A4 verkleinert (Massstab ≈ 71 %). Bei A4 hoch mit 10 Pfaden bleiben so rund 27 mm je Pfad statt 18 mm. Vorgabe Zeilen: 6 bei allen drei Formaten.
 - Der Pfad eines Elements wird aus seiner Lage berechnet und nicht gespeichert. Eine geänderte Anzahl verschiebt keine Elemente, aktualisiert aber alle Verweise (Seite.Pfad). Die Oberfläche weist vor dem Ändern darauf hin.
 - Kennzeichen nach dem Schema Seite+Pfad ändern sich erst durch eine Neunummerierung mit Vorschau, fixierte nie.
 - Freigegebene Revisionen bleiben unverändert.
@@ -819,6 +819,7 @@ Der 95-%-Wert lag bei «mit allem» im Zweig bis 17,6 ms (Schienen), `main` bis 
 
 - **F-07, Pfade (30.11.2026):** auch A4 mit bis zu 10 Pfaden, konfigurierbar je Projekt und je Schrank. Details in 7.1.
 
+- **A4 auf A3-Fläche (01.12.2026):** Abweichung von 7.1: `SHEETS` für A4 quer und A4 hoch entsprechen A3 quer bzw. A3 hoch, `PAPER` hält das echte Papier, `printScale` den Faktor (≈ 0,707). Der PDF-Export verkleinert (eigene Aufgabe). Bestehende A4-Seiten behalten Koordinaten; Spalten werden breiter, Zeilen höher, Querverweise (Pfad) können sich ändern, gewollt. Keine Schemaänderung. Siehe `docs/superpowers/specs/2026-12-01-a4-massstab-design.md`.
 - **F-03 (30.11.2026):** Kennbuchstaben nach **IEC 81346-2:2019**, je Projekt änderbar. Die Startbelegung der Grundbibliothek wurde am 30.11.2026 vom Auftraggeber bestätigt.
 - **Nummerierung (30.11.2026):** Standardschema **Seite und Pfad**, Format `-12Q3` (Seite 12, Kennbuchstabe Q, Pfad 3). Je Projekt und Schrank konfigurierbar, Umsetzung in Phase 3. 
 - **Subnummerierung (30.11.2026):** Liegen mehrere Betriebsmittel mit gleichem Kennbuchstaben im selben Pfad, erhalten die weiteren einen Zusatz: `-12S3`, `-12S3.1`, `-12S3.2`.

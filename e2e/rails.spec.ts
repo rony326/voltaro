@@ -260,8 +260,7 @@ test('Pfeil links oder rechts verschiebt keine Schiene senkrecht', async ({ open
   await expect(elements(page, 'rail')).toHaveCount(3);
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
-  // Auf dem kleineren Format liegen die Schienen unter der Zeichenfläche.
-  await openPage(page);
+    await openPage(page);
   await page.getByRole('region', { name: 'Eigenschaften' }).getByLabel('Format').selectOption('A4L');
   const heights = () => elements(page, 'rail').locator('polyline.hit').evaluateAll((lines) => lines.map((l) => l.getAttribute('points')!.split(' ')[0]!.split(',')[1]!).sort());
   const before = ['23000', '23750', '24500'];
@@ -269,8 +268,12 @@ test('Pfeil links oder rechts verschiebt keine Schiene senkrecht', async ({ open
   await canvas(page).focus();
   await page.keyboard.press('Control+a');
   await expect(canvas(page).locator('[data-kind="rail"].selected')).toHaveCount(3);
-  for (const key of ['ArrowLeft', 'ArrowRight', 'ArrowDown']) await page.keyboard.press(key);
+  for (const key of ['ArrowLeft', 'ArrowRight']) await page.keyboard.press(key);
   expect(await heights()).toEqual(before);
+  // A4 quer hat dieselbe Zeichenfläche wie A3 quer: die Schienen liegen darin und folgen den Pfeiltasten.
+  await page.keyboard.press('ArrowDown');
+  await expect.poll(heights).toEqual(['23250', '24000', '24750']);
+  await page.keyboard.press('ArrowUp');
   await page.keyboard.press('ArrowUp');
   await expect.poll(heights).toEqual(['22750', '23500', '24250']);
 });

@@ -432,7 +432,7 @@ Folgen:
 
 - Der Importer hält Urheber, Quelle, Lizenz und «geändert: ja» je Symbol fest. Bibliotheksexporte enthalten automatisch eine Namensnennung.
 - **Projektdateien** enthalten eingefrorene Symbole. Ob das noch «im Plan» ist, ist unklar. Die Angaben reisen deshalb vorsichtshalber mit.
-- **KI-Klausel:** Importieren ist kein Modelltraining. Ich kann aber nicht zusichern, wie Sitzungsinhalte später verwendet werden. Ich entwickle den Importer daher mit selbst geschriebenen `.elmt`-Dateien und lese die Sammlung nicht ein. Bisher habe ich nur die Lizenzdatei abgerufen.
+- **KI-Klausel:** Importieren ist kein Modelltraining. Ich kann aber nicht zusichern, wie Sitzungsinhalte später verwendet werden. Ich entwickle den Importer daher mit selbst geschriebenen `.elmt`-Dateien und lese die Sammlung nicht ein. Bisher habe ich nur die Lizenzdatei abgerufen. (Geändert am 01.12.2026, siehe F-05 Nachtrag in Abschnitt 13.)
 
 Entscheid nötig: [F-05].
 
@@ -746,6 +746,7 @@ Der 95-%-Wert von `wireRoutes` blieb in diesen beiden Läufen unter 10 ms; ein w
 - **F-04, teilweise (30.11.2026):** Zugang zu Normen ist vorhanden. Normtexte, Tabellen und Grafiken kommen trotzdem nicht ins Repo, weil der Zugang kein Recht zur Weitergabe belegt.
 
 - **F-05 (30.11.2026):** QElectroTech-Symbole werden **beim Setup automatisch** aus dem offiziellen Repo geladen. Im Voltaro-Repo und in den Images liegt nichts davon. Die Klausel zum maschinellen Lernen ist rechtlich noch nicht eingeschätzt.
+- **F-05, Nachtrag (01.12.2026):** Der Auftraggeber erlaubt, einzelne Elemente der Sammlung zum Entwickeln und Prüfen des Importers zu lesen, nur ausserhalb des Repos; die Nutzung seiner Sitzungen zum Training ist nach seiner Angabe ausgeschaltet. Symbole kommen weiterhin nicht ins Repo, Tests verwenden selbst geschriebene Dateien. Gelesen am 01.12.2026: Frontansicht `wago_0750-8202-0040-0000.elmt` (Stand `661f5e9`).
 - **F-06 (30.11.2026):** Loxone: alle aktuellen Geräte gewünscht. KNX: vorerst nur die Spannungsversorgung, weitere nach Bedarf. Namen nur beschreibend, ohne Logos.
 
 **Vor Phase 2 nötig**

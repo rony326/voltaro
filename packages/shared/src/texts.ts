@@ -80,6 +80,7 @@ export const T = {
   reviewWaitSaved: 'Einreichen und Versionsstände sind möglich, sobald alle Änderungen gesichert sind.',
   reviewStatus: { submitted: 'wartet auf Prüfung', approved: 'freigegeben', rejected: 'zurückgewiesen' },
   reviewFile: 'Projektdatei', reviewCompare: 'Vergleichen', reviewRestore: 'Wiederherstellen', reviewVersionName: 'Name des Versionsstands', reviewVersionNote: 'Bemerkung', reviewCreateVersion: 'Versionsstand sichern',
+  reviewAdopt: 'In Revisionsliste übernehmen', reviewAdopted: 'bereits übernommen',
   reviewComparison: 'Vergleich', reviewFrom: 'Von', reviewTo: 'Nach', reviewCurrent: 'Aktueller Stand', reviewNoDifference: 'Keine Unterschiede.', reviewTruncated: 'Zu viele Unterschiede: Es wird nur ein Teil gezeigt.',
   reviewChange: { added: 'neu', removed: 'entfernt', changed: 'geändert' }, reviewSetting: 'Einstellung', reviewPage: 'Seite', reviewLegendRemoved: 'rot: entfernt', reviewLegendAdded: 'grün: neu',
   lockedSkipped: (n: number) => `${n} Werte in freigegebenen Schränken wurden nicht geändert.`,

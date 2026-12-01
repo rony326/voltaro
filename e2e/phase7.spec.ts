@@ -178,3 +178,45 @@ test('Anmeldung über den Anbieter: nur für vorhandene Konten', async ({ open }
   await admin.page.goto('/#/konten');
   await expect(admin.page.locator('li', { hasText: email })).toContainText('mit Anmeldedienst verknüpft');
 });
+
+test('Stände in die Revisionsliste übernehmen', async ({ open }) => {
+  test.slow();
+  const { admin, members: [reader] } = await sheet(open, ['reader']);
+  const a = admin.page;
+  await saved(a);
+  let dialog = await review(a);
+  await dialog.getByLabel('Name des Versionsstands').fill('Stand Mai');
+  await dialog.getByLabel('Bemerkung').fill('Vor der Abnahme');
+  await dialog.getByRole('button', { name: 'Versionsstand sichern' }).click();
+  const item = dialog.getByRole('listitem').filter({ hasText: 'Stand Mai' });
+  await item.getByRole('button', { name: 'In Revisionsliste übernehmen' }).click();
+  await expect(item).toContainText('bereits übernommen');
+  await expect(item.getByRole('button', { name: 'In Revisionsliste übernehmen' })).toHaveCount(0);
+  await close(a);
+
+  await a.getByRole('button', { name: 'Projektdaten' }).click();
+  dialog = a.getByRole('dialog');
+  const table = dialog.getByRole('region', { name: 'Revisionen' });
+  await expect(table.getByRole('row', { name: /Stand Mai.*Vor der Abnahme/ })).toHaveCount(1);
+  await table.getByRole('button', { name: /^.* Stand Mai$/ }).click();
+  await expect(table.getByRole('row', { name: /Stand Mai/ })).toHaveCount(0);
+  await close(a);
+
+  dialog = await review(a);
+  await expect(dialog.getByRole('listitem').filter({ hasText: 'Stand Mai' }).getByRole('button', { name: 'In Revisionsliste übernehmen' })).toBeVisible();
+
+  // Freigabe schreibt die Zeile selbst: «bereits übernommen».
+  const row = dialog.getByTestId('cabinet-+S1');
+  await row.getByLabel('Änderungstext').fill('Erstausgabe');
+  await row.getByRole('button', { name: 'Zur Prüfung einreichen' }).click();
+  await row.getByRole('button', { name: 'Freigeben' }).click();
+  await expect(row).toContainText('Freigegeben, Revision A');
+  const approved = dialog.getByRole('listitem').filter({ hasText: 'freigegeben' });
+  await expect(approved).toContainText('bereits übernommen');
+  await close(a);
+
+  const r = reader!.page;
+  const readerDialog = await review(r);
+  await expect(readerDialog.getByRole('listitem').filter({ hasText: 'Stand Mai' })).toBeVisible();
+  await expect(readerDialog.getByRole('button', { name: 'In Revisionsliste übernehmen' })).toHaveCount(0);
+});

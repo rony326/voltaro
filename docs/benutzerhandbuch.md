@@ -192,7 +192,7 @@ Zur Seite oder zum ausgewählten Element, im rechten Bereich. Offene Kommentare 
 
 Potenziale, Kabel, Projektdaten und Verweise aus anderen Schränken bleiben änderbar. «Abweichung prüfen» zeigt, was sich dadurch unterscheidet.
 
-**Versionsstände** sichern jederzeit das ganze Projekt. «Vergleichen» zeigt Unterschiede je Objekt und je Seite, «Wiederherstellen» schreibt den alten Stand als neue Änderung und sichert vorher den jetzigen.
+**Versionsstände** sichern jederzeit das ganze Projekt. «Vergleichen» zeigt Unterschiede je Objekt und je Seite, «Wiederherstellen» schreibt den alten Stand als neue Änderung und sichert vorher den jetzigen. «In Revisionsliste übernehmen» (Bearbeiter, Admin) trägt einen Stand als Zeile in die Revisionstabelle der Projektdaten ein (Revision für ihren Schrank, Versionsstand für das ganze Projekt); die Zeile lässt sich dort bearbeiten oder löschen und danach erneut übernehmen. Freigaben tragen sich selbst ein.
 
 ## Bibliotheken
 

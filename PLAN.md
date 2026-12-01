@@ -613,10 +613,10 @@ Abweichungen innerhalb der vorgegebenen Reihenfolge [Vorschlag]: Das Format der 
 
 - Senkrechte Schienen und Schienen ausserhalb von Stromlaufplänen; Potenziale, die selbsttätig durch Geräte weiterlaufen (ausser N und PE); Zeilen in Verweisen; selbsttätiges Ersetzen bestehender Abbruchstellen.
 - Eigene Schienensätze lassen sich nicht umbenennen oder löschen.
-- Leitungs- und Schienenbeschriftungen sowie Texte innerhalb von Symbolzeichnungen sind nicht verschiebbar. Das betrifft auch feste Texte in importierten QElectroTech-Symbolen, die Anlass für den Wunsch waren: Entscheid steht aus.
+- Leitungs- und Schienenbeschriftungen sowie Texte innerhalb von Symbolzeichnungen sind nicht verschiebbar. Das gilt auch für feste Texte in der Zeichnung importierter QElectroTech-Symbole. Entscheid des Auftraggebers: Sie bleiben fest, Verschieben ist nicht nötig; das eigentliche Problem, das Kennzeichen auf dem Symbol, ist mit den verschiebbaren Beschriftungen gelöst.
 - Klemmenblöcke, Loxone-Darstellung (samt Kanalzuordnung), WAGO, Netzwerk und weitere Herstellersymbole: je eigener Entwurf.
 
-*Bekannte Mängel, aus den Prüfungen der einzelnen Aufgaben offen*
+*Bekannte Mängel, aus den Prüfungen der einzelnen Aufgaben offen (Auswahl, nicht abschliessend)*
 
 - In den Werkzeugen Verbinden, Platzieren, Text und Schiene fangen Verweistexte Klicks ab: Ein Klick darauf setzt nichts, bei einem Verweis springt er.
 - Zwischenpunkte einer Leitung folgen einer verschobenen Schiene nicht. Zieht man das Teilstück an einem Abgriff quer, kann es auf der Schiene zu liegen kommen.
@@ -625,6 +625,11 @@ Abweichungen innerhalb der vorgegebenen Reihenfolge [Vorschlag]: Das Format der 
 - Die Prüfungen zu Abgriffen, Überlappung und Länge von Schienen gelten, wie «offenes Ende», nur auf der geöffneten Seite.
 - «Rückgängig» nach einem Schienensatz oder einem selbsttätigen N oder PE kann ein inzwischen anderswo genutztes Potenzial löschen. Zeichnen zwei Personen gleichzeitig, können zwei Potenziale «N» entstehen.
 - Aus «keine Farbe» lässt sich Schwarz nicht direkt wählen.
+- Eigene Projektfelder mit den Namen `building`, `section` oder `room` werden von den Standortfeldern überdeckt.
+- Abgriffe an einer gelöschten Schiene lassen sich nicht senkrecht verschieben.
+- Pfeiltasten können eine Schiene, die ausserhalb der Zeichenfläche liegt, ungewollt senkrecht verschieben.
+- Bei Abgriffart «durchgeschlauft» kann eine Abbruchstelle als Nachbar auf der Schiene erscheinen.
+- Die Erklärtexte an den Polmarken der Vorschau (Mauszeiger darauf) erscheinen nicht.
 
 *Entwicklungsdatenbanken:* Der Aufbau der Seitenauszüge hat sich auf dem Zweig mehrfach geändert, einmal ohne Versionswechsel. Der Stand 5 baut ältere Auszüge beim Öffnen neu auf; mit einer Datenbank aus einem früheren Stand dieses Zweigs ist das nicht erprobt. Fehlen dort Seiten in Verweisen oder Prüfungen, die Entwicklungsdatenbank neu aufbauen. Vorhandene Kontakte werden nicht selbsttätig neu nummeriert.
 
@@ -650,11 +655,12 @@ Messbedingungen: virtuelle Maschine mit 4 Kernen und 8 GB ohne GPU, Node 22; geb
 | 3 | 21 / 30 / 34 ms | **54** / 98 / 104 ms |
 
 - Der frühere Wert von 41 ms (Phase 3) ist nicht direkt vergleichbar: anderer Programmstand und andere Messung.
-- Ursache laut Einzelmessung der Rechenschritte (Node, ohne Bildschirm): Die Hinweisliste wird bei jeder Änderung über alle Seiten neu gebildet. Mit Schienen dauert das 61 ms statt 2 ms (rund 20 000 Potenzialeinträge der Abgriffe und 8000 Schienen). Die übrigen Schritte zusammen: rund 6 ms ohne, 9 ms mit Schienen. **Nicht behoben.** Denkbar, nicht erprobt: die Widerspruchsprüfung je Schrank zwischenspeichern.
+- Ursache laut Einzelmessung der Rechenschritte (Node, ohne Bildschirm): Die Hinweisliste wird bei jeder Änderung über alle Seiten neu gebildet. Mit Schienen dauert das 61 ms (zweiter Lauf 69 ms) statt 2 ms (rund 20 000 Potenzialeinträge der Abgriffe und 8000 Schienen). Die übrigen Schritte zusammen: rund 6 ms ohne, 9 ms mit Schienen. **Nicht behoben.** Der Durchlauf über alle Seiten widerspricht der Regel in `CLAUDE.md` («Projektweites darf nicht über alle Elemente laufen») und wird im Anschluss an diesen Stand behoben. Denkbar, nicht erprobt: die Widerspruchsprüfung je Schrank zwischenspeichern.
 - Öffnen des Projekts bis zur ersten Seite 11 bis 18 s, Import 11 bis 12 s.
+- Nachstellen: `scripts/measure-move.mjs` (Tabelle) und `scripts/measure-steps.ts` (Rechenschritte); Aufruf im Kopf der Dateien, Grenzen des Lastprojekts in `scripts/make-large.ts`.
 - Nicht gemessen: senkrechtes Verschieben, Verschieben von Schienen, mehrere Benutzer, PDF und Freigabe mit Schienen, Geräte mit vielen Kontakten (im Lastprojekt hat jedes Gerät einen).
 
-*Leitungsführung beim Ziehen* (`wireRoutes` in `shared/src/scene.ts`): eine Seite, ein Symbol wird gezogen, Median aus 80 Schritten, zwei Läufe, derselbe Rechner, Node ohne Bildschirm. «mit allem» zählt Farben, Linienarten und Verbindungspunkte dazu, nicht das Zeichnen im Browser.
+*Leitungsführung beim Ziehen* (`wireRoutes` in `shared/src/scene.ts`): eine Seite, ein Symbol wird gezogen, Median aus 80 Schritten, zwei Läufe, derselbe Rechner, Node ohne Bildschirm (`scripts/measure-wires.ts`). «mit allem» zählt Farben, Linienarten und Verbindungspunkte dazu, nicht das Zeichnen im Browser.
 
 | Anordnung | 50 Leitungen | 100 Leitungen | 200 Leitungen |
 |---|---|---|---|
@@ -663,7 +669,7 @@ Messbedingungen: virtuelle Maschine mit 4 Kernen und 8 GB ohne GPU, Node 22; geb
 | Abgriffe an Schienen und Kette | 1,7 ms (2,6–2,7), 49 Leitungen | 3,2–3,6 ms (4,9–5,4), 99 | 7,8–8,2 ms (11,2–12,0), 199 |
 | alle an einem Anschluss | 1,2 ms (1,9–2,0) | 2,2–2,3 ms (3,8–3,9) | 4,4–4,6 ms (8,3–8,4) |
 
-Der 95-%-Wert von `wireRoutes` blieb unter 10 ms. In der Prüfung zum Abschlaufen war zusätzlich eine gezielt ungünstige Anordnung mit 399 Leitungen und rund 510 ms aufgefallen; sie wurde hier nicht erneut gemessen.
+Der 95-%-Wert von `wireRoutes` blieb in diesen beiden Läufen unter 10 ms; ein weiterer Lauf mit dem Skript im Repo ergab bis 13,4 ms (Kette, 200 Leitungen) bei gleichen Medianen bis auf 0,8 ms. In der Prüfung zum Abschlaufen war zusätzlich eine gezielt ungünstige Anordnung mit 399 Leitungen und rund 510 ms aufgefallen; sie wurde hier nicht erneut gemessen.
 
 **Offen über alle Phasen:** Compose, Images und nginx einmal mit `deploy/check-compose.sh` geprüft (F-11); Proxy-Beispiele, TLS und Anmeldung über OIDC im Container nie ausgeführt. Keine unabhängige Code- oder Sicherheitsprüfung. QElectroTech-Import nie mit der echten Sammlung (F-05), Loxone nicht gegengeprüft, KNX ungeprüft (F-06), Symbole fachlich ungeprüft, Schriftfeld und Klemmenplan nicht gegen Normen geprüft (F-04). authentik nur gegen einen Testanbieter. F-08, F-10 und die Bestätigung von F-13, F-14 stehen aus. Nicht gebaut: grafischer Vorlageneditor, automatische Adernummern, Beschriftungsstreifen, Gesamt-Stückliste, Verschieben einzelner Formen im Symboleditor, Bibliotheken für Makros über Projekte hinweg.
 

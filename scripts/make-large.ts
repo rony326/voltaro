@@ -1,6 +1,12 @@
 // Erzeugt ein grosses Projekt für Leistungsmessungen: npx tsx scripts/make-large.ts <Datei> [Seiten] [Symbole je Seite] [Schienen je Seite, 0 bis 4]
 // Mit Schienen liegen sie unter den Symbolen; jedes Symbol der letzten Reihe ist an eine davon abgegriffen, was am
 // Anschluss mit der Kette eine zweite Leitung ergibt (durchgeschlauft gezeichnet).
+//
+// Grenzen, bei Messwerten mitzudenken: Alle Seiten sind gleich aufgebaut (A3 quer) und tragen nur Schliesser, jeder mit
+// eigenem Betriebsmittel, also ohne Spulen, Geräte mit mehreren Kontakten, Klemmen, Kabel, Abbruchstellen, Verweise,
+// Texte, Farben und verschobene Beschriftungen. Die Schienen heissen L1, L2, L3, N (mehr als 4 werden nicht angelegt,
+// kein PE), alle mit Abgriffart «Punkt», und überspannen die ganze Breite; je Seite höchstens 10 Abgriffe. Ab mehr als
+// 50 Symbolen je Seite liegen Symbole im Bereich der Schienen. Geschrieben wird direkt, an den Befehlen vorbei.
 import fs from 'node:fs';
 import * as Y from 'yjs';
 import * as S from '../packages/shared/src/index';

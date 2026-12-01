@@ -82,11 +82,18 @@ describe('Zufällige parallele Änderungen an Schienen', () => {
       type Copy = (typeof copies)[number];
       /** Je Abgriff: wer ihn gesetzt hat, wo und mit welcher Leitung. Nur diese Person kann ihn zurücknehmen. */
       const taps = new Map<string, { by: Copy; railId: string; x: number; connection: string }>();
-      /** Abgriffe, die auf der Kopie ihrer Urheberin leben. */
+      /** Abgriffe, die ihre Urheberin gesetzt und nicht zurückgenommen hat. */
       const alive = new Set<string>();
-      const track = (c: Copy) => {
-        const model = S.readPage(c.doc);
-        for (const [id, tap] of taps) if (tap.by === c) { if (model.junctions.has(id)) alive.add(id); else alive.delete(id); }
+      /**
+       * Übernimmt, was ein eigener Schritt (abgreifen, rückgängig, wiederholen) an den eigenen Abgriffen geändert hat.
+       * Nach anderen Schritten wird nichts nachgeführt, damit ein Verlust durch Abgleich oder Schienenbefehle auffällt.
+       */
+      const track = (c: Copy, before: S.PageModel) => {
+        const after = S.readPage(c.doc);
+        for (const [id, tap] of taps) {
+          if (tap.by !== c || before.junctions.has(id) === after.junctions.has(id)) continue;
+          if (after.junctions.has(id)) alive.add(id); else alive.delete(id);
+        }
       };
       for (let step = 0; step < 150; step++) {
         const c = r.pick(copies)!;
@@ -107,11 +114,11 @@ describe('Zufällige parallele Änderungen an Schienen', () => {
           if (!model.junctions.has(id) && !taps.has(id)) {
             const connection = [...S.readPage(c.doc).connections.values()].find((w) => 'junction' in w.b && w.b.junction === id)!.id;
             taps.set(id, { by: c, railId: rail.id, x, connection });
+            track(c, model);
           }
-        } else if (action === 6) c.history.undo();
-        else if (action === 7) c.history.redo();
+        } else if (action === 6) { c.history.undo(); track(c, model); }
+        else if (action === 7) { c.history.redo(); track(c, model); }
         else merge(r.pick(copies)!.doc, c.doc);
-        track(c);
       }
       for (let i = 0; i < 20; i++) merge(r.pick(copies)!.doc, r.pick(copies)!.doc);
       for (const x of copies) for (const y of copies) merge(x.doc, y.doc);

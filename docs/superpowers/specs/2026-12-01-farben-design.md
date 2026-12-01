@@ -1,6 +1,6 @@
 # Entwurf: Aderfarben mit Farbtabelle und Vererbung
 
-Stand 01.12.2026, wartet auf Freigabe. [A] = vom Auftraggeber entschieden, [V] = Vorschlag.
+Stand 01.12.2026, vom Auftraggeber freigegeben. [A] = vom Auftraggeber entschieden, [V] = Vorschlag.
 
 ## Ziel
 

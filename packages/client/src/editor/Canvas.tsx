@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   symbolFunction, placementTag, coreLabel, sheetImages, add, branchShapes, connect, connectPoles, defaultPoles, lineDash, placeRailSet, planPoles, railSets, railBounds, railSetY, RAIL_PITCH, resizeRail, skippedPoles, connectionRoute, connectionShapes, createText, drawingArea, extractFragment, GRID, insertFragment, junctionDegrees, junctionShapes, moveElements, nearestOnPolyline,
-  orientElements, placementShapes, railShapes, removeElements, resolveEndpoint, route, segmentAt, segmentVia, moveSegment, SHEETS, sheetShapes, snap as toGrid, snapPoint, T, transform, UNKNOWN_SYMBOL, wireColors, wirePath, wireStyles,
+  orientElements, placementShapes, railShapes, removeElements, resolveEndpoint, route, segmentAt, segmentVia, moveSegment, SHEETS, sheetShapes, snap as toGrid, snapPoint, snapToField, T, transform, UNKNOWN_SYMBOL, wireColors, wirePath, wireStyles,
   type Fragment, type Id, type PageModel, type PolePlan, type Pt, type Rot, type Shape, type TitleInfo, type WireTarget,
 } from '@voltaro/shared';
 import type { ProjectSession, Snapshot } from '../session';
@@ -11,15 +11,20 @@ import type { PageState } from './usePage';
 interface View { x: number; y: number; scale: number }
 type Gesture =
   | { type: 'pan'; screen: Pt; view: View }
-  | { type: 'move'; start: Pt; delta: Pt; ids: Id[]; moved?: boolean }
+  | { type: 'move'; screen: Pt; start: Pt; delta: Pt; ids: Id[]; anchor: Anchor | null; moved?: boolean }
   /** Ein Teilstück quer ziehen. `path`: der Weg beim Anfassen, in dem `segment` zählt; `axis`: die Richtung des Ziehens. */
   | { type: 'segment'; id: Id; segment: number; path: string; axis: 0 | 1; screen: Pt; start: Pt; offset: number; moved?: boolean }
   | { type: 'box'; start: Pt; end: Pt; add: boolean }
   | { type: 'resize'; id: Id; end: 'x1' | 'x2'; x: number };
 
+/** Welche Richtungen beim Platzieren und Verschieben auf die Feldmitte rasten. */
+export interface FieldSnap { row: boolean; column: boolean }
+/** Lage des gegriffenen Elements; ein Abgriff einer Schiene behält deren Höhe (`row: false`). */
+interface Anchor { pos: Pt; row: boolean }
+
 let clipboard: Fragment | null = null;
 
-/** Bis zu so vielen Bildpunkten Bewegung bleibt ein Druck auf eine Leitung ein Klick. */
+/** Bis zu so vielen Bildpunkten Bewegung bleibt ein Druck ein Klick (Leitungsteilstück, Einrasten auf Felder). */
 const CLICK = 4;
 
 /**
@@ -54,9 +59,9 @@ export interface Navigation {
   picking: { pageId: Id; placementId: Id } | null;
   pick: (pageId: Id, placementId: Id) => void; cancelPick: () => void; startPick: (pageId: Id, placementId: Id) => void;
 }
-interface Props { session: ProjectSession; snap: Snapshot; state: PageState; title: TitleInfo; nav: Navigation }
+interface Props { session: ProjectSession; snap: Snapshot; state: PageState; title: TitleInfo; nav: Navigation; fields: FieldSnap }
 
-export function Canvas({ session, snap, state, title, nav }: Props) {
+export function Canvas({ session, snap, state, title, nav, fields }: Props) {
   const { page, handle, location, model, symbols, devices, selection, select, tool, setTool, peers } = state;
   const host = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
@@ -71,6 +76,8 @@ export function Canvas({ session, snap, state, title, nav }: Props) {
   const [wire, setWire] = useState<{ from: WireTarget; at: Pt; via: Pt[] } | null>(null);
   const [rotation, setRotation] = useState<Rot>(0);
   const space = useRef(false);
+  /** Einfügepunkt zum Zeiger: aufs Raster oder, je Schalter, auf die Feldmitte. */
+  const spot = (at: Pt) => snapToField(at, page.format, state.paths, state.rows, fields);
   /** Zeiger in Blattkoordinaten. Das Fadenkreuz folgt ihm direkt am DOM, ohne die Seite neu zu zeichnen. */
   const pointer = useRef<Pt | null>(null);
   const cross = useRef<SVGGElement>(null);
@@ -79,7 +86,7 @@ export function Canvas({ session, snap, state, title, nav }: Props) {
     if (!group) return;
     group.style.display = pointer.current ? '' : 'none';
     if (!pointer.current) return;
-    const [x, y] = snapPoint(pointer.current);
+    const [x, y] = tool.name === 'place' ? spot(pointer.current) : snapPoint(pointer.current);
     group.children[0]!.setAttribute('transform', `translate(${x} 0)`);
     group.children[1]!.setAttribute('transform', `translate(0 ${y})`);
   };
@@ -222,14 +229,14 @@ export function Canvas({ session, snap, state, title, nav }: Props) {
       if (hit && hit !== nav.picking.placementId && symbolFunction(symbols.get(model.placements.get(hit)!.symbol)) === 'link') nav.pick(page.id, hit);
       return;
     }
-    if (tool.name === 'place' && ghost) { insert(ghost, snapPoint(at)); return; }
+    if (tool.name === 'place' && ghost) { insert(ghost, spot(at)); return; }
     if (tool.name === 'rail') {
       const made = session.insert(() => placeRailSet({ indexDoc: session.doc, pageDoc: handle.doc, format: page.format }, session.ctx, tool.entries, railSetY(page.format, tool.entries.length, at[1])));
       if (made) select(made.ids);
       return;
     }
     if (tool.name === 'text') {
-      const made = session.insert(() => createText(handle.doc, session.ctx, snapPoint(at), T.newText));
+      const made = session.insert(() => createText(handle.doc, session.ctx, spot(at), T.newText));
       if (made) { select([made.id]); setTool({ name: 'select' }); }
       return;
     }
@@ -251,7 +258,27 @@ export function Canvas({ session, snap, state, title, nav }: Props) {
     const path = wired && connectionRoute(model, symbols, wired);
     const segment = path ? segmentAt(path, at) : null;
     if (path && segment !== null) start({ type: 'segment', id, segment, path: JSON.stringify(path), axis: path[segment]![1] === path[segment + 1]![1] ? 1 : 0, screen: [e.clientX, e.clientY], start: at, offset: 0 }, e);
-    else start({ type: 'move', start: at, delta: [0, 0], ids: [...next] }, e);
+    else start({ type: 'move', screen: [e.clientX, e.clientY], start: at, delta: [0, 0], ids: [...next], anchor: anchorOf(id, next) }, e);
+  };
+  /** Leitungen und Schienen haben keinen Einfügepunkt; wer sie anfasst, verschiebt wie gewohnt aufs Raster. */
+  const anchorOf = (id: Id, ids: ReadonlySet<Id>): Anchor | null => {
+    const junction = model.junctions.get(id);
+    const el = model.placements.get(id) ?? model.texts.get(id) ?? junction;
+    return el ? { pos: el.pos, row: !junction?.railId || !model.rails.has(junction.railId) || ids.has(junction.railId) } : null;
+  };
+  /** Verschiebung der Auswahl: Das gegriffene Element rastet ein, alles andere wandert um denselben Betrag. */
+  const moveDelta = (g: Extract<Gesture, { type: 'move' }>, at: Pt, screen: Pt): Pt => {
+    const raw: Pt = [at[0] - g.start[0], at[1] - g.start[1]];
+    const d: Pt = [toGrid(raw[0]), toGrid(raw[1])];
+    const column = fields.column, row = !!g.anchor?.row && fields.row && state.rows > 0;
+    if (g.anchor && (column || row)) {
+      // Erst ab echtem Ziehen: Ein Klick, auch ein zittriger, darf nichts versetzen.
+      if (!g.moved && Math.hypot(screen[0] - g.screen[0], screen[1] - g.screen[1]) <= CLICK) return [0, 0];
+      const target = snapToField(add(g.anchor.pos, raw), page.format, state.paths, state.rows, { row, column });
+      if (column) d[0] = target[0] - g.anchor.pos[0];
+      if (row) d[1] = target[1] - g.anchor.pos[1];
+    }
+    return [d[0], railDy(g.ids, d[1])];
   };
   const start = (g: Gesture, e: React.PointerEvent) => { gestureRef.current = g; setGesture(g); host.current!.setPointerCapture(e.pointerId); };
   const update = (g: Gesture | null) => { gestureRef.current = g; setGesture(g); };
@@ -276,8 +303,7 @@ export function Canvas({ session, snap, state, title, nav }: Props) {
         if (x !== g.x) update({ ...g, x });
       }
     } else if (g?.type === 'move') {
-      const d: Pt = [toGrid(at[0] - g.start[0]), toGrid(at[1] - g.start[1])];
-      d[1] = railDy(g.ids, d[1]);
+      const d = moveDelta(g, at, [e.clientX, e.clientY]);
       if (d[0] !== g.delta[0] || d[1] !== g.delta[1]) { update({ ...g, delta: d, moved: true }); handle.present('drag', d); }
     } else if (g?.type === 'segment') {
       const far = g.moved || Math.hypot(e.clientX - g.screen[0], e.clientY - g.screen[1]) > CLICK;
@@ -398,7 +424,7 @@ export function Canvas({ session, snap, state, title, nav }: Props) {
   const resizable = tool.name === 'select' && !snap.readOnly && selection.size === 1 ? shown.rails.get([...selection][0]!) : undefined;
   const grip = 10 / view.scale;
   const ghostShapes = ghost ? [
-    ...ghost.placements.flatMap((p) => placementShapes({ id: p.ref, pos: add(p.pos, snapPoint(cursor)), rot: p.rot, mirror: p.mirror, symbol: p.symbol, deviceId: null, locationId: null }, ghost.symbols.find((s) => `${s.id}@${s.version}` === p.symbol) ?? UNKNOWN_SYMBOL, '')),
+    ...ghost.placements.flatMap((p) => placementShapes({ id: p.ref, pos: add(p.pos, spot(cursor)), rot: p.rot, mirror: p.mirror, symbol: p.symbol, deviceId: null, locationId: null }, ghost.symbols.find((s) => `${s.id}@${s.version}` === p.symbol) ?? UNKNOWN_SYMBOL, '')),
     ...ghost.connections.flatMap((c): Shape[] => {
       const end = (e: (typeof c)['a']): Pt | null => {
         if ('junction' in e) return ghost.junctions.find((j) => j.ref === e.junction)?.pos ?? null;
@@ -406,7 +432,7 @@ export function Canvas({ session, snap, state, title, nav }: Props) {
         const pin = p && ghost.symbols.find((s) => `${s.id}@${s.version}` === p.symbol)?.pins.find((x) => x.id === e.pin);
         return p && pin ? add(p.pos, transform([pin.x, pin.y], p.rot, p.mirror)) : null;
       };
-      const a = end(c.a), b = end(c.b), o = snapPoint(cursor);
+      const a = end(c.a), b = end(c.b), o = spot(cursor);
       return a && b ? [{ t: 'line', pts: route(add(a, o), null, add(b, o), null, c.via.map((p) => add(p, o))) }] : [];
     }),
   ] : null;

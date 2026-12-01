@@ -1,7 +1,7 @@
 import type * as Y from 'yjs';
 import { DEVICE_DATA, GRID, readColor, type DeviceData, type EntityKind, type PageFormat } from './entities';
 import { entityMap, readEntities, type InvalidEntity, type Location } from './index-doc';
-import { route, transform, transformDir, add, type Dir, type Pt, type Rot } from './geometry';
+import { route, snap, snapPoint, transform, transformDir, add, type Dir, type Pt, type Rot } from './geometry';
 import type { Id } from './ids';
 import { flatEntries, resolveMv, type MvValue } from './mv';
 import type { SymbolDef } from './symbols';
@@ -206,6 +206,26 @@ export function rowCount(indexDoc: Y.Doc, location: Location | undefined, format
 export function pathAt(x: number, format: PageFormat, count: number): number {
   const width = SHEETS[format].width - FRAME.left - FRAME.right;
   return Math.min(count, Math.max(1, Math.floor(((x - FRAME.left) / width) * count) + 1));
+}
+
+const split = (from: number, to: number, count: number) => Array.from({ length: count + 1 }, (_, i) => Math.round(from + ((to - from) * i) / count));
+/** Grenzen der Pfade (Spalten) von links nach rechts, eine mehr als Pfade. */
+export const pathEdges = (format: PageFormat, count: number) => split(FRAME.left, SHEETS[format].width - FRAME.right, count);
+/** Grenzen der Zeilen von oben nach unten, eine mehr als Zeilen. */
+export const rowEdges = (format: PageFormat, rows: number) => split(FRAME.top + FRAME.pathHeader, SHEETS[format].height - FRAME.bottom - FRAME.titleBlock, rows);
+
+/**
+ * Rastet einen Einfügepunkt je eingeschalteter Richtung auf die Mitte der Spalte bzw. Zeile (aufs Raster gerundet),
+ * sonst wie gewohnt aufs Raster. Ausserhalb gilt das nächste Feld; ohne Zeilen bleibt es in der Höhe beim Raster.
+ */
+export function snapToField(point: Pt, format: PageFormat, paths: number, rows: number, mode: { row: boolean; column: boolean }): Pt {
+  const middle = (edges: number[], i: number) => snap((edges[i]! + edges[i + 1]!) / 2);
+  const [x, y] = snapPoint(point);
+  const column = mode.column ? middle(pathEdges(format, paths), pathAt(point[0], format, paths) - 1) : x;
+  if (!mode.row || rows <= 0) return [column, y];
+  const edges = rowEdges(format, rows);
+  const below = edges.findIndex((edge) => point[1] < edge);
+  return [column, middle(edges, below < 0 ? rows - 1 : Math.min(rows - 1, Math.max(0, below - 1)))];
 }
 
 export const drawingArea = (format: PageFormat) => ({

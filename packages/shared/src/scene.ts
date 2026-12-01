@@ -1,6 +1,6 @@
 import { transform, type Pt } from './geometry';
 import type { LineStyle, PageFormat } from './entities';
-import { branchPoints, connectionRoute, FRAME, netPotentials, SHEETS, UNKNOWN_SYMBOL, type Connection, type Device, type Junction, type PageModel, type Placement, type Rail } from './page';
+import { branchPoints, connectionRoute, FRAME, netPotentials, pathEdges, rowEdges, SHEETS, UNKNOWN_SYMBOL, type Connection, type Device, type Junction, type PageModel, type Placement, type Rail } from './page';
 import type { Id } from './ids';
 import type { Cable, Core, Potential } from './index-doc';
 import { titleBlock, type Image } from './layout';
@@ -216,8 +216,9 @@ export function sheetShapes(format: PageFormat, paths: number, title: TitleInfo,
     { t: 'line', w: 50, pts: [[x1, block], [x2, block]] },
   ];
   if (paths > 0) shapes.push({ t: 'line', w: 25, pts: [[x1, header], [x2, header]] });
+  const columns = pathEdges(format, paths);
   for (let i = 0; i < paths; i++) {
-    const left = Math.round(x1 + ((x2 - x1) * i) / paths), right = Math.round(x1 + ((x2 - x1) * (i + 1)) / paths);
+    const left = columns[i]!, right = columns[i + 1]!;
     if (i > 0) shapes.push({ t: 'line', w: 25, pts: [[left, y1], [left, header]] });
     shapes.push({ t: 'text', at: [Math.round((left + right) / 2), header - 130], text: String(i + 1), size: 300, anchor: 'middle' });
   }
@@ -225,11 +226,11 @@ export function sheetShapes(format: PageFormat, paths: number, title: TitleInfo,
   if (rows > 0) {
     const band = x1 - ROW_BAND, mid = Math.round((band + x1) / 2);
     shapes.push({ t: 'line', w: 25, pts: [[band, header], [band, block]] });
-    for (let i = 0; i <= rows; i++) {
-      const y = Math.round(header + ((block - header) * i) / rows);
+    const edges = rowEdges(format, rows);
+    for (const [i, y] of edges.entries()) {
       shapes.push({ t: 'line', w: 25, pts: [[band, y], [x1, y]] });
       if (i < rows) {
-        const next = Math.round(header + ((block - header) * (i + 1)) / rows);
+        const next = edges[i + 1]!;
         shapes.push({ t: 'text', at: [mid, Math.round((y + next) / 2) + 105], text: String.fromCharCode(65 + i), size: 300, anchor: 'middle' });
       }
     }

@@ -1,14 +1,26 @@
-import { useEffect, useMemo } from 'react';
-import { fieldValues, issueText, railSets, readLogo, T, titleTemplate, type CheckIssue, type Page } from '@voltaro/shared';
+import { useEffect, useMemo, useState } from 'react';
+import { APP, fieldValues, issueText, railSets, readLogo, T, titleTemplate, type CheckIssue, type Page } from '@voltaro/shared';
 import { Checks } from '../Checks';
 import { PageComments } from '../Comments';
 import { Details } from '../Details';
 import type { ProjectSession, Snapshot } from '../session';
-import { Canvas, type Navigation } from './Canvas';
+import { Canvas, type FieldSnap, type Navigation } from './Canvas';
 import { ElementDetails } from './ElementDetails';
 import { Palette } from './Palette';
 import { RailChooser } from './Rails';
 import { usePage, type Tool } from './usePage';
+
+/** Schalter «Zeile mittig» und «Spalte mittig», je Browser gemerkt. */
+const SNAP_KEY = `${APP.id}:field-snap`;
+function readFieldSnap(): FieldSnap {
+  try {
+    const stored = JSON.parse(localStorage.getItem(SNAP_KEY) ?? 'null') as Partial<FieldSnap> | null;
+    return { row: stored?.row === true, column: stored?.column === true };
+  } catch { return { row: false, column: false }; }
+}
+function writeFieldSnap(value: FieldSnap): void {
+  try { localStorage.setItem(SNAP_KEY, JSON.stringify(value)); } catch { /* Speicher nicht verfügbar */ }
+}
 
 interface Props {
   session: ProjectSession; snap: Snapshot; page: Page; nav: Navigation; onIssue: (issue: CheckIssue) => void;
@@ -34,6 +46,8 @@ export function PageWorkspace({ session, snap: current, page, nav, onIssue, focu
   const tools: [Tool['name'], string, Tool][] = [
     ['select', T.toolSelect, { name: 'select' }], ['wire', T.toolWire, { name: 'wire', poles: null }], ['rail', T.toolRail, { name: 'rail', entries: railSets(snap.index)[0]!.entries }], ['text', T.toolText, { name: 'text' }],
   ];
+  const [fields, setFields] = useState(readFieldSnap);
+  const toggle = (key: keyof FieldSnap) => { const next = { ...fields, [key]: !fields[key] }; setFields(next); writeFieldSnap(next); };
   const { tool } = state;
   const { ready, select } = state;
   useEffect(() => {
@@ -47,6 +61,7 @@ export function PageWorkspace({ session, snap: current, page, nav, onIssue, focu
         <div className="toolbar" role="toolbar">
           {lock && <span className="tag released">{T.releasedPage(lock.label)}</span>}
           {!snap.readOnly && tools.map(([name, label, tool]) => <button key={name} aria-pressed={state.tool.name === name} onClick={() => { if (state.tool.name !== name) state.setTool(tool); }}>{label}</button>)}
+          {!snap.readOnly && ([['row', T.snapRow], ['column', T.snapColumn]] as const).map(([key, label]) => <button key={key} aria-pressed={fields[key]} onClick={() => toggle(key)}>{label}</button>)}
           {tool.name === 'place' && <span className="tag">{tool.label} · {T.placeHint}</span>}
           {tool.name === 'wire' && <span className="tag" data-testid="wire-hint"><b>{T.poles(tool.poles, state.autoPoles)}</b> · {T.wireHint}</span>}
           {tool.name === 'rail' && <span className="tag">{T.railPlaceHint}</span>}
@@ -57,7 +72,7 @@ export function PageWorkspace({ session, snap: current, page, nav, onIssue, focu
         <div className="drawing">
           {tool.name === 'rail' && <RailChooser session={session} snap={snap} state={state} tool={tool} />}
           {!snap.readOnly && tool.name !== 'rail' && <Palette session={session} tool={state.tool} onPick={(fragment, label) => state.setTool({ name: 'place', fragment, label })} />}
-          {state.ready ? <Canvas key={page.id} session={session} snap={snap} state={state} title={title} nav={nav} />
+          {state.ready ? <Canvas key={page.id} session={session} snap={snap} state={state} title={title} nav={nav} fields={fields} />
             : <p className="center">{snap.status === 'connected' ? T.loading : T.pageNotLocal}</p>}
         </div>
       </section>

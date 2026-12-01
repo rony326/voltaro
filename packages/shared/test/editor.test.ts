@@ -360,3 +360,45 @@ describe('Teilstücke ziehen', () => {
     expect([S.segmentAt(path, [40, 940]), S.segmentAt(path, [120, 1030]), S.segmentAt(path, [290, 1060]), S.segmentAt([[0, 0]], [0, 0])]).toEqual([0, 1, 2, null]);
   });
 });
+
+describe('Einrasten auf die Felder', () => {
+  const both = { row: true, column: true };
+
+  it('rastet auf die Mitte von Spalte 2 und Zeile B, auf 2,5 mm gerundet', () => {
+    // A3 quer: Spalte 2 von 59 bis 98 mm, Zeile B von 57 bis 99 mm.
+    expect(S.snapToField([6100, 9800], 'A3L', 10, 6, both)).toEqual([7750, 7750]);
+    // A4 hoch: Spalte 2 von 38 bis 56 mm, Zeile B wie oben.
+    expect(S.snapToField([5500, 5800], 'A4P', 10, 6, both)).toEqual([4750, 7750]);
+  });
+
+  it('rastet eine ausgeschaltete Richtung wie bisher aufs Raster', () => {
+    expect(S.snapToField([6110, 9810], 'A3L', 10, 6, { row: true, column: false })).toEqual([6000, 7750]);
+    expect(S.snapToField([6110, 9810], 'A3L', 10, 6, { row: false, column: true })).toEqual([7750, 9750]);
+    expect(S.snapToField([6110, 9810], 'A3L', 10, 6, { row: false, column: false })).toEqual([6000, 9750]);
+  });
+
+  it('lässt ohne Zeilen die Höhe unverändert', () => {
+    expect(S.snapToField([6110, 9810], 'A3L', 10, 0, both)).toEqual([7750, 9750]);
+  });
+
+  it('nimmt ausserhalb des Zeichenfelds das nächste Feld', () => {
+    expect(S.snapToField([0, 0], 'A3L', 10, 6, both)).toEqual([4000, 3500]);
+    expect(S.snapToField([42000, 29700], 'A3L', 10, 6, both)).toEqual([39000, 24500]);
+  });
+
+  it('liegt in der Mitte der gezeichneten Felder', () => {
+    for (const format of ['A3L', 'A4P', 'A4L'] as const) {
+      const labels = S.sheetShapes(format, 7, { project: '', plant: '', location: '', pageNumber: '', pageName: '' }, 5)
+        .flatMap((s) => (s.t === 'text' && s.size === 300 ? [s] : []));
+      for (const [i, name] of ['1', '2', '3', '4', '5', '6', '7'].entries()) {
+        const x = labels.find((s) => s.text === name)!.at[0];
+        expect(S.snapToField([x, 0], format, 7, 5, both)[0], `${format} ${i}`).toBe(S.snap(x));
+      }
+      for (const name of ['A', 'B', 'C', 'D', 'E']) {
+        // Die Beschriftung steht 105 unter der Zeilenmitte.
+        const y = labels.find((s) => s.text === name)!.at[1] - 105;
+        expect(Math.abs(S.snapToField([0, y], format, 7, 5, both)[1] - y), `${format} ${name}`).toBeLessThanOrEqual(S.GRID / 2 + 1);
+      }
+    }
+  });
+});

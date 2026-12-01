@@ -298,6 +298,66 @@ test('Teilstück ziehen, Klick wählt nur aus, Fadenkreuz am Bildschirm und nich
   await expect(canvas(other).locator('[data-kind="connection"].selected')).toHaveCount(1);
 });
 
+/** Mitten der Symbolflächen in Millimetern; bei der symmetrischen Sicherung ist das der Einfügepunkt. */
+const centres = (page: Page) => elements(page, 'placement').locator('rect.hit').evaluateAll((rects) => rects.map((r) => {
+  const n = (a: string) => Number(r.getAttribute(a));
+  return [(n('x') + n('width') / 2) / 100, (n('y') + n('height') / 2) / 100].join(',');
+}).sort());
+
+test('Zeile und Spalte mittig: Platzieren, Verschieben und gemerkter Schalter', async ({ open }) => {
+  const page = await sheet(open);
+  const row = page.getByRole('button', { name: 'Zeile mittig' }), column = page.getByRole('button', { name: 'Spalte mittig' });
+  await expect(row).toHaveAttribute('aria-pressed', 'false');
+  await expect(column).toHaveAttribute('aria-pressed', 'false');
+  await row.click();
+  await expect(row).toHaveAttribute('aria-pressed', 'true');
+
+  // Zwei Klicks in Zeile B auf verschiedener Höhe: gleiche Höhe, waagrecht wie bisher.
+  await place(page, 'Sicherung', 60, 65);
+  await place(page, 'Sicherung', 140, 90);
+  await expect.poll(() => centres(page)).toEqual(['140,77.5', '60,77.5']);
+
+  // Beide Schalter: Vorschau und Fadenkreuz stehen schon auf dem Einfügepunkt.
+  await column.click();
+  await page.getByLabel('Symbol suchen').fill('Sicherung');
+  await page.getByLabel('Symbol suchen').press('Enter');
+  const spot = await at(page, 215, 150);
+  await page.mouse.move(spot.x, spot.y, { steps: 3 });
+  const lines = canvas(page).getByTestId('crosshair').locator('line');
+  await expect(lines.nth(0)).toHaveAttribute('transform', 'translate(23500 0)');
+  await expect(lines.nth(1)).toHaveAttribute('transform', 'translate(0 16250)');
+  await click(page, 215, 150);
+  await page.keyboard.press('Escape');
+  await expect.poll(() => centres(page)).toEqual(['140,77.5', '235,162.5', '60,77.5']);
+
+  // Ein Klick, auch mit leichtem Zittern, verschiebt nichts.
+  const still = await at(page, 60, 77.5);
+  await page.mouse.move(still.x, still.y);
+  await page.mouse.down();
+  await page.mouse.move(still.x + 2, still.y + 2);
+  await page.mouse.up();
+  await expect(canvas(page).locator('[data-kind="placement"].selected')).toHaveCount(1);
+  expect(await centres(page)).toEqual(['140,77.5', '235,162.5', '60,77.5']);
+
+  // Zwei Symbole verschieben, neben der Mitte angefasst: Das gegriffene rastet ein, das andere wandert gleich weit.
+  await click(page, 140, 77.5, { modifiers: ['Shift'] });
+  await drag(page, [61, 82], [101, 157]);
+  await expect.poll(() => centres(page)).toEqual(['117.5,162.5', '197.5,162.5', '235,162.5']);
+  await page.keyboard.press('Control+z');
+  await expect.poll(() => centres(page)).toEqual(['140,77.5', '235,162.5', '60,77.5']);
+
+  // Je Browser gemerkt; ausgeschaltet gilt wieder das Raster.
+  await page.reload();
+  await openPage(page);
+  await expect(row).toHaveAttribute('aria-pressed', 'true');
+  await expect(column).toHaveAttribute('aria-pressed', 'true');
+  await row.click();
+  await column.click();
+  await expect(elements(page, 'placement')).toHaveCount(3);
+  await drag(page, [60, 77.5], [70, 90]);
+  await expect.poll(() => centres(page)).toEqual(['140,77.5', '235,162.5', '70,90']);
+});
+
 /** Umrisse aller gezeichneten Pfade der ersten PDF-Seite, in den Koordinaten ihres Aufrufs. */
 async function pathBoxes(data: Uint8Array): Promise<number[][]> {
   const pdf = await getDocument({ data, verbosity: 0 }).promise;

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   symbolFunction, placementTag, coreLabel, sheetImages, add, branchShapes, connect, connectPoles, defaultPoles, lineDash, placeRailSet, planPoles, railSets, railBounds, railSetY, RAIL_PITCH, resizeRail, skippedPoles, connectionRoute, connectionShapes, createText, drawingArea, extractFragment, GRID, insertFragment, junctionDegrees, junctionShapes, moveElements, nearestOnPolyline,
-  orientElements, placementShapes, railShapes, removeElements, resolveEndpoint, route, segmentAt, segmentVia, moveSegment, SHEETS, sheetShapes, snap as toGrid, snapPoint, snapToField, T, transform, UNKNOWN_SYMBOL, wireColors, wireRoutes, wireStyles,
+  LABEL_STEP, moveLabel, orientElements, placeLabel, placementShapes, railShapes, removeElements, resolveEndpoint, route, segmentAt, segmentVia, moveSegment, SHEETS, sheetShapes, snap as toGrid, snapPoint, snapToField, T, transform, UNKNOWN_SYMBOL, wireColors, wireRoutes, wireStyles,
   type Fragment, type Id, type PageModel, type PolePlan, type Pt, type Rot, type Shape, type TitleInfo, type WireTarget,
 } from '@voltaro/shared';
 import type { ProjectSession, Snapshot } from '../session';
@@ -15,6 +15,8 @@ type Gesture =
   /** Ein Teilstück quer ziehen. `path`: der Weg beim Anfassen, in dem `segment` zählt; `axis`: die Richtung des Ziehens. */
   | { type: 'segment'; id: Id; segment: number; path: string; axis: 0 | 1; screen: Pt; start: Pt; offset: number; moved?: boolean }
   | { type: 'box'; start: Pt; end: Pt; add: boolean }
+  /** Eine Beschriftung ziehen: `base` ist ihre Verschiebung beim Anfassen, `offset` die neue. Ein Klick springt bei Verweisen (`jump`). */
+  | { type: 'label'; id: Id; key: string; screen: Pt; start: Pt; base: Pt; offset: Pt; moved?: boolean; jump?: { pageId: Id; placementId: Id } }
   | { type: 'resize'; id: Id; end: 'x1' | 'x2'; x: number };
 
 /** Welche Richtungen beim Platzieren und Verschieben auf die Feldmitte rasten. */
@@ -26,6 +28,9 @@ let clipboard: Fragment | null = null;
 
 /** Bis zu so vielen Bildpunkten Bewegung bleibt ein Druck ein Klick (Leitungsteilstück, Einrasten auf Felder). */
 const CLICK = 4;
+/** Eine Beschriftung wird erst ab so vielen Bildpunkten gezogen; davor ist es ein Klick. */
+const LABEL_DRAG = 3;
+const toStep = (n: number) => Math.round(n / LABEL_STEP) * LABEL_STEP + 0;
 
 /**
  * Verschiebt eine Vorschau lokal; ins Dokument geschrieben wird erst beim Loslassen. Wie `moveElements`: Schienen nur
@@ -158,6 +163,8 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
       const via = dragged(gesture);
       return via ? { ...model, connections: new Map(model.connections).set(gesture.id, { ...model.connections.get(gesture.id)!, via }) } : model;
     }
+    const held = gesture?.type === 'label' && gesture.moved ? model.placements.get(gesture.id) : undefined;
+    if (gesture?.type === 'label' && held) return { ...model, placements: new Map(model.placements).set(held.id, { ...held, labels: { ...held.labels, [gesture.key]: gesture.offset } }) };
     const rail = gesture?.type === 'resize' ? model.rails.get(gesture.id) : undefined;
     if (gesture?.type === 'resize' && rail) return { ...model, rails: new Map(model.rails).set(rail.id, { ...rail, [gesture.end]: gesture.x }) };
     return model;
@@ -258,6 +265,14 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
       else setWire({ ...wire, via: [...wire.via, hit.at] });
       return;
     }
+    // Beschriftungen eines Symbols werden für sich gezogen; mit Umschalt wählt der Klick wie gewohnt.
+    const label = (e.target as Element_).closest('[data-label]');
+    const owner = label?.closest('[data-kind="placement"]')?.getAttribute('data-id');
+    if (label && owner && !e.shiftKey && !snap.readOnly) {
+      if (!selection.has(owner)) select([owner]);
+      grabLabel(owner, label.getAttribute('data-label')!, at, e);
+      return;
+    }
     const id = (e.target as Element_).closest('[data-id]')?.getAttribute('data-id');
     if (!id) { start({ type: 'box', start: at, end: at, add: e.shiftKey }, e); return; }
     const next = new Set(selection);
@@ -291,6 +306,10 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
     }
     return [d[0], railDy(g.ids, d[1])];
   };
+  const grabLabel = (id: Id, key: string, at: Pt, e: React.PointerEvent, jump?: { pageId: Id; placementId: Id }) => {
+    const base = model.placements.get(id)?.labels?.[key] ?? [0, 0];
+    start({ type: 'label', id, key, screen: [e.clientX, e.clientY], start: at, base, offset: base, ...(jump ? { jump } : {}) }, e);
+  };
   const start = (g: Gesture, e: React.PointerEvent) => { gestureRef.current = g; setGesture(g); host.current!.setPointerCapture(e.pointerId); };
   const update = (g: Gesture | null) => { gestureRef.current = g; setGesture(g); };
 
@@ -320,6 +339,11 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
       const far = g.moved || Math.hypot(e.clientX - g.screen[0], e.clientY - g.screen[1]) > CLICK;
       const offset = far ? toGrid(at[g.axis] - g.start[g.axis]) : 0;
       if (offset !== g.offset) update({ ...g, offset, moved: true });
+    } else if (g?.type === 'label') {
+      if (g.moved || Math.hypot(e.clientX - g.screen[0], e.clientY - g.screen[1]) >= LABEL_DRAG) {
+        const offset: Pt = [toStep(g.base[0] + at[0] - g.start[0]), toStep(g.base[1] + at[1] - g.start[1])];
+        if (!g.moved || offset[0] !== g.offset[0] || offset[1] !== g.offset[1]) update({ ...g, offset, moved: true });
+      }
     } else if (g?.type === 'box') update({ ...g, end: at });
     if (performance.now() - lastSent.current > 50) { lastSent.current = performance.now(); handle.present('cursor', at); }
   };
@@ -327,6 +351,10 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
   const up = () => {
     const g = gestureRef.current;
     update(null);
+    if (g?.type === 'label') {
+      if (!g.moved) { if (g.jump) nav.jump(g.jump.pageId, g.jump.placementId); }
+      else if (g.offset[0] !== g.base[0] || g.offset[1] !== g.base[1]) session.run(() => moveLabel(handle.doc, session.ctx, g.id, g.key, g.offset));
+    }
     if (g?.type === 'move') { handle.present('drag', null); session.run(() => moveElements(handle.doc, session.ctx, g.ids, g.delta)); }
     if (g?.type === 'segment' && dragged(g)) session.run(() => moveSegment(handle.doc, session.ctx, symbols, g.id, g.segment, g.offset));
     if (g?.type === 'resize') {
@@ -434,7 +462,7 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
   const resizable = tool.name === 'select' && !snap.readOnly && selection.size === 1 ? shown.rails.get([...selection][0]!) : undefined;
   const grip = 10 / view.scale;
   const ghostShapes = ghost ? [
-    ...ghost.placements.flatMap((p) => placementShapes({ id: p.ref, pos: add(p.pos, spot(cursor)), rot: p.rot, mirror: p.mirror, symbol: p.symbol, deviceId: null, locationId: null }, ghost.symbols.find((s) => `${s.id}@${s.version}` === p.symbol) ?? UNKNOWN_SYMBOL, '')),
+    ...ghost.placements.flatMap((p) => placementShapes({ id: p.ref, pos: add(p.pos, spot(cursor)), rot: p.rot, mirror: p.mirror, symbol: p.symbol, deviceId: null, locationId: null, ...(p.labels ? { labels: p.labels } : {}) }, ghost.symbols.find((s) => `${s.id}@${s.version}` === p.symbol) ?? UNKNOWN_SYMBOL, '')),
     ...ghost.connections.flatMap((c): Shape[] => {
       const end = (e: (typeof c)['a']): Pt | null => {
         if ('junction' in e) return ghost.junctions.find((j) => j.ref === e.junction)?.pos ?? null;
@@ -448,7 +476,7 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
   ] : null;
 
   return (
-    <div className={`canvas tool-${tool.name}`} ref={host} tabIndex={0} data-testid="canvas" aria-label={T.sheet} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
+    <div className={`canvas tool-${tool.name}${snap.readOnly ? ' readonly' : ''}`} ref={host} tabIndex={0} data-testid="canvas" aria-label={T.sheet} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
       onPointerLeave={() => { pointer.current = null; drawCross(); handle.present('cursor', null); }}>
       <svg ref={svg} width={size.w} height={size.h} viewBox={`${view.x} ${view.y} ${size.w / view.scale} ${size.h / view.scale}`} stroke="currentColor" strokeLinecap="round" strokeLinejoin="round"
         data-view={`${view.x},${view.y},${view.scale}`}>
@@ -475,10 +503,17 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
         {[...shown.texts.values()].map((t) => <Element key={t.id} id={t.id} kind="text" shapes={[{ t: 'text', at: t.pos, text: t.text, size: t.size, anchor: 'start' }]} selected={selection.has(t.id)} peer={marks.get(t.id)} hit={null} box={[t.pos[0] - 50, t.pos[1] - t.size, Math.max(500, t.text.length * t.size * 0.55), t.size * 1.3]} />)}
         {marked.map(([id, at]) => <circle key={id} className="comment-mark" data-testid="comment-mark" cx={at[0] + 400} cy={at[1] - 400} r={180}><title>{T.comments}</title></circle>)}
         <g className="annotations">
-          {[...shown.placements.keys()].flatMap((id) => (snap.project.annotations.get(id) ?? []).map((a, i) => (
-            <g key={`${id}${i}`} className={a.jump ? `note ${a.kind} link` : `note ${a.kind}`} data-testid="note"
-              onPointerDown={a.jump ? (e) => { e.stopPropagation(); if (e.button === 0) nav.jump(a.jump!.pageId, a.jump!.placementId); } : undefined}>
-              <Shapes shapes={[a.shape]} />
+          {[...shown.placements.values()].flatMap((p) => (snap.project.annotations.get(p.id) ?? []).map((a, i) => (
+            <g key={`${p.id}${i}`} className={a.jump ? `note ${a.kind} link` : `note ${a.kind}`} data-testid="note"
+              onPointerDown={(e) => {
+                if (e.button !== 0 || (!a.jump && snap.readOnly)) return;
+                e.stopPropagation();
+                // Bearbeitbar: ziehen verschiebt, ein Klick springt weiterhin zum Ziel.
+                if (snap.readOnly || tool.name !== 'select' || nav.picking) { if (a.jump) nav.jump(a.jump.pageId, a.jump.placementId); return; }
+                host.current!.focus();
+                grabLabel(p.id, a.key, world(e), e, a.jump);
+              }}>
+              <Shapes shapes={[placeLabel(a.shape, a.key, p)]} />
             </g>)))}
           {rails.flatMap(({ rail, jumps }) => jumps.map(({ shape, to }) => (
             <g key={`${rail.id}${to.pageId}`} className="note ref link" data-testid="rail-ref"

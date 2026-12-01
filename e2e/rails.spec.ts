@@ -1,7 +1,8 @@
+import fs from 'node:fs';
 import type { Page } from '@playwright/test';
 import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { addCabinet, expect, team, test, tree } from './helpers';
-import { at, canvas, click, drag, elements, openPage, place, wire } from './editor';
+import { at, canvas, click, drag, elements, notes, openPage, place, wire } from './editor';
 
 type Open = Parameters<typeof team>[0];
 async function sheet(open: Open) {
@@ -391,3 +392,88 @@ async function pathBoxes(data: Uint8Array): Promise<number[][]> {
   const { fnArray, argsArray } = await (await pdf.getPage(1)).getOperatorList();
   return fnArray.flatMap((fn, i) => (fn === OPS.constructPath ? [Array.from(argsArray[i]![2] as ArrayLike<number>)] : []));
 }
+
+test('Beschriftungen ziehen: Kennzeichen und Verweis, Klick springt weiterhin, PDF zeigt die neue Lage', async ({ open }) => {
+  const page = await sheet(open);
+  await place(page, 'Schützspule', 100, 100);
+  await place(page, 'Schliesser', 200, 100);
+  await click(page, 200, 100);
+  const device = page.getByLabel('Betriebsmittel', { exact: true });
+  const coilTag = (await device.locator('option').allTextContents()).find((o) => o.includes('Q'))!;
+  await device.selectOption({ label: coilTag });
+  const mirror = notes(page).filter({ hasText: '13/14' });
+  await expect(mirror).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await canvas(page).focus();
+  await page.keyboard.press('Escape');
+
+  const coil = elements(page, 'placement').first();
+  const tag = coil.locator('text[data-label="tag"]');
+  const tagText = (await tag.textContent())!;
+  /** Lage des Kennzeichens der Spule im PDF in Millimetern. */
+  const pdfTag = async () => {
+    await expect(page.getByTestId('status')).toHaveText('Verbunden');
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'PDF der Seite' }).click()]);
+    const pdf = await getDocument({ data: new Uint8Array(fs.readFileSync(await download.path())), verbosity: 0 }).promise;
+    const items = (await (await pdf.getPage(1)).getTextContent()).items.flatMap((i) => ('str' in i && i.str === tagText ? [i.transform as number[]] : []));
+    // Spule und Kontakt tragen dasselbe Kennzeichen; die Spule steht links.
+    expect(items).toHaveLength(2);
+    items.sort((a, b) => a[4]! - b[4]!);
+    return [items[0]![4]!, items[0]![5]!].map((v) => Math.round((v / 72) * 25.4 * 10) / 10);
+  };
+  const before = await pdfTag();
+
+  // Kennzeichen 10 mm nach rechts ziehen: nur der Text wandert, das Symbol bleibt. Erst auswählen, damit die
+  // Eigenschaften die Ansicht nicht während des Ziehens neu einpassen.
+  await click(page, 100, 100);
+  await expect(coil).toHaveClass(/selected/);
+  // Hineinzoomen, damit ganze Bildpunkte genau genug sind.
+  const view = () => canvas(page).locator('svg').first().getAttribute('data-view');
+  const fitted = await view();
+  const centre = await at(page, 100, 100);
+  await page.mouse.move(centre.x, centre.y);
+  await page.mouse.wheel(0, -1500);
+  await expect.poll(view).not.toBe(fitted);
+  const x0 = Number(await tag.getAttribute('x')), y0 = Number(await tag.getAttribute('y'));
+  const drawing = coil.locator('polygon, polyline').first();
+  const shape = await drawing.getAttribute('points');
+  const box = (await tag.boundingBox())!;
+  const ten = (await at(page, 10, 0)).x - (await at(page, 0, 0)).x;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + ten, box.y + box.height / 2, { steps: 6 });
+  await page.mouse.up();
+  await expect(tag).toHaveAttribute('x', String(x0 + 1000));
+  await expect(tag).toHaveAttribute('y', String(y0));
+  await expect(drawing).toHaveAttribute('points', shape!);
+
+  // Klick auf die Spiegelzeile springt zum Kontakt; Ziehen verschiebt sie, ohne zu springen.
+  await mirror.click();
+  await expect(elements(page, 'placement').nth(1)).toHaveClass(/selected/);
+  await canvas(page).focus();
+  await page.keyboard.press('Escape');
+  await expect(canvas(page).locator('[data-kind="placement"].selected')).toHaveCount(0);
+  const line = mirror.locator('text');
+  const my = Number(await line.getAttribute('y'));
+  const lineBox = (await line.boundingBox())!;
+  const five = (await at(page, 0, 5)).y - (await at(page, 0, 0)).y;
+  await page.mouse.move(lineBox.x + lineBox.width / 2, lineBox.y + lineBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(lineBox.x + lineBox.width / 2, lineBox.y + lineBox.height / 2 + five, { steps: 6 });
+  await page.mouse.up();
+  await expect(line).toHaveAttribute('y', String(my + 500));
+  await expect(canvas(page).locator('[data-kind="placement"].selected')).toHaveCount(0);
+
+  const after = await pdfTag();
+  expect(Math.abs(after[0]! - before[0]! - 10)).toBeLessThan(0.2);
+  expect(Math.abs(after[1]! - before[1]!)).toBeLessThan(0.2);
+
+  // Zurücksetzen in den Eigenschaften: ein Undo-Schritt.
+  await click(page, 100, 100);
+  await page.getByRole('region', { name: 'Eigenschaften' }).getByRole('button', { name: 'Beschriftungen zurücksetzen' }).click();
+  await expect(tag).toHaveAttribute('x', String(x0));
+  await expect(line).toHaveAttribute('y', String(my));
+  await page.getByRole('button', { name: 'Rückgängig' }).click();
+  await expect(tag).toHaveAttribute('x', String(x0 + 1000));
+  await expect(line).toHaveAttribute('y', String(my + 500));
+});

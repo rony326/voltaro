@@ -1,13 +1,14 @@
 import { deviceBox, type BoxInput } from './device-box';
 import type { SymbolDef } from './symbols';
 import { LOXONE_LIBRARY } from './vendor-loxone';
+import { POWER_LIBRARY } from './vendor-power';
 
-export { LOXONE_LIBRARY };
+export { LOXONE_LIBRARY, POWER_LIBRARY };
 
 /**
- * KNX- und Loxone-Geräte als neutrale Gerätekästen ohne Logos; die Namen dienen nur der Beschreibung.
+ * KNX-, Loxone-, Netzteil- und Zählergeräte als neutrale Gerätekästen ohne Logos; die Namen dienen nur der Beschreibung.
  *
- * Alle sind `review: unverified`: Loxone ist aus Datenblättern abgelesen (siehe `vendor-loxone.ts`), aber nicht
+ * Alle sind `review: unverified`: Loxone, Netzteile und Zähler sind aus Datenblättern abgelesen (siehe `vendor-*.ts`), aber nicht
  * gegengeprüft; bei KNX sind die Anschlüsse Platzhalter. Vor der Verwendung in Plänen prüfen.
  */
 const UNCHECKED = 'Anschlüsse Platzhalter, nicht geprüft';
@@ -19,4 +20,4 @@ export const KNX_LIBRARY: SymbolDef[] = [
   knx('spannungsversorgung', 'KNX Spannungsversorgung', 'T', { top: ['L', 'N', 'PE'], bottom: ['KNX+', 'KNX-', 'AUX+', 'AUX-'] }),
 ];
 
-export const VENDOR_LIBRARIES = { knx: KNX_LIBRARY, loxone: LOXONE_LIBRARY };
+export const VENDOR_LIBRARIES = { knx: KNX_LIBRARY, loxone: LOXONE_LIBRARY, power: POWER_LIBRARY };

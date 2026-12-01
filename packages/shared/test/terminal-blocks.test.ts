@@ -3,98 +3,154 @@ import * as S from '../src';
 import { A, plant } from './plant';
 
 function setup() {
-  const p = plant(), page = p.page(p.s1, '1');
+  const p = plant(), page = p.page(p.s1, '12');
   const terminals = () => S.readTerminals(p.s1.doc);
-  const insert = (fragment: S.Fragment, at: S.Pt = [10000, 10000]) => S.insertFragment(page.target, A, fragment, at);
-  const block = (id: string) => S.TERMINAL_BLOCKS.find((b) => b.id === id)!;
-  const placed = () => [...page.model().placements.values()].sort((a, b) => a.pos[0] - b.pos[0]);
-  const kinds = () => placed().map((q) => terminals().get(q.terminalId!)!.kind);
-  return { p, page, terminals, insert, block, placed, kinds };
+  const insert = (names: string[], purpose = '', at: S.Pt = [10000, 10000], externalUp = false, source: S.Fragment = S.blockFragment(names, purpose, externalUp)) => S.insertFragment(page.target, A, source, at);
+  const placed = () => [...page.model().placements.values()].filter((q) => S.isBlockBox(q.symbol)).sort((a, b) => a.pos[0] - b.pos[0] || a.pos[1] - b.pos[1]);
+  const strips = () => [...new Set(placed().map((q) => q.deviceId!))];
+  const device = (id: string) => S.readDevices(p.s1.doc).get(id)!;
+  const own = () => placed().map((q) => terminals().get(q.terminalId!)!);
+  return { p, page, terminals, insert, placed, strips, device, own };
 }
 
-describe('Klemmenblöcke', () => {
-  it('gibt es je Leiterzahl als Ein- und Ausspeisung', () => {
-    expect(S.TERMINAL_BLOCKS.map((b) => b.name)).toEqual([
-      'LNPE Einspeisung', 'LNPE Ausspeisung', '3LPE Einspeisung', '3LPE Ausspeisung', '3LNPE Einspeisung', '3LNPE Ausspeisung',
-    ]);
-    for (const b of S.TERMINAL_BLOCKS) {
-      expect(S.fragmentSchema.safeParse(b.fragment).error, b.id).toBeUndefined();
-      expect(b.fragment.placements.every((q) => !q.potential), b.id).toBe(true);
-    }
-    const texts = (id: string) => S.TERMINAL_BLOCKS.find((b) => b.id === id)!.fragment.texts.map((t) => t.text);
-    expect([texts('lnpe-ein'), texts('3lpe-aus'), texts('3lnpe-ein')]).toEqual([['L', 'N', 'PE'], ['L1', 'L2', 'L3', 'PE'], ['L1', 'L2', 'L3', 'N', 'PE']]);
+describe('Klemmenblock: Namen', () => {
+  it('trennt an Leerzeichen und prüft Anzahl, Länge und Doppelte', () => {
+    expect(S.parseBlockNames('L N  1 2 DA+ DA- PE ')).toEqual({ names: ['L', 'N', '1', '2', 'DA+', 'DA-', 'PE'], problem: null, duplicates: [] });
+    expect(S.parseBlockNames('   ')).toMatchObject({ names: [], problem: 'empty' });
+    expect(S.parseBlockNames(Array.from({ length: S.BLOCK_MAX + 1 }, (_, i) => String(i)).join(' '))).toMatchObject({ problem: 'many' });
+    expect(S.parseBlockNames(`L ${'x'.repeat(S.BLOCK_NAME_MAX + 1)}`)).toMatchObject({ problem: 'long' });
+    expect(S.parseBlockNames('L N L PE N')).toMatchObject({ problem: 'duplicate', duplicates: ['L', 'N'] });
+    expect(S.parseBlockNames(Array.from({ length: S.BLOCK_MAX }, (_, i) => String(i)).join(' ')).problem).toBeNull();
   });
-  it('legt echte Klemmen derselben Leiste mit laufender Nummer und Klemmenart an', () => {
-    const s = setup();
-    s.insert(s.block('3lnpe-aus').fragment);
-    expect(s.kinds()).toEqual(['standard', 'standard', 'standard', 'n', 'pe']);
-    s.insert(s.block('lnpe-ein').fragment, [20000, 10000]);
-    expect(s.kinds()).toEqual(['standard', 'standard', 'standard', 'n', 'pe', 'standard', 'n', 'pe']);
-    const own = s.placed().map((q) => s.terminals().get(q.terminalId!)!);
-    expect(new Set(own.map((t) => t.stripId)).size).toBe(1);
-    expect(own.map((t) => t.number.value)).toEqual(['1', '2', '3', '4', '5', '6', '7', '8']);
-    expect(S.readIndex(s.p.index).potentials.size).toBe(0);
-  });
-  it('zeigt extern (Anschluss 2) bei der Einspeisung nach oben, bei der Ausspeisung nach unten; die Texte stehen dort', () => {
-    for (const [id, dir, side] of [['3lpe-ein', 'up', -1], ['3lpe-aus', 'down', 1]] as const) {
-      const s = setup();
-      s.insert(s.block(id).fragment);
-      const model = s.page.model(), symbols = S.readSymbols(s.p.index);
-      for (const q of s.placed()) expect(S.resolveEndpoint(model, symbols, { placement: q.id, pin: '2' })!.dir, id).toBe(dir);
-      const texts = [...model.texts.values()].sort((a, b) => a.pos[0] - b.pos[0]);
-      expect(texts.map((t) => t.text)).toEqual(['L1', 'L2', 'L3', 'PE']);
-      for (const t of texts) expect(Math.sign(t.pos[1] - 10000), id).toBe(side);
-    }
-  });
-  it('stellt das Kennzeichen neben jede Klemme, ohne sie oder die Nachbarin zu überdecken', () => {
-    for (const [id, y] of [['3lnpe-ein', 300], ['3lnpe-aus', -100]] as const) {
-      const s = setup();
-      s.insert(s.block(id).fragment);
-      const placed = s.placed(), symbols = S.readSymbols(s.p.index);
-      for (const q of placed) {
-        const tag = S.placementShapes(q, symbols.get(q.symbol), '-12X1:13').flatMap((g) => (g.t === 'text' && g.text === '-12X1:13' ? [g] : []))[0]!;
-        expect([tag.anchor, tag.at[0] - q.pos[0], tag.at[1] - q.pos[1]], id).toEqual(['end', -200, y]);
-      }
-      // Rand der Klemme 1 mm neben ihrer Mitte.
-      expect(S.textWidth('-12X1:13', 300) + 200 + 100, id).toBeLessThanOrEqual(placed[1]!.pos[0] - placed[0]!.pos[0]);
-    }
-  });
-  it('verbindet mehrpolig mit einer Schienengruppe, N und PE richtig', () => {
-    const s = setup();
-    const rails = Object.fromEntries(['L1', 'L2', 'L3', 'N', 'PE'].map((n, i) => [n, s.p.rail(s.page, n, 3000 + i * 750)]));
-    s.insert(s.block('3lnpe-aus').fragment);
-    const plan = S.planPoles(s.page.model(), S.readSymbols(s.p.index), S.readIndex(s.p.index), s.terminals(), { type: 'rail', rail: rails.L1!, x: 10000 }, { type: 'pin', placement: s.placed()[0]!.id, pin: '1' }, 5, []);
-    const order = s.placed().map((q) => q.id);
-    expect(plan.pairs.map(({ to }) => (to.target.type === 'pin' ? order.indexOf(to.target.placement) : -1))).toEqual([0, 1, 2, 3, 4]);
-    expect(plan.missing).toEqual([]);
-  });
-  it('nimmt Einfügen als einen Schritt zurück', () => {
-    const s = setup();
-    const { applied } = s.insert(s.block('lnpe-aus').fragment);
-    const h = new S.CommandHistory(A);
-    h.push(applied);
-    h.undo();
-    expect([s.page.model().placements.size, [...s.terminals().values()].filter((t) => !t.deleted).length]).toEqual([0, 0]);
+  it('Vorlagen sind gültig', () => {
+    expect(S.BLOCK_TEMPLATES.map((t) => t.names.join(' '))).toEqual(['L N PE', 'L1 L2 L3 PE', 'L1 L2 L3 N PE']);
+    for (const t of S.BLOCK_TEMPLATES) expect(S.parseBlockNames(t.names.join(' ')).problem).toBeNull();
   });
 });
 
-describe('Klemmenart beim Kopieren', () => {
-  it('bleibt in Ausschnitt und Makro erhalten', () => {
+describe('Klemmenblock: Einfügen', () => {
+  it('legt eine eigene Leiste mit echten Klemmen an: Name als Nummer, N und PE mit Klemmenart, Zweck an der Leiste', () => {
     const s = setup();
-    const ids = ['standard', 'n', 'pe'].map((kind, i) => {
-      const id = s.page.place('klemme', 100 + i * 10, 100);
-      S.setPlain(s.p.s1.doc, A, { kind: 'terminals', id: s.page.model().placements.get(id)!.terminalId!, field: 'kind' }, kind);
-      return id;
-    });
-    const fragment = S.extractFragment(s.page.model(), S.readSymbols(s.p.index), ids, undefined, s.terminals());
-    S.saveMacro(s.p.index, 'Eigener Block', fragment);
-    s.insert(S.readMacros(s.p.index)[0]!.fragment, [20000, 10000]);
-    expect(s.kinds()).toEqual(['standard', 'n', 'pe', 'standard', 'n', 'pe']);
+    s.insert(['L1', 'L2', 'L3', 'N', 'PE'], 'VCC 112T Multikocher');
+    expect(s.strips()).toHaveLength(1);
+    expect(s.own().map((t) => [t.number.value, t.kind, t.number.mode])).toEqual([['L1', 'standard', 'manual'], ['L2', 'standard', 'manual'], ['L3', 'standard', 'manual'], ['N', 'n', 'manual'], ['PE', 'pe', 'manual']]);
+    const strip = s.device(s.strips()[0]!);
+    expect([strip.tag.value, strip.data?.purpose?.value]).toEqual(['-12X3', 'VCC 112T Multikocher']);
+    expect(S.readIndex(s.p.index).potentials.size).toBe(0);
   });
-  it('fehlt sie im Ausschnitt, entstehen gewöhnliche Klemmen', () => {
+  it('stellt die Kästchen im Abstand von 5 mm nebeneinander; extern oben dreht sie um 180 Grad', () => {
+    for (const [up, rot] of [[false, 0], [true, 180]] as const) {
+      const s = setup();
+      s.insert(['L', 'N', 'PE'], '', [10000, 10000], up);
+      expect(s.placed().map((q) => [q.pos[0] - 10000, q.pos[1] - 10000, q.rot])).toEqual([[0, 0, rot], [500, 0, rot], [1000, 0, rot]]);
+      const model = s.page.model(), symbols = S.readSymbols(s.p.index);
+      for (const q of s.placed()) expect(S.resolveEndpoint(model, symbols, { placement: q.id, pin: '2' })!.dir).toBe(up ? 'up' : 'down');
+    }
+  });
+  it('jeder Block ist eine neue Leiste mit eigenem Kennzeichen, auch beim zweiten Einfügen', () => {
     const s = setup();
-    const id = s.page.place('klemme', 100, 100);
-    s.insert(S.extractFragment(s.page.model(), S.readSymbols(s.p.index), [id]), [20000, 10000]);
-    expect(s.kinds()).toEqual(['standard', 'standard']);
+    s.insert(['L', 'N', 'PE']);
+    s.insert(['L', 'N', 'PE'], '', [20000, 10000]);
+    const tags = s.strips().map((id) => s.device(id).tag.value);
+    expect(tags).toHaveLength(2);
+    expect(new Set(tags).size).toBe(2);
+  });
+  it('Kopieren erzeugt eine neue Leiste mit denselben Namen, Zweck und Klemmenart', () => {
+    const s = setup();
+    s.insert(['L1', 'N', 'PE'], 'Küche');
+    const copy = S.extractFragment(s.page.model(), S.readSymbols(s.p.index), s.placed().map((q) => q.id), S.readDevices(s.p.s1.doc), s.terminals());
+    s.insert([], '', [20000, 10000], false, copy);
+    expect(s.strips()).toHaveLength(2);
+    const [a, b] = s.strips().map((id) => ({ tag: s.device(id).tag.value, purpose: s.device(id).data?.purpose?.value, names: [...s.terminals().values()].filter((t) => t.stripId === id).sort((x, y) => (x.order < y.order ? -1 : 1)).map((t) => `${t.number.value}:${t.kind}`) }));
+    expect(a!.tag).not.toBe(b!.tag);
+    expect([b!.purpose, b!.names]).toEqual(['Küche', ['L1:standard', 'N:n', 'PE:pe']]);
+    expect(b!.names).toEqual(a!.names);
+  });
+  it('eine gewöhnliche Klemme bleibt eine gewöhnliche Klemme und zählt weiter, ohne die Namen des Blocks zu stören', () => {
+    const s = setup();
+    s.insert(['L', 'N']);
+    const single = S.insertFragment(s.page.target, A, S.symbolFragment(S.LIBRARY.find((x) => x.id === 'basis:klemme')!), [30000, 10000]);
+    const placement = s.page.model().placements.get(single.ids[0]!)!;
+    expect(S.isBlockBox(placement.symbol)).toBe(false);
+    expect(s.terminals().get(placement.terminalId!)!.number.value).toBe('1');
+  });
+});
+
+describe('Klemmenblock: Gruppen', () => {
+  it('nur nebeneinanderliegende Kästchen derselben Leiste gehören zusammen', () => {
+    const s = setup();
+    s.insert(['A', 'B', 'C'], '', [10000, 10000]);
+    s.insert(['D', 'E'], '', [20000, 10000]);
+    const model = s.page.model();
+    const groups = S.blockGroups([...model.placements.values()].filter((q) => S.isBlockBox(q.symbol)), (q) => q.deviceId, (q) => q.pos);
+    expect(groups.map((g) => g.length).sort()).toEqual([2, 3]);
+    const first = s.placed()[0]!;
+    expect(S.blockMembers(model, first.id)).toHaveLength(3);
+    const lone = [...model.placements.values()].find((q) => !S.isBlockBox(q.symbol));
+    expect(lone).toBeUndefined();
+    expect(S.blockMembers(model, 'unbekannt')).toEqual(['unbekannt']);
+  });
+  it('eine Lücke trennt die Gruppe, auch bei derselben Leiste', () => {
+    const items = [{ d: 'x', pos: [0, 0] as S.Pt }, { d: 'x', pos: [500, 0] as S.Pt }, { d: 'x', pos: [1500, 0] as S.Pt }, { d: 'x', pos: [500, 500] as S.Pt }];
+    const groups = S.blockGroups(items, (i) => i.d, (i) => i.pos);
+    expect(groups.map((g) => g.length).sort()).toEqual([1, 3]);
+  });
+});
+
+describe('Klemmenblock: Löschen und Drehen', () => {
+  it('Drehen wendet den Block um 180 Grad, Spiegeln ändert nichts', () => {
+    const s = setup();
+    s.insert(['L', 'N']);
+    const ids = s.placed().map((q) => q.id);
+    S.orientElements(s.page.doc, A, ids, 'rotate');
+    expect(s.placed().map((q) => [q.rot, q.mirror])).toEqual([[180, false], [180, false]]);
+    S.orientElements(s.page.doc, A, ids, 'mirror');
+    expect(s.placed().map((q) => [q.rot, q.mirror])).toEqual([[180, false], [180, false]]);
+  });
+  it('deleteStrip löscht die Leiste samt Klemmen weich', () => {
+    const s = setup();
+    s.insert(['L', 'N']);
+    const strip = s.strips()[0]!;
+    const applied = S.deleteStrip(s.p.s1.doc, A, strip);
+    expect(s.device(strip).deleted).toBe(true);
+    expect([...s.terminals().values()].every((t) => t.deleted)).toBe(true);
+    S.undoCommand(A, applied);
+    expect(s.device(strip).deleted).toBe(false);
+    expect([...s.terminals().values()].every((t) => !t.deleted)).toBe(true);
+  });
+});
+
+describe('Klemmenblock: Anzeige', () => {
+  it('Nummer im Kästchen, Kennzeichen links vom ersten, Zweck mittig darunter; beides verschiebbar', () => {
+    const s = setup();
+    s.insert(['L1', 'L2', 'L3'], 'Kombi Dämpfer');
+    const project = s.p.project();
+    const [first, second] = s.placed();
+    const note = (id: string) => (project.annotations.get(id) ?? []).map((a) => [a.key, a.shape.text, a.shape.anchor, a.shape.at[0] - 10000, a.shape.at[1] - 10000] as const);
+    expect(note(first!.id)).toEqual([['tag', '-12X3', 'end', -400, 100], ['purpose', 'Kombi Dämpfer', 'middle', 500, 800]]);
+    expect(note(second!.id)).toEqual([]);
+    expect(S.LABEL_KEY.test('purpose')).toBe(true);
+  });
+  it('das Kästchen zeigt die Nummer, ein langer Name wird kleiner und zuletzt gekürzt', () => {
+    const s = setup();
+    s.insert(['L1', 'Steuerspannung24V']);
+    const symbols = S.readSymbols(s.p.index), [a, b] = s.placed();
+    const inside = (q: S.Placement, name: string) => S.placementShapes(q, symbols.get(q.symbol), name).flatMap((g) => (g.t === 'text' ? [g] : []));
+    const short = inside(a!, 'L1'), long = inside(b!, 'Steuerspannung24V');
+    expect(short.map((g) => [g.text, g.anchor])).toEqual([['L1', 'middle']]);
+    expect(long).toHaveLength(1);
+    expect(long[0]!.size).toBeLessThan(short[0]!.size);
+    expect(S.textWidth(long[0]!.text, long[0]!.size)).toBeLessThanOrEqual(450);
+    expect(long[0]!.text.endsWith('…')).toBe(true);
+    // Auch gedreht bleibt der Text waagrecht und in der Mitte.
+    expect(inside({ ...a!, rot: 180 }, 'L1')[0]!.at).toEqual(short[0]!.at);
+  });
+  it('placementTag liefert für Kästchen nur die Nummer, sonst das volle Kennzeichen', () => {
+    const s = setup();
+    s.insert(['L1']);
+    const q = s.placed()[0]!, devices = S.readDevices(s.p.s1.doc);
+    expect(S.placementTag(q, devices, s.terminals())).toBe('L1');
+    const single = S.insertFragment(s.page.target, A, S.symbolFragment(S.LIBRARY.find((x) => x.id === 'basis:klemme')!), [30000, 10000]);
+    expect(S.placementTag(s.page.model().placements.get(single.ids[0]!)!, devices, S.readTerminals(s.p.s1.doc))).toMatch(/^-12X\d:\d+$/);
   });
 });

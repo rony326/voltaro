@@ -1,6 +1,6 @@
 # Entwurf: Klemmenblöcke
 
-Stand 01.12.2026, **noch nicht freigegeben**. Ersetzt den Abschnitt «Klemmenblöcke» in `2026-12-01-klemmenbloecke-design.md`. [A] = Auftraggeber, [V] = Vorschlag.
+Stand 01.12.2026, vom Auftraggeber mit «weiter» freigegeben (Löschen nimmt die Leiste mit, Vorlagen je Projekt). Ersetzt den Abschnitt «Klemmenblöcke» in `2026-12-01-klemmenbloecke-design.md`. [A] = Auftraggeber, [V] = Vorschlag.
 
 ## Ziel
 
@@ -55,3 +55,11 @@ Echte Potenziale je Klemme, Mehrstockklemmen im Block, projektübergreifende Vor
 ## Prüfung
 
 Befehle samt Umkehr und gleichzeitiger Änderung; Klemmenplan, mehrpoliges Verbinden und Kopieren mit Blöcken; Dateiformat hin und zurück; Browser-Test: Block eintippen, setzen, verbinden, Klemme einfügen, verschieben; Sichtprüfung Bildschirm und PDF.
+
+## Umsetzungsstand (01.12.2026)
+
+Umgesetzt: Darstellung, Definieren (Formular mit Vorlagen), Ganzer Block für Auswählen, Verschieben, Kopieren, Löschen mit Leiste, Wenden mit R, Vorlagen als Makro.
+Abweichungen vom Entwurf, vom Auftraggeber noch nicht bestätigt:
+- Keine gespeicherte `blockId`; die Gruppe folgt aus Leiste und Nachbarschaft (5 mm). Kästchen, die auseinandergerückt werden, bilden getrennte Gruppen, jede mit eigenem Kennzeichen.
+- Klemmen am gesetzten Block einfügen, verschieben, entfernen: nur im Klemmeneditor, das Kästchen entsteht dort nicht mit. Eigener Schritt, falls gewünscht.
+- Wenden dreht nur um 180 Grad (intern oben oder unten); 90 Grad und Spiegeln gibt es für Blöcke nicht.

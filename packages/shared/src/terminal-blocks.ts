@@ -1,33 +1,76 @@
 import type { TerminalKind } from './entities';
 import type { Fragment } from './fragment';
-import { LIBRARY } from './library';
-import { symbolKey } from './symbols';
-import { T } from './texts';
-
-export interface TerminalBlock { id: string; name: string; fragment: Fragment }
-
-const TERMINAL = LIBRARY.find((s) => s.id === 'basis:klemme')!;
-/** Abstand der Klemmen; lässt Platz für das Kennzeichen daneben. */
-const SPACING = 1750;
-const CONDUCTORS: [name: string, conductors: string[]][] = [
-  ['LNPE', ['L', 'N', 'PE']],
-  ['3LPE', ['L1', 'L2', 'L3', 'PE']],
-  ['3LNPE', ['L1', 'L2', 'L3', 'N', 'PE']],
-];
-const kindOf = (conductor: string): TerminalKind => (conductor === 'N' ? 'n' : conductor === 'PE' ? 'pe' : 'standard');
+import type { Pt } from './geometry';
+import type { Id } from './ids';
+import { BLOCK_BOX } from './library';
+import type { PageModel } from './page';
+import { isBlockBox, symbolKey } from './symbols';
 
 /**
- * Anschluss 2 der Klemme ist extern: bei der Einspeisung oben, bei der Ausspeisung unten. Dort stehen die Leiter.
- * Das Kennzeichen gedrehter Klemmen läge auf der Klemme und rückt links unten daneben, weg von den Leitern.
+ * Klemmenblock: eine eigene Klemmenleiste (ein Kennzeichen), deren Klemmen als Kästchen nebeneinanderstehen. Jedes Kästchen
+ * ist eine gewöhnliche Klemme mit dem Namen als Nummer; Potenziale setzt der Block keine.
  */
-const block = (conductors: string[], infeed: boolean): Fragment => ({
-  symbols: [TERMINAL], junctions: [], connections: [],
-  placements: conductors.map((c, i) => ({ ref: `k${i + 1}`, pos: [i * SPACING, 0], rot: infeed ? 180 : 0, mirror: false, symbol: symbolKey(TERMINAL), terminalKind: kindOf(c), ...(infeed ? { labels: { tag: [-400, 200] } } : {}) })),
-  texts: conductors.map((c, i) => ({ pos: [i * SPACING + 75, infeed ? -250 : 425], text: c, size: 250 })),
-});
+export const BLOCK_PITCH = 500, BLOCK_MAX = 50, BLOCK_NAME_MAX = 12;
+export type BlockProblem = 'empty' | 'many' | 'long' | 'duplicate';
 
-/** Fertige Gruppen gewöhnlicher Klemmen, platziert wie ein Makro. Sie setzen keine Potenziale. */
-export const TERMINAL_BLOCKS: TerminalBlock[] = CONDUCTORS.flatMap(([name, conductors]) => [
-  { id: `${name.toLowerCase()}-ein`, name: `${name} ${T.infeed}`, fragment: block(conductors, true) },
-  { id: `${name.toLowerCase()}-aus`, name: `${name} ${T.outfeed}`, fragment: block(conductors, false) },
-]);
+export const BLOCK_TEMPLATES: { id: string; name: string; names: string[] }[] = [
+  { id: 'lnpe', name: 'LNPE', names: ['L', 'N', 'PE'] },
+  { id: '3lpe', name: '3LPE', names: ['L1', 'L2', 'L3', 'PE'] },
+  { id: '3lnpe', name: '3LNPE', names: ['L1', 'L2', 'L3', 'N', 'PE'] },
+];
+
+/** Namen, durch Leerzeichen getrennt. */
+export function parseBlockNames(text: string): { names: string[]; problem: BlockProblem | null; duplicates: string[] } {
+  const names = text.split(/\s+/).filter(Boolean);
+  const seen = new Set<string>(), duplicates = new Set<string>();
+  for (const n of names) { if (seen.has(n)) duplicates.add(n); seen.add(n); }
+  const problem: BlockProblem | null = !names.length ? 'empty' : names.length > BLOCK_MAX ? 'many' : names.some((n) => n.length > BLOCK_NAME_MAX) ? 'long' : duplicates.size ? 'duplicate' : null;
+  return { names, problem, duplicates: [...duplicates] };
+}
+
+const kindOf = (name: string): TerminalKind => (name.toUpperCase() === 'N' ? 'n' : name.toUpperCase() === 'PE' ? 'pe' : 'standard');
+
+/** Ausschnitt eines Blocks, links oben am Einfügepunkt. `externalUp`: Anschluss 2 (extern) oben, sonst unten. */
+export function blockFragment(names: string[], purpose: string, externalUp: boolean): Fragment {
+  const text = purpose.trim().slice(0, 200);
+  return {
+    ...(text ? { data: { block: { purpose: text } } } : {}),
+    symbols: [BLOCK_BOX], junctions: [], connections: [], texts: [],
+    placements: names.map((name, i) => ({
+      ref: `k${i + 1}`, pos: [i * BLOCK_PITCH, 0], rot: externalUp ? 180 : 0, mirror: false, symbol: symbolKey(BLOCK_BOX), device: 'block', terminalKind: kindOf(name), terminalNumber: name,
+    })),
+  };
+}
+
+/** Zusammenhängende Gruppen: dieselbe Leiste und im Abstand eines Kästchens waagrecht oder senkrecht benachbart. Je Gruppe nach x, dann y. */
+export function blockGroups<T>(items: T[], strip: (item: T) => unknown, at: (item: T) => Pt): T[][] {
+  const byStrip = new Map<unknown, T[]>();
+  for (const item of items) { const list = byStrip.get(strip(item)); if (list) list.push(item); else byStrip.set(strip(item), [item]); }
+  const groups: T[][] = [];
+  for (const list of byStrip.values()) {
+    const where = new Map(list.map((item) => [at(item).join(), item]));
+    const seen = new Set<T>();
+    for (const start of list) {
+      if (seen.has(start)) continue;
+      const group: T[] = [];
+      for (const queue = [start]; queue.length; ) {
+        const item = queue.pop()!;
+        if (seen.has(item)) continue;
+        seen.add(item);
+        group.push(item);
+        const [x, y] = at(item);
+        for (const next of [[x - BLOCK_PITCH, y], [x + BLOCK_PITCH, y], [x, y - BLOCK_PITCH], [x, y + BLOCK_PITCH]]) { const other = where.get(next.join()); if (other && !seen.has(other)) queue.push(other); }
+      }
+      groups.push(group.sort((a, b) => at(a)[0] - at(b)[0] || at(a)[1] - at(b)[1]));
+    }
+  }
+  return groups;
+}
+
+/** Alle Kästchen des Blocks, zu dem das Element gehört; sonst nur das Element selbst. */
+export function blockMembers(model: PageModel, id: Id): Id[] {
+  const p = model.placements.get(id);
+  if (!p || !isBlockBox(p.symbol) || !p.deviceId) return [id];
+  const boxes = [...model.placements.values()].filter((q) => isBlockBox(q.symbol) && q.deviceId === p.deviceId);
+  return (blockGroups(boxes, (q) => q.deviceId, (q) => q.pos).find((g) => g.some((q) => q.id === id)) ?? [p]).map((q) => q.id);
+}

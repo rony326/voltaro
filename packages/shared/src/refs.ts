@@ -8,9 +8,10 @@ import type { Id } from './ids';
 import { T } from './texts';
 import { schemeFor, suggestTag } from './naming';
 import { endpointKey, MAX_WIRES, pathAt, pathCount, type Connection, type Device, type Endpoint, type PageModel } from './page';
-import { keyFunction, symbolFunction, type Shape, type SymbolDef, type SymbolFunction } from './symbols';
+import { isBlockBox, keyFunction, symbolFunction, type Shape, type SymbolDef, type SymbolFunction } from './symbols';
 import type { Terminal } from './terminals';
 import { symbolLetter } from './fragment';
+import { blockGroups } from './terminal-blocks';
 import { contactDuplicates, isContact } from './contacts';
 
 /** Wird erhöht, wenn sich der Aufbau der Auszüge ändert: Der Server baut sie dann neu. */
@@ -737,6 +738,19 @@ export class ProjectResolver {
           annotate(`mirror:${contact.placement.id}`, [-150, 1100], `${pins.length > 3 ? `${pins[0]}…${pins.at(-1)}` : pins.join('/')}  ${refText(l.pageId, contact)}`, 'ref', { anchor: 'end', jump: jumpTo(contact) });
         }
         else if (fn(l) === 'contact') annotate('coil', [-350, 300], `(${refText(l.pageId, coil)})`, 'ref', { anchor: 'end', jump: jumpTo(coil) });
+      }
+      // Klemmenblock: Kennzeichen links vom ersten Kästchen, Zweck der Leiste mittig darunter.
+      if (isBlockBox(l.placement.s) && l.placement.d) {
+        const mates = (byDeviceGet(l.placement.d) ?? []).filter((x) => x.pageId === l.pageId && isBlockBox(x.placement.s));
+        const group = blockGroups(mates, () => 0, (x): Pt => [x.placement.x, x.placement.y]).find((g) => g.includes(l));
+        if (group && group[0] === l) {
+          const strip = devices.get(l.placement.d);
+          const [first, last] = [l.placement, group.at(-1)!.placement];
+          const text = (at: Pt, value: string, key: string, size: number, anchor: 'end' | 'middle'): Annotation => ({ kind: 'info', key, shape: { t: 'text', at, text: value, size, anchor } });
+          if (strip?.tag.value) list.push(text([first.x - 400, first.y + 100], strip.tag.value, 'tag', 300, 'end'));
+          const purpose = strip?.data?.purpose?.value?.trim();
+          if (purpose) list.push(text([(first.x + last.x) / 2, Math.max(...group.map((x) => x.placement.y)) + 800], purpose, 'purpose', 220, 'middle'));
+        }
       }
       return list;
     };

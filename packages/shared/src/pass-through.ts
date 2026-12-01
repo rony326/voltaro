@@ -27,6 +27,7 @@ const POLES: Record<string, readonly [string, string][]> = {
   'basis:hauptkontakte-3p': THREE,
   'basis:hauptschalter-3p': THREE,
   'basis:klemme': ONE,
+  'basis:klemmenkasten': ONE,
   'basis:steckverbinder': ONE,
 };
 

@@ -88,6 +88,14 @@ const delayedMake = (id: string, name: string, kind: 'on' | 'off') =>
 const delayedBreak = (id: string, name: string, kind: 'on' | 'off') =>
   sym(id, name, 'Kontakte', 'K', [top('25'), bottom('26')], [...breakContact(0), ...delay(kind, breakBlade)], -6.5);
 
+/**
+ * Kästchen eines Klemmenblocks: 5 mm breit, 7,5 mm hoch, Anschluss 1 (intern) oben, 2 (extern) unten. Das Kennzeichen
+ * und die Klemmennummer zeichnet die Szene; das Symbol hat darum keine Lage für das Kennzeichen. Nicht in der Auswahl.
+ */
+export const BLOCK_BOX: SymbolDef = sym('klemmenkasten', 'Klemmenkasten', 'Klemmen und Stecker', 'X', [top('1', 0, -5), bottom('2', 0, 5)],
+  [R(-2.5, -3.75, 5, 7.5), L(0, -5, 0, -3.75), L(0, 3.75, 0, 5)]);
+delete BLOCK_BOX.tagAt;
+
 export const LIBRARY: SymbolDef[] = [
   sym('ls-1p', 'Leitungsschutzschalter 1-polig', 'Schutzorgane', 'F', polePins([['1', '2']]), breaker(0)),
   sym('ls-3p', 'Leitungsschutzschalter 3-polig', 'Schutzorgane', 'F', polePins([['1', '2'], ['3', '4'], ['5', '6']]), [...poles(3, breaker), ...link(3)]),

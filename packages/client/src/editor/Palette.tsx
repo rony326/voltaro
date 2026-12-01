@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { deleteMacro, deviceBox, DMX4ALL_LIBRARY, KNX_LIBRARY, LIBRARY, LOXONE_LIBRARY, newId, POWER_LIBRARY, readMacros, SIEMENS_LIBRARY, symbolFragment, T, TERMINAL_BLOCKS, WAGO_LIBRARY, WAVESHARE_LIBRARY, type Fragment, type SymbolDef, type SymbolFamily } from '@voltaro/shared';
+import { deleteMacro, deviceBox, DMX4ALL_LIBRARY, KNX_LIBRARY, LIBRARY, LOXONE_LIBRARY, newId, POWER_LIBRARY, readMacros, SIEMENS_LIBRARY, symbolFragment, T, BLOCK_MAX, BLOCK_NAME_MAX, BLOCK_TEMPLATES, blockFragment, parseBlockNames, WAGO_LIBRARY, WAVESHARE_LIBRARY, type Fragment, type SymbolDef, type SymbolFamily } from '@voltaro/shared';
 import { api, errorText } from '../api';
 import type { LibraryInfo } from '../Libraries';
 import type { ProjectSession } from '../session';
@@ -53,6 +53,7 @@ export function Palette({ session, tool, symbols: projectSymbols, onPick }: Prop
   const [groups, setGroups] = useState(readGroups);
   const [view, setView] = useState(readView);
   const [variants, setVariants] = useState(readVariants);
+  const [block, setBlock] = useState<{ names: string; purpose: string; up: boolean } | null>(null);
   const load = () => { api<LibraryInfo[]>('GET', `/libraries?project=${session.project.id}`).then(setLibraries).catch(() => setLibraries([])); };
   useEffect(load, [session.project.id]);
   const local = BUILT_IN.some((l) => l.id === library);
@@ -64,8 +65,6 @@ export function Palette({ session, tool, symbols: projectSymbols, onPick }: Prop
   const truncated = !local && remote.total > remote.symbols.length;
   const first = found[0]?.symbols[0];
   const recent = searching ? [] : recentSymbols(readUsed(), BUILT_IN, projectSymbols);
-  // Klemmenblöcke gehören zur Grundbibliothek, die Suche findet sie von überall.
-  const blocks = library === 'basis' || searching ? TERMINAL_BLOCKS.filter((b) => matches(query, `${b.name} ${T.terminalBlocks}`)) : [];
   const macros = readMacros(session.doc).filter((m) => matches(query, m.name));
 
   const toggle = (key: string, open: boolean) => { const next = { ...readGroups(), [key]: open }; writeGroups(next); setGroups(next); };
@@ -110,6 +109,23 @@ export function Palette({ session, tool, symbols: projectSymbols, onPick }: Prop
     const names = (label: string) => (prompt(`${label} (durch Komma getrennt)`) ?? '').split(',').map((v) => v.trim()).filter(Boolean).slice(0, 100);
     pick(deviceBox({ id: `kasten:${newId()}`, name: name.slice(0, 100), category: T.deviceBoxTool, letter: 'K', top: names(T.pinsTop), bottom: names(T.pinsBottom) }));
   };
+  const blockForm = () => {
+    if (!block) return null;
+    const parsed = parseBlockNames(block.names);
+    const problem = parsed.problem && parsed.problem !== 'empty' ? (parsed.problem === 'many' ? T.blockProblem.many(BLOCK_MAX) : parsed.problem === 'long' ? T.blockProblem.long(BLOCK_NAME_MAX) : T.blockProblem.duplicate(parsed.duplicates)) : null;
+    const set = (next: Partial<typeof block>) => setBlock({ ...block, ...next });
+    return (
+      <form className="block-form" aria-label={T.terminalBlockTool} onSubmit={(e) => { e.preventDefault(); if (!parsed.problem) { onPick(blockFragment(parsed.names, block.purpose, block.up), T.blockLabel(parsed.names)); setBlock(null); } }}>
+        <div className="block-templates" role="group" aria-label={T.blockTemplates}>{BLOCK_TEMPLATES.map((t) => <button type="button" key={t.id} onClick={() => set({ names: t.names.join(' ') })}>{t.name}</button>)}</div>
+        <label>{T.blockTerminals}<input value={block.names} placeholder={T.blockTerminalsHint} onChange={(e) => set({ names: e.target.value })} /></label>
+        <label>{T.blockPurpose}<input value={block.purpose} maxLength={200} onChange={(e) => set({ purpose: e.target.value })} /></label>
+        <label className="check inline"><input type="checkbox" checked={block.up} onChange={(e) => set({ up: e.target.checked })} />{T.blockExternalUp}</label>
+        <div className="block-preview" aria-hidden="true">{parsed.names.slice(0, BLOCK_MAX).map((n, i) => <span key={i}>{n}</span>)}</div>
+        {(problem ?? (parsed.problem === 'empty' && block.names ? T.blockProblem.empty : null)) && <p className="hint" role="alert">{problem ?? T.blockProblem.empty}</p>}
+        <button type="submit" className="primary" disabled={parsed.problem !== null}>{T.blockPlace}</button>
+      </form>
+    );
+  };
   return (
     <aside className="palette" aria-label={T.symbols}>
       <div className="palette-head">
@@ -125,6 +141,8 @@ export function Palette({ session, tool, symbols: projectSymbols, onPick }: Prop
       </div>
       <div className="palette-list">
         <button className="symbol" onClick={box}><span>+ {T.deviceBoxTool}</span></button>
+        <button className="symbol" aria-expanded={block !== null} onClick={() => setBlock(block ? null : { names: '', purpose: '', up: false })}><span>+ {T.terminalBlockTool}</span></button>
+        {block && blockForm()}
         {recent.length > 0 && group('#recent', T.recentSymbols, recent.length, true, () => items(recent))}
         {macros.length > 0 && group('#macros', T.macros, macros.length, true, () => macros.map((m) => (
           <div className="macro" key={m.id}>{item(m.id, m.name, () => onPick(m.fragment, m.name))}<button aria-label={`${T.delete} ${m.name}`} onClick={() => deleteMacro(session.doc, session.ctx, m.id)}>×</button></div>)))}
@@ -136,8 +154,7 @@ export function Palette({ session, tool, symbols: projectSymbols, onPick }: Prop
             {!local && l.id === library && truncated && <p className="muted">{T.moreResults(remote.symbols.length, remote.total)}</p>}
           </div>
         ))}
-        {blocks.length > 0 && group('#blocks', T.terminalBlocks, blocks.length, false, () => blocks.map((b) => item(b.id, b.name, () => onPick(b.fragment, b.name))))}
-        {!(remote.error && !local) && blocks.length === 0 && shown.every((l) => l.symbols.length === 0) && <p className="muted">{T.noSymbols}</p>}
+        {!(remote.error && !local) && shown.every((l) => l.symbols.length === 0) && <p className="muted">{T.noSymbols}</p>}
         <p className="muted">{T.unverified}</p>
       </div>
     </aside>

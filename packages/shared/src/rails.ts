@@ -147,6 +147,16 @@ export function railSetY(format: PageFormat, count: number, y: number): number {
   return Math.max(b.top, Math.min(b.bottom - Math.max(0, count - 1) * RAIL_PITCH, snapped));
 }
 
+/**
+ * Senkrechte Verschiebung `dy` von Schienen auf den Höhen `ys`, so begrenzt, dass sie auf der Zeichenfläche bleiben.
+ * Schienen ausserhalb (etwa nach einem Formatwechsel) bewegen sich nie gegen die gewünschte Richtung.
+ */
+export function railShift(format: PageFormat, ys: number[], dy: number): number {
+  if (!ys.length) return dy;
+  const b = railBounds(format);
+  return Math.max(Math.min(0, b.top - Math.min(...ys)), Math.min(Math.max(0, b.bottom - Math.max(...ys)), dy)) + 0;
+}
+
 /** Enden auf den erlaubten Bereich begrenzt; `null`, wenn keine Länge bleibt. */
 export function railEnds(format: PageFormat, x1: number, x2: number): [number, number] | null {
   const b = railBounds(format);

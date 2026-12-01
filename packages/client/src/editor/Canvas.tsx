@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  symbolFunction, placementTag, coreLabel, sheetImages, add, branchShapes, connect, connectPoles, defaultPoles, asPinTarget, canConnect, lineDash, placeRailSet, planPoles, poles, railSets, railBounds, railSetY, RAIL_PITCH, resizeRail, fullEnds, applySegmentMove, skippedPoles, connectionRoute, connectionShapes, createText, drawingArea, extractFragment, GRID, insertFragment, junctionDegrees, junctionShapes, moveElements, nearestOnPolyline,
+  symbolFunction, placementTag, coreLabel, sheetImages, add, branchShapes, connect, connectPoles, defaultPoles, asPinTarget, canConnect, lineDash, placeRailSet, planPoles, poles, railSets, railBounds, railSetY, RAIL_PITCH, resizeRail, railShift, fullEnds, applySegmentMove, skippedPoles, connectionRoute, connectionShapes, createText, drawingArea, extractFragment, GRID, insertFragment, junctionDegrees, junctionShapes, moveElements, nearestOnPolyline,
   LABEL_STEP, moveLabel, orientElements, placeLabel, placementShapes, railShapes, removeElements, resolveEndpoint, route, segmentAt, segmentMove, moveSegment, SHEETS, sheetShapes, snap as toGrid, snapPoint, snapToField, T, transform, UNKNOWN_SYMBOL, wireColors, wireRoutes, wireStyles,
   type Fragment, type Id, type PageModel, type PolePlan, type Pt, type Rot, type Shape, type TitleInfo, type WireTarget,
 } from '@voltaro/shared';
@@ -92,7 +92,9 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
     if (!group) return;
     group.style.display = pointer.current ? '' : 'none';
     if (!pointer.current) return;
-    const [x, y] = tool.name === 'place' ? spot(pointer.current) : snapPoint(pointer.current);
+    // Beim Setzen läuft das Kreuz durch den Einfügepunkt, bei Schienen durch die Höhe der obersten.
+    const [x, y] = tool.name === 'place' || tool.name === 'text' ? spot(pointer.current)
+      : tool.name === 'rail' ? [toGrid(pointer.current[0]), railSetY(page.format, tool.entries.length, pointer.current[1])] : snapPoint(pointer.current);
     group.children[0]!.setAttribute('transform', `translate(${x} 0)`);
     group.children[1]!.setAttribute('transform', `translate(0 ${y})`);
   };
@@ -173,10 +175,7 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
   }, [model, symbols, gesture]);
   const limits = railBounds(page.format);
   /** Senkrechte Verschiebung, begrenzt so, dass gewählte Schienen auf der Zeichenfläche bleiben. */
-  const railDy = (ids: Iterable<Id>, dy: number) => {
-    const ys = [...ids].flatMap((id) => { const r = model.rails.get(id); return r ? [r.y] : []; });
-    return ys.length ? Math.max(limits.top - Math.min(...ys), Math.min(limits.bottom - Math.max(...ys), dy)) : dy;
-  };
+  const railDy = (ids: Iterable<Id>, dy: number) => railShift(page.format, [...ids].flatMap((id) => { const r = model.rails.get(id); return r ? [r.y] : []; }), dy);
 
   const potentials = snap.index.potentials;
   /** Wege, wie sie gezeichnet sind. */
@@ -425,7 +424,7 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
   useEffect(() => { if (tool.name !== 'wire') setWire(null); }, [tool.name]);
 
   const sheet = SHEETS[page.format];
-  const crossing = tool.name === 'wire' || tool.name === 'place' || ((gesture?.type === 'move' || gesture?.type === 'segment') && !!gesture.moved);
+  const crossing = tool.name !== 'select' || ((gesture?.type === 'move' || gesture?.type === 'segment') && !!gesture.moved);
   const frame = useMemo(() => sheetShapes(page.format, state.paths, title, state.rows), [page.format, state.paths, title, state.rows]);
   const images = useMemo(() => sheetImages(page.format, title), [page.format, title]);
   const marks = new Map<Id, string>();
@@ -524,7 +523,8 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
           {[...shown.placements.values()].flatMap((p) => (snap.project.annotations.get(p.id) ?? []).map((a, i) => (
             <g key={`${p.id}${i}`} className={a.jump ? `note ${a.kind} link` : `note ${a.kind}`} data-testid="note"
               onPointerDown={(e) => {
-                if (e.button !== 0 || (!a.jump && snap.readOnly)) return;
+                // Ohne Sprungziel gehört der Hinweis nur beim Auswählen sich selbst; sonst gilt der Klick der Zeichnung.
+                if (e.button !== 0 || (!a.jump && (snap.readOnly || tool.name !== 'select' || nav.picking))) return;
                 e.stopPropagation();
                 // Bearbeitbar: ziehen verschiebt, ein Klick springt weiterhin zum Ziel.
                 if (snap.readOnly || tool.name !== 'select' || nav.picking) { if (a.jump) nav.jump(a.jump.pageId, a.jump.placementId); return; }
@@ -543,8 +543,8 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
           {crossing && <g ref={cross} className="crosshair" data-testid="crosshair"><line y2={sheet.height} /><line x2={sheet.width} /></g>}
           {wire && hover && !planned && <polyline className="preview" points={route(wire.at, dirOf(wire.from), hover.at, dirOf(hover.target), wire.via).map((p) => p.join(',')).join(' ')} />}
           {planned?.pairs.map((pair, i) => <polyline key={i} className="preview" data-testid="pole-preview" points={route(pair.from.at, dirOf(pair.from.target), pair.to.at, dirOf(pair.to.target), pair.via).map((p) => p.join(',')).join(' ')} />)}
-          {missing.map((at, i) => <circle key={i} className="pole-missing" data-testid="pole-missing" cx={at[0]} cy={at[1]} r={180}><title>{T.polesMissing(missing.length)}</title></circle>)}
-          {skipped.map((pole, i) => <circle key={i} className="pole-skipped" data-testid="pole-skipped" cx={pole.at[0]} cy={pole.at[1]} r={180}><title>{T.polesSkipped}</title></circle>)}
+          {missing.map((at, i) => <circle key={i} className="pole-missing" data-testid="pole-missing" cx={at[0]} cy={at[1]} r={180} />)}
+          {skipped.map((pole, i) => <circle key={i} className="pole-skipped" data-testid="pole-skipped" cx={pole.at[0]} cy={pole.at[1]} r={180} />)}
           {fullAt.map(([x, y], i) => (
             <g key={i} className="pin-full" data-testid="pin-full">
               <circle cx={x} cy={y} r={180} />
@@ -568,6 +568,10 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
             </g>))}
         </g>
       </svg>
+      {(missing.length > 0 || skipped.length > 0) && <div className="pole-hints" data-testid="pole-hints" role="status">
+        {missing.length > 0 && <p>{T.polesMissing(missing.length)}</p>}
+        {skipped.length > 0 && <p>{T.polesSkipped}</p>}
+      </div>}
     </div>
   );
 }

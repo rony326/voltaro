@@ -154,6 +154,20 @@ describe('Schienensätze', () => {
     }
     expect(S.readIndex(p.index).railSets.size).toBe(0);
   });
+  it('Verschiebung bleibt auf der Zeichenfläche und läuft nie gegen die gewünschte Richtung', () => {
+    const b = S.railBounds('A4L');
+    expect(S.railShift('A4L', [3000], 0)).toBe(0);
+    expect(S.railShift('A4L', [b.top, 5000], -250)).toBe(0);
+    expect(S.railShift('A4L', [3000, 5000], -5000)).toBe(b.top - 3000);
+    expect(S.railShift('A4L', [3000], 90000)).toBe(b.bottom - 3000);
+    // Ausserhalb (etwa nach einem Formatwechsel): waagrecht verschieben ändert die Höhe nicht.
+    expect(S.railShift('A4L', [25000], 0)).toBe(0);
+    expect(S.railShift('A4L', [25000], 250)).toBe(0);
+    expect(S.railShift('A4L', [25000], -250)).toBe(-250);
+    expect(S.railShift('A4L', [500], -250)).toBe(0);
+    // Ohne Schienen gilt die Verschiebung unverändert.
+    expect(S.railShift('A4L', [], 90000)).toBe(90000);
+  });
   it('geänderte Namen wirken nicht auf die eingebauten Sätze zurück', () => {
     const p = plant();
     builtIn(p, 'DALI').entries[0]!.name = 'DA+ 1';

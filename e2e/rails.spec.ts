@@ -46,8 +46,18 @@ test('Schienensatz setzen, ziehen, übernehmen und mehrpolig verbinden', async (
   await expect(canvas(page).getByTestId('pole-missing').first()).toBeVisible();
   // Der fehlende N-Pol steht in der Spalte der Vorschau (Abgriff bei 200 mm), nicht beim Klick auf L1 bei 100 mm.
   await expect(canvas(page).getByTestId('pole-missing')).toHaveAttribute('cx', String((await canvas(page).getByTestId('pole-preview').first().getAttribute('points'))!.split(',')[0]));
+  // Der Hinweis zur roten Marke steht sichtbar auf der Zeichnung, nicht nur als Tooltip.
+  await expect(canvas(page).getByTestId('pole-hints')).toBeVisible();
+  await expect(canvas(page).getByTestId('pole-hints')).toHaveText('1 Pol hat kein Gegenstück (rot) und wird nicht gezeichnet.');
   await click(page, 100, 142.5);
   await expect(elements(page, 'connection')).toHaveCount(4);
+  await expect(canvas(page).getByTestId('pole-hints')).toHaveCount(0);
+  // Ab L2: Die Phase davor bleibt unverbunden, auch das steht da.
+  await click(page, 60, 67.5);
+  const again = await at(page, 200, 142.5);
+  await page.mouse.move(again.x, again.y, { steps: 3 });
+  await expect(canvas(page).getByTestId('pole-skipped').first()).toBeVisible();
+  await expect(canvas(page).getByTestId('pole-hints').getByText('Phasen vor dem angeklickten Pol bleiben unverbunden (gestrichelt rot).')).toBeVisible();
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
 
@@ -107,6 +117,159 @@ test('Schienensatz setzen, ziehen, übernehmen und mehrpolig verbinden', async (
   await chooser(page).getByLabel('Name des Schienensatzes').fill('DALI 2');
   await chooser(page).getByRole('button', { name: 'Als Satz speichern' }).click();
   await expect(chooser(page).getByRole('button', { name: 'DALI 2', exact: true })).toBeVisible();
+});
+
+test('Eigene Schienensätze umbenennen und löschen, eingebaute nicht', async ({ open }) => {
+  const page = await sheet(open);
+  await canvas(page).click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('s');
+  const set = (name: string) => chooser(page).getByRole('button', { name, exact: true });
+  const newName = chooser(page).getByLabel('Satz umbenennen in');
+  const remove = chooser(page).getByRole('button', { name: 'Satz löschen' });
+  await expect(set('LoxLink')).toBeVisible();
+  await expect(newName).toHaveCount(0);
+  await expect(remove).toHaveCount(0);
+  await set('LoxLink').click();
+  await expect(chooser(page).getByLabel('Schiene 1', { exact: true })).toHaveValue('LoxLink BU');
+  await expect(chooser(page).getByLabel('Schiene 2', { exact: true })).toHaveValue('LoxLink WH');
+  await expect(remove).toHaveCount(0);
+
+  await chooser(page).getByLabel('Name des Schienensatzes').fill('Eigen');
+  await chooser(page).getByRole('button', { name: 'Als Satz speichern' }).click();
+  await expect(newName).toHaveValue('Eigen');
+  await newName.fill('  ');
+  await chooser(page).getByRole('button', { name: 'Satz umbenennen', exact: true }).click();
+  await expect(chooser(page).getByText('Der Name des Satzes fehlt.')).toBeVisible();
+  await newName.fill('Anders');
+  await newName.press('Enter');
+  await expect(set('Anders')).toHaveAttribute('aria-pressed', 'true');
+  await expect(set('Eigen')).toHaveCount(0);
+  await expect(newName).toHaveValue('Anders');
+
+  await remove.click();
+  await expect(set('Anders')).toHaveCount(0);
+  await expect(remove).toHaveCount(0);
+  await expect(set('3L+N')).toHaveAttribute('aria-pressed', 'true');
+  const offer = page.getByTestId('undo-offer');
+  await expect(offer).toContainText('«Anders» gelöscht.');
+  await offer.getByRole('button', { name: 'Rückgängig' }).click();
+  await expect(set('Anders')).toBeVisible();
+});
+
+test('Fadenkreuz auch beim Schienen- und Textwerkzeug', async ({ open }) => {
+  const page = await sheet(open);
+  const cross = canvas(page).getByTestId('crosshair');
+  const lines = cross.locator('line');
+  for (const [key, x, y] of [['s', 100, 50], ['t', 150, 80]] as const) {
+    await canvas(page).focus();
+    await page.keyboard.press(key);
+    const spot = await at(page, x + 0.9, y - 0.8);
+    await page.mouse.move(spot.x, spot.y, { steps: 3 });
+    await expect(cross).toBeVisible();
+    await expect(lines.nth(0)).toHaveAttribute('transform', `translate(${x * 100} 0)`);
+    await expect(lines.nth(1)).toHaveAttribute('transform', `translate(0 ${y * 100})`);
+    await page.keyboard.press('Escape');
+    await expect(cross).toHaveCount(0);
+  }
+});
+
+test('Teilstück an einem Abgriff ziehen: Der Abgriff wandert auf der Schiene mit', async ({ open }) => {
+  const page = await sheet(open);
+  await canvas(page).click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('s');
+  await chooser(page).getByRole('button', { name: 'L+N+PE', exact: true }).click();
+  await click(page, 100, 60);
+  await expect(elements(page, 'rail')).toHaveCount(3);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await place(page, 'Sicherung', 100, 150);
+  await wire(page, [100, 60], [100, 142.5]);
+  await expect(elements(page, 'connection')).toHaveCount(1);
+  expect(await wirePoints(page)).toEqual(['100,60', '100,142.5']);
+  const tap = canvas(page).locator('[data-kind="junction"] circle');
+
+  const from = await at(page, 100, 100), to = await at(page, 120, 100);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 6 });
+  // Schon in der Vorschau.
+  await expect(tap).toHaveAttribute('cx', '12000');
+  await page.mouse.up();
+  await expect(tap).toHaveAttribute('cx', '12000');
+  await expect(tap).toHaveAttribute('cy', '6000');
+  expect(await wirePoints(page)).toEqual(['120,60', '120,142.5', '100,142.5']);
+  await page.keyboard.press('Control+z');
+  await expect(tap).toHaveAttribute('cx', '10000');
+  await expect.poll(() => wirePoints(page)).toEqual(['100,60', '100,142.5']);
+});
+
+test('Hinweise schlucken nur beim Auswählen Klicks, Verweise mit Ziel bleiben anklickbar', async ({ open }) => {
+  const page = await sheet(open);
+  await place(page, 'Schützspule', 100, 100);
+  await place(page, 'Schliesser', 200, 100);
+  await click(page, 200, 100);
+  const device = page.getByLabel('Betriebsmittel', { exact: true });
+  await device.selectOption({ label: (await device.locator('option').allTextContents()).find((o) => o.includes('Q'))! });
+  await page.keyboard.press('Escape');
+  await place(page, 'Abbruchstelle', 100, 180);
+  await click(page, 100, 180);
+  await page.getByLabel('Freitext-Verweis').fill('Halle 2');
+  await page.getByLabel('Freitext-Verweis').press('Enter');
+  await canvas(page).focus();
+  await page.keyboard.press('Escape');
+  const free = notes(page).filter({ hasText: 'Halle 2' }), mirror = notes(page).filter({ hasText: '13/14' });
+  await expect(free).toHaveCount(1);
+  await expect(mirror).toHaveCount(1);
+  await expect(free).toHaveCSS('cursor', 'move');
+  await expect(mirror).toHaveCSS('cursor', 'move');
+  const centre = async () => { const box = (await free.locator('text').boundingBox())!; return [box.x + box.width / 2, box.y + box.height / 2] as const; };
+
+  // Text: Der Klick auf den Hinweis setzt den Text.
+  await page.keyboard.press('t');
+  await expect(free).toHaveCSS('cursor', 'crosshair');
+  await expect(mirror).toHaveCSS('cursor', 'pointer');
+  await page.mouse.click(...await centre());
+  await expect(elements(page, 'text')).toHaveCount(1);
+  await page.keyboard.press('Control+z');
+  await expect(elements(page, 'text')).toHaveCount(0);
+
+  // Verbinden: Der Klick auf den Hinweis beginnt eine Leitung.
+  await canvas(page).focus();
+  await page.keyboard.press('w');
+  await page.keyboard.press('1');
+  const [x, y] = await centre();
+  await page.mouse.click(x, y);
+  await page.mouse.move(x + 80, y + 60, { steps: 3 });
+  await expect(canvas(page).locator('.preview')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+
+  // Der Verweis mit Sprungziel springt weiterhin.
+  await mirror.click();
+  await expect(elements(page, 'placement').nth(1)).toHaveClass(/selected/);
+});
+
+test('Pfeil links oder rechts verschiebt keine Schiene senkrecht', async ({ open }) => {
+  const page = await sheet(open);
+  await canvas(page).click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('s');
+  await chooser(page).getByRole('button', { name: 'L+N+PE', exact: true }).click();
+  await click(page, 100, 230);
+  await expect(elements(page, 'rail')).toHaveCount(3);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  // Auf dem kleineren Format liegen die Schienen unter der Zeichenfläche.
+  await openPage(page);
+  await page.getByRole('region', { name: 'Eigenschaften' }).getByLabel('Format').selectOption('A4L');
+  const heights = () => elements(page, 'rail').locator('polyline.hit').evaluateAll((lines) => lines.map((l) => l.getAttribute('points')!.split(' ')[0]!.split(',')[1]!).sort());
+  const before = ['23000', '23750', '24500'];
+  await expect.poll(heights).toEqual(before);
+  await canvas(page).focus();
+  await page.keyboard.press('Control+a');
+  await expect(canvas(page).locator('[data-kind="rail"].selected')).toHaveCount(3);
+  for (const key of ['ArrowLeft', 'ArrowRight', 'ArrowDown']) await page.keyboard.press(key);
+  expect(await heights()).toEqual(before);
+  await page.keyboard.press('ArrowUp');
+  await expect.poll(heights).toEqual(['22750', '23500', '24250']);
 });
 
 test('Schiene auswählen, Eigenschaften ändern und Prüfhinweis anspringen', async ({ open }) => {
@@ -533,4 +696,66 @@ test('Mehrpolig mit vollem Pol: Marke am vollen Anschluss, die übrigen Leitunge
   await expect(canvas(page).getByTestId('pole-preview')).toHaveCount(2);
   await click(page, 100, 112.5);
   await expect(elements(page, 'connection')).toHaveCount(4);
+});
+
+test('Abgewiesene Leitung bleibt am Zeiger, der volle Anschluss ist markiert', async ({ open }) => {
+  const page = await sheet(open);
+  await place(page, 'Leitungsschutzschalter 3', 100, 60);
+  await place(page, 'Hauptkontakte', 100, 120);
+  await place(page, 'Sicherung', 200, 120);
+  await place(page, 'Sicherung', 225, 120);
+  await wire(page, [100, 67.5], [200, 112.5]);
+  await wire(page, [100, 67.5], [225, 112.5]);
+  await expect(elements(page, 'connection')).toHaveCount(2);
+  const mark = canvas(page).getByTestId('pin-full'), preview = canvas(page).locator('.preview');
+
+  // Mehrpolig am vollen Anschluss begonnen und frei beendet.
+  await page.keyboard.press('w');
+  await page.keyboard.press('3');
+  await click(page, 100, 67.5);
+  const free = await at(page, 160, 180);
+  await page.mouse.move(free.x, free.y, { steps: 3 });
+  await page.keyboard.press('Enter');
+  await expect(preview).toHaveCount(1);
+  await expect(mark.getByText('Anschluss belegt (2 Leiter)')).toBeVisible();
+  await expect(elements(page, 'connection')).toHaveCount(2);
+
+  // Auf einen Pol umgeschaltet: Schon über dem Ziel ist der volle Anfang markiert, der Klick verwirft nichts.
+  await page.keyboard.press('1');
+  const target = await at(page, 100, 112.5);
+  await page.mouse.move(target.x, target.y, { steps: 3 });
+  await expect(mark).toHaveCount(1);
+  const circle = (await mark.locator('circle').boundingBox())!, start = await at(page, 100, 67.5);
+  expect(Math.hypot(circle.x + circle.width / 2 - start.x, circle.y + circle.height / 2 - start.y)).toBeLessThan(3);
+  await click(page, 100, 112.5);
+  await expect(preview).toHaveCount(1);
+  await expect(mark).toBeVisible();
+  await expect(elements(page, 'connection')).toHaveCount(2);
+
+  // Mit drei Polen geht die begonnene Leitung wieder: die beiden freien Pole entstehen.
+  await page.keyboard.press('3');
+  await click(page, 100, 112.5);
+  await expect(elements(page, 'connection')).toHaveCount(4);
+});
+
+test('Anfangsanschluss währenddessen von jemand anderem belegt: Die Leitung bleibt am Zeiger', async ({ open }) => {
+  const t = await team(open, ['editor']);
+  const { page } = t.admin;
+  await addCabinet(page);
+  await addPage(page);
+  await place(page, 'Sicherung', 100, 50);
+  for (const x of [75, 125, 175]) await place(page, 'Sicherung', x, 120);
+  const other = t.members[0]!.page;
+  await openPage(other);
+  await expect(elements(other, 'placement')).toHaveCount(4);
+  await page.keyboard.press('w');
+  await page.keyboard.press('1');
+  await click(page, 100, 57.5);
+  await wire(other, [100, 57.5], [75, 112.5]);
+  await wire(other, [100, 57.5], [125, 112.5]);
+  await expect(elements(page, 'connection')).toHaveCount(2);
+  await click(page, 175, 112.5);
+  await expect(canvas(page).locator('.preview')).toHaveCount(1);
+  await expect(canvas(page).getByTestId('pin-full').getByText('Anschluss belegt (2 Leiter)')).toBeVisible();
+  await expect(elements(page, 'connection')).toHaveCount(2);
 });

@@ -602,3 +602,107 @@ describe('Abschlaufen an Anschlüssen', () => {
     expect(second).toBeDefined();
   });
 });
+
+describe('Abschlaufen neben fremden Netzen', () => {
+  type Seg = [S.Pt, S.Pt];
+  const segments = (path: S.Pt[]): Seg[] => path.slice(1).map((b, i) => [path[i]!, b]);
+  const cross = (o: S.Pt, a: S.Pt, b: S.Pt) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const on = (p: S.Pt, [a, b]: Seg) => cross(a, b, p) === 0 && [0, 1].every((i) => Math.min(a[i]!, b[i]!) <= p[i]! && p[i]! <= Math.max(a[i]!, b[i]!));
+  /** Berührpunkte zweier Teilstücke: Enden des einen auf dem anderen. Reine Kreuzungen zählen nicht. */
+  const touching = (x: Seg, y: Seg) => [...x.filter((p) => on(p, y)), ...y.filter((p) => on(p, x))];
+
+  function board() {
+    const s = sheet();
+    const added = (action: () => unknown) => {
+      const before = new Set(s.model().connections.keys());
+      action();
+      return [...s.model().connections.keys()].find((id) => !before.has(id))!;
+    };
+    const fuse = (x: number, y = 5000) => s.place('sicherung', x, y);
+    /** Leitung vom Anschluss 2 einer Sicherung zu einem neuen Schliesser bei (x, y). */
+    const to = (f: string, x: number, y = 15000) => { const k = s.place('schliesser', x, y); return added(() => s.wire(s.pin(f, '2'), s.pin(k, '13'))); };
+    const potentials = () => S.readIndex(s.target.indexDoc).potentials;
+    const paths = () => S.wirePaths(s.model(), s.symbols(), potentials());
+    const logical = (id: string) => S.connectionRoute(s.model(), s.symbols(), s.model().connections.get(id)!)!;
+    const dots = () => S.pageShapes({ model: s.model(), symbols: s.symbols(), devices: s.devices(), format: 'A3L', paths: 10, title: { project: '', plant: '', location: '', pageNumber: '1', pageName: '' }, potentials: potentials() })
+      .flatMap((x) => (x.t === 'circle' && x.fill ? [x.c.join()] : []));
+    /** Stellen, an denen eine gezeichnete Leitung ein fremdes Netz, eine Schiene oder einen fremden Anschluss berührt, ohne dass es der logische Weg tut. */
+    const faults = () => {
+      const model = s.model(), drawn = paths();
+      const nets = S.computeNets(model, s.symbols());
+      const found: string[] = [];
+      /** Logischer Weg samt dem schrägen Ende an Schienen, das es auch ohne Abschlaufen gibt. */
+      const before = (id: string) => [...segments(logical(id)), ...segments(S.tapPath(logical(id))), ...segments(S.tapPath([...logical(id)].reverse()))];
+      const check = (id: string, other: Seg[], otherBefore: Seg[], name: string) => {
+        for (const x of segments(drawn.get(id)!)) for (const y of other) for (const p of touching(x, y))
+          if (!before(id).some((a) => otherBefore.some((b) => on(p, a) && on(p, b) && touching(a, b).length))) found.push(`${name} bei ${p.join()}`);
+      };
+      for (const net of nets) for (const id of net.connections) {
+        for (const foreign of nets) if (foreign !== net) for (const o of foreign.connections) check(id, segments(drawn.get(o)!), before(o), 'Leitung');
+        for (const r of model.rails.values()) { const line: Seg[] = [[[r.x1, r.y], [r.x2, r.y]]]; check(id, line, line, 'Schiene'); }
+        for (const p of model.placements.values()) for (const pin of s.symbols().get(p.symbol)!.pins) {
+          if (net.pins.some((q) => q.placement === p.id && q.pin === pin.id)) continue;
+          const at = S.resolveEndpoint(model, s.symbols(), { placement: p.id, pin: pin.id })!.pos;
+          check(id, [[at, at]], [[at, at]], 'Anschluss');
+        }
+      }
+      return found;
+    };
+    return { ...s, added, fuse, to, paths, logical, dots, faults };
+  }
+
+  it('legt Leitungen benachbarter Anschlüsse im Abstand von 5 mm nicht aufeinander', () => {
+    const s = board();
+    const f = s.fuse(10000), g = s.fuse(10500);
+    s.to(f, 5000); s.to(g, 15000);
+    const left = s.to(f, 10000, 20000), right = s.to(g, 10500, 20000);
+    expect(s.faults()).toEqual([]);
+    // Beide bleiben durchgeschlauft, nur nicht auf derselben Spalte.
+    for (const id of [left, right]) expect(s.paths().get(id)).not.toEqual(s.logical(id));
+    expect(s.paths().get(left)![1]![0]).not.toBe(s.paths().get(right)![1]![0]);
+    expect(s.dots()).toEqual([]);
+  });
+  it('hält auch bei drei Leitungen je Seite Abstand zum Nachbaranschluss', () => {
+    const s = board();
+    const f = s.fuse(15000), g = s.fuse(15500);
+    for (const [i, x] of [2500, 5000, 7500].entries()) { s.to(f, x, 12500 + i * 2500); s.to(g, 30000 - x, 12500 + i * 2500); }
+    for (const [i, x] of [20000, 22500, 25000].entries()) s.to(f, x + 7500, 22500 + i * 2500);
+    for (const [i, x] of [10000, 7500, 5000].entries()) s.to(g, x - 3500, 22500 + i * 2500);
+    expect(s.faults()).toEqual([]);
+  });
+  it('weicht einer Schiene aus, die am verschobenen Teilstück endet', () => {
+    const s = board();
+    const f = s.fuse(10000);
+    s.to(f, 12500, 10000);
+    const potential = S.createPotential(s.target.indexDoc, A, 'N').id;
+    S.createRail(s.target.pageDoc, A, { potentialId: potential, y: 6000, x1: 5000, x2: 9750 });
+    const second = s.to(f, 7500, 10000);
+    expect(s.faults()).toEqual([]);
+    expect(s.paths().get(second)).not.toEqual(s.logical(second));
+  });
+  it('bleibt beim Punkt, wenn kein Platz frei ist', () => {
+    const s = board();
+    const f = s.fuse(10000);
+    s.to(f, 12500, 10000);
+    // Fremde Leitungen enden auf der Höhe der Schräge und sperren jede Spalte links und rechts.
+    for (const [x1, x2] of [[5000, 9875], [10125, 15000]] as const) s.wire({ type: 'free', point: [x1, 6000] }, { type: 'free', point: [x2, 6000] });
+    const second = s.to(f, 7500, 10000);
+    expect(s.paths().get(second)).toEqual(s.logical(second));
+    expect(s.dots()).toEqual(['10000,7500']);
+    expect(s.faults()).toEqual([]);
+  });
+  it('berührt auf dicht belegten Blättern nie ein fremdes Netz', () => {
+    for (let seed = 1; seed <= 40; seed++) {
+      let state = seed;
+      const random = (n: number) => { state = (state * 48271) % 2147483647; return state % n; };
+      const s = board();
+      const sources = Array.from({ length: 5 }, (_, i) => s.fuse(10000 + i * 500, 5000 + random(2) * 250));
+      for (let i = 0; i < 12; i++) s.to(sources[random(sources.length)]!, 2500 + random(40) * 500, 10000 + random(12) * 750);
+      // Was sich schon logisch deckt, bleibt ausser Betracht; geprüft wird nur, was das Zeichnen hinzufügt.
+      expect(s.faults(), `Lauf ${seed}`).toEqual([]);
+      const model = s.model();
+      const reversed = { ...model, connections: new Map([...model.connections].reverse()) };
+      expect(S.wirePaths(reversed, s.symbols(), undefined)).toEqual(S.wirePaths(model, s.symbols(), undefined));
+    }
+  }, 60_000);
+});

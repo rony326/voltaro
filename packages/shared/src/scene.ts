@@ -1,6 +1,6 @@
 import { simplify, transform, type Dir, type Pt } from './geometry';
 import type { LineStyle, PageFormat } from './entities';
-import { branchPoints, byAge, connectionRoute, endpointKey, FRAME, netPotentials, pathEdges, pinLoops, resolveEndpoint, rowEdges, SHEETS, UNKNOWN_SYMBOL, type Connection, type Device, type Endpoint, type Junction, type PageModel, type Placement, type Rail } from './page';
+import { branchPoints, byAge, computeNets, connectionRoute, endpointKey, FRAME, netPotentials, pathEdges, pinLoops, resolveEndpoint, rowEdges, SHEETS, UNKNOWN_SYMBOL, type Connection, type Device, type Endpoint, type Junction, type PageModel, type Placement, type Rail } from './page';
 import type { Id } from './ids';
 import type { Cable, Core, Potential } from './index-doc';
 import { titleBlock, type Image } from './layout';
@@ -126,71 +126,159 @@ function departure(path: Pt[]): { d: Pt; length: number; turn: Pt | null } | nul
   return { d: heading(p, c), length: Math.abs(c[axis] - p[axis]), turn: q ? heading(c, q) : null };
 }
 
+/** Mögliche Abstände der verschobenen Spalte: je 2,5 mm weiter, als letzter Ausweg halb so weit. */
+const OFFSETS = [1, 2, 3, 4].map((n) => n * LOOP);
+const NARROW = LOOP / 2;
+
 /**
- * Weg ab einem durchgeschlauften Anschluss (erster Punkt): Das erste Teilstück rückt zur Seite und läuft auf den
- * letzten 2,5 mm schräg ein. Mit Abbiegung rückt es dorthin, wohin die Leitung abbiegt, und der Rest bleibt. Eine
- * gerade Leitung läuft daneben und springt 2,5 mm vor dem anderen Ende rechtwinklig zurück; führt sie an einen
- * durchgeschlauften Abgriff (`toRail`), läuft sie links daneben und dort wie jeder Abgriff schräg nach rechts ein.
- * `taken` merkt sich je Anschluss, was belegt ist: Weitere Leitungen rücken um je 2,5 mm weiter.
+ * Mögliche Wege ab einem durchgeschlauften Anschluss (erster Punkt), der beste zuerst: Das erste Teilstück rückt zur
+ * Seite und läuft auf den letzten 2,5 mm schräg ein. Mit Abbiegung rückt es zuerst dorthin, wohin die Leitung abbiegt,
+ * sonst auf die Gegenseite; der Rest bleibt. Eine gerade Leitung läuft daneben und springt 2,5 mm vor dem anderen Ende
+ * rechtwinklig zurück; führt sie an einen durchgeschlauften Abgriff (`toRail`), läuft sie links daneben und dort wie
+ * jeder Abgriff schräg nach rechts ein. Belegte Spalten dieses Anschlusses (`taken`) fallen weg.
  */
-function loopStart(path: Pt[], pinDir: Dir, taken: Taken, toRail: boolean): Pt[] {
+function* loopStarts(path: Pt[], pinDir: Dir, taken: Taken, toRail: boolean): Generator<{ path: Pt[]; side: string; offset: number }> {
   const leave = departure(path);
-  if (!leave) return path;
+  if (!leave) return;
   const { d, length, turn } = leave;
   const p = path[0]!, end = path[1]!;
   const rail = !turn && toRail && d[0] === 0;
-  // Gerade: seitlich zum Anschluss nach aussen, an der Schiene nach links, sonst auf die weniger belegte Seite.
+  // Gerade: seitlich zum Anschluss nur nach aussen, an der Schiene nur nach links, sonst zuerst die weniger belegte Seite.
   const outward = DIRECTION[pinDir];
   const first: Pt = d[0] === 0 ? [1, 0] : [0, 1];
-  const second: Pt = [-first[0] + 0, -first[1] + 0];
-  const sides = rail ? [second] : outward[0] * d[0] + outward[1] * d[1] === 0 ? [outward] : [first, second];
-  const looped = (s: Pt) => taken.looped.get(`${d.join()}|${s.join()}`) ?? 0;
-  const load = (s: Pt) => looped(s) + Number(taken.turning.has(`${d.join()}|${s.join()}`));
-  const side = turn ?? sides.reduce((best, s) => (load(s) < load(best) ? s : best));
-  const nth = looped(side) + 1;
-  taken.looped.set(`${d.join()}|${side.join()}`, nth);
-  if (!turn) {
-    const depth = Math.min(LOOP, Math.floor(length / 2));
-    const offset = nth * LOOP;
-    const back = Math.min(LOOP, length - depth);
-    const into = rail ? [move(end, [d, -depth], [side, offset])] : [move(end, [d, -back], [side, offset]), move(end, [d, -back])];
-    return simplify([p, move(p, [d, depth], [side, offset]), ...into, end]);
+  const opposite = ([x, y]: Pt): Pt => [-x + 0, -y + 0];
+  const key = (s: Pt) => `${d.join()}|${s.join()}`;
+  const load = (s: Pt) => (taken.columns.get(key(s))?.size ?? 0) + Number(taken.turning.has(key(s)));
+  const sides = turn ? [turn, opposite(turn)] : rail ? [opposite(first)] : outward[0] * d[0] + outward[1] * d[1] === 0 ? [outward]
+    : [first, opposite(first)].sort((a, b) => load(a) - load(b));
+  const tries = [...sides.flatMap((side) => OFFSETS.map((offset) => ({ side, offset }))), ...sides.map((side) => ({ side, offset: NARROW }))];
+  for (const { side, offset } of tries) {
+    if (taken.columns.get(key(side))?.has(offset)) continue;
+    const column = { side: key(side), offset };
+    if (!turn) {
+      const depth = Math.min(LOOP, Math.floor(length / 2));
+      const back = Math.min(LOOP, length - depth);
+      const into = rail ? [move(end, [d, -depth], [side, offset])] : [move(end, [d, -back], [side, offset]), move(end, [d, -back])];
+      yield { path: simplify([p, move(p, [d, depth], [side, offset]), ...into, end]), ...column };
+      continue;
+    }
+    const next = path[2]!;
+    // Zur Abbiegeseite höchstens so weit, wie das Querstück reicht.
+    if (side === turn && offset > Math.abs(next[0] - end[0]) + Math.abs(next[1] - end[1])) continue;
+    // Das Querstück kann näher zum Anschluss rücken; zuerst dann, wenn es sonst auf dem einer anderen Leitung läge.
+    const after = path[3];
+    const movable = (back: number) => after !== undefined && axisOf(next, after) === axisOf(p, end) && length - back >= LOOP
+      && (heading(next, after).join() === d.join() || Math.abs(after[0] - next[0]) + Math.abs(after[1] - next[1]) > back);
+    const near = movable(offset) ? [offset] : [];
+    const backs = taken.corners.has(`${d.join()}|${turn.join()}|${length}`) ? [...near, 0] : [0, ...near];
+    for (const back of backs) {
+      const depth = Math.min(LOOP, length - back);
+      const rest = back ? [move(next, [d, -back]), ...path.slice(3)] : path.slice(2);
+      yield { path: simplify([p, move(p, [d, depth], [side, offset]), move(end, [side, offset], [d, -back]), ...rest]), ...column };
+    }
   }
-  const next = path[2]!;
-  const room = Math.abs(next[0] - end[0]) + Math.abs(next[1] - end[1]);
-  const offset = Math.min(nth * LOOP, room);
-  // Verliefe das Querstück auf dem einer anderen Leitung dieses Anschlusses, rückt es näher zum Anschluss.
-  const corner = `${d.join()}|${side.join()}|${length}`;
-  const after = path[3];
-  const overlaps = taken.corners.has(corner) && after !== undefined && axisOf(next, after) === axisOf(p, end) && length - offset >= LOOP
-    && (heading(next, after).join() === d.join() || Math.abs(after[0] - next[0]) + Math.abs(after[1] - next[1]) > offset);
-  const back = overlaps ? offset : 0;
-  const depth = Math.min(LOOP, length - back);
-  const rest = back ? [move(next, [d, -back]), ...path.slice(3)] : path.slice(2);
-  return simplify([p, move(p, [d, depth], [side, offset]), move(end, [side, offset], [d, -back]), ...rest]);
 }
 
-/** Was an einem Anschluss belegt ist, je Richtung: durchgeschlaufte je Seite, Abbiegungen und Querstücke. */
-interface Taken { looped: Map<string, number>; turning: Set<string>; corners: Set<string> }
+/** Was an einem Anschluss belegt ist, je Richtung: Spalten je Seite, Abbiegungen und Querstücke. */
+interface Taken { columns: Map<string, Set<number>>; turning: Set<string>; corners: Set<string> }
 
-/** Wege aller Leitungen mit den schrägen Enden an Anschlüssen; senkrechte Abgriffe biegt erst `wirePaths` ab. */
-function loopedRoutes(model: PageModel, symbols: Map<string, SymbolDef>, potentials: Map<Id, Potential> | undefined) {
+// ---------------------------------------------------------------- Berührungen fremder Wege
+type Segment = readonly [Pt, Pt];
+const segmentsOf = (path: Pt[]): Segment[] => path.slice(1).map((b, i) => [path[i]!, b] as const);
+const area = ([o, a]: Segment, b: Pt) => Math.sign((a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]));
+const lies = (p: Pt, s: Segment) => area(s, p) === 0 && [0, 1].every((i) => Math.min(s[0][i]!, s[1][i]!) <= p[i]! && p[i]! <= Math.max(s[0][i]!, s[1][i]!));
+
+/**
+ * Wo zwei Teilstücke wie verbunden aussehen: Ein Ende liegt auf dem anderen, oder sie decken sich. Eine reine
+ * Kreuzung zählt nicht. Die zurückgegebenen Punkte spannen die Berührung auf.
+ */
+function contact(x: Segment, y: Segment): Pt[] {
+  return apart(boxOf(x), boxOf(y)) ? [] : [...x.filter((p) => lies(p, y)), ...y.filter((p) => lies(p, x))];
+}
+/** Umschliessendes Rechteck: links, oben, rechts, unten. */
+type Box = [number, number, number, number];
+const boxOf = (points: readonly Pt[]): Box => points.reduce<Box>(([l, t, r, b], [x, y]) => [Math.min(l, x), Math.min(t, y), Math.max(r, x), Math.max(b, y)], [Infinity, Infinity, -Infinity, -Infinity]);
+const apart = (a: Box, b: Box) => a[2] < b[0] || b[2] < a[0] || a[3] < b[1] || b[3] < a[1];
+
+/** Weg eines Hindernisses: wie gezeichnet und wie er ohne Abschlaufen läge. Anschlüsse sind Teilstücke ohne Länge. */
+interface Obstacle { net: number | null; drawn: Segment[]; box: Box; before: Segment[] }
+const obstacle = (net: number | null, path: Pt[], logical: Segment[] = []): Obstacle => ({ net, drawn: segmentsOf(path), box: boxOf(path), before: [...logical, ...segmentsOf(path)] });
+
+/**
+ * Ob der Weg keinem fremden Netz, keiner Schiene und keinem fremden Anschluss näher kommt als ohne Abschlaufen:
+ * Jede Berührung muss es dort schon geben.
+ */
+function clear(path: Pt[], before: Segment[], net: number, obstacles: Iterable<Obstacle>): boolean {
+  const drawn = segmentsOf(path);
+  const box = boxOf(path);
+  for (const other of obstacles) {
+    if (other.net === net || apart(box, other.box)) continue;
+    for (const x of drawn) for (const y of other.drawn) {
+      const points = contact(x, y);
+      if (points.length && !before.some((a) => points.every((p) => lies(p, a))
+        && other.before.some((b) => contact(a, b).length > 0 && points.every((p) => lies(p, b))))) return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Wege aller Leitungen, wie sie gezeichnet werden: schräg an Anschlüssen, an denen sie durchgeschlauft sind, und an
+ * durchgeschlauften Abgriffen. Leitungen ohne Ende fehlen. `looped`: Mindestens eine läuft an einem Anschluss schräg.
+ * Eine Leitung, für die neben fremden Netzen kein Platz ist, bleibt auf ihrem Weg und erhält an der Trennstelle den Punkt.
+ */
+export function wireRoutes(model: PageModel, symbols: Map<string, SymbolDef>, potentials: Map<Id, Potential> | undefined): { paths: Map<Id, Pt[]>; looped: boolean } {
   const loops = pinLoops(model, symbols);
-  const paths = new Map<Id, Pt[]>();
   const connections = [...model.connections.values()].sort(byAge);
+  const railLoop = (e: Endpoint) => 'junction' in e && tapOf(model, potentials, model.junctions.get(e.junction)) === 'loop';
+  /** Schräge Enden an durchgeschlauften Abgriffen. */
+  const tapped = (c: Connection, route: Pt[]) => {
+    let path = route;
+    if (railLoop(c.b)) path = tapPath(path);
+    if (railLoop(c.a)) path = tapPath([...path].reverse()).reverse();
+    return path;
+  };
+  /** Weg je Leitung ohne die schrägen Enden an Abgriffen. */
+  const routes = new Map<Id, Pt[]>();
+  const paths = new Map<Id, Pt[]>();
+  for (const c of connections) {
+    const route = connectionRoute(model, symbols, c);
+    if (!route) continue;
+    routes.set(c.id, route);
+    paths.set(c.id, tapped(c, route));
+  }
+  if (!loops.size) return { paths, looped: false };
+
+  const netOf = new Map<Id, number>();
+  const pinNet = new Map<string, number>();
+  for (const [i, net] of computeNets(model, symbols).entries()) {
+    for (const id of net.connections) netOf.set(id, i);
+    for (const p of net.pins) pinNet.set(endpointKey(p), i);
+  }
+  const wires = new Map<Id, Obstacle>();
+  for (const [id, route] of routes) wires.set(id, obstacle(netOf.get(id)!, paths.get(id)!, segmentsOf(route)));
+  const fixed: Obstacle[] = [];
+  for (const r of model.rails.values()) {
+    fixed.push(obstacle(null, [[r.x1, r.y], [r.x2, r.y]]));
+  }
+  for (const p of model.placements.values()) for (const pin of symbols.get(p.symbol)?.pins ?? []) {
+    const key = { placement: p.id, pin: pin.id };
+    const at = resolveEndpoint(model, symbols, key)!.pos;
+    fixed.push(obstacle(pinNet.get(endpointKey(key)) ?? null, [at, at]));
+  }
+  const obstacles = [...fixed, ...wires.values()];
+
   const pins = new Map<string, Taken>();
   const takenAt = (e: Endpoint) => {
     let entry = pins.get(endpointKey(e));
-    if (!entry) pins.set(endpointKey(e), (entry = { looped: new Map(), turning: new Set(), corners: new Set() }));
+    if (!entry) pins.set(endpointKey(e), (entry = { columns: new Map(), turning: new Set(), corners: new Set() }));
     return entry;
   };
-  const railLoop = (e: Endpoint) => 'junction' in e && tapOf(model, potentials, model.junctions.get(e.junction)) === 'loop';
   const cornerOf = (leave: NonNullable<ReturnType<typeof departure>>, turn: Pt) => `${leave.d.join()}|${turn.join()}|${leave.length}`;
   // Erst die normal geführten Enden: Sie belegen Seiten und Querstücke.
   for (const c of connections) {
-    const path = connectionRoute(model, symbols, c);
+    const path = routes.get(c.id);
     if (!path) continue;
-    paths.set(c.id, path);
     for (const end of ['a', 'b'] as const) {
       if (!('placement' in c[end]) || loops.get(c.id)?.includes(end)) continue;
       const leave = departure(end === 'a' ? path : [...path].reverse());
@@ -200,36 +288,37 @@ function loopedRoutes(model: PageModel, symbols: Map<string, SymbolDef>, potenti
       taken.turning.add(`${leave.d.join()}|${leave.turn.join()}`);
     }
   }
+  let looped = false;
+  // Nach Alter: Wer früher kommt, wählt zuerst; jede weitere Leitung prüft gegen alle Wege, wie sie dann liegen.
   for (const c of connections) {
     for (const end of loops.get(c.id) ?? []) {
       const forward = end === 'a';
-      const path = paths.get(c.id)!;
-      const oriented = forward ? path : [...path].reverse();
+      const route = routes.get(c.id)!;
+      const oriented = forward ? route : [...route].reverse();
       const taken = takenAt(c[end]);
-      const leave = departure(oriented);
-      const made = loopStart(oriented, resolveEndpoint(model, symbols, c[end])!.dir!, taken, railLoop(c[forward ? 'b' : 'a']));
-      if (leave?.turn) taken.corners.add(cornerOf(leave, leave.turn));
-      paths.set(c.id, forward ? made : made.reverse());
+      const own = wires.get(c.id)!;
+      const pinDir = resolveEndpoint(model, symbols, c[end])!.dir!;
+      for (const candidate of loopStarts(oriented, pinDir, taken, railLoop(c[forward ? 'b' : 'a']))) {
+        const made = forward ? candidate.path : candidate.path.reverse();
+        const path = tapped(c, made);
+        if (!clear(path, own.before, own.net!, obstacles)) continue;
+        taken.columns.set(candidate.side, (taken.columns.get(candidate.side) ?? new Set()).add(candidate.offset));
+        const leave = departure(oriented);
+        if (leave?.turn) taken.corners.add(cornerOf(leave, leave.turn));
+        routes.set(c.id, made);
+        paths.set(c.id, path);
+        own.drawn = segmentsOf(path);
+        own.box = boxOf(path);
+        looped = true;
+        break;
+      }
     }
   }
-  return { paths, railLoop, loops };
+  return { paths, looped };
 }
 
-/**
- * Wege aller Leitungen wie gezeichnet: schräg an Anschlüssen, an denen sie durchgeschlauft sind, und an
- * durchgeschlauften Abgriffen. Leitungen ohne Ende fehlen.
- */
-export function wirePaths(model: PageModel, symbols: Map<string, SymbolDef>, potentials: Map<Id, Potential> | undefined): Map<Id, Pt[]> {
-  const { paths, railLoop } = loopedRoutes(model, symbols, potentials);
-  for (const [id, route] of paths) {
-    const c = model.connections.get(id)!;
-    let path = route;
-    if (railLoop(c.b)) path = tapPath(path);
-    if (railLoop(c.a)) path = tapPath([...path].reverse()).reverse();
-    paths.set(id, path);
-  }
-  return paths;
-}
+export const wirePaths = (model: PageModel, symbols: Map<string, SymbolDef>, potentials: Map<Id, Potential> | undefined): Map<Id, Pt[]> =>
+  wireRoutes(model, symbols, potentials).paths;
 
 /**
  * Linienart je Leitung, nur wo sie nicht durchgezogen ist: Leitungen im Netz einer Schiene bis zum nächsten Gerät,
@@ -260,9 +349,8 @@ export function wireColors(model: PageModel, potentials: Map<Id, Potential> | un
   return result;
 }
 
-/** Verzweigungspunkte; ein Punkt auf einer farbigen Leitung erhält deren Farbe. */
-export function branchShapes(model: PageModel, symbols: Map<string, SymbolDef>, colors: Map<Id, string>, potentials?: Map<Id, Potential>): Shape[] {
-  const { paths, loops } = loopedRoutes(model, symbols, potentials);
+/** Verzweigungspunkte nach den Wegen aus `wireRoutes`; ein Punkt auf einer farbigen Leitung erhält deren Farbe. */
+export function branchShapes(model: PageModel, symbols: Map<string, SymbolDef>, colors: Map<Id, string>, { paths, looped }: ReturnType<typeof wireRoutes>): Shape[] {
   const at = new Map<string, string>();
   for (const [id, color] of colors) {
     const c = model.connections.get(id);
@@ -270,7 +358,7 @@ export function branchShapes(model: PageModel, symbols: Map<string, SymbolDef>, 
     for (const p of [...(path ?? []), ...(paths.get(id) ?? [])]) if (!at.has(p.join())) at.set(p.join(), color);
   }
   let points = branchPoints(model, symbols);
-  if (loops.size) {
+  if (looped) {
     // Gezählt wird, wie gezeichnet ist. Ein Abzweig an einem Verbindungspunkt behält seinen Punkt in jedem Fall.
     const junctions = new Set([...model.junctions.values()].map((j) => j.pos.join()));
     const all = new Map([...points.filter((p) => junctions.has(p.join())), ...branchPoints(model, symbols, paths)].map((p) => [p.join(), p]));
@@ -380,12 +468,12 @@ export function pageShapes({ model, symbols, devices, format, paths, title, rows
   const shapes = sheetShapes(format, paths, title, rows);
   for (const r of model.rails.values()) shapes.push(...railShapes(r, potentials?.get(r.potentialId), continuation?.(r.id) ?? {}));
   const styles = wireStyles(model, potentials), colors = wireColors(model, potentials);
-  const routes = wirePaths(model, symbols, potentials);
+  const routes = wireRoutes(model, symbols, potentials);
   for (const c of model.connections.values()) {
-    const path = routes.get(c.id);
+    const path = routes.paths.get(c.id);
     if (path) shapes.push(...connectionShapes(c, path, (c.potentialId && potentials?.get(c.potentialId)?.name.value) || '', coreLabel(c.coreId, cables), styles.get(c.id), colors.get(c.id)));
   }
-  const branches = branchShapes(model, symbols, colors, potentials);
+  const branches = branchShapes(model, symbols, colors, routes);
   const taken = new Set(branches.map((p) => (p.t === 'circle' ? p.c.join() : '')));
   shapes.push(...branches);
   for (const j of model.junctions.values()) if (!taken.has(j.pos.join())) shapes.push(...junctionShapes(model, potentials, j));

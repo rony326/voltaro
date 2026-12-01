@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   symbolFunction, placementTag, coreLabel, sheetImages, add, branchShapes, connect, connectPoles, defaultPoles, lineDash, placeRailSet, planPoles, railSets, railBounds, railSetY, RAIL_PITCH, resizeRail, skippedPoles, connectionRoute, connectionShapes, createText, drawingArea, extractFragment, GRID, insertFragment, junctionDegrees, junctionShapes, moveElements, nearestOnPolyline,
-  orientElements, placementShapes, railShapes, removeElements, resolveEndpoint, route, segmentAt, segmentVia, moveSegment, SHEETS, sheetShapes, snap as toGrid, snapPoint, snapToField, T, transform, UNKNOWN_SYMBOL, wireColors, wirePaths, wireStyles,
+  orientElements, placementShapes, railShapes, removeElements, resolveEndpoint, route, segmentAt, segmentVia, moveSegment, SHEETS, sheetShapes, snap as toGrid, snapPoint, snapToField, T, transform, UNKNOWN_SYMBOL, wireColors, wireRoutes, wireStyles,
   type Fragment, type Id, type PageModel, type PolePlan, type Pt, type Rot, type Shape, type TitleInfo, type WireTarget,
 } from '@voltaro/shared';
 import type { ProjectSession, Snapshot } from '../session';
@@ -172,7 +172,7 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
 
   const potentials = snap.index.potentials;
   /** Wege, wie sie gezeichnet sind. */
-  const drawn = useMemo(() => wirePaths(shown, symbols, potentials), [shown, symbols, potentials]);
+  const routes = useMemo(() => wireRoutes(shown, symbols, potentials), [shown, symbols, potentials]);
 
   /** Worauf eine Leitung an dieser Stelle trifft: ein Anschluss vor einem Punkt vor Leitung oder Schiene. */
   const targetAt = (at: Pt): { target: WireTarget; at: Pt } => {
@@ -189,7 +189,7 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
         if (!path || !hit) continue;
         offer({ type: 'wire', connection: c.id, point: hit.point }, hit.point, hit.distance);
         // Durchgeschlaufte Leitungen liegen neben ihrem Weg: Auch dort angefasst, wird auf dem Weg geteilt.
-        for (const [a, b] of segments(drawn.get(c.id) ?? [])) {
+        for (const [a, b] of segments(routes.paths.get(c.id) ?? [])) {
           const seen = a[0] === b[0] || a[1] === b[1] ? nearestOnPolyline([a, b], at) : null;
           const on = seen && seen.distance < hit.distance ? nearestOnPolyline(path, seen.point) : null;
           if (seen && on) offer({ type: 'wire', connection: c.id, point: on.point }, on.point, seen.distance);
@@ -424,7 +424,7 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
   const { setAutoPoles } = state;
   useEffect(() => { setAutoPoles(autoPoles); }, [autoPoles, setAutoPoles]);
   const skipped = planned?.missing.length ? [...skippedPoles(model, symbols, snap.index, terminals, wire!.from), ...skippedPoles(model, symbols, snap.index, terminals, hover!.target)] : [];
-  const branches = useMemo(() => branchShapes(shown, symbols, colors, potentials), [shown, symbols, colors, potentials]);
+  const branches = useMemo(() => branchShapes(shown, symbols, colors, routes), [shown, symbols, colors, routes]);
   const branchAt = new Set(branches.flatMap((b) => (b.t === 'circle' ? [b.c.join()] : [])));
   const railGhost = tool.name === 'rail' ? tool.entries.flatMap((e, i): Shape[] => {
     const y = railSetY(page.format, tool.entries.length, cursor[1]) + i * RAIL_PITCH;
@@ -458,7 +458,7 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
         <g className="frame"><Shapes shapes={frame} />{images.map((m, i) => <image key={i} x={m.x} y={m.y} width={m.w} height={m.h} href={m.data} preserveAspectRatio="none" />)}</g>
         {rails.map(({ rail, shapes }) => <Element key={rail.id} id={rail.id} kind="rail" shapes={shapes} selected={selection.has(rail.id)} peer={marks.get(rail.id)} hit={[[rail.x1, rail.y], [rail.x2, rail.y]]} box={null} />)}
         {[...shown.connections.values()].map((c) => {
-          const path = drawn.get(c.id);
+          const path = routes.paths.get(c.id);
           return path && <Element key={c.id} id={c.id} kind="connection" shapes={connectionShapes(c, path, (c.potentialId && potentials.get(c.potentialId)?.name.value) || '', coreLabel(c.coreId, snap.index), styles.get(c.id), colors.get(c.id))} selected={selection.has(c.id)} peer={marks.get(c.id)} hit={path} box={null} />;
         })}
         {[...shown.junctions.values()].map((j) => {

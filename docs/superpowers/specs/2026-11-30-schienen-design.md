@@ -127,6 +127,8 @@ Vom Auftraggeber am 30.11.2026 bestätigt. [A] Hängen zwei Leitungen am selben 
 
 - Normal läuft die älteste Leitung des Anschlusses, die nicht auf «durchgeschlauft» steht, sonst die älteste. Alter nach Kennung (UUIDv7); beim Teilen erben die Hälften das Alter (`origin`). [V]
 - Das erste Teilstück der übrigen rückt um 2,5 mm je belegter Stelle zur Seite (zur Abbiegung hin) und läuft auf den letzten 2,5 mm schräg ein. Gleich verlaufende Querstücke rücken näher zum Anschluss. Eine gerade Leitung springt vor dem anderen Ende rechtwinklig zurück; an einem durchgeschlauften Abgriff läuft sie dort schräg ein. [V]
+- Ein verschobener Weg darf kein fremdes Netz, keine Schiene und keinen fremden Anschluss berühren oder decken, wo es der logische Weg nicht tut. Sonst: anderer Abstand, andere Seite, 1,25 mm, zuletzt unverschoben mit Punkt. Die älteste Leitung wählt zuerst. [V]
+- Bestehende Zeichnungen erhalten die neue Darstellung; freigegebene Revisionen bleiben unverändert.
 - Verbindungspunkte werden nach dem gezeichneten Weg gesetzt; ein Abzweig an einem eigenen Verbindungspunkt behält seinen Punkt. [V]
 
 ### Einrasten auf die Felder

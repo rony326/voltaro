@@ -2,10 +2,10 @@
 import type * as Y from 'yjs';
 import { appendOrder, combine, createPotential, run, setValue, type AppliedCommand, type CommandContext, type CreateResult } from './commands';
 import { GRID, KINDS, type PageFormat } from './entities';
-import type { Pt } from './geometry';
+import { snap, type Pt } from './geometry';
 import { newId, type Id } from './ids';
 import { byOrder, readIndex, type ProjectIndex, type RailEntry } from './index-doc';
-import { drawingArea, readPage, type PageModel, type Rail } from './page';
+import { drawingArea, readPage, rowMiddle, type PageModel, type Rail } from './page';
 
 function checked(rail: Omit<Rail, 'id'>): Omit<Rail, 'id'> {
   const onGrid = [rail.y, rail.x1, rail.x2].every((v) => Number.isInteger(v) && v % GRID === 0);
@@ -140,11 +140,16 @@ export function railBounds(format: PageFormat): { x1: number; x2: number; top: n
   };
 }
 
-/** Oberste Schiene eines Satzes mit `count` Schienen, so begrenzt, dass alle auf die Zeichenfläche passen. */
-export function railSetY(format: PageFormat, count: number, y: number): number {
+/**
+ * Oberste Schiene eines Satzes mit `count` Schienen beim Zeiger auf der Höhe `y`, so begrenzt, dass alle auf die
+ * Zeichenfläche passen. Mit `rows` > 0 («Zeile mittig») liegt die Mitte des Satzes, aufs Raster gerundet, in der Mitte
+ * der Zeile unter dem Zeiger; sonst liegt die oberste Schiene beim Zeiger.
+ */
+export function railSetY(format: PageFormat, count: number, y: number, rows = 0): number {
   const b = railBounds(format);
-  const snapped = Math.round(y / GRID) * GRID;
-  return Math.max(b.top, Math.min(b.bottom - Math.max(0, count - 1) * RAIL_PITCH, snapped));
+  const span = Math.max(0, count - 1) * RAIL_PITCH;
+  const snapped = snap(rows > 0 ? rowMiddle(format, rows, y) - span / 2 : y);
+  return Math.max(b.top, Math.min(b.bottom - span, snapped));
 }
 
 /**

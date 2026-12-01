@@ -270,6 +270,23 @@ describe('Schienensätze', () => {
     expect(rails(to).map((r) => [r.y, r.x1, r.x2])).toEqual([3000, 3750, 4500, 5250].map((y) => [y, 3500, 27000]));
     expect(S.copyRails(from.doc, p.page(p.s1, '3').doc, A, 'A3L').ids).toHaveLength(6);
   });
+  it('mit «Zeile mittig» liegt der ganze Satz mittig in der Zeile unter dem Zeiger', () => {
+    // A3 quer, 6 Zeilen: Zeile B von 57 bis 99 mm, Mitte 78 mm.
+    const top = (count: number, y: number) => S.railSetY('A3L', count, y, 6);
+    for (const y of [5700, 6000, 9890]) {
+      expect(top(5, y)).toBe(6250); // Mitte 77,5 mm
+      expect(top(2, y)).toBe(7500); // Mitte 78,75 mm
+      expect(top(1, y)).toBe(7750);
+    }
+    expect(top(5, 9900)).toBe(10500);
+    // Innerhalb der Zeichenfläche, auch wenn der Satz höher als der Abstand zum Rand ist.
+    const b = S.railBounds('A3L');
+    expect(top(10, 0)).toBe(b.top);
+    expect(top(10, 29000)).toBe(b.bottom - 9 * S.RAIL_PITCH);
+    // Ohne Zeilen und ausgeschaltet wie bisher.
+    expect(S.railSetY('A3L', 2, 6130, 0)).toBe(6250);
+    expect(S.railSetY('A3L', 2, 6130)).toBe(6250);
+  });
   it('Satz und Enden bleiben auf der Zeichenfläche', () => {
     const b = S.railBounds('A3L');
     expect(S.railSetY('A3L', 4, 100000)).toBe(b.bottom - 3 * S.RAIL_PITCH);

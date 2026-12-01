@@ -549,6 +549,64 @@ test('Zeile und Spalte mittig: Platzieren, Verschieben und gemerkter Schalter', 
   await expect.poll(() => centres(page)).toEqual(['140,77.5', '235,162.5', '70,90']);
 });
 
+test('Spalte mittig nach Anschluss und Schienensatz mittig in der Zeile', async ({ open }) => {
+  const page = await sheet(open);
+  await page.getByRole('button', { name: 'Zeile mittig' }).click();
+  await page.getByRole('button', { name: 'Spalte mittig' }).click();
+  const lines = canvas(page).getByTestId('crosshair').locator('line');
+  const path = elements(page, 'connection').locator('polyline.hit');
+
+  // Schalter und Motor in Spalte 6 (Mitte 235 mm): Pol 1 und U1 liegen darin, die Leitung läuft gerade.
+  await place(page, 'FI-Schutzschalter 4', 225, 70);
+  await page.getByLabel('Symbol suchen').fill('Drehstrommotor');
+  await page.getByLabel('Symbol suchen').press('Enter');
+  const spot = await at(page, 245, 150);
+  await page.mouse.move(spot.x, spot.y, { steps: 3 });
+  // Das Fadenkreuz läuft durch den eingerasteten Anschluss.
+  await expect(lines.nth(0)).toHaveAttribute('transform', 'translate(23500 0)');
+  await expect(lines.nth(1)).toHaveAttribute('transform', 'translate(0 16250)');
+  await click(page, 245, 150);
+  await expect(elements(page, 'placement')).toHaveCount(2);
+  await page.keyboard.press('Escape');
+  await wire(page, [235, 85], [235, 152.5]);
+  await expect(path).toHaveAttribute('points', '23500,8500 23500,15250');
+
+  // Motor verschieben, neben der Mitte angefasst: U1 rastet in Spalte 7 ein (Mitte 272,5 mm).
+  await drag(page, [244, 164], [282, 164]);
+  await expect(path).toHaveAttribute('points', /^23500,8500 .*27250,15250$/);
+  await page.keyboard.press('Control+z');
+  await expect(path).toHaveAttribute('points', '23500,8500 23500,15250');
+
+  // Einfügen: Der kopierte Motor steht mit U1 in der Spalte unter dem Zeiger.
+  await click(page, 242.5, 162.5);
+  await page.keyboard.press('Control+c');
+  await page.keyboard.press('Control+v');
+  const paste = await at(page, 130, 230);
+  await page.mouse.move(paste.x, paste.y, { steps: 3 });
+  await expect(lines.nth(0)).toHaveAttribute('transform', 'translate(11750 0)');
+  await click(page, 130, 230);
+  await page.keyboard.press('Escape');
+  await expect(elements(page, 'placement')).toHaveCount(3);
+  await wire(page, [117.5, 85 + 123.5], [235, 85]);
+  await expect(canvas(page).locator('[data-kind="connection"] polyline.hit[points^="11750,"]')).toHaveCount(1);
+
+  // Schienensatz mit drei Schienen mittig in Zeile C (Mitte 120 mm), schon in der Vorschau; ein Undo-Schritt.
+  await canvas(page).focus();
+  await page.keyboard.press('s');
+  await chooser(page).getByRole('button', { name: 'L+N+PE', exact: true }).click();
+  const row = await at(page, 100, 103);
+  await page.mouse.move(row.x, row.y, { steps: 3 });
+  const ghost = canvas(page).locator('.ghost polyline');
+  await expect(lines.nth(1)).toHaveAttribute('transform', 'translate(0 11250)');
+  const heights = (points: string[]) => points.map((p) => Number(p.split(' ')[0]!.split(',')[1]));
+  await expect.poll(async () => heights(await ghost.evaluateAll((all) => all.map((l) => l.getAttribute('points')!)))).toEqual([11250, 12000, 12750]);
+  await click(page, 100, 103);
+  await expect(elements(page, 'rail')).toHaveCount(3);
+  expect(heights(await elements(page, 'rail').locator('polyline.hit').evaluateAll((all) => all.map((l) => l.getAttribute('points')!)))).toEqual([11250, 12000, 12750]);
+  await page.keyboard.press('Control+z');
+  await expect(elements(page, 'rail')).toHaveCount(0);
+});
+
 /** Umrisse aller gezeichneten Pfade der ersten PDF-Seite, in den Koordinaten ihres Aufrufs. */
 async function pathBoxes(data: Uint8Array): Promise<number[][]> {
   const pdf = await getDocument({ data, verbosity: 0 }).promise;

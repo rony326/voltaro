@@ -499,6 +499,63 @@ describe('Einrasten auf die Felder', () => {
     expect(S.snapToField([42000, 29700], 'A3L', 10, 6, both)).toEqual([39000, 24500]);
   });
 
+  describe('«Spalte mittig» nach Anschluss', () => {
+    /** Nullpunkt eines Symbols, das mit «Spalte mittig» am Punkt (6100, 9800) gesetzt wird. */
+    const origin = (id: string, rot: S.Rot = 0, mirror = false, mode = both): S.Pt => {
+      const symbol = lib(id);
+      const placement = { pos: [0, 0] as S.Pt, rot, mirror, symbol: S.symbolKey(symbol) };
+      return S.snapToField([6100, 9800], 'A3L', 10, 6, mode, S.columnOffset([placement], new Map([[placement.symbol, symbol]])));
+    };
+    const pinAt = (id: string, pin: string, rot: S.Rot = 0, mirror = false): S.Pt => {
+      const p = lib(id).pins.find((x) => x.id === pin)!;
+      return S.add(origin(id, rot, mirror), S.transform([p.x, p.y], rot, mirror));
+    };
+
+    it('stellt U1 eines Drehstrommotors unter den ersten Pol eines vierpoligen Schalters', () => {
+      expect(pinAt('fi-4p', '1')[0]).toBe(7750);
+      expect(pinAt('motor-3ph', 'U1')[0]).toBe(7750);
+      expect(origin('fi-4p')).toEqual([7750, 7750]);
+      expect(origin('motor-3ph')).toEqual([8500, 7750]);
+    });
+
+    it('beachtet Drehung und Spiegelung', () => {
+      // Gespiegelt liegen N bzw. W1 links.
+      expect(pinAt('fi-4p', 'N', 0, true)[0]).toBe(7750);
+      expect(pinAt('motor-3ph', 'W1', 0, true)[0]).toBe(7750);
+      // Um 180 Grad gedreht ebenso; PE zeigt dann nach links, zählt aber nicht.
+      expect(pinAt('motor-3ph', 'W1', 180)[0]).toBe(7750);
+      expect(pinAt('motor-3ph', 'PE', 180)[0]).toBeLessThan(7750);
+      // Um 90 Grad zeigt nur noch PE nach unten.
+      expect(pinAt('motor-3ph', 'PE', 90)[0]).toBe(7750);
+      expect(pinAt('motor-3ph', 'PE', 270)[0]).toBe(7750);
+    });
+
+    it('nimmt ohne senkrechten Anschluss den linkesten, ohne Anschluss den Ursprung', () => {
+      const pins = (list: [number, S.Dir][]) => new Map([['s', { pins: list.map(([x, dir], i) => ({ id: String(i), name: '', x, y: 0, dir, required: false })) }]]);
+      const one = [{ pos: [0, 0] as S.Pt, rot: 0 as const, mirror: false, symbol: 's' }];
+      expect(S.columnOffset(one, pins([[500, 'right'], [-1250, 'left']]))).toBe(-1250);
+      expect(S.columnOffset(one, pins([[-1250, 'left'], [250, 'down'], [750, 'up']]))).toBe(250);
+      expect(S.columnOffset(one, pins([]))).toBe(0);
+      expect(S.columnOffset(one, new Map())).toBe(0);
+      expect(S.columnOffset([], new Map())).toBe(0);
+    });
+
+    it('nimmt bei mehreren Darstellungen den linkesten solchen Anschluss', () => {
+      const symbols = new Map(['fi-4p', 'motor-3ph'].map((id) => [S.symbolKey(lib(id)), lib(id)]));
+      const at = (id: string, x: number) => ({ pos: [x, 0] as S.Pt, rot: 0 as const, mirror: false, symbol: S.symbolKey(lib(id)) });
+      expect(S.columnOffset([at('fi-4p', 2000), at('motor-3ph', 1000)], symbols)).toBe(250);
+      expect(S.columnOffset([at('fi-4p', 0), at('motor-3ph', 3000)], symbols)).toBe(0);
+    });
+
+    it('hält die Anschlüsse im Raster und lässt «Zeile mittig» und das Raster beim Ursprung', () => {
+      expect(origin('motor-3ph', 0, false, { row: true, column: false })).toEqual([6000, 7750]);
+      expect(origin('motor-3ph', 0, false, { row: false, column: false })).toEqual([6000, 9750]);
+      expect(origin('motor-3ph', 0, false, { row: false, column: true })).toEqual([8500, 9750]);
+      // Auch ein Anschluss neben dem Raster verschiebt den Nullpunkt nicht aus dem Raster.
+      expect(S.snapToField([6100, 9800], 'A3L', 10, 6, both, 130)[0] % S.GRID).toBe(0);
+    });
+  });
+
   it('liegt in der Mitte der gezeichneten Felder', () => {
     for (const format of ['A3L', 'A4P', 'A4L'] as const) {
       const labels = S.sheetShapes(format, 7, { project: '', plant: '', location: '', pageNumber: '', pageName: '' }, 5)

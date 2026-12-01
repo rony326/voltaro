@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   symbolFunction, placementTag, coreLabel, sheetImages, add, branchShapes, connect, connectPoles, defaultPoles, asPinTarget, canConnect, lineDash, placeRailSet, planPoles, poles, railSets, railBounds, railSetY, RAIL_PITCH, resizeRail, railShift, fullEnds, applySegmentMove, skippedPoles, connectionRoute, connectionShapes, createText, drawingArea, extractFragment, GRID, insertFragment, junctionDegrees, junctionShapes, moveElements, nearestOnPolyline,
-  LABEL_STEP, moveLabel, orientElements, placeLabel, placementShapes, railShapes, removeElements, resolveEndpoint, route, segmentAt, segmentMove, moveSegment, SHEETS, sheetShapes, snap as toGrid, snapPoint, snapToField, T, transform, UNKNOWN_SYMBOL, wireColors, wireRoutes, wireStyles,
+  LABEL_STEP, columnOffset, symbolKey, moveLabel, orientElements, placeLabel, placementShapes, railShapes, removeElements, resolveEndpoint, route, segmentAt, segmentMove, moveSegment, SHEETS, sheetShapes, snap as toGrid, snapPoint, snapToField, T, transform, UNKNOWN_SYMBOL, wireColors, wireRoutes, wireStyles,
   type Fragment, type Id, type PageModel, type PolePlan, type Pt, type Rot, type Shape, type TitleInfo, type WireTarget,
 } from '@voltaro/shared';
 import type { ProjectSession, Snapshot } from '../session';
@@ -21,8 +21,11 @@ type Gesture =
 
 /** Welche Richtungen beim Platzieren und Verschieben auf die Feldmitte rasten. */
 export interface FieldSnap { row: boolean; column: boolean }
-/** Lage des gegriffenen Elements; ein Abgriff einer Schiene behält deren Höhe (`row: false`). */
-interface Anchor { pos: Pt; row: boolean }
+/**
+ * Lage des gegriffenen Elements; ein Abgriff einer Schiene behält deren Höhe (`row: false`). `offset`: Abstand des
+ * Anschlusses, den «Spalte mittig» einrastet, rechts vom Einfügepunkt.
+ */
+interface Anchor { pos: Pt; row: boolean; offset: number }
 
 let clipboard: Fragment | null = null;
 
@@ -82,8 +85,14 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
   const [wire, setWire] = useState<{ from: WireTarget; at: Pt; via: Pt[]; refused?: boolean } | null>(null);
   const [rotation, setRotation] = useState<Rot>(0);
   const space = useRef(false);
-  /** Einfügepunkt zum Zeiger: aufs Raster oder, je Schalter, auf die Feldmitte. */
-  const spot = (at: Pt) => snapToField(at, page.format, state.paths, state.rows, fields);
+  // Ein einzelnes Symbol lässt sich vor dem Setzen drehen.
+  const ghost = tool.name === 'place' ? { ...tool.fragment, placements: tool.fragment.placements.map((p) => (tool.fragment.placements.length === 1 ? { ...p, rot: rotation } : p)) } : null;
+  /** Abstand des Anschlusses, den «Spalte mittig» beim Setzen einrastet, rechts vom Einfügepunkt. */
+  const offset = ghost ? columnOffset(ghost.placements, new Map(ghost.symbols.map((s) => [symbolKey(s), s]))) : 0;
+  /** Einfügepunkt zum Zeiger: aufs Raster oder, je Schalter, nach den Feldmitten. */
+  const spot = (at: Pt) => snapToField(at, page.format, state.paths, state.rows, fields, offset);
+  /** Oberste Schiene des gewählten Satzes zum Zeiger. */
+  const railTop = (count: number, y: number) => railSetY(page.format, count, y, fields.row ? state.rows : 0);
   /** Zeiger in Blattkoordinaten. Das Fadenkreuz folgt ihm direkt am DOM, ohne die Seite neu zu zeichnen. */
   const pointer = useRef<Pt | null>(null);
   const cross = useRef<SVGGElement>(null);
@@ -92,9 +101,11 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
     if (!group) return;
     group.style.display = pointer.current ? '' : 'none';
     if (!pointer.current) return;
-    // Beim Setzen läuft das Kreuz durch den Einfügepunkt, bei Schienen durch die Höhe der obersten.
-    const [x, y] = tool.name === 'place' || tool.name === 'text' ? spot(pointer.current)
-      : tool.name === 'rail' ? [toGrid(pointer.current[0]), railSetY(page.format, tool.entries.length, pointer.current[1])] : snapPoint(pointer.current);
+    // Beim Setzen läuft das Kreuz durch den Einfügepunkt, mit «Spalte mittig» senkrecht durch den eingerasteten
+    // Anschluss; bei Schienen waagrecht durch die oberste.
+    const placing = tool.name === 'place' || tool.name === 'text' ? spot(pointer.current) : null;
+    const [x, y] = placing ? [placing[0] + (fields.column ? offset : 0), placing[1]]
+      : tool.name === 'rail' ? [toGrid(pointer.current[0]), railTop(tool.entries.length, pointer.current[1])] : snapPoint(pointer.current);
     group.children[0]!.setAttribute('transform', `translate(${x} 0)`);
     group.children[1]!.setAttribute('transform', `translate(0 ${y})`);
   };
@@ -240,7 +251,6 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
   };
 
   const insert = (fragment: Fragment, at: Pt) => session.insert(() => insertFragment({ indexDoc: session.doc, locationDoc: location.doc, pageDoc: handle.doc, locationId: page.locationId, pageId: page.id }, session.ctx, fragment, at));
-  const ghost = tool.name === 'place' ? { ...tool.fragment, placements: tool.fragment.placements.map((p) => (tool.fragment.placements.length === 1 ? { ...p, rot: rotation } : p)) } : null;
 
   const down = (e: React.PointerEvent) => {
     host.current!.focus();
@@ -259,7 +269,7 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
     }
     if (tool.name === 'place' && ghost) { insert(ghost, spot(at)); return; }
     if (tool.name === 'rail') {
-      const made = session.insert(() => placeRailSet({ indexDoc: session.doc, pageDoc: handle.doc, format: page.format }, session.ctx, tool.entries, railSetY(page.format, tool.entries.length, at[1])));
+      const made = session.insert(() => placeRailSet({ indexDoc: session.doc, pageDoc: handle.doc, format: page.format }, session.ctx, tool.entries, railTop(tool.entries.length, at[1])));
       if (made) select(made.ids);
       return;
     }
@@ -298,9 +308,11 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
   };
   /** Leitungen und Schienen haben keinen Einfügepunkt; wer sie anfasst, verschiebt wie gewohnt aufs Raster. */
   const anchorOf = (id: Id, ids: ReadonlySet<Id>): Anchor | null => {
-    const junction = model.junctions.get(id);
-    const el = model.placements.get(id) ?? model.texts.get(id) ?? junction;
-    return el ? { pos: el.pos, row: !junction?.railId || !model.rails.has(junction.railId) || ids.has(junction.railId) } : null;
+    const junction = model.junctions.get(id), placement = model.placements.get(id);
+    const el = placement ?? model.texts.get(id) ?? junction;
+    if (!el) return null;
+    const offset = placement ? columnOffset([{ ...placement, pos: [0, 0] }], symbols) : 0;
+    return { pos: el.pos, row: !junction?.railId || !model.rails.has(junction.railId) || ids.has(junction.railId), offset };
   };
   /** Verschiebung der Auswahl: Das gegriffene Element rastet ein, alles andere wandert um denselben Betrag. */
   const moveDelta = (g: Extract<Gesture, { type: 'move' }>, at: Pt, screen: Pt): Pt => {
@@ -310,7 +322,9 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
     if (g.anchor && (column || row)) {
       // Erst ab echtem Ziehen: Ein Klick, auch ein zittriger, darf nichts versetzen.
       if (!g.moved && Math.hypot(screen[0] - g.screen[0], screen[1] - g.screen[1]) <= CLICK) return [0, 0];
-      const target = snapToField(add(g.anchor.pos, raw), page.format, state.paths, state.rows, { row, column });
+      const { pos, offset } = g.anchor;
+      // Es zählt die Spalte, in die der eingerastete Anschluss gezogen wird.
+      const target = snapToField(add(add(pos, raw), [column ? offset : 0, 0]), page.format, state.paths, state.rows, { row, column }, offset);
       if (column) d[0] = target[0] - g.anchor.pos[0];
       if (row) d[1] = target[1] - g.anchor.pos[1];
     }
@@ -472,7 +486,7 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
   const branches = useMemo(() => branchShapes(shown, symbols, colors, routes), [shown, symbols, colors, routes]);
   const branchAt = new Set(branches.flatMap((b) => (b.t === 'circle' ? [b.c.join()] : [])));
   const railGhost = tool.name === 'rail' ? tool.entries.flatMap((e, i): Shape[] => {
-    const y = railSetY(page.format, tool.entries.length, cursor[1]) + i * RAIL_PITCH;
+    const y = railTop(tool.entries.length, cursor[1]) + i * RAIL_PITCH;
     const dash = lineDash(e.style);
     return [{ t: 'line', pts: [[limits.x1, y], [limits.x2, y]], ...(dash ? { dash } : {}) }, { t: 'text', at: [limits.x1 + 100, y - 80], text: e.name || '?', size: 220, anchor: 'start' }];
   }) : null;

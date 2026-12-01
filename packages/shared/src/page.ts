@@ -300,18 +300,44 @@ export const pathEdges = (format: PageFormat, count: number) => split(FRAME.left
 /** Grenzen der Zeilen von oben nach unten, eine mehr als Zeilen. */
 export const rowEdges = (format: PageFormat, rows: number) => split(FRAME.top + FRAME.pathHeader, SHEETS[format].height - FRAME.bottom - FRAME.titleBlock, rows);
 
+/** Mitte (ungerundet) der Zeile bei `y`; ausserhalb gilt die nächste. `rows` muss grösser als 0 sein. */
+export function rowMiddle(format: PageFormat, rows: number, y: number): number {
+  const edges = rowEdges(format, rows);
+  const below = edges.findIndex((edge) => y < edge);
+  const i = below < 0 ? rows - 1 : Math.min(rows - 1, Math.max(0, below - 1));
+  return (edges[i]! + edges[i + 1]!) / 2;
+}
+
+/**
+ * Waagrechte Lage des Anschlusses, den «Spalte mittig» in die Spaltenmitte legt, gemessen wie die Lagen der
+ * Darstellungen: der linkeste unter allen, die nach Drehung und Spiegelung nach oben oder unten zeigen, sonst der
+ * linkeste Anschluss; ohne Anschluss 0 (Einfügepunkt).
+ */
+export function columnOffset(placements: Iterable<Pick<Placement, 'pos' | 'rot' | 'mirror' | 'symbol'>>, symbols: ReadonlyMap<string, Pick<SymbolDef, 'pins'>>): number {
+  let vertical = Infinity, any = Infinity;
+  for (const p of placements) for (const pin of symbols.get(p.symbol)?.pins ?? []) {
+    const x = p.pos[0] + transform([pin.x, pin.y], p.rot, p.mirror)[0];
+    const dir = transformDir(pin.dir, p.rot, p.mirror);
+    any = Math.min(any, x);
+    if (dir === 'up' || dir === 'down') vertical = Math.min(vertical, x);
+  }
+  return [vertical, any].find(Number.isFinite) ?? 0;
+}
+
 /**
  * Rastet einen Einfügepunkt je eingeschalteter Richtung auf die Mitte der Spalte bzw. Zeile (aufs Raster gerundet),
  * sonst wie gewohnt aufs Raster. Ausserhalb gilt das nächste Feld; ohne Zeilen bleibt es in der Höhe beim Raster.
+ * In der Spalte unter `point` liegt nicht der Einfügepunkt selbst, sondern die Stelle `offset` rechts davon
+ * (`columnOffset`); die Zeile gilt für den Einfügepunkt.
  */
-export function snapToField(point: Pt, format: PageFormat, paths: number, rows: number, mode: { row: boolean; column: boolean }): Pt {
-  const middle = (edges: number[], i: number) => snap((edges[i]! + edges[i + 1]!) / 2);
+export function snapToField(point: Pt, format: PageFormat, paths: number, rows: number, mode: { row: boolean; column: boolean }, offset = 0): Pt {
   const [x, y] = snapPoint(point);
-  const column = mode.column ? middle(pathEdges(format, paths), pathAt(point[0], format, paths) - 1) : x;
-  if (!mode.row || rows <= 0) return [column, y];
-  const edges = rowEdges(format, rows);
-  const below = edges.findIndex((edge) => point[1] < edge);
-  return [column, middle(edges, below < 0 ? rows - 1 : Math.min(rows - 1, Math.max(0, below - 1)))];
+  let column = x;
+  if (mode.column) {
+    const edges = pathEdges(format, paths), i = pathAt(point[0], format, paths) - 1;
+    column = snap(snap((edges[i]! + edges[i + 1]!) / 2) - offset);
+  }
+  return [column, mode.row && rows > 0 ? snap(rowMiddle(format, rows, point[1])) : y];
 }
 
 export const drawingArea = (format: PageFormat) => ({

@@ -274,8 +274,8 @@ export const SHEETS: Record<PageFormat, { width: number; height: number }> = {
 export const PAPER: Record<PageFormat, { width: number; height: number }> = {
   A3L: { width: 42000, height: 29700 }, A4P: { width: 21000, height: 29700 }, A4L: { width: 29700, height: 21000 },
 };
-/** Druckmassstab: Papierbreite durch Zeichenbreite (A3 quer = 1, A4 ≈ 0,707). */
-export const printScale = (format: PageFormat): number => PAPER[format].width / SHEETS[format].width;
+/** Druckmassstab: das kleinere Verhältnis von Papier zu Zeichenfläche (A3 quer = 1, A4 ≈ 0,707), damit der Inhalt nie über das Papier ragt. */
+export const printScale = (format: PageFormat): number => Math.min(PAPER[format].width / SHEETS[format].width, PAPER[format].height / SHEETS[format].height);
 export const FRAME = { left: 2000, top: 1000, right: 1000, bottom: 1000, pathHeader: 500, titleBlock: 2000 };
 export const MAX_PATHS = 10;
 

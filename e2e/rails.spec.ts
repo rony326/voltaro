@@ -253,29 +253,31 @@ test('Hinweise schlucken nur beim Auswählen Klicks, Verweise mit Ziel bleiben a
 
 test('Pfeil links oder rechts verschiebt keine Schiene senkrecht', async ({ open }) => {
   const page = await sheet(open);
+  // A4 hoch hat die Zeichenfläche von A3 hoch (420 mm): die Schienen liegen weit unten.
+  await openPage(page);
+  await page.getByRole('region', { name: 'Eigenschaften' }).getByLabel('Format').selectOption('A4P');
   await canvas(page).click({ position: { x: 5, y: 5 } });
   await page.keyboard.press('s');
   await chooser(page).getByRole('button', { name: 'L+N+PE', exact: true }).click();
-  await click(page, 100, 230);
+  await click(page, 100, 330);
   await expect(elements(page, 'rail')).toHaveCount(3);
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
-    await openPage(page);
-  await page.getByRole('region', { name: 'Eigenschaften' }).getByLabel('Format').selectOption('A4L');
+  // Auf dem kleineren Format liegen die Schienen unter der Zeichenfläche.
+  await openPage(page);
+  await page.getByRole('region', { name: 'Eigenschaften' }).getByLabel('Format').selectOption('A3L');
   const heights = () => elements(page, 'rail').locator('polyline.hit').evaluateAll((lines) => lines.map((l) => l.getAttribute('points')!.split(' ')[0]!.split(',')[1]!).sort());
-  const before = ['23000', '23750', '24500'];
+  const before = ['33000', '33750', '34500'];
   await expect.poll(heights).toEqual(before);
   await canvas(page).focus();
   await page.keyboard.press('Control+a');
   await expect(canvas(page).locator('[data-kind="rail"].selected')).toHaveCount(3);
   for (const key of ['ArrowLeft', 'ArrowRight']) await page.keyboard.press(key);
   expect(await heights()).toEqual(before);
-  // A4 quer hat dieselbe Zeichenfläche wie A3 quer: die Schienen liegen darin und folgen den Pfeiltasten.
   await page.keyboard.press('ArrowDown');
-  await expect.poll(heights).toEqual(['23250', '24000', '24750']);
+  expect(await heights()).toEqual(before);
   await page.keyboard.press('ArrowUp');
-  await page.keyboard.press('ArrowUp');
-  await expect.poll(heights).toEqual(['22750', '23500', '24250']);
+  await expect.poll(heights).toEqual(['32750', '33500', '34250']);
 });
 
 test('Schiene auswählen, Eigenschaften ändern und Prüfhinweis anspringen', async ({ open }) => {

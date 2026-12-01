@@ -11,7 +11,7 @@ export interface DocumentInput { projectId: Id; projectName: string; documents: 
 export type DocumentResult = Uint8Array | 'empty' | 'too-large';
 
 /** 100-mm-Strecke zum Nachmessen am unteren Rand. */
-function controlMark(height: number, scale: number): Shape[] {
+export function controlMark(height: number, scale: number): Shape[] {
   // Alle Masse in Zeichenmassen durch den Druckmassstab, damit die Strecke auf dem Papier 100 mm misst.
   const m = (v: number) => Math.round(v / scale);
   const y = height - m(400);

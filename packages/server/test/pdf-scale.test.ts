@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { fileURLToPath } from 'node:url';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
-import { printScale, type PageFormat, type Shape } from '@voltaro/shared';
+import { printScale, SHEETS, type PageFormat, type Shape } from '@voltaro/shared';
+import { controlMark } from '../src/pdf-document';
 import { renderPdf } from '../src/pdf-render';
 
 const fontPath = fileURLToPath(new URL('../../shared/fonts/LiberationSans-Regular.ttf', import.meta.url));
@@ -27,12 +28,21 @@ describe('PDF mit Druckmassstab', () => {
     expect(item.transform[5]).toBeCloseTo(pt(210 - 100 * k), 1);
     const [link] = await page.getAnnotations();
     const [x1, y1, x2, y2] = link!.rect as [number, number, number, number];
-    expect(x1).toBeCloseTo(item.transform[4]!, 1);
-    expect(x2 - x1).toBeCloseTo(item.width, 0);
+    expect(Math.abs(x1 - item.transform[4]!)).toBeLessThanOrEqual(0.1);
+    expect(Math.abs(x2 - x1 - item.width)).toBeLessThanOrEqual(0.1);
     // Die Fläche reicht von 0,25 Schrifthöhen unter bis 1 Schrifthöhe über die Grundlinie, beides skaliert.
     const size = (350 * k * 72) / 2540;
-    expect(y1).toBeCloseTo(item.transform[5]! - 0.25 * size, 0);
-    expect(y2).toBeCloseTo(item.transform[5]! + size, 0);
+    expect(Math.abs(y1 - (item.transform[5]! - 0.25 * size))).toBeLessThanOrEqual(0.1);
+    expect(Math.abs(y2 - (item.transform[5]! + size))).toBeLessThanOrEqual(0.1);
+    expect(Math.abs(y2 - y1 - 1.25 * size)).toBeLessThanOrEqual(0.1);
+  });
+  it('zeichnet die Kontrollmarke auf dem Papier 100 mm lang', () => {
+    for (const f of ['A3L', 'A4L', 'A4P'] as const) {
+      const line = controlMark(SHEETS[f].height, printScale(f)).find((s) => s.t === 'line')!;
+      if (line.t !== 'line') throw new Error('Linie erwartet');
+      const [a, b] = line.pts;
+      expect(Math.abs((b![0] - a![0]) * printScale(f) - 10000)).toBeLessThanOrEqual(1);
+    }
   });
   it('bleibt bei A3 im Massstab 1', async () => {
     const page = await render('A3L', [{ t: 'text', at: [20000, 10000], text: 'Verweis', size: 350, anchor: 'start', to: 'z' }]);

@@ -820,6 +820,8 @@ Der 95-%-Wert lag bei «mit allem» im Zweig bis 17,6 ms (Schienen), `main` bis 
 - **F-07, Pfade (30.11.2026):** auch A4 mit bis zu 10 Pfaden, konfigurierbar je Projekt und je Schrank. Details in 7.1.
 
 - **A4 auf A3-Fläche (01.12.2026):** Abweichung von 7.1: `SHEETS` für A4 quer und A4 hoch entsprechen A3 quer bzw. A3 hoch, `PAPER` hält das echte Papier, `printScale` den Faktor (≈ 0,707). Der PDF-Export verkleinert (eigene Aufgabe). Bestehende A4-Seiten behalten Koordinaten; Spalten werden breiter, Zeilen höher, Querverweise (Pfad) können sich ändern, gewollt. Keine Schemaänderung. Siehe `docs/superpowers/specs/2026-12-01-a4-massstab-design.md`.
+  - Stand: Der PDF-Export ist umgesetzt (Blatt = `PAPER`, Inhalt mit `printScale`, kleineres der beiden Verhältnisse). Das Kontrollmass wird in Zeichenmassen durch `printScale` geteilt und misst auf dem Papier 100 mm. Die Vorgabe «A4 hoch» der Legenden (`Lists.tsx`, Zeile 66) ist ein Zeichenmass: die Legende wird auf A3-hoher Fläche gezeichnet.
+  - Offen: Kleine Schrift (Zeichenhöhe 2,5 mm) druckt bei 71 % rund 1,8 mm. Auf einem echten Ausdruck prüfen, Lesbarkeit nach EN 61082 (Auftraggeber).
 - **F-03 (30.11.2026):** Kennbuchstaben nach **IEC 81346-2:2019**, je Projekt änderbar. Die Startbelegung der Grundbibliothek wurde am 30.11.2026 vom Auftraggeber bestätigt.
 - **Nummerierung (30.11.2026):** Standardschema **Seite und Pfad**, Format `-12Q3` (Seite 12, Kennbuchstabe Q, Pfad 3). Je Projekt und Schrank konfigurierbar, Umsetzung in Phase 3. 
 - **Subnummerierung (30.11.2026):** Liegen mehrere Betriebsmittel mit gleichem Kennbuchstaben im selben Pfad, erhalten die weiteren einen Zusatz: `-12S3`, `-12S3.1`, `-12S3.2`.

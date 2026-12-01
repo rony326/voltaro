@@ -15,6 +15,12 @@ describe('A4 auf A3-grosser Zeichenfläche', () => {
     expect(S.printScale('A4L')).toBeCloseTo(0.7071, 4);
     expect(S.printScale('A4P')).toBeCloseTo(0.7071, 4);
   });
+  it('lässt den gedruckten Inhalt nie über das Papier ragen', () => {
+    for (const f of ['A3L', 'A4L', 'A4P'] as const) {
+      expect(S.SHEETS[f].width * S.printScale(f)).toBeLessThanOrEqual(S.PAPER[f].width + 1e-9);
+      expect(S.SHEETS[f].height * S.printScale(f)).toBeLessThanOrEqual(S.PAPER[f].height + 1e-9);
+    }
+  });
   it('gibt A4 quer wie A3 quer sechs Zeilen und gleiche Raster', () => {
     expect(S.DEFAULT_ROWS.A4L).toBe(6);
     expect(S.pathEdges('A4L', 10)).toEqual(S.pathEdges('A3L', 10));

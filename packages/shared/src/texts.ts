@@ -20,7 +20,7 @@ export const COLOR_USAGE = {
 /** Name einer verschiebbaren Beschriftung nach ihrem Schlüssel (`LABEL_KEY`). */
 export function labelName(key: string): string {
   const [kind, rest = ''] = key.split(/:(.*)/);
-  const names: Record<string, string> = { tag: 'Kennzeichen', potential: 'Potenzialname', note: 'Verweis', coil: 'Rückverweis', ref: 'Querverweis', mirror: 'Kontaktspiegel' };
+  const names: Record<string, string> = { tag: 'Kennzeichen', rating: 'Kenndaten', potential: 'Potenzialname', note: 'Verweis', coil: 'Rückverweis', ref: 'Querverweis', mirror: 'Kontaktspiegel' };
   return kind === 'pin' ? `Anschluss ${rest}` : names[kind!] ?? key;
 }
 /** Verschiebung in mm, etwa `Kennzeichen 1,5/-0,5 mm`. */

@@ -54,8 +54,11 @@ export function placeLabel(shape: Text, key: string, p: Pick<Placement, 'labels'
   return { ...shape, at: d ? [shape.at[0] + d[0], shape.at[1] + d[1]] : shape.at, label: key };
 }
 
+/** Abstand der Kenndaten unter dem Kennzeichen in 1/100 mm. */
+export const RATING_GAP = 350;
+
 /** Symbol samt Anschlussbezeichnungen und Kennzeichen; diese tragen ihren Schlüssel und folgen ihrer Verschiebung. */
-export function placementShapes(p: Placement, symbol: SymbolDef | undefined, tag: string): Shape[] {
+export function placementShapes(p: Placement, symbol: SymbolDef | undefined, tag: string, rating = ''): Shape[] {
   const s = symbol ?? UNKNOWN_SYMBOL;
   // Texte der Symbolzeichnung (etwa im Gerätekasten) sind keine Beschriftungen und bleiben fest.
   const shapes = s.geometry.map((g) => transformShape(g, p, s.pinLabels === 'none'));
@@ -66,7 +69,12 @@ export function placementShapes(p: Placement, symbol: SymbolDef | undefined, tag
     const inward = { up: [0, 180], down: [0, -40], left: [100, -40], right: [-100, -40] }[pin.dir];
     shapes.push(placeLabel(transformShape({ t: 'text', at: [pin.x + 50 + inward[0]!, pin.y + inward[1]!], text: name, size: 180, anchor: 'start' }, p) as Text, `pin:${pin.id}`, p));
   }
-  if (tag && s.tagAt) shapes.push(placeLabel(transformShape({ t: 'text', at: s.tagAt.at, text: tag, size: 300, anchor: s.tagAt.anchor }, p) as Text, 'tag', p));
+  if (tag && s.tagAt) {
+    const shape = transformShape({ t: 'text', at: s.tagAt.at, text: tag, size: 300, anchor: s.tagAt.anchor }, p) as Text;
+    shapes.push(placeLabel(shape, 'tag', p));
+    // Kenndaten stehen in Blattrichtung unter dem unverschobenen Kennzeichen, gleiche Schrift, eigene Verschiebung.
+    if (rating && !p.terminalId) shapes.push(placeLabel({ ...shape, at: [shape.at[0], shape.at[1] + RATING_GAP], text: rating }, 'rating', p));
+  }
   return shapes;
 }
 
@@ -476,6 +484,11 @@ export function coreLabel(coreId: Id | null | undefined, index: { cables: Map<Id
   return core && !core.deleted ? `${index!.cables.get(core.cableId)?.tag.value ?? '?'}/${core.name.value}${core.color ? ` ${core.color}` : ''}` : '';
 }
 
+/** Kenndaten des Betriebsmittels einer Darstellung; leer ohne Betriebsmittel, Wert oder bei Klemmen. */
+export function placementRating(p: Placement, devices: Map<Id, Device>): string {
+  return p.deviceId && !p.terminalId ? devices.get(p.deviceId)?.data?.rating?.value?.trim() ?? '' : '';
+}
+
 /** Kennzeichen an einem Symbol: `-K1`, bei Klemmen `-X1:3`. */
 export function placementTag(p: Placement, devices: Map<Id, Device>, terminals?: Map<Id, Terminal>): string {
   if (!p.deviceId) return '';
@@ -564,7 +577,7 @@ export function pageShapes({ model, symbols, devices, format, paths, title, rows
   shapes.push(...branches);
   for (const j of model.junctions.values()) if (!taken.has(j.pos.join())) shapes.push(...junctionShapes(model, potentials, j, false, wireColors));
   for (const p of model.placements.values()) {
-    shapes.push(...placementShapes(p, symbols.get(p.symbol), placementTag(p, devices, terminals)));
+    shapes.push(...placementShapes(p, symbols.get(p.symbol), placementTag(p, devices, terminals), placementRating(p, devices)));
     for (const a of annotations?.get(p.id) ?? []) shapes.push(placeLabel(a.shape, a.key, p));
   }
   for (const t of model.texts.values()) shapes.push({ t: 'text', at: t.pos, text: t.text, size: t.size, anchor: 'start' });

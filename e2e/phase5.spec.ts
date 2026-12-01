@@ -86,6 +86,34 @@ test('Kenndaten: Vorschlag wählen, eigenen Text tippen, bei Symbolen ohne Vorsc
   await expect(page.getByRole('region', { name: 'Eigenschaften' }).getByLabel('Kenndaten', { exact: true })).not.toHaveAttribute('list', /.+/);
 });
 
+test('Kenndaten am Symbol: eintippen, sichtbar unter dem Kennzeichen, ziehen, zurücksetzen, im PDF', async ({ open }) => {
+  const { admin: { page } } = await sheet(open, []);
+  await place(page, 'Leitungsschutzschalter 1', 100, 60);
+  await click(page, 100, 60);
+  await page.getByText('Angaben zum Betriebsmittel').click();
+  const symbol = canvas(page).locator('[data-kind="placement"]').first();
+  const tag = symbol.locator('text[data-label="tag"]'), rating = symbol.locator('text[data-label="rating"]');
+  await expect(rating).toHaveCount(0);
+  await setField(page, 'Kenndaten', 'C13');
+  await expect(rating).toHaveText('C13');
+  const [tx, ty] = [Number(await tag.getAttribute('x')), Number(await tag.getAttribute('y'))];
+  expect(Number(await rating.getAttribute('x'))).toBe(tx);
+  expect(Number(await rating.getAttribute('y'))).toBeGreaterThan(ty);
+  expect(await pdfTexts(page, () => page.getByRole('link', { name: 'PDF der Seite' }).click())).toEqual([expect.stringContaining('C13')]);
+  // Ziehen: nur die Kenndaten wandern.
+  const [rx, ry] = [Number(await rating.getAttribute('x')), Number(await rating.getAttribute('y'))];
+  const box = (await rating.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 40, box.y + box.height / 2, { steps: 6 });
+  await page.mouse.up();
+  await expect.poll(async () => Number(await rating.getAttribute('x'))).toBeGreaterThan(rx);
+  expect(Number(await rating.getAttribute('y'))).toBe(ry);
+  expect(Number(await tag.getAttribute('x'))).toBe(tx);
+  await page.getByRole('button', { name: 'Beschriftungen zurücksetzen' }).click();
+  await expect(rating).toHaveAttribute('x', String(rx));
+});
+
 test('Projektdaten, Logo, Schriftfeld, Revision und vollständige Schrankdokumentation', async ({ open }) => {
   const { admin: { page } } = await sheet(open, []);
   await place(page, 'Sicherung', 100, 60);

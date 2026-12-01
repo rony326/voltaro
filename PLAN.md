@@ -366,7 +366,7 @@ Entwurf: `docs/superpowers/specs/2026-11-30-schienen-design.md`. Weg «Schiene a
 - Standortfelder je Schrank (Gebäude, Gebäudeteil, Raum) und Baumansicht «nach Standort» (Auftraggeber, 30.11.2026).
 - Zeilen A–F im Heftrand, Anzahl je Projekt und Schrank. Verweise `13.1` oder `13/1` je Projekt.
 
-Umgesetzt am 01.12.2026, wartet auf Abnahme; Protokoll und Messwerte in Abschnitt 12. Das Ziel von höchstens 50 ms Median je Verschiebung bei 2000 Seiten mit Schienen ist **verfehlt** (54 bis 57 ms).
+Umgesetzt am 01.12.2026, wartet auf Abnahme; Protokoll und Messwerte in Abschnitt 12. Das Ziel von höchstens 50 ms Median je Verschiebung bei 2000 Seiten mit Schienen war zuerst verfehlt (54 bis 57 ms) und ist seit der schrittweisen Auswertung der Netzprüfung eingehalten (24 bis 25 ms, gemessen am 01.12.2026).
 
 Danach, je mit eigenem Entwurf: Klemmenblöcke, Loxone-Darstellung, WAGO und Netzwerk.
 
@@ -606,7 +606,7 @@ Abweichungen innerhalb der vorgegebenen Reihenfolge [Vorschlag]: Das Format der 
 - Fortlaufende Anschlussnummern der Hilfskontakte, Zeitrelais, Schrittschalter, verzögerte Kontakte.
 - Verwendungszweck in der Betriebsmittelauswahl, Standortfelder und Baumansicht «nach Standort».
 - Fadenkreuz, ziehbare Teilstücke, Einrasten auf Zeilen- und Spaltenmitte, Abschlaufen an Anschlüssen, verschiebbare Beschriftungen.
-- Dateiformat Version 7 (Testdatei `v6.voltaro`), Seitenauszug Version 5, `MIN_CLIENT_SCHEMA` bleibt 6.
+- Dateiformat Version 7 (Testdatei `v6.voltaro`), Seitenauszug Version 6, `MIN_CLIENT_SCHEMA` bleibt 6.
 - Beispielprojekt mit den Seiten «Kraftabgänge» und «Buskomponenten». Die Vorlage lag dafür nicht vor; die Seiten folgen nur der Beschreibung im Entwurf, neutral benannt.
 
 *Bewusst fehlt*
@@ -618,8 +618,9 @@ Abweichungen innerhalb der vorgegebenen Reihenfolge [Vorschlag]: Das Format der 
 
 *Bekannte Mängel, aus den Prüfungen der einzelnen Aufgaben offen (Auswahl, nicht abschliessend)*
 
-- In den Werkzeugen Verbinden, Platzieren, Text und Schiene fangen Verweistexte Klicks ab: Ein Klick darauf setzt nichts, bei einem Verweis springt er.
-- Zwischenpunkte einer Leitung folgen einer verschobenen Schiene nicht. Zieht man das Teilstück an einem Abgriff quer, kann es auf der Schiene zu liegen kommen.
+- Zwischenpunkte einer Leitung folgen einer verschobenen Schiene nicht.
+- Zwei Abgriffe derselben Schiene lassen sich aufeinander ziehen; dann liegen zwei Verbindungspunkte an derselben Stelle.
+- Laufen zwei gerade, senkrechte Leitungen vom gezogenen Abgriff zu zwei Schienen, kann die zweite beim Ziehen auf der Höhe der anderen Schiene abknicken, wo sie verdeckt ist.
 - Mehrpolig: PEN gilt als Phase. Wird für ein fehlendes N oder PE nachgegriffen, kann eine Phase wegfallen, ohne als fehlend markiert zu werden. Phasen vor dem angeklickten Pol bleiben unverbunden.
 - Einfügen zwischen zwei bereits verbundenen Abgriffen kann eine doppelte Leitung erzeugen.
 - Die Prüfungen zu Abgriffen, Überlappung und Länge von Schienen gelten, wie «offenes Ende», nur auf der geöffneten Seite.
@@ -627,11 +628,11 @@ Abweichungen innerhalb der vorgegebenen Reihenfolge [Vorschlag]: Das Format der 
 - Aus «keine Farbe» lässt sich Schwarz nicht direkt wählen.
 - Eigene Projektfelder mit den Namen `building`, `section` oder `room` werden von den Standortfeldern überdeckt.
 - Abgriffe an einer gelöschten Schiene lassen sich nicht senkrecht verschieben.
-- Pfeiltasten können eine Schiene, die ausserhalb der Zeichenfläche liegt, ungewollt senkrecht verschieben.
 - Bei Abgriffart «durchgeschlauft» kann eine Abbruchstelle als Nachbar auf der Schiene erscheinen.
-- Die Erklärtexte an den Polmarken der Vorschau (Mauszeiger darauf) erscheinen nicht.
 
-*Entwicklungsdatenbanken:* Der Aufbau der Seitenauszüge hat sich auf dem Zweig mehrfach geändert, einmal ohne Versionswechsel. Der Stand 5 baut ältere Auszüge beim Öffnen neu auf; mit einer Datenbank aus einem früheren Stand dieses Zweigs ist das nicht erprobt. Fehlen dort Seiten in Verweisen oder Prüfungen, die Entwicklungsdatenbank neu aufbauen. Vorhandene Kontakte werden nicht selbsttätig neu nummeriert.
+*Behoben in der Nacharbeit vom 01.12.2026* (`9c995d3` bis `c4edb45`): Eigene Schienensätze lassen sich umbenennen und löschen. Hinweise ohne Sprungziel fangen Klicks nur noch im Werkzeug Auswählen ab; Verweistexte mit Sprungziel springen in allen Werkzeugen weiterhin (gewollt). Ein quer gezogenes Teilstück an einem Abgriff nimmt den Abgriff auf seiner Schiene mit. Waagrechte Pfeiltasten verschieben keine Schiene senkrecht, und eine Schiene ausserhalb der Zeichenfläche bewegt sich nie gegen die gewünschte Richtung. Die Hinweise zu fehlenden und übersprungenen Polen stehen als Text auf der Zeichenfläche statt nur als Erklärtext an der Marke.
+
+*Entwicklungsdatenbanken:* Der Aufbau der Seitenauszüge hat sich auf dem Zweig mehrfach geändert, einmal ohne Versionswechsel. Der Stand 6 baut ältere Auszüge beim Öffnen neu auf; mit einer Datenbank aus einem früheren Stand dieses Zweigs ist das nicht erprobt. Fehlen dort Seiten in Verweisen oder Prüfungen, die Entwicklungsdatenbank neu aufbauen. Vorhandene Kontakte werden nicht selbsttätig neu nummeriert.
 
 *Ungeprüft*
 
@@ -644,9 +645,13 @@ Abweichungen innerhalb der vorgegebenen Reihenfolge [Vorschlag]: Das Format der 
 
 *Testergebnis, 01.12.2026:* `npm run check` ohne Befund, Vitest 472/472 in 29 Dateien (darunter der Zufallstest mit Schienen, 40 Startwerte, drei Kopien), `npm run build` erfolgreich, Playwright 53/53.
 
-*Leistung bei 2000 Seiten* (Ziel: Median höchstens 50 ms je Verschiebung, **mit Schienen verfehlt**)
+*Testergebnis nach der schrittweisen Netzprüfung, 01.12.2026:* `npm run check` ohne Befund, Vitest 497/497 in 30 Dateien, `npm run build` erfolgreich, Playwright 62/62.
+
+*Leistung bei 2000 Seiten* (Ziel: Median höchstens 50 ms je Verschiebung; mit Schienen erst verfehlt, nach der Nacharbeit eingehalten)
 
 Messbedingungen: virtuelle Maschine mit 4 Kernen und 8 GB ohne GPU, Node 22; gebaute Oberfläche in Chromium ohne Fenster (1280 × 720), Server und PostgreSQL auf demselben Rechner, ein Benutzer. Projekt aus `scripts/make-large.ts` mit 2000 Seiten, 50 Schränken und 40 Symbolen je Seite; mit Schienen zusätzlich 4 je Seite und 10 Abgriffe (49 statt 39 Leitungen, 9 durchgeschlaufte Anschlüsse). Gemessen von der Pfeiltaste (waagrecht, ein abgegriffenes Symbol) bis zum nächsten Bild; je Durchgang 40 Verschiebungen nach 4 zum Einlaufen, drei Durchgänge abwechselnd.
+
+Erste Messung (Stand der Umsetzung):
 
 | Durchgang | ohne Schienen: Median / 95 % / höchstens | 4 Schienen je Seite: Median / 95 % / höchstens |
 |---|---|---|
@@ -654,8 +659,20 @@ Messbedingungen: virtuelle Maschine mit 4 Kernen und 8 GB ohne GPU, Node 22; geb
 | 2 | 21 / 26 / 32 ms | **56** / 137 / 177 ms |
 | 3 | 21 / 30 / 34 ms | **54** / 98 / 104 ms |
 
+Nacharbeit vom 01.12.2026, «Werte Schienenprüfungen schrittweise aus»: vorher (Stand `c4edb45`) und nachher mit denselben, neu erzeugten Dateien, je frisch gebaut, nacheinander auf demselben Rechner ohne andere Last:
+
+| Durchgang | vorher ohne / mit Schienen: Median / 95 % / höchstens | nachher ohne / mit Schienen: Median / 95 % / höchstens |
+|---|---|---|
+| 1 | 22 / 27 / 37 ms; **56** / 130 / 131 ms | 20 / 30 / 31 ms; **25** / 33 / 38 ms |
+| 2 | 20 / 24 / 25 ms; **55** / 166 / 175 ms | 23 / 67 / 69 ms; **24** / 30 / 36 ms |
+| 3 | 20 / 28 / 36 ms; **54** / 108 / 121 ms | 21 / 27 / 35 ms; **25** / 91 / 105 ms |
+
 - Der frühere Wert von 41 ms (Phase 3) ist nicht direkt vergleichbar: anderer Programmstand und andere Messung.
-- Ursache laut Einzelmessung der Rechenschritte (Node, ohne Bildschirm): Die Hinweisliste wird bei jeder Änderung über alle Seiten neu gebildet. Mit Schienen dauert das 61 ms (zweiter Lauf 69 ms) statt 2 ms (rund 20 000 Potenzialeinträge der Abgriffe und 8000 Schienen). Die übrigen Schritte zusammen: rund 6 ms ohne, 9 ms mit Schienen. **Nicht behoben.** Der Durchlauf über alle Seiten widerspricht der Regel in `CLAUDE.md` («Projektweites darf nicht über alle Elemente laufen») und wird im Anschluss an diesen Stand behoben. Denkbar, nicht erprobt: die Widerspruchsprüfung je Schrank zwischenspeichern.
+- Ursache laut Einzelmessung der Rechenschritte (Node, ohne Bildschirm, `scripts/measure-steps.ts`, zwei Läufe): Die Hinweisliste wurde bei jeder Änderung über alle Netze aller Seiten neu gebildet, mit Schienen rund 20 000 Potenzialeinträge der Abgriffe und 8000 Schienen. Vorher 65 bis 67 ms mit, 1,5 bis 1,7 ms ohne Schienen; Summe aller Schritte 73 bis 76 ms bzw. 6,3 bis 6,8 ms.
+- **Behoben:** Je Seite fasst `build` in `shared/src/refs.ts` die Netze zu Teilen zusammen. Teile, die nur am Potenzial ihrer Schienen hängen und nur dieses tragen, ändern an keinem Netz die Potenziale und gehen nur als Ort einer Meldung ein (je Schienenschlüssel und Seite verzeichnet); Teile ohne Verbindung über die Seite hinaus bleiben nur, wenn sie selbst widersprechen. Projektweit laufen nur noch die übrigen Teile (Abbruchstellen, Klemmen, Schienen mit fremdem Potenzial). Nachher: Hinweise 3,9 bis 4,5 ms mit, 1,3 bis 1,4 ms ohne Schienen; Summe 11,6 bis 12,8 ms bzw. 6,5 bis 6,7 ms. Seitenauszug unverändert (Version 6).
+- Ergebnis gleich wie vorher: Zufallstest der schrittweisen Auswertung erweitert um Schienen, Abgriffe, Potenziale, Leitungen, Klemmen, Seitenwechsel zwischen Schränken, Umsortieren, Löschen von Seiten, Schienen und Potenzialen; Hinweise werden dabei samt Reihenfolge mit einer Neuauswertung verglichen. Zusätzlich einmalig (nicht im Repo) alter gegen neuen Stand auf 6000 Zufallsständen mit 595 Widersprüchen: gleiche Hinweise in gleicher Reihenfolge.
+- Reihenfolge: Doppelte Anschlussnummern wurden in der Reihenfolge gemeldet, in der sie entstanden waren, und wichen so von einer Neuauswertung ab. Sie stehen jetzt in Blattreihenfolge (Test «ordnet die Hinweise unabhängig von der Bearbeitungsfolge»).
+- Weiterhin über alle Seiten laufen die Prüfungen je Seite (offene Anschlüsse, Schienen mit gelöschtem Potenzial, Klemmen, Verweise), mit Schienen rund 4 ms. Einzelne Ausreisser beim 95-%-Wert (91 ms in Durchgang 3 mit, 67 ms in Durchgang 2 ohne Schienen) sind nicht untersucht; vermutlich Speicherbereinigung oder Nachladen.
 - Öffnen des Projekts bis zur ersten Seite 11 bis 18 s, Import 11 bis 12 s.
 - Nachstellen: `scripts/measure-move.mjs` (Tabelle) und `scripts/measure-steps.ts` (Rechenschritte); Aufruf im Kopf der Dateien, Grenzen des Lastprojekts in `scripts/make-large.ts`.
 - Nicht gemessen: senkrechtes Verschieben, Verschieben von Schienen, mehrere Benutzer, PDF und Freigabe mit Schienen, Geräte mit vielen Kontakten (im Lastprojekt hat jedes Gerät einen).

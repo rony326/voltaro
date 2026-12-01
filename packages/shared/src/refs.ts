@@ -241,13 +241,63 @@ interface RailRow { id: Id; potentialId: Id; x1: number; x2: number; taps: RailT
 /** Schienen eines Potenzials in einem Schrank, je Seite. */
 const railKey = (locationId: Id, potentialId: Id) => `${locationId}|${potentialId}`;
 interface LocalIssue { code: 'pin-open' | 'pin-full'; located: Located; pin: string }
+/** Potenzial in einem Netz; `seq`: Platz in der Reihenfolge der Seite (Netz, dann Eintrag). */
+interface NetEntry { potential: Id; kind: EntityKind; entity: Id; seq: number }
+/**
+ * Netze einer Seite, die über Element oder Schiene zusammenhängen. `members`: Abbruchstellen und Klemmen, über die
+ * das Netz andere Seiten erreichen kann; `rails`: Schlüssel der Schienen (Schrank und Potenzial).
+ */
+interface NetPart { entries: NetEntry[]; members: Located[]; rails: string[] }
 interface PageEntry {
   extract: PageExtract; locationId: Id; format: PageFormat; paths: number; symbolCount: number;
   list: Located[]; wires: Map<string, Wire[]>; local: LocalIssue[];
   links: Located[]; special: Located[]; terminals: Located[]; contacts: Located[]; multi: Map<string, number>; rails: RailRow[];
+  /** Netzteile, die einen Widerspruch tragen oder über die Seite hinaus verbinden können. */
+  parts: NetPart[];
+  /**
+   * Netzteile, die nur an Schienen eines Potenzials hängen und nur dieses tragen, je Schienenschlüssel der erste Eintrag.
+   * Sie ändern an keinem Netz die Potenziale; gebraucht werden sie nur für den Ort eines Widerspruchs.
+   */
+  plain: Map<string, NetEntry>;
 }
 const NO_TERMINALS = new Map<Id, ProjectTerminal>();
 const wireKey = (placementId: Id, pin: string) => `${placementId}:${pin}`;
+
+/**
+ * Fasst die Netze einer Seite zusammen, die über dasselbe Element oder dieselbe Schiene (Schrank und Potenzial) ohnehin
+ * ein Netz bilden. Teile ohne Verbindung über die Seite hinaus bleiben nur, wenn sie selbst widersprechen; Teile, die
+ * nur am Potenzial ihrer Schienen hängen, gehen als ein Eintrag je Schiene in `plain`.
+ */
+function netParts(extract: PageExtract, list: Located[], locationId: Id): { parts: NetPart[]; plain: Map<string, NetEntry> } {
+  const parent = extract.n.map((_, i) => i);
+  const find = (i: number): number => { while (parent[i] !== i) i = parent[i] = parent[parent[i]!]!; return i; };
+  const owner = new Map<string, number>();
+  const join = (key: string, i: number) => { const known = owner.get(key); if (known === undefined) owner.set(key, i); else parent[find(i)] = find(known); };
+  for (const [i, [members, potentials]] of extract.n.entries()) {
+    for (const m of members) { const l = list[m]; if (l) join(`m:${l.placement.id}`, i); }
+    for (const [potential, , source] of potentials) if (source === 2) join(`r:${railKey(locationId, potential)}`, i);
+  }
+  const byRoot = new Map<number, NetPart & { railPotential: Map<string, Id> }>();
+  let seq = 0;
+  for (const [i, [members, potentials]] of extract.n.entries()) {
+    const root = find(i);
+    let part = byRoot.get(root);
+    if (!part) byRoot.set(root, (part = { entries: [], members: [], rails: [], railPotential: new Map() }));
+    for (const m of members) { const l = list[m]; if (l) part.members.push(l); }
+    for (const [potential, entity, source] of potentials) {
+      part.entries.push({ potential, entity, kind: source === 2 ? 'rails' : source === 1 ? 'connections' : 'placements', seq: seq++ });
+      const key = railKey(locationId, potential);
+      if (source === 2 && !part.railPotential.has(key)) { part.rails.push(key); part.railPotential.set(key, potential); }
+    }
+  }
+  const parts: NetPart[] = [], plain = new Map<string, NetEntry>();
+  for (const { entries, members, rails, railPotential } of byRoot.values()) {
+    const only = rails.length === 1 ? railPotential.get(rails[0]!)! : undefined;
+    if (!members.length && only !== undefined && entries.every((e) => e.potential === only)) plain.set(rails[0]!, entries[0]!);
+    else if (members.length || rails.length || new Set(entries.map((e) => e.potential)).size > 1) parts.push({ entries, members, rails });
+  }
+  return { parts, plain };
+}
 
 /**
  * Wertet das Projekt aus und behält je Seite das Ergebnis: Nach einer Änderung werden nur die betroffenen
@@ -268,6 +318,10 @@ export class ProjectResolver {
   private railAt = new WeakMap<Id[], Map<Id, number>>();
   /** Schlüssel, aus denen beim laufenden Aufruf Seiten entfernt wurden. */
   private railTouched = new Set<string>();
+  /** Seiten mit Netzteilen (`PageEntry.parts`). */
+  private netPages = new Set<Id>();
+  /** Netzteile nur am Potenzial ihrer Schienen, je Schienenschlüssel und Seite. */
+  private plainDir = new Map<string, Map<Id, NetEntry>>();
   private indexIssues: { index: ProjectIndex; issues: CheckIssue[] } | null = null;
   /** Doppelte Anschlussnummern je Gerät; neu bestimmt nur für Geräte, deren Kontakte auf neu aufgebauten Seiten liegen. */
   private contactDirty = new Set<Id>();
@@ -378,8 +432,9 @@ export class ProjectResolver {
     for (const l of list) for (const pin of l.symbol?.pins ?? []) {
       if (pin.required && !wires.has(wireKey(l.placement.id, pin.id))) local.push({ code: 'pin-open', located: l, pin: pin.id });
     }
+    const { parts, plain } = netParts(extract, list, locationId);
     return {
-      extract, locationId, format, paths, symbolCount: symbols.size, list, wires, local,
+      extract, locationId, format, paths, symbolCount: symbols.size, list, wires, local, parts, plain,
       links: list.filter((l) => symbolFunction(l.symbol) === 'link'),
       special: list.filter((l) => l.placement.r !== undefined || l.placement.rc !== undefined),
       terminals: list.filter((l) => symbolFunction(l.symbol) === 'terminal'), multi,
@@ -391,6 +446,12 @@ export class ProjectResolver {
   private add(pageId: Id, entry: PageEntry): void {
     this.pages.set(pageId, entry);
     for (const l of entry.contacts) this.contactDirty.add(l.placement.d!);
+    if (entry.parts.length) this.netPages.add(pageId);
+    for (const [key, first] of entry.plain) {
+      let pages = this.plainDir.get(key);
+      if (!pages) this.plainDir.set(key, (pages = new Map<Id, NetEntry>()));
+      pages.set(pageId, first);
+    }
     for (const rail of entry.rails) {
       const key = railKey(entry.locationId, rail.potentialId);
       let pages = this.railDir.get(key);
@@ -426,6 +487,12 @@ export class ProjectResolver {
   private remove(pageId: Id, entry: PageEntry): void {
     this.pages.delete(pageId);
     for (const l of entry.contacts) this.contactDirty.add(l.placement.d!);
+    this.netPages.delete(pageId);
+    for (const key of entry.plain.keys()) {
+      const pages = this.plainDir.get(key);
+      pages?.delete(pageId);
+      if (pages?.size === 0) this.plainDir.delete(key);
+    }
     for (const rail of entry.rails) {
       const key = railKey(entry.locationId, rail.potentialId);
       const pages = this.railDir.get(key);
@@ -679,15 +746,7 @@ export class ProjectResolver {
       const issues: CheckIssue[] = [...this.indexIssues.issues];
       const issue = (code: CheckCode, kind: EntityKind, entity: Id, values: string[] = [], more: Partial<CheckIssue> = {}) => issues.push({ code, kind, id: entity, values, ...more });
       const valueText = (from: Id, v: string) => { const r = parseRef(v); const t = r.type === 'link' ? where.get(r.placementId) : undefined; return t ? refText(from, t) : v; };
-      const found: { key: string; potential: Id; kind: EntityKind; entity: Id; pageId: Id }[] = [];
-      const parent = new Map<string, string>();
-      const find = (k: string): string => { let root = k; while (parent.has(root)) root = parent.get(root)!; if (root !== k) parent.set(k, root); return root; };
-      const union = (a: string, b: string) => { const [x, y] = [find(a), find(b)]; if (x !== y) parent.set(x, y); };
-      const netOf = new Map<Id, string>();
       const occupied = new Map<string, number>();
-      // Darstellungen derselben Klemme und gebrückte Klemmen liegen im selben Netz.
-      const shared = new Map<string, string>();
-      const join = (alias: string, key: string) => { const known = shared.get(alias); if (known) union(key, known); else shared.set(alias, key); };
       for (const pageId of ordered) {
         const entry = pages.get(pageId)!;
         for (const { code, located: l, pin } of entry.local) issue(code, 'placements', l.placement.id, [endName(l, pin)], { pageId, field: pin });
@@ -714,42 +773,58 @@ export class ProjectResolver {
           if (ref.type === 'link' && !where.has(ref.placementId)) issue('ref-broken', 'placements', l.placement.id, [], { pageId });
           if (ref.type === 'none' && !incomingAt.has(l.placement.id)) issue('ref-open', 'placements', l.placement.id, [], { pageId });
         }
-        // Netze über Seiten hinweg: Elemente eines Netzes und verknüpfte Abbruchstellen verbinden.
-        for (const [i, [members, potentials]] of entry.extract.n.entries()) {
-          const key = `${pageId}#${i}`;
-          for (const member of members) {
-            const l = entry.list[member]!;
-            const known = netOf.get(l.placement.id);
-            if (known) union(key, known); else netOf.set(l.placement.id, key);
-            const t = terminalOf(l);
-            if (t) { join(`t:${t.id}`, key); if (t.bridge) join(`b:${t.stripId}:${t.bridge}`, key); }
-          }
-          for (const [potential, entity, source] of potentials) {
-            // Alle Schienen eines Potenzials in einem Schrank sind ein Netz.
-            if (source === 2) join(`r:${entry.locationId}|${potential}`, key);
-            found.push({ key, potential, kind: source === 2 ? 'rails' : source === 1 ? 'connections' : 'placements', entity, pageId });
-          }
+      }
+      // Netze über Seiten hinweg. Angesehen werden nur Netzteile, die verbinden oder widersprechen; Teile nur am Potenzial
+      // ihrer Schienen zählen über `plainDir` mit.
+      const live = (potential: Id) => index.potentials.get(potential)?.deleted === false;
+      const parts = [...this.netPages].sort((a, b) => rank.get(a)! - rank.get(b)!).flatMap((pageId) => pages.get(pageId)!.parts.map((part) => ({ part, pageId })));
+      const parent = parts.map((_, i) => i);
+      const find = (i: number): number => { while (parent[i] !== i) i = parent[i] = parent[parent[i]!]!; return i; };
+      const union = (a: number, b: number) => { const [x, y] = [find(a), find(b)]; if (x !== y) parent[x] = y; };
+      const owner = new Map<string, number>();
+      const join = (key: string, i: number) => { const known = owner.get(key); if (known === undefined) owner.set(key, i); else union(i, known); };
+      for (const [i, { part }] of parts.entries()) {
+        // Darstellungen derselben Klemme, gebrückte Klemmen und alle Schienen eines Potenzials in einem Schrank sind ein Netz.
+        for (const l of part.members) {
+          join(`m:${l.placement.id}`, i);
+          const t = terminalOf(l);
+          if (t) { join(`t:${t.id}`, i); if (t.bridge) join(`b:${t.stripId}:${t.bridge}`, i); }
         }
+        for (const key of part.rails) join(`r:${key}`, i);
       }
+      // Verknüpfte Abbruchstellen.
       for (const [target, sources] of incomingAt) {
-        const to = netOf.get(target);
+        const to = owner.get(`m:${target}`);
         const l = where.get(target);
-        if (!to || !l || fn(l) !== 'link') continue;
-        for (const [source, s] of sources) { const from = netOf.get(source); if (from && fn(s) === 'link') union(from, to); }
+        if (to === undefined || !l || fn(l) !== 'link') continue;
+        for (const [source, s] of sources) { const from = owner.get(`m:${source}`); if (from !== undefined && fn(s) === 'link') union(from, to); }
       }
-      const nets = new Map<string, typeof found>();
-      for (const f of found) {
-        if (index.potentials.get(f.potential)?.deleted !== false) continue;
-        const root = find(f.key);
-        const list = nets.get(root);
-        if (list) list.push(f); else nets.set(root, [f]);
+      type Placed = NetEntry & { pageId: Id };
+      const before = (a: Placed, b: Placed) => rank.get(a.pageId)! - rank.get(b.pageId)! || a.seq - b.seq;
+      const nets = new Map<number, { entries: Placed[]; rails: Set<string> }>();
+      for (const [i, { part, pageId }] of parts.entries()) {
+        const root = find(i);
+        let net = nets.get(root);
+        if (!net) nets.set(root, (net = { entries: [], rails: new Set() }));
+        for (const e of part.entries) if (live(e.potential)) net.entries.push({ ...e, pageId });
+        for (const key of part.rails) net.rails.add(key);
       }
-      for (const entries of nets.values()) {
-        const names = [...new Set(entries.map((e) => e.potential))];
-        if (names.length < 2) continue;
-        const first = entries[0]!;
+      const contradictions: { first: Placed; names: Id[] }[] = [];
+      for (const { entries, rails } of nets.values()) {
+        // Ein Teil an einer Schiene trägt deren Potenzial selbst; die übrigen Teile dort bestimmen nur den Ort der Meldung.
+        const names = new Set(entries.map((e) => e.potential));
+        if (names.size < 2) continue;
+        const plain: Placed[] = [];
+        for (const key of rails) {
+          const on = this.plainDir.get(key);
+          if (on && live(on.values().next().value!.potential)) plain.push(...[...on].map(([pageId, e]) => ({ ...e, pageId })));
+        }
+        const first = [...entries, ...plain].reduce((a, b) => (before(b, a) < 0 ? b : a));
+        contradictions.push({ first, names: [...names] });
+      }
+      // Gemeldet am ersten Eintrag des Netzes, in Blattreihenfolge.
+      for (const { first, names } of contradictions.sort((a, b) => before(a.first, b.first)))
         issue('potentials', first.kind, first.entity, names.map((n) => index.potentials.get(n)!.name.value).sort(), { pageId: first.pageId });
-      }
       // Doppelte Kennzeichen je Schrank, Konflikte. Nur gezeichnete Betriebsmittel zählen.
       const pageOf = (id: Id) => byDeviceGet(id)![0]!.pageId;
       const { conflicts, groups } = this.deviceCandidates(devices);
@@ -764,7 +839,8 @@ export class ProjectResolver {
         if (found) this.contactFound.set(d, found); else this.contactFound.delete(d);
       }
       this.contactDirty.clear();
-      for (const found of this.contactFound.values())
+      // In Blattreihenfolge, damit die Reihenfolge nicht davon abhängt, wann ein Doppel entstand.
+      for (const found of [...this.contactFound.values()].sort((a, b) => position(a.at, b.at)))
         issue('contact-duplicate', 'placements', found.at.placement.id, [tagOf(found.at) ?? '?', ...found.names], { pageId: found.at.pageId });
       const numbers = this.terminalCandidates(terminals);
       const stripPage = (t: ProjectTerminal) => { const l = byDeviceGet(t.stripId)?.find((x) => x.placement.t === t.id); return l ? { pageId: l.pageId } : {}; };

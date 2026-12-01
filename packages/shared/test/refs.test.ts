@@ -230,24 +230,32 @@ describe('Lage der Beschriftungen', () => {
 
 describe('Schrittweise Auswertung', () => {
   const comparable = (p: S.Project) => JSON.stringify({
-    issues: p.issues.map((i) => JSON.stringify(i)).sort(),
+    // Ungeordnet verglichen: Die Reihenfolge der Hinweise hängt nicht von der Bearbeitungsfolge ab.
+    issues: p.issues.map((i) => JSON.stringify(i)),
     notes: [...p.placements.values()].map((l) => [l.placement.id, l.path, p.annotations.get(l.placement.id) ?? null]),
     devices: [...p.byDevice].map(([id, list]) => [id, list.map((l) => l.placement.id)]).sort(),
     links: p.links().map((l) => l.placement.id),
     incoming: p.links().map((l) => p.incoming.get(l.placement.id)?.map((s) => s.placement.id) ?? null),
   });
   it('baut nur geänderte Seiten neu und liefert dasselbe wie eine vollständige Auswertung', () => {
-    const op = fc.record({ page: fc.nat(2), what: fc.nat(6), n: fc.nat(30) });
-    fc.assert(fc.property(fc.array(op, { maxLength: 25 }), (ops) => {
+    const op = fc.record({ page: fc.nat(2), what: fc.nat(19), n: fc.nat(30) });
+    fc.assert(fc.property(fc.array(op, { maxLength: 40 }), (ops) => {
       const p = plant();
       const pages = [p.page(p.s1, '1'), p.page(p.s1, '2'), p.page(p.s2, '3')];
-      for (const page of pages) { page.place('abbruch', 60, 60); page.place('schuetz-spule', 100, 60); page.place('schliesser', 140, 60); }
+      for (const page of pages) { page.place('abbruch', 60, 60); page.place('schuetz-spule', 100, 60); page.place('schliesser', 140, 60); page.place('klemme', 180, 60); }
+      const names = ['L1', 'L2', 'N'];
+      // Schienen und Potenziale von Anfang an, damit Widersprüche über Seiten hinweg entstehen.
+      for (const [i, page] of pages.entries()) {
+        p.rail(page, 'L1', 3000);
+        if (i < 2) for (const id of page.model().placements.keys()) S.setPlain(page.doc, A, { kind: 'placements', id, field: 'potentialId' }, p.potential(names[i + 1]!));
+      }
       const resolver = new S.ProjectResolver();
       const cache = new Map<string, S.PageExtract>();
       const input = (changed: number[]) => {
         for (const i of changed) cache.set(pages[i]!.id, S.extractPage(pages[i]!.model()));
         const devices = new Map([p.s1, p.s2].flatMap((c) => [...S.readDevices(c.doc)].map(([id, d]) => [id, { ...d, locationId: c.id }] as const)));
-        return { indexDoc: p.index, index: S.readIndex(p.index), symbols: S.readSymbols(p.index), devices, extracts: new Map(cache) };
+        const terminals = new Map([p.s1, p.s2].flatMap((c) => [...S.readTerminals(c.doc)].map(([id, t]) => [id, { ...t, locationId: c.id }] as const)));
+        return { indexDoc: p.index, index: S.readIndex(p.index), symbols: S.readSymbols(p.index), devices, terminals, extracts: new Map(cache) };
       };
       resolver.resolve(input([0, 1, 2]));
       for (const o of ops) {
@@ -264,12 +272,67 @@ describe('Schrittweise Auswertung', () => {
         else if (o.what === 4 && id) page.link(id, o.n % 2 ? 'extern' : '');
         else if (o.what === 5 && id && other?.e.deviceId) S.setPlain(page.doc, A, { kind: 'placements', id, field: 'deviceId' }, other.e.deviceId);
         else if (o.what === 6) S.setSetting(p.index, A, 'pathsA3L', 1 + (o.n % 10));
+        // Schienen, Abgriffe, Potenziale und Leitungen; dazu Seitenwechsel und Löschen.
+        const rails = [...page.model().rails.keys()];
+        if (o.what === 7) p.rail(page, names[o.n % 3]!, 3000 + (o.n % 4) * 750, 2500 + (o.n % 3) * 2500, 20000 + (o.n % 4) * 5000);
+        else if ((o.what === 8 || o.what >= 17) && id && rails.length) page.tap(rails[o.n % rails.length]!, 5000 + (o.n % 6) * 2500, id, o.n % 2 ? '1' : '2');
+        else if (o.what === 9 && rails.length) S.removeRails(page.doc, A, [rails[o.n % rails.length]!]);
+        else if (o.what === 10 && id) S.setPlain(page.doc, A, { kind: 'placements', id, field: 'potentialId' }, o.n % 4 === 3 ? null : p.potential(names[o.n % 3]!));
+        else if (o.what === 11 && id && mine.length > 1) { const b = mine[(o.n + 1) % mine.length]!; page.wire(id, o.n % 2 ? '1' : '2', b, '1'); }
+        else if (o.what === 12) S.moveEntity(p.index, A, 'pages', page.id, { parentId: (o.n % 2 ? p.s1 : p.s2).id });
+        else if (o.what === 13) { const before = pages[o.n % 3]!.id; S.moveEntity(p.index, A, 'pages', page.id, before === page.id ? {} : { beforeId: before }); }
+        else if (o.what === 14 && o.n % 4 === 0) S.deleteEntity(p.index, A, 'pages', page.id);
+        else if (o.what === 15) { const live = [...S.readIndex(p.index).potentials.values()].filter((x) => !x.deleted); const x = live[o.n % Math.max(1, live.length)]; if (x) S.deleteEntity(p.index, A, 'potentials', x.id); }
+        else if (o.what === 16 && id) { const c = [...page.model().connections.keys()]; if (c.length) S.setPlain(page.doc, A, { kind: 'connections', id: c[o.n % c.length]!, field: 'potentialId' }, p.potential(names[(o.n + 1) % 3]!)); }
         const next = input([o.page]);
         const result = resolver.resolve(next);
-        if (!symbolsChanged && o.what !== 6) expect(resolver.rebuilt).toBeLessThanOrEqual(1);
+        if (!symbolsChanged && o.what !== 6 && o.what < 12) expect(resolver.rebuilt).toBeLessThanOrEqual(1);
         expect(comparable(result)).toBe(comparable(S.resolveProject(next)));
       }
-    }), { numRuns: 40 });
+    }), { numRuns: 60 });
+  });
+  it('ordnet die Hinweise unabhängig von der Bearbeitungsfolge', () => {
+    const p = plant();
+    const pages = [p.page(p.s1, '1'), p.page(p.s1, '2')];
+    // Je Seite ein Gerät mit doppelter Anschlussnummer.
+    const doubled = pages.map((page) => {
+      const coil = page.place('relais-spule', 50, 60);
+      const k = page.model().placements.get(coil)!.deviceId!;
+      const [x, y] = [page.place('schliesser', 100, 60), page.place('wechsler', 140, 60)];
+      for (const c of [x, y]) S.setPlain(page.doc, A, { kind: 'placements', id: c, field: 'deviceId' }, k);
+      return { k, y };
+    });
+    const resolver = new S.ProjectResolver();
+    const input = () => {
+      const devices = new Map([p.s1, p.s2].flatMap((c) => [...S.readDevices(c.doc)].map(([id, d]) => [id, { ...d, locationId: c.id }] as const)));
+      return { indexDoc: p.index, index: S.readIndex(p.index), symbols: S.readSymbols(p.index), devices, extracts: new Map(pages.map((x) => [x.id, S.extractPage(x.model())])) };
+    };
+    const issues = (project: S.Project) => project.issues.map((i) => `${i.code} ${i.id}`);
+    expect(issues(resolver.resolve(input())).filter((i) => i.startsWith('contact-duplicate'))).toHaveLength(2);
+    // Das Doppel auf der ersten Seite verschwindet und kommt wieder.
+    const [first] = doubled, page = pages[0]!;
+    S.setPlain(page.doc, A, { kind: 'placements', id: first!.y, field: 'deviceId' }, null);
+    expect(issues(resolver.resolve(input())).filter((i) => i.startsWith('contact-duplicate'))).toHaveLength(1);
+    S.setPlain(page.doc, A, { kind: 'placements', id: first!.y, field: 'deviceId' }, first!.k);
+    const value = input();
+    expect(issues(resolver.resolve(value))).toEqual(issues(S.resolveProject(value)));
+  });
+  it('meldet widersprüchliche Potenziale am ersten Eintrag des Netzes, auch auf einer Seite ohne Widerspruch', () => {
+    const p = plant();
+    const a = p.page(p.s1, '1'), b = p.page(p.s1, '2'), c = p.page(p.s2, '3');
+    // Abgegriffen ohne eigenes Potenzial: Das Netz trägt nur L1.
+    const first = p.rail(a, 'L1', 3000);
+    a.tap(first, 10000, a.place('schliesser', 100, 60));
+    const other = p.rail(c, 'L1', 3000);
+    c.tap(other, 10000, c.place('schliesser', 100, 60));
+    const rail = p.rail(b, 'L1', 3000), x = b.place('schliesser', 100, 60);
+    b.tap(rail, 10000, x);
+    expect(p.codes('potentials')).toEqual([]);
+    S.setPlain(b.doc, A, { kind: 'placements', id: x, field: 'potentialId' }, p.potential('N'));
+    // Die Schiene im anderen Schrank gehört nicht zum Netz.
+    expect(p.codes('potentials')).toEqual([{ code: 'potentials', kind: 'rails', id: first, values: ['L1', 'N'], pageId: a.id }]);
+    S.deleteEntity(p.index, A, 'potentials', p.potential('L1'));
+    expect(p.codes('potentials')).toEqual([]);
   });
   it('bleibt bei 500 Seiten nach einer Änderung schnell', () => {
     const index = new Y.Doc();

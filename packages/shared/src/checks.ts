@@ -1,5 +1,5 @@
 import { SITE_FIELDS, type EntityKind } from './entities';
-import { byOrder, buildTree, type ProjectIndex } from './index-doc';
+import { byOrder, buildTree, type ProjectIndex, type WireColor } from './index-doc';
 import type { Id } from './ids';
 import type { MvValue } from './mv';
 import { junctionDegrees, resolveEndpoint, type Device, type PageModel, type Rail } from './page';
@@ -8,7 +8,7 @@ import type { SymbolDef } from './symbols';
 export type CheckCode =
   | 'conflict' | 'duplicate' | 'orphan' | 'invalid' | 'empty' | 'dangling' | 'open-end' | 'split' | 'no-device' | 'no-symbol'
   | 'ref-open' | 'ref-broken' | 'ref-unchecked' | 'pin-open' | 'pin-full' | 'terminal-busy' | 'terminal-missing' | 'core-busy' | 'core-missing' | 'potentials'
-  | 'rail-tap' | 'rail-missing' | 'rail-potential' | 'rail-overlap' | 'rail-length' | 'contact-duplicate';
+  | 'rail-tap' | 'rail-missing' | 'rail-potential' | 'rail-overlap' | 'rail-length' | 'contact-duplicate' | 'color-missing';
 export interface CheckIssue {
   code: CheckCode;
   kind: EntityKind;
@@ -21,6 +21,9 @@ export interface CheckIssue {
   /** Seite, auf der das Element liegt; für den Sprung dorthin. */
   pageId?: Id;
 }
+
+/** Verweis auf einen gelöschten oder unbekannten Eintrag der Farbtabelle. */
+const colorMissing = (colors: Map<Id, WireColor>, id: Id | null | undefined) => Boolean(id) && (colors.get(id!)?.deleted ?? true);
 
 export function checkIndex(index: ProjectIndex): CheckIssue[] {
   const issues: CheckIssue[] = index.invalid.map((e) => ({ code: 'invalid', kind: e.kind, id: e.id, values: [] }));
@@ -64,19 +67,27 @@ export function checkIndex(index: ProjectIndex): CheckIssue[] {
   // bleiben dann aus. Gemeldet, nie zusammengeführt.
   const potentials = [...index.potentials.values()].filter((p) => !p.deleted).sort(byOrder);
   duplicates('potentials', 'name', potentials.map((p) => ({ id: p.id, value: p.name })));
-  for (const p of potentials) field('potentials', p.id, 'name', p.name, false);
+  for (const p of potentials) {
+    field('potentials', p.id, 'name', p.name, false);
+    if (colorMissing(index.wireColors, p.colorId)) issues.push({ code: 'color-missing', kind: 'potentials', id: p.id, field: 'colorId', values: [] });
+  }
+  // Gleichzeitiges Übernehmen der Vorlage legt Kürzel doppelt an.
+  const colors = [...index.wireColors.values()].filter((c) => !c.deleted).sort(byOrder);
+  duplicates('wireColors', 'code', colors.map((c) => ({ id: c.id, value: c.code })));
+  for (const c of colors) field('wireColors', c.id, 'code', c.code, false);
   for (const s of [...index.railSets.values()].filter((s) => !s.deleted).sort(byOrder)) field('railSets', s.id, 'name', s.name, false);
   return issues;
 }
 
 /** Prüfungen der Zeichnung einer Seite. Betriebsmittel und Verweise prüft `resolveProject` projektweit. */
-export function checkPage(model: PageModel, symbols: Map<string, SymbolDef>, devices: Map<Id, Device>): CheckIssue[] {
+export function checkPage(model: PageModel, symbols: Map<string, SymbolDef>, devices: Map<Id, Device>, wireColors: Map<Id, WireColor>): CheckIssue[] {
   const issues: CheckIssue[] = model.invalid.map((e) => ({ code: 'invalid', kind: e.kind, id: e.id, values: [] }));
   const issue = (code: CheckCode, kind: EntityKind, id: string, values: string[] = [], field?: string) => issues.push({ code, kind, id, values, ...(field ? { field } : {}) });
   const splits = new Map<Id, Map<Id, Id>>();
   for (const c of model.connections.values()) {
     if (!resolveEndpoint(model, symbols, c.a) || !resolveEndpoint(model, symbols, c.b)) issue('dangling', 'connections', c.id);
     if (c.number.conflict) issue('conflict', 'connections', c.id, c.number.candidates.map((v) => v.v), 'number');
+    if (colorMissing(wireColors, c.colorId)) issue('color-missing', 'connections', c.id, [], 'colorId');
     // Die beiden Hälften einer Teilung teilen sich den neuen Verbindungspunkt. Zwei Punkte zum selben Ursprung = zweimal geteilt.
     if (c.splitFrom) for (const e of [c.a, c.b]) if ('junction' in e) {
       const seen = splits.get(c.splitFrom) ?? new Map<Id, Id>();

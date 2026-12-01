@@ -7,14 +7,15 @@ import { emptyPage, FRAME, pathCount, rowCount, SHEETS, type PageModel } from '.
 import { FIELD_LABELS, fieldValues, LEGEND_FIELD_NAMES, legendColumns, readLegends, readLogo, readRevisions, SITE_LABELS, TITLE_HEIGHT, titleTemplate, type Legend, type Logo } from './project-data';
 import { refFormat, type Project, type ProjectDevice } from './refs';
 import { pageShapes, sheetImages, sheetShapes, type TitleInfo } from './scene';
+import { entryLook, readWireCodes, sortedWireColors } from './wire-colors';
 import type { Shape, SymbolDef } from './symbols';
 import { terminalPlan, terminalPlanSheets } from './terminal-plan';
 import { T } from './texts';
 
-export const DOC_PARTS = ['cover', 'toc', 'revisions', 'schematics', 'terminals', 'legends', 'parts', 'cables'] as const;
+export const DOC_PARTS = ['cover', 'toc', 'revisions', 'schematics', 'terminals', 'legends', 'parts', 'colors', 'cables'] as const;
 export type DocPart = (typeof DOC_PARTS)[number];
 export const PART_NAMES: Record<DocPart, string> = {
-  cover: 'Deckblatt', toc: 'Inhaltsverzeichnis', revisions: 'Revisionstabelle', schematics: 'Stromlaufpläne', terminals: 'Klemmenpläne', legends: 'Legenden', parts: 'Stückliste', cables: 'Kabelliste',
+  cover: 'Deckblatt', toc: 'Inhaltsverzeichnis', revisions: 'Revisionstabelle', schematics: 'Stromlaufpläne', terminals: 'Klemmenpläne', legends: 'Legenden', parts: 'Stückliste', colors: T.colorTable, cables: 'Kabelliste',
 };
 
 export interface DocContext {
@@ -36,7 +37,9 @@ const natural = (a: string, b: string) => a.localeCompare(b, 'de-CH', { numeric:
 
 // ---------------------------------------------------------------- Tabellenblätter
 export interface Column { label: string; width: number }
-export interface TableRow { cells: string[]; to?: string }
+/** Farbmuster anstelle des Texts der Zelle `cell`, gezeichnet wie eine Leitung dieser Farbe. */
+export interface Swatch { cell: number; color: string; color2?: string }
+export interface TableRow { cells: string[]; to?: string; swatch?: Swatch }
 const TEXT = 250, LINE = 340, PAD = 130;
 
 /** Verteilt Zeilen mit Umbruch auf Blätter. Die Spaltenbreiten werden auf die Blattbreite gestreckt. */
@@ -71,7 +74,12 @@ function drawTable(columns: Column[], widths: number[], chunk: ReturnType<typeof
   shapes.push({ t: 'line', w: 50, pts: [[left, top], [right, top]] });
   let y = top;
   for (const { row, lines, height } of chunk) {
-    lines.forEach((cell, i) => cell.forEach((line, n) => shapes.push({ t: 'text', at: [starts[i]! + PAD, y + 300 + n * LINE], text: line, size: TEXT, anchor: 'start', ...(row.to ? { to: row.to } : {}) })));
+    lines.forEach((cell, i) => {
+      if (row.swatch?.cell === i) {
+        const { color, color2 } = row.swatch, middle = y + 220;
+        shapes.push({ t: 'line', pts: [[starts[i]! + PAD, middle], [starts[i]! + widths[i]! - PAD, middle]], color, ...(color2 ? { color2 } : {}) });
+      } else cell.forEach((line, n) => shapes.push({ t: 'text', at: [starts[i]! + PAD, y + 300 + n * LINE], text: line, size: TEXT, anchor: 'start', ...(row.to ? { to: row.to } : {}) }));
+    });
     y += height;
     shapes.push({ t: 'line', w: 15, pts: [[left, y], [right, y]] });
   }
@@ -141,6 +149,20 @@ export function cableList(context: DocContext, locationId: Id): ListTable {
   };
 }
 
+/**
+ * Farbtabelle des Projekts mit allen lebenden Einträgen. Die Zelle «Farbe» enthält das Kürzel; ein Farbmuster tritt an
+ * seine Stelle, sofern der Eintrag eine gültige Farbe hat.
+ */
+export function colorTable(context: DocContext): ListTable {
+  return {
+    columns: [{ label: T.colorCode, width: 14 }, { label: T.color, width: 16 }, { label: T.colorUsage, width: 70 }],
+    rows: sortedWireColors(context.project.index).map((entry) => {
+      const { color, color2, code } = entryLook(entry);
+      return { cells: [code, code, entry.usage], ...(color ? { swatch: { cell: 1, color, ...(color2 ? { color2 } : {}) } } : {}) };
+    }),
+  };
+}
+
 // ---------------------------------------------------------------- Zusammenstellung
 export interface DocOptions {
   /** Ohne Angabe: alle Schränke samt Gesamtdeckblatt. */
@@ -151,6 +173,8 @@ export interface DocOptions {
   strip?: Id;
   /** Nur diese Legende. */
   legend?: string;
+  /** Ausgabe ohne Farben: Das Blatt «Farben» nennt statt der Muster die Kürzel. Alles Übrige färbt der Zeichner um. */
+  blackWhite?: boolean;
 }
 
 interface Pending { part: DocPart; format: PageFormat; name: string; number: string; pageId?: Id; paths?: number; body: (title: TitleInfo) => SheetDrawing }
@@ -228,7 +252,7 @@ export function buildDocumentation(context: DocContext, options: DocOptions = {}
         body: (title) => {
           const model = context.pages.get(page.id) ?? emptyPage();
           return {
-            shapes: pageShapes({ model, symbols: context.symbols, devices: project.devices, format: page.format, paths, rows, title, continuation: project.continuation, annotations: project.annotations, potentials: project.index.potentials, terminals: project.terminals, cables: project.index }),
+            shapes: pageShapes({ model, symbols: context.symbols, devices: project.devices, format: page.format, paths, rows, title, continuation: project.continuation, annotations: project.annotations, potentials: project.index.potentials, wireColors: project.index.wireColors, wireCodes: readWireCodes(context.indexDoc), terminals: project.terminals, cables: project.index }),
             images: sheetImages(page.format, title),
           };
         },
@@ -248,6 +272,11 @@ export function buildDocumentation(context: DocContext, options: DocOptions = {}
       if (table.rows.length) content.push(...tableSheets('legends', legend.format, legend.name, `G${i + 1}.`, table));
     }
     if (parts.has('parts')) { const table = partsList(context, location.id); if (table.rows.length) content.push(...tableSheets('parts', 'A3L', PART_NAMES.parts, 'S', table)); }
+    if (parts.has('colors')) {
+      const table = colorTable(context);
+      const rows = options.blackWhite ? table.rows.map(({ swatch: _swatch, ...row }) => row) : table.rows;
+      if (rows.length) content.push(...tableSheets('colors', 'A3L', PART_NAMES.colors, 'F', { columns: table.columns, rows }));
+    }
     if (parts.has('cables')) { const table = cableList(context, location.id); if (table.rows.length) content.push(...tableSheets('cables', 'A3L', PART_NAMES.cables, 'K', table)); }
     return { cabinet, before, content };
   });

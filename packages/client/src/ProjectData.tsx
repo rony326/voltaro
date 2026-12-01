@@ -5,6 +5,7 @@ import {
 } from '@voltaro/shared';
 import type { ProjectSession } from './session';
 import { ValueInput } from './ValueInput';
+import { WireColors } from './WireColors';
 
 /** Verkleinert das Bild und erzeugt zusätzlich eine Graustufenfassung für den Schwarzweiss-Druck. */
 async function prepareLogo(file: File): Promise<Logo | null> {
@@ -30,7 +31,7 @@ async function prepareLogo(file: File): Promise<Logo | null> {
   return null;
 }
 
-export function ProjectData({ session }: { session: ProjectSession }) {
+export function ProjectData({ session, colorFocus }: { session: ProjectSession; colorFocus?: Id | null }) {
   const snap = useSyncExternalStore(session.subscribe, session.getSnapshot);
   useSyncExternalStore(session.main.subscribe, session.main.getRevision);
   const { readOnly } = snap;
@@ -79,6 +80,7 @@ export function ProjectData({ session }: { session: ProjectSession }) {
       </section>
 
       {!scope && <>
+        <WireColors session={session} focus={colorFocus ?? null} />
         <section aria-label={T.logo}><h3>{T.logo}</h3>
           {logo && <img className="logo-preview" src={logo.data} alt={T.logo} />}
           {!readOnly && <div className="actions">

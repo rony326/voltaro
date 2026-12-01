@@ -8,7 +8,7 @@ it('das Beispielprojekt ist lesbar und ohne Hinweise', () => {
   expect([docs.locations.size, docs.pages.size]).toEqual([2, 6]);
   const symbols = S.readSymbols(docs.index);
   const devices = new Map([...docs.locations].flatMap(([locationId, d]) => [...S.readDevices(d)].map(([id, device]) => [id, { ...device, locationId }] as const)));
-  for (const page of docs.pages.values()) expect(S.checkPage(S.readPage(page), symbols, devices)).toEqual([]);
+  for (const page of docs.pages.values()) expect(S.checkPage(S.readPage(page), symbols, devices, S.readIndex(docs.index).wireColors)).toEqual([]);
   const index = S.readIndex(docs.index);
   const terminals = new Map([...docs.locations].flatMap(([locationId, d]) => [...S.readTerminals(d)].map(([id, t]) => [id, { ...t, locationId }] as const)));
   const project = S.resolveProject({ indexDoc: docs.index, index, symbols, devices, terminals, extracts: new Map([...docs.pages].map(([id, d]) => [id, S.extractPage(S.readPage(d))])) });
@@ -31,4 +31,17 @@ it('das Beispielprojekt ist lesbar und ohne Hinweise', () => {
   const continued = [...power.rails.values()].filter((r) => project.continuation(r.id).right?.pageId === named('Buskomponenten'));
   expect(continued.map((r) => index.potentials.get(r.potentialId)!.name.value)).toEqual(['L1', 'N', 'PE']);
   for (const model of [power, bus]) expect([...model.junctions.values()].filter((j) => !j.railId)).toEqual([]);
+});
+
+it('das Beispielprojekt zeigt die Vererbung der Aderfarben', () => {
+  const { docs } = S.readProjectFile(new Uint8Array(fs.readFileSync('examples/beispiel.voltaro')));
+  const index = S.readIndex(docs.index);
+  const page = (name: string) => S.readPage(docs.pages.get([...index.pages.values()].find((p) => p.name.value === name)!.id)!);
+  const codes = (name: string) => [...S.wireLooks(page(name), index).values()].map((look) => look.code);
+  // Motorabgang: Die Abbruchstellen oben (mit ihrem Potenzial als Quelle) geben BR, SW und GR vor; die Leitungen dahinter erben sie.
+  expect(codes('Motorabgang Förderband').sort()).toEqual(['BR', 'BR', 'BR', 'GR', 'GR', 'GR', 'SW', 'SW', 'SW']);
+  // Keine Leitung trägt das Potenzial der Abbruchstelle noch einmal von Hand.
+  expect([...page('Motorabgang Förderband').connections.values()].filter((c) => c.potentialId)).toEqual([]);
+  // Buskomponenten: zweifarbiger Eintrag für 0 V.
+  expect(codes('Buskomponenten').includes('WS-DBL')).toBe(true);
 });

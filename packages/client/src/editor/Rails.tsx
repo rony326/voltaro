@@ -1,30 +1,10 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useMemo, useState, useSyncExternalStore } from 'react';
 import {
-  COLOR_PATTERN, copyRails, createRailSet, deleteRailSet, LINE_STYLES, railSets, readPage, renameRailSet, setPlain, sortedPotentials, T, TAP_STYLES, type Id, type Page, type RailEntry,
+  copyRails, createRailSet, deleteRailSet, LINE_STYLES, railSets, readPage, renameRailSet, setPlain, sortedPotentials, T, TAP_STYLES, type Id, type Page, type RailEntry,
 } from '@voltaro/shared';
 import type { ProjectSession, Snapshot } from '../session';
+import { ColorSelect } from '../WireColors';
 import type { PageState, Tool } from './usePage';
-
-/** Farbe als `#rrggbb` in Kleinbuchstaben oder keine. Geschrieben wird erst, wenn die Auswahl abgeschlossen ist. */
-export function ColorField({ label, value, readOnly, onChange }: { label: string; value: string | null; readOnly: boolean; onChange: (color: string | null) => void }) {
-  const input = useRef<HTMLInputElement>(null);
-  const latest = useRef(onChange);
-  latest.current = onChange;
-  // Dasselbe Element bleibt bestehen, damit der Zuhörer auch für jede weitere Wahl gilt; der Wert folgt dem Dokument.
-  useEffect(() => {
-    const el = input.current!;
-    const changed = () => { const v = el.value.toLowerCase(); if (COLOR_PATTERN.test(v)) latest.current(v); };
-    el.addEventListener('change', changed);
-    return () => el.removeEventListener('change', changed);
-  }, []);
-  useEffect(() => { input.current!.value = value ?? '#000000'; }, [value]);
-  return (
-    <div className="color-field">
-      <label className="plain">{label}<input ref={input} type="color" aria-label={label} defaultValue={value ?? '#000000'} disabled={readOnly} className={value ? '' : 'unset'} /></label>
-      {value ? <button type="button" disabled={readOnly} onClick={() => onChange(null)}>{T.noColor}</button> : <span className="muted">{T.noColor}</span>}
-    </div>
-  );
-}
 
 /** Linienart, Abgriffart und Farbe eines Potenzials; gilt für alle Schienen und Leitungen darauf. */
 export function PotentialStyle({ session, snap, potentialId }: { session: ProjectSession; snap: Snapshot; potentialId: Id }) {
@@ -39,7 +19,7 @@ export function PotentialStyle({ session, snap, potentialId }: { session: Projec
       <label className="plain">{T.tapStyle}<select aria-label={T.tapStyle} value={potential.tap} disabled={snap.readOnly} onChange={(e) => set('tap', e.target.value)}>
         {TAP_STYLES.map((s) => <option key={s} value={s}>{T.tapStyleNames[s]}</option>)}
       </select></label>
-      <ColorField label={T.color} value={potential.color} readOnly={snap.readOnly} onChange={(c) => set('color', c)} />
+      <ColorSelect session={session} snap={snap} doc={session.doc} target={{ kind: 'potentials', id: potentialId, freeField: 'color' }} label={T.color} colorId={potential.colorId} free={potential.color} />
       <p className="muted">{T.potentialStyleHint}</p>
     </div>
   );

@@ -5,11 +5,12 @@ import * as S from '../packages/shared/src/index';
 
 let clock = Date.UTC(2026, 10, 30);
 const ctx: S.CommandContext = { userId: 'beispiel', now: () => ++clock };
-const index = new Y.Doc();
-S.initDoc(index);
+const index = S.newProjectIndex();
 const docs = S.emptyProjectDocs(index);
 const plant = S.createPlant(index, ctx, { tag: '=A1', name: 'Förderanlage' }).id;
 const [l1, l2, l3, neutral, p24] = ['L1', 'L2', 'L3', 'N', '+24V'].map((name) => S.createPotential(index, ctx, name).id) as [string, string, string, string, string];
+// Die Potenziale oben erhalten ihre Farbe aus der Tabelle; spätere Schienen bringen sie selbst mit.
+S.applyColorTemplate(index, ctx);
 type Stub = { pageId: string; id: string; doc: Y.Doc };
 const stubs: Record<string, Stub> = {};
 /** Verknüpft zwei Abbruchstellen in beide Richtungen lesbar: Quelle zeigt auf Ziel. */
@@ -48,6 +49,7 @@ function sheet(location: { id: string; doc: Y.Doc }, name: string) {
   const stub = (placement: string, anschluss: string, x: number, y: number, potential: string) => {
     const link = place('abbruch', x, y);
     wire([link, '1'], [placement, anschluss]);
+    // Das Potenzial der Abbruchstelle ist Quelle: Die Leitungen dahinter erben Farbe und Kürzel (shared/src/pass-through.ts).
     S.setPlain(pageDoc, ctx, { kind: 'placements', id: link, field: 'potentialId' }, potential);
     return { pageId, id: link, doc: pageDoc };
   };
@@ -96,8 +98,10 @@ const main = cabinet('+S1', 'Hauptschrank');
 {
   const p = sheet(main, 'Motorabgang Förderband');
   const f = p.place('ls-3p', 80, 60), q = p.place('hauptkontakte-3p', 80, 110), m = p.place('motor-3ph', 87.5, 190), pe = p.place('pe', 102.5, 215);
-  [['2', '1'], ['4', '3'], ['6', '5']].forEach(([a, b], i) => p.wire([f, a!], [q, b!], { number: String(i + 1), color: 'BK', mm2: '2.5' }));
-  [['2', 'U1'], ['4', 'V1'], ['6', 'W1']].forEach(([a, b], i) => p.wire([q, a!], [m, b!], { number: String(i + 4), color: 'BK', mm2: '2.5' }));
+  // Ohne Text im Feld «Aderfarbe»: Farbe und Kürzel (BR, SW, GR) kommen von den Potenzialen oben und laufen durch
+  // Leitungsschutzschalter und Hauptkontakte bis zum Motor.
+  [['2', '1'], ['4', '3'], ['6', '5']].forEach(([a, b], i) => p.wire([f, a!], [q, b!], { number: String(i + 1), color: '', mm2: '2.5' }));
+  [['2', 'U1'], ['4', 'V1'], ['6', 'W1']].forEach(([a, b], i) => p.wire([q, a!], [m, b!], { number: String(i + 4), color: '', mm2: '2.5' }));
   p.wire([m, 'PE'], [pe, 'PE']);
   p.text(60, 35, 'Hauptstromkreis 3 × 400 V');
   stubs.l1 = p.stub(f, '1', 80, 45, l1);
@@ -228,6 +232,11 @@ const field = cabinet('+S2', 'Feldverteiler');
     S.setPlain(p.pageDoc, ctx, { kind: 'connections', id: found.id, field: 'coreId' }, cores[core]!.id);
   };
   assign(terminal, '2', 0);
+}
+// Steuerspannung und Nullleiter der Gleichspannung erhalten ihre Einträge der Tabelle (zweifarbig: 0 V).
+for (const [name, code] of [['+24V', 'DBL'], ['0V', 'WS-DBL']] as const) {
+  const colorId = S.sortedWireColors(S.readIndex(index)).find((c) => c.code.value === code)!.id;
+  for (const potential of S.readIndex(index).potentials.values()) if (potential.name.value === name) S.setPlain(index, ctx, { kind: 'potentials', id: potential.id, field: 'colorId' }, colorId);
 }
 // Angaben für Deckblatt, Schriftfeld, Legende und Stückliste.
 for (const [key, value] of Object.entries({ customer: 'Muster Förderbau AG', projectNumber: '2026-117', creator: 'A. Muster', checker: 'B. Beispiel', date: '30.11.2026', revision: 'A' }))

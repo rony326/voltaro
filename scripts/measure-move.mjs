@@ -2,9 +2,10 @@
 //   npm run build
 //   npx tsx scripts/make-large.ts ohne.voltaro 2000 40 0
 //   npx tsx scripts/make-large.ts mit.voltaro 2000 40 4
+//   npx tsx scripts/make-large.ts farben.voltaro 2000 40 4 farben
 //   node scripts/e2e-server.mjs                      # in einem zweiten Fenster, danach beenden
-//   node scripts/measure-move.mjs ohne.voltaro mit.voltaro
-// Jede Datei wird als neues Projekt in die Testumgebung eingelesen. Drei Durchgänge abwechselnd über alle Dateien,
+//   node scripts/measure-move.mjs ohne.voltaro mit.voltaro farben.voltaro
+// Jede Datei wird als neues Projekt in die Testumgebung eingelesen. Drei Durchgänge (anders mit DURCHGAENGE=<n>) abwechselnd über alle Dateien,
 // je 40 gemessene Verschiebungen nach 4 zum Einlaufen. Geöffnet wird die zweite Seite des Baums und das Symbol bei
 // 110/145 mm gewählt; die Dateien müssen daher von make-large.ts mit 40 Symbolen je Seite stammen.
 // Playwright braucht seine Systembibliotheken (siehe CLAUDE.md). Messwerte in PLAN.md, Abschnitt 12.
@@ -13,6 +14,7 @@ import { chromium } from '@playwright/test';
 const base = 'http://localhost:4173';
 const files = process.argv.slice(2);
 if (!files.length) throw new Error('Aufruf: node scripts/measure-move.mjs <Datei> [weitere Dateien]');
+const rounds = Number(process.env.DURCHGAENGE ?? 3);
 const browser = await chromium.launch();
 async function session() {
   const context = await browser.newContext({ locale: 'de-CH', viewport: { width: 1280, height: 720 } });
@@ -38,7 +40,7 @@ const ids = [];
   await context.close();
 }
 const stats = (list) => { const s = [...list].sort((a, b) => a - b); return `Median ${s[Math.floor(s.length / 2)].toFixed(0)} ms, 95 % ${s[Math.floor(s.length * 0.95)].toFixed(0)} ms, höchstens ${s.at(-1).toFixed(0)} ms (n=${s.length})`; };
-for (let round = 1; round <= 3; round++) for (const [k, id] of ids.entries()) {
+for (let round = 1; round <= rounds; round++) for (const [k, id] of ids.entries()) {
   const { context, page } = await session();
   const start = performance.now();
   await page.goto(`${base}/#/projekt/${id}`);

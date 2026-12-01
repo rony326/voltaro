@@ -120,3 +120,23 @@ export function parseLogo(raw: unknown): Logo | null {
 export const readLogo = (doc: Y.Doc): Logo | null => parseLogo(settings(doc).get('logo'));
 
 export const newEntryKey = (prefix: 'custom' | 'rev' | 'legend') => `${prefix}:${newId()}`;
+
+/** Datum wie bei der Freigabe auf dem Server: `01.03.2026`, Schweizer Ortszeit. */
+const entryDate = (iso: string) => new Intl.DateTimeFormat('de-CH', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Zurich' }).format(new Date(iso));
+
+export interface SnapshotInfo { id: Id; kind: 'version' | 'revision'; locationId: Id | null; label: string; note: string; createdAt: string; decidedAt: string | null; createdBy: string }
+
+/** Revisionszeile zu einem Stand, in der Form, die der Server bei der Freigabe schreibt. Ein Versionsstand gilt für das ganze Projekt. */
+export function revisionFromSnapshot(s: SnapshotInfo): { key: string; value: { location: Id | null; index: string; date: string; text: string; by: string } } {
+  return {
+    key: `rev:${s.id}`,
+    value: { location: s.kind === 'revision' ? s.locationId : null, index: s.label.slice(0, 20), date: entryDate(s.decidedAt ?? s.createdAt).slice(0, 30), text: s.note.slice(0, 500), by: s.createdBy.slice(0, 100) },
+  };
+}
+
+/** Ob zum Stand schon eine Revisionszeile steht: `deleted` heisst, sie wurde gelöscht. */
+export function hasRevisionEntry(doc: Y.Doc, snapshotId: Id): 'present' | 'deleted' | 'none' {
+  const raw: unknown = settings(doc).get(`rev:${snapshotId}`);
+  if (!revisionSchema.safeParse(raw).success) return 'none';
+  return (raw as { deletedAt?: unknown }).deletedAt == null ? 'present' : 'deleted';
+}

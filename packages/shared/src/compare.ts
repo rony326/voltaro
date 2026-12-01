@@ -9,6 +9,7 @@ import type { ProjectDocs } from './project-file';
 import { labelOffset, T } from './texts';
 import { extractPage, resolveProject, type Project, type ProjectDevice, type ProjectTerminal } from './refs';
 import { pageShapes } from './scene';
+import { readWireCodes } from './wire-colors';
 import { readSymbols, type Shape, type SymbolDef } from './symbols';
 import { readTerminals } from './terminals';
 
@@ -94,6 +95,7 @@ function describe(state: ProjectState, kind: EntityKind, id: Id, pageId: Id | un
   if (kind === 'potentials') return index.potentials.get(id)?.name.value ?? id;
   if (kind === 'cables') return index.cables.get(id)?.tag.value ?? id;
   if (kind === 'railSets') return index.railSets.get(id)?.name.value ?? id;
+  if (kind === 'wireColors') return index.wireColors.get(id)?.code.value ?? id;
   if (kind === 'cores') { const c = index.cores.get(id); return c ? `${index.cables.get(c.cableId)?.tag.value ?? '?'}/${c.name.value}` : id; }
   if (kind === 'devices') return project.devices.get(id)?.tag.value ?? id;
   if (kind === 'terminals') { const t = project.terminals.get(id); return t ? `${project.devices.get(t.stripId)?.tag.value ?? '?'}:${t.number.value}` : id; }
@@ -119,16 +121,16 @@ function describe(state: ProjectState, kind: EntityKind, id: Id, pageId: Id | un
   return `${text} (${pageName(state, pageId)})`;
 }
 
-const REFERENCES: Record<string, EntityKind> = { deviceId: 'devices', terminalId: 'terminals', stripId: 'devices', coreId: 'cores', cableId: 'cables', potentialId: 'potentials', locationId: 'locations', plantId: 'plants' };
+const REFERENCES: Record<string, EntityKind> = { deviceId: 'devices', terminalId: 'terminals', stripId: 'devices', coreId: 'cores', cableId: 'cables', potentialId: 'potentials', locationId: 'locations', plantId: 'plants', colorId: 'wireColors' };
 
 function structure(before: ProjectDocs, after: ProjectDocs, a: ProjectState, b: ProjectState, location: Id | undefined): Difference[] {
   const changes: Difference[] = [];
   const index: [ProjectIndex, ProjectIndex] = [a.index, b.index];
   const left = places(before, index, location), right = places(after, index, location);
   // Verbindungspunkte tragen nur ihre Lage; sie erscheinen im grafischen Vergleich.
-  const kinds: EntityKind[] = ['plants', 'locations', 'pages', 'devices', 'terminals', 'placements', 'connections', 'texts', 'rails', 'potentials', 'cables', 'cores', 'railSets'];
+  const kinds: EntityKind[] = ['plants', 'locations', 'pages', 'devices', 'terminals', 'placements', 'connections', 'texts', 'rails', 'potentials', 'cables', 'cores', 'railSets', 'wireColors'];
   for (const kind of kinds) {
-    if (location && ['plants', 'potentials', 'cables', 'cores', 'railSets'].includes(kind)) continue;
+    if (location && ['plants', 'potentials', 'cables', 'cores', 'railSets', 'wireColors'].includes(kind)) continue;
     const old = collect(kind, left.list(kind)), now = collect(kind, right.list(kind));
     if (location && kind === 'locations') for (const map of [old, now]) for (const id of [...map.keys()]) if (id !== location) map.delete(id);
     if (location && kind === 'pages') for (const map of [old, now]) for (const id of [...map.keys()]) if (!left.wanted!.has(id)) map.delete(id);
@@ -170,7 +172,7 @@ function drawing(state: ProjectState, pageId: Id): Shape[] | null {
   const location = state.index.locations.get(page.locationId);
   return pageShapes({
     model, symbols: state.symbols, devices: project.devices, format: page.format, paths: pathCount(state.indexDoc, location, page.format),
-    rows: rowCount(state.indexDoc, location, page.format), continuation: project.continuation, title: NEUTRAL, annotations: project.annotations, potentials: state.index.potentials, terminals: project.terminals, cables: state.index,
+    rows: rowCount(state.indexDoc, location, page.format), continuation: project.continuation, title: NEUTRAL, annotations: project.annotations, potentials: state.index.potentials, wireColors: state.index.wireColors, wireCodes: readWireCodes(state.indexDoc), terminals: project.terminals, cables: state.index,
   });
 }
 

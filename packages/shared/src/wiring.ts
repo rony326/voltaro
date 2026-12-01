@@ -21,7 +21,7 @@ function createConnection(r: Recorder, a: Endpoint, b: Endpoint, via: Pt[], from
   const number = from ? { value: from.number.value, mode: from.number.mode } : { value: '', mode: 'auto' as const };
   return r.create('connections', {
     a, b, via, color: from?.color ?? '', crossSection: from?.crossSection ?? '', splitFrom: from?.id, potentialId: from?.potentialId ?? potentialId, coreId: core ?? undefined,
-    lineColor: from?.lineColor ?? undefined, join: from?.join ?? undefined, origin: from ? (from.origin ?? from.id) : undefined,
+    lineColor: from?.lineColor ?? undefined, colorId: from?.colorId ?? undefined, join: from?.join ?? undefined, origin: from ? (from.origin ?? from.id) : undefined,
   }, { number });
 }
 

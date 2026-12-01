@@ -249,3 +249,80 @@ describe('Darstellung', () => {
     expect(block.shapes.flatMap((s) => (s.t === 'text' ? [s.text] : []))).toContain('Blatt G12.3');
   });
 });
+
+describe('Blatt «Farben»', () => {
+  const filled = () => {
+    const p = plant();
+    S.applyColorTemplate(p.index, A);
+    p.page(p.s1, '1', 'Einspeisung').place('klemme', 60, 60);
+    return p;
+  };
+  const colorSheets = (p: ReturnType<typeof plant>, options: S.DocOptions = {}) =>
+    S.buildDocumentation(p.context(), { locations: [p.s1.id], ...options }).filter((s) => s.part === 'colors');
+  /** Farbmuster: die farbig gezeichneten Linien des Blatts. */
+  const samples = (sheet: S.Sheet) => sheet.draw().shapes.flatMap((s) => (s.t === 'line' && s.color ? [s] : []));
+
+  it('führt alle zwölf Einträge mit Kürzel, Farbmuster und Nutzung', () => {
+    const p = filled();
+    const [sheet, ...rest] = colorSheets(p);
+    expect(rest).toEqual([]);
+    expect([sheet!.name, sheet!.number, sheet!.format]).toEqual(['Farben', 'F1', 'A3L']);
+    const table = S.colorTable(p.context());
+    expect(table.columns.map((c) => c.label)).toEqual(['Kürzel', 'Farbe', 'Nutzung']);
+    expect(table.rows.map((r) => [r.cells[0], r.cells[2]])).toEqual(S.WIRE_COLOR_TEMPLATE.map((c) => [c.code, c.usage]));
+    const shown = texts(sheet!);
+    for (const c of S.WIRE_COLOR_TEMPLATE) expect(shown, c.code).toContain(c.code);
+    // Das Muster ersetzt den Text: Jedes Kürzel steht nur in seiner Spalte.
+    expect(shown.filter((t) => t === 'GNGE')).toHaveLength(1);
+    expect(shown).toContain('Steuerspannung AC');
+    const lines = samples(sheet!);
+    expect(lines).toHaveLength(12);
+    // Zweifarbig wie die Leitung; Weiss wird hellgrau.
+    expect(lines[0]).toMatchObject({ color: '#8b4513' });
+    expect(lines[0]).not.toHaveProperty('color2');
+    expect(lines[4]).toMatchObject({ color: '#2e9e3f', color2: '#f2d500' });
+    expect(lines[7]).toMatchObject({ color: '#c0c0c0', color2: '#0d2f81' });
+    // Jedes Muster liegt waagrecht in der Spalte «Farbe» und in einer eigenen Zeile.
+    for (const l of lines) expect(l.pts[0]![1]).toBe(l.pts[1]![1]);
+    expect(new Set(lines.map((l) => l.pts[0]![1])).size).toBe(12);
+  });
+  it('steht nach der Stückliste, vor der Kabelliste, und im Inhaltsverzeichnis', () => {
+    expect(S.DOC_PARTS.slice(-3)).toEqual(['parts', 'colors', 'cables']);
+    expect(S.PART_NAMES.colors).toBe('Farben');
+    const p = filled();
+    const sheets = S.buildDocumentation(p.context(), { locations: [p.s1.id] });
+    expect(sheets.map((s) => s.part).slice(-2)).toEqual(['parts', 'colors']);
+    const toc = texts(sheets.find((s) => s.part === 'toc')!);
+    expect(toc.filter((t) => t === 'Farben')).toHaveLength(2);
+    expect(toc).toContain('F1');
+  });
+  it('erscheint in jeder Schrankdokumentation und lässt sich abwählen', () => {
+    const p = filled();
+    const all = S.buildDocumentation(p.context()).filter((s) => s.part === 'colors');
+    expect(all.map((s) => s.section)).toEqual(['=A1+S1 Schrank +S1', '=A1+S2 Schrank +S2']);
+    expect(colorSheets(p, { parts: ['colors'] }).map((s) => s.number)).toEqual(['F1']);
+    expect(colorSheets(p, { parts: ['schematics'] })).toEqual([]);
+  });
+  it('entfällt bei leerer Tabelle, auch wenn alle Einträge gelöscht sind', () => {
+    const p = plant();
+    expect(colorSheets(p)).toEqual([]);
+    const id = S.createWireColor(p.index, A, { code: 'TQ', color: '#00aa00' }).id;
+    expect(colorSheets(p)).toHaveLength(1);
+    S.deleteWireColor(p.index, A, id);
+    expect(colorSheets(p)).toEqual([]);
+  });
+  it('lässt schwarzweiss die Muster weg und nennt die Farbe im Kürzel', () => {
+    const p = filled();
+    const [sheet] = colorSheets(p, { blackWhite: true });
+    expect(samples(sheet!)).toEqual([]);
+    for (const c of S.WIRE_COLOR_TEMPLATE) expect(texts(sheet!).filter((t) => t === c.code), c.code).toHaveLength(2);
+  });
+  it('verteilt eine lange Tabelle auf Blätter', () => {
+    const p = plant();
+    for (let i = 0; i < 80; i++) S.createWireColor(p.index, A, { code: `F${100 + i}`, color: '#00aa00' });
+    const sheets = colorSheets(p);
+    expect(sheets.length).toBeGreaterThan(1);
+    expect(sheets.map((s) => s.number)).toEqual(sheets.map((_, i) => `F${i + 1}`));
+    expect(sheets.flatMap(samples)).toHaveLength(80);
+  });
+});

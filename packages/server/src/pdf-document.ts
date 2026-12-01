@@ -6,7 +6,7 @@ import {
 import { renderPdf, type PdfPage } from './pdf-render';
 
 export const MAX_SHEETS = 4000;
-export interface ExportRequest extends DocOptions { blackWhite?: boolean; controlMark?: boolean }
+export interface ExportRequest extends DocOptions { controlMark?: boolean }
 export interface DocumentInput { projectId: Id; projectName: string; documents: Map<string, Uint8Array>; request: ExportRequest; fontPath: string }
 export type DocumentResult = Uint8Array | 'empty' | 'too-large';
 

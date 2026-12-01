@@ -24,6 +24,8 @@ export interface Placement {
 export interface Junction { id: Id; pos: Pt; railId?: Id | null }
 export interface Rail { id: Id; potentialId: Id; y: number; x1: number; x2: number }
 export interface Connection { id: Id; a: Endpoint; b: Endpoint; via: Pt[]; color: string; crossSection: string; number: MvValue; splitFrom: Id | null; potentialId?: Id | null; coreId?: Id | null; lineColor?: string | null;
+  /** Eintrag der Farbtabelle. */
+  colorId?: Id | null;
   /** Darstellung an Anschlüssen mit mehreren Leitungen; `null` = Vorgabe. */
   join?: TapStyle | null;
   /** Beim Teilen entstandene Hälften: die ursprüngliche Verbindung. */
@@ -92,7 +94,7 @@ export function readPage(doc: Y.Doc): PageModel {
     model.junctions.set(id, { id, pos: y === undefined ? pos : [pos[0], y], ...(railId ? { railId } : {}) });
   }
   for (const { id, plain, mv } of live('connections'))
-    model.connections.set(id, { id, a: plain.a as Endpoint, b: plain.b as Endpoint, via: plain.via as Pt[], color: plain.color as string, crossSection: plain.crossSection as string, number: mv('number'), splitFrom: (plain.splitFrom as Id | undefined) ?? null, potentialId: (plain.potentialId as Id | undefined) ?? null, coreId: (plain.coreId as Id | undefined) ?? null, lineColor: readColor(plain.lineColor), join: TAP_STYLES.find((s) => s === plain.join) ?? null, origin: isId(plain.origin) ? plain.origin : null });
+    model.connections.set(id, { id, a: plain.a as Endpoint, b: plain.b as Endpoint, via: plain.via as Pt[], color: plain.color as string, crossSection: plain.crossSection as string, number: mv('number'), splitFrom: (plain.splitFrom as Id | undefined) ?? null, potentialId: (plain.potentialId as Id | undefined) ?? null, coreId: (plain.coreId as Id | undefined) ?? null, lineColor: readColor(plain.lineColor), colorId: (plain.colorId as Id | undefined) ?? null, join: TAP_STYLES.find((s) => s === plain.join) ?? null, origin: isId(plain.origin) ? plain.origin : null });
   for (const { id, plain } of live('texts')) model.texts.set(id, { id, pos: plain.pos as Pt, text: plain.text as string, size: plain.size as number });
   return model;
 }

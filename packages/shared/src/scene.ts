@@ -1,8 +1,10 @@
 import { simplify, transform, type Dir, type Pt } from './geometry';
 import type { LineStyle, PageFormat } from './entities';
-import { branchPoints, byAge, computeNets, connectionRoute, endpointKey, FRAME, netPotentials, pathEdges, pinLoops, resolveEndpoint, rowEdges, SHEETS, UNKNOWN_SYMBOL, type Connection, type Device, type Endpoint, type Junction, type PageModel, type Placement, type Rail } from './page';
+import { branchPoints, byAge, computeNets, connectionRoute, endpointKey, FRAME, pathEdges, pinLoops, resolveEndpoint, rowEdges, SHEETS, UNKNOWN_SYMBOL, type Connection, type Device, type Endpoint, type Junction, type PageModel, type Placement, type Rail } from './page';
 import type { Id } from './ids';
-import type { Cable, Core, Potential } from './index-doc';
+import type { Cable, Core, Potential, WireColor } from './index-doc';
+import { displayPotentials } from './pass-through';
+import { dotColor, potentialLook, wireLooks, type WireLook } from './wire-colors';
 import { titleBlock, type Image } from './layout';
 import { DEFAULT_TITLE, type Logo, type TitleCell } from './project-data';
 import type { RailContinuation } from './refs';
@@ -68,17 +70,28 @@ export function placementShapes(p: Placement, symbol: SymbolDef | undefined, tag
   return shapes;
 }
 
-export function connectionShapes(c: Connection, path: Pt[], potential = '', core = '', style: LineStyle = 'solid', color?: string): Shape[] {
+/** Längstes gerades Teilstück eines Wegs: Index und Länge. Schräge Stücke zählen 0. */
+function longestStraight(path: Pt[]): { index: number; length: number } {
+  let index = 0, length = -1;
+  for (let i = 0; i + 1 < path.length; i++) {
+    // Schräge Enden tragen keine Beschriftung, solange es ein gerades Stück gibt.
+    const l = axisOf(path[i]!, path[i + 1]!) === null ? 0 : Math.abs(path[i + 1]![0] - path[i]![0]) + Math.abs(path[i + 1]![1] - path[i]![1]);
+    if (l > length) [index, length] = [i, l];
+  }
+  return { index, length };
+}
+
+/**
+ * Leitung mit ihrer Beschriftung am längsten geraden Stück. `code`: Farbkürzel, das hier steht (siehe `wireCodes`);
+ * ein ausgefülltes Textfeld Aderfarbe steht an seiner Stelle.
+ */
+export function connectionShapes(c: Connection, path: Pt[], potential = '', core = '', style: LineStyle = 'solid', look: Omit<WireLook, 'code'> = {}, code = ''): Shape[] {
   const dash = lineDash(style);
-  const shapes: Shape[] = [{ t: 'line', pts: path, ...(dash ? { dash } : {}), ...(color ? { color } : {}) }];
-  const label = [potential, core, c.number.value, c.color, c.crossSection && `${c.crossSection} mm²`].filter(Boolean).join(' ');
+  const colors = look.color ? { color: look.color, ...(look.color2 ? { color2: look.color2 } : {}) } : {};
+  const shapes: Shape[] = [{ t: 'line', pts: path, ...(dash ? { dash } : {}), ...colors }];
+  const label = [potential, core, c.number.value, c.color || code, c.crossSection && `${c.crossSection} mm²`].filter(Boolean).join(' ');
   if (label) {
-    let best = 0, length = -1;
-    for (let i = 0; i + 1 < path.length; i++) {
-      // Schräge Enden tragen keine Beschriftung, solange es ein gerades Stück gibt.
-      const l = axisOf(path[i]!, path[i + 1]!) === null ? 0 : Math.abs(path[i + 1]![0] - path[i]![0]) + Math.abs(path[i + 1]![1] - path[i]![1]);
-      if (l > length) [best, length] = [i, l];
-    }
+    const best = longestStraight(path).index;
     const a = path[best]!, b = path[best + 1]!;
     const mx = Math.round((a[0] + b[0]) / 2), my = Math.round((a[1] + b[1]) / 2);
     shapes.push(a[0] === b[0]
@@ -93,6 +106,37 @@ type Dash = Extract<Shape, { t: 'line' }>['dash'];
 export const lineDash = (style: LineStyle | undefined): Dash => (style === 'dash' ? true : style === 'dashdot' ? 'dashdot' : undefined);
 /** Strichmuster in 1/100 mm für Bildschirm und PDF. */
 export const dashPattern = (dash: Dash): number[] | null => (dash === 'dashdot' ? [400, 100, 50, 100] : dash ? [150, 100] : null);
+
+/** Länge der Abschnitte einer zweifarbigen durchgezogenen Linie: 3 mm. */
+export const COLOR_STEP = 300;
+/** Ein Strich einer Linie: Farbe (ohne = schwarz), Strichmuster (`null` = durchgezogen) und dessen Versatz. */
+export interface Stroke { color?: string; dash: number[] | null; offset: number }
+
+/**
+ * Wie Bildschirm und PDF eine Linie zeichnen. Zweifarbig durchgezogen: die erste Farbe ganz, darüber die zweite in
+ * Abschnitten von 3 mm. Zweifarbig gestrichelt: die Striche wechseln die Farbe, die Lücken bleiben. `mono`: alles
+ * schwarz im ursprünglichen Muster (Schwarzweiss-PDF).
+ */
+export function lineStrokes(s: Extract<Shape, { t: 'line' }>, mono = false): Stroke[] {
+  const dash = dashPattern(s.dash);
+  const base: Stroke = { ...(!mono && s.color ? { color: s.color } : {}), dash, offset: 0 };
+  if (mono || !s.color || !s.color2) return [base];
+  if (!dash) return [base, { color: s.color2, dash: [COLOR_STEP, COLOR_STEP], offset: COLOR_STEP }];
+  // Mit ungerader Zahl von Strichen das Muster verdoppeln, damit jeder Strich abwechselnd gefärbt wird.
+  const cycle = (dash.length / 2) % 2 ? [...dash, ...dash] : dash;
+  const total = cycle.reduce((a, b) => a + b, 0);
+  /** Jeder zweite Strich ab dem Strich `from`; die übrigen werden Lücke. */
+  const every = (from: number): number[] => {
+    const rotated = [...cycle.slice(2 * from), ...cycle.slice(0, 2 * from)];
+    const out: number[] = [];
+    for (let i = 0; i < rotated.length; i += 2) {
+      if ((i / 2) % 2 === 0) out.push(rotated[i]!, rotated[i + 1]!);
+      else out[out.length - 1]! += rotated[i]! + rotated[i + 1]!;
+    }
+    return out;
+  };
+  return [{ ...base, dash: every(0) }, { color: s.color2, dash: every(1), offset: total - cycle[0]! - cycle[1]! }];
+}
 
 /** Länge des schrägen Endes einer durchgeschlauften Leitung. */
 const LOOP = 250;
@@ -116,9 +160,9 @@ function tapOf(model: PageModel, potentials: Map<Id, Potential> | undefined, j: 
 }
 
 /** Punkt am Abgriff in der Farbe der Schiene; ohne Schiene ein offenes Ende (`open`) als Kreis. */
-export function junctionShapes(model: PageModel, potentials: Map<Id, Potential> | undefined, j: Junction, open = false): Shape[] {
+export function junctionShapes(model: PageModel, potentials: Map<Id, Potential> | undefined, j: Junction, open = false, wireColors?: Map<Id, WireColor>): Shape[] {
   const tap = tapOf(model, potentials, j);
-  const color = j.railId ? potentials?.get(model.rails.get(j.railId)?.potentialId ?? '')?.color : null;
+  const color = j.railId ? dotColor(potentialLook(potentials?.get(model.rails.get(j.railId)?.potentialId ?? ''), wireColors && { wireColors })) : null;
   if (tap) return tap === 'dot' ? [{ t: 'circle', c: j.pos, r: 70, fill: true, ...(color ? { color } : {}) }] : [];
   return open ? [{ t: 'circle', c: j.pos, r: 70 }] : [];
 }
@@ -334,13 +378,14 @@ export const wirePaths = (model: PageModel, symbols: Map<string, SymbolDef>, pot
   wireRoutes(model, symbols, potentials).paths;
 
 /**
- * Linienart je Leitung, nur wo sie nicht durchgezogen ist: Leitungen im Netz einer Schiene bis zum nächsten Gerät,
- * dahinter das von Hand gesetzte Potenzial. Widersprüchliche Netze bleiben durchgezogen.
+ * Linienart je Leitung, nur wo sie nicht durchgezogen ist: Leitungen im Netz einer Schiene bis zum nächsten Gerät
+ * und durch durchgehende Pole weiter (`displayPotentials`), dahinter das von Hand gesetzte Potenzial. Widersprüchliche
+ * Netze bleiben durchgezogen.
  */
 export function wireStyles(model: PageModel, potentials: Map<Id, Potential> | undefined): Map<Id, LineStyle> {
   const result = new Map<Id, LineStyle>();
   if (!potentials) return result;
-  for (const [id, potentialId] of netPotentials(model)) {
+  for (const [id, potentialId] of displayPotentials(model)) {
     const style = potentials.get(potentialId)?.style;
     if (style && style !== 'solid') result.set(id, style);
   }
@@ -348,24 +393,43 @@ export function wireStyles(model: PageModel, potentials: Map<Id, Potential> | un
 }
 
 /**
- * Farbe je Leitung, nur wo sie nicht schwarz ist: die eigene Linienfarbe, sonst die Farbe des Potenzials ihres Netzes.
- * Widersprüchliche Netze bleiben schwarz. Die Aderfarbe färbt nichts.
+ * Farbkürzel je Leitung, die es trägt: einmal je zusammenhängender Leitung (über Verbindungspunkte, nicht über Geräte)
+ * und Kürzel, an der Leitung mit dem längsten geraden Stück. `on`: Projekteinstellung `wireCodes`.
  */
-export function wireColors(model: PageModel, potentials: Map<Id, Potential> | undefined): Map<Id, string> {
+export function wireCodes(model: PageModel, looks: Map<Id, WireLook>, paths: Map<Id, Pt[]>, on = true): Map<Id, string> {
   const result = new Map<Id, string>();
-  const nets = netPotentials(model);
-  for (const c of model.connections.values()) {
-    const potential = nets.get(c.id);
-    const color = c.lineColor ?? (potential ? potentials?.get(potential)?.color : null);
-    if (color) result.set(c.id, color);
+  if (!on) return result;
+  const parent = new Map<string, string>();
+  const find = (k: string): string => {
+    let root = k;
+    while (parent.has(root)) root = parent.get(root)!;
+    for (let x = k; x !== root;) { const next = parent.get(x)!; parent.set(x, root); x = next; }
+    return root;
+  };
+  for (const c of model.connections.values()) for (const e of [c.a, c.b]) if ('junction' in e) {
+    const [x, y] = [find(`c:${c.id}`), find(`j:${e.junction}`)];
+    if (x !== y) parent.set(x, y);
   }
+  const best = new Map<string, { id: Id; length: number; free: boolean }>();
+  for (const c of [...model.connections.values()].sort(byAge)) {
+    const code = looks.get(c.id)?.code, path = paths.get(c.id);
+    if (!code || !path) continue;
+    const key = `${find(`c:${c.id}`)}|${code}`, length = longestStraight(path).length;
+    // Ein Text Aderfarbe steht an der Stelle des Kürzels; ein Träger ohne Text geht vor, damit es nicht ganz verschwindet.
+    const free = !c.color;
+    const found = best.get(key);
+    if (!found || (free && !found.free) || (free === found.free && length > found.length)) best.set(key, { id: c.id, length, free });
+  }
+  for (const [key, { id, free }] of best) if (free || !result.has(id)) result.set(id, key.slice(key.indexOf('|') + 1));
   return result;
 }
 
-/** Verzweigungspunkte nach den Wegen aus `wireRoutes`; ein Punkt auf einer farbigen Leitung erhält deren Farbe. */
-export function branchShapes(model: PageModel, symbols: Map<string, SymbolDef>, colors: Map<Id, string>, { paths, looped }: ReturnType<typeof wireRoutes>): Shape[] {
+/** Verzweigungspunkte nach den Wegen aus `wireRoutes`; ein Punkt auf einer farbigen Leitung erhält deren Farbe (`dotColor`). */
+export function branchShapes(model: PageModel, symbols: Map<string, SymbolDef>, looks: Map<Id, WireLook>, { paths, looped }: ReturnType<typeof wireRoutes>): Shape[] {
   const at = new Map<string, string>();
-  for (const [id, color] of colors) {
+  for (const [id, look] of looks) {
+    const color = dotColor(look);
+    if (!color) continue;
     const c = model.connections.get(id);
     const path = c && connectionRoute(model, symbols, c);
     for (const p of [...(path ?? []), ...(paths.get(id) ?? [])]) if (!at.has(p.join())) at.set(p.join(), color);
@@ -383,16 +447,20 @@ export function branchShapes(model: PageModel, symbols: Map<string, SymbolDef>, 
 const ARROW = 300, REF_GAP = 100, REF_SIZE = 220;
 
 /**
- * Schiene in ihrer Linienart mit dem Potenzialnamen am linken Ende. Hat sie eine Fortsetzung, steht dort ein Pfeil
- * in Flussrichtung und der Verweis; dessen Text trägt die Nachbarseite als Sprungziel.
+ * Schiene in ihrer Linienart und im Aussehen ihres Potenzials (`potentialLook`, auch zweifarbig) mit dem
+ * Potenzialnamen am linken Ende. Hat sie eine Fortsetzung, steht dort ein Pfeil in Flussrichtung und der Verweis;
+ * dessen Text trägt die Nachbarseite als Sprungziel.
  */
-export function railShapes(rail: Rail, potential: Potential | undefined, c: RailContinuation): Shape[] {
+export function railShapes(rail: Rail, potential: Potential | undefined, c: RailContinuation, wireColors?: Map<Id, WireColor>): Shape[] {
   const { y } = rail;
   const x1 = Math.min(rail.x1, rail.x2), x2 = Math.max(rail.x1, rail.x2);
   const dash = lineDash(potential?.style);
-  const color = potential?.color ? { color: potential.color } : {};
+  const look = potentialLook(potential, wireColors && { wireColors });
+  const dot = dotColor(look);
+  const color = dot ? { color: dot } : {};
+  const line = look.color ? { color: look.color, ...(look.color2 ? { color2: look.color2 } : {}) } : {};
   const shapes: Shape[] = [
-    { t: 'line', pts: [[x1, y], [x2, y]], ...(dash ? { dash } : {}), ...color },
+    { t: 'line', pts: [[x1, y], [x2, y]], ...(dash ? { dash } : {}), ...line },
     { t: 'text', at: [x1 + 100, y - 80], text: potential?.name.value || '?', size: REF_SIZE, anchor: 'start', ...color },
   ];
   const arrow = (tip: number): Shape => ({ t: 'line', closed: true, fill: true, pts: [[tip, y], [tip - ARROW, y - 120], [tip - ARROW, y + 120]], ...color });
@@ -472,24 +540,29 @@ export interface PageContent {
   /** Querverweise und Beschriftungen aus der projektweiten Auswertung, je mit dem Schlüssel ihrer Verschiebung. */
   annotations?: { get(id: Id): { shape: Text; key: string }[] | undefined };
   potentials?: Map<Id, Potential>;
+  /** Farbtabelle; ohne Angabe zeigen Verweise darauf weder Farbe noch Kürzel. */
+  wireColors?: Map<Id, WireColor>;
+  /** Projekteinstellung `wireCodes` (`readWireCodes`), Vorgabe ein. */
+  wireCodes?: boolean;
   terminals?: Map<Id, Terminal>;
   cables?: { cables: Map<Id, Cable>; cores: Map<Id, Core> };
 }
 
 /** Alle Formen einer Seite. */
-export function pageShapes({ model, symbols, devices, format, paths, title, rows = 0, continuation, annotations, potentials, terminals, cables }: PageContent): Shape[] {
+export function pageShapes({ model, symbols, devices, format, paths, title, rows = 0, continuation, annotations, potentials, wireColors, wireCodes: codesOn = true, terminals, cables }: PageContent): Shape[] {
   const shapes = sheetShapes(format, paths, title, rows);
-  for (const r of model.rails.values()) shapes.push(...railShapes(r, potentials?.get(r.potentialId), continuation?.(r.id) ?? {}));
-  const styles = wireStyles(model, potentials), colors = wireColors(model, potentials);
+  for (const r of model.rails.values()) shapes.push(...railShapes(r, potentials?.get(r.potentialId), continuation?.(r.id) ?? {}, wireColors));
+  const styles = wireStyles(model, potentials), looks = wireLooks(model, { potentials: potentials ?? new Map<Id, Potential>(), wireColors: wireColors ?? new Map<Id, WireColor>() });
   const routes = wireRoutes(model, symbols, potentials);
+  const codes = wireCodes(model, looks, routes.paths, codesOn);
   for (const c of model.connections.values()) {
     const path = routes.paths.get(c.id);
-    if (path) shapes.push(...connectionShapes(c, path, (c.potentialId && potentials?.get(c.potentialId)?.name.value) || '', coreLabel(c.coreId, cables), styles.get(c.id), colors.get(c.id)));
+    if (path) shapes.push(...connectionShapes(c, path, (c.potentialId && potentials?.get(c.potentialId)?.name.value) || '', coreLabel(c.coreId, cables), styles.get(c.id), looks.get(c.id), codes.get(c.id)));
   }
-  const branches = branchShapes(model, symbols, colors, routes);
+  const branches = branchShapes(model, symbols, looks, routes);
   const taken = new Set(branches.map((p) => (p.t === 'circle' ? p.c.join() : '')));
   shapes.push(...branches);
-  for (const j of model.junctions.values()) if (!taken.has(j.pos.join())) shapes.push(...junctionShapes(model, potentials, j));
+  for (const j of model.junctions.values()) if (!taken.has(j.pos.join())) shapes.push(...junctionShapes(model, potentials, j, false, wireColors));
   for (const p of model.placements.values()) {
     shapes.push(...placementShapes(p, symbols.get(p.symbol), placementTag(p, devices, terminals)));
     for (const a of annotations?.get(p.id) ?? []) shapes.push(placeLabel(a.shape, a.key, p));

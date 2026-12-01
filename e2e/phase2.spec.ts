@@ -203,3 +203,27 @@ test('Leistung: 500 Symbole auf einer Seite', async ({ open }) => {
   expect(dragging.median).toBeLessThan(70);
   expect(zooming.median).toBeLessThan(50);
 });
+
+test('Leitung mit unbekannter Farbe: Die Seite meldet sie in den Prüfungen', async ({ open }) => {
+  const { admin: { page } } = await team(open, []);
+  const ctx: S.CommandContext = { userId: 'x', now: Date.now };
+  const index = new Y.Doc(), location = new Y.Doc(), sheet = new Y.Doc();
+  S.initDoc(index); S.initDoc(location); S.initDoc(sheet);
+  const plant = S.createPlant(index, ctx, { tag: '=A', name: '' }).id;
+  const locationId = S.createLocation(index, ctx, { plantId: plant, tag: '+S', name: '' }).id;
+  const pageId = S.createPage(index, ctx, { locationId, name: 'Farbe' }).id;
+  const target = { indexDoc: index, locationDoc: location, pageDoc: sheet, locationId };
+  const fuse = S.symbolFragment(S.LIBRARY.find((s) => s.id === 'basis:sicherung')!);
+  const [a, b] = [5000, 12000].map((y) => S.insertFragment(target, ctx, fuse, [10000, y]).ids[0]!) as [string, string];
+  S.connect(sheet, ctx, S.readSymbols(index), { type: 'pin', placement: a, pin: '2' }, { type: 'pin', placement: b, pin: '1' });
+  S.setPlain(sheet, ctx, { kind: 'connections', id: [...S.readPage(sheet).connections.keys()][0]!, field: 'colorId' }, S.newId());
+  const file = S.writeProjectFile({ index, locations: new Map([[locationId, location]]), pages: new Map([[pageId, sheet]]) }, 'Farbe', new Date());
+  await page.getByRole('button', { name: 'Zurück' }).click();
+  await page.locator('input[type=file]').setInputFiles({ name: 'farbe.voltaro', mimeType: 'application/zip', buffer: Buffer.from(file) });
+  await expect(tree(page).locator('.node.pages')).toHaveCount(1);
+  await openPage(page);
+  const hint = page.getByRole('region', { name: 'Prüfungen' }).getByRole('button', { name: 'Farbe ist gelöscht oder unbekannt' });
+  await expect(hint).toHaveCount(1);
+  await hint.click();
+  await expect(canvas(page).locator('[data-kind="connection"].selected')).toHaveCount(1);
+});

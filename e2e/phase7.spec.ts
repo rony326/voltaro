@@ -94,6 +94,13 @@ test('Versionsstand sichern, vergleichen und wiederherstellen', async ({ open })
   const { members: [editor, other] } = await sheet(open, ['editor', 'editor']);
   const e = editor!.page, o = other!.page;
   await place(e, 'Leitungsschutzschalter 1', 100, 60);
+  // Farbige Schienen (Farbtabelle der Vorlage) erscheinen im Vergleich in der Farbe des Vergleichs.
+  await canvas(e).click({ position: { x: 5, y: 5 } });
+  await e.keyboard.press('s');
+  await e.getByRole('complementary', { name: 'Schienensätze' }).getByRole('button', { name: '3L+N', exact: true }).click();
+  await click(e, 100, 30);
+  await expect(elements(e, 'rail')).toHaveCount(4);
+  await e.keyboard.press('Escape');
   await saved(e);
   let dialog = await review(e);
   await dialog.getByLabel('Name des Versionsstands').fill('Vor Umbau');
@@ -108,6 +115,9 @@ test('Versionsstand sichern, vergleichen und wiederherstellen', async ({ open })
   const item = dialog.locator('li', { hasText: 'Vor Umbau' }).first();
   await item.getByRole('button', { name: 'Vergleichen' }).click();
   await expect(dialog.getByTestId('changes')).toContainText('→ -F99');
+  const same = dialog.getByTestId('page-diff').locator('.diff-same .colored');
+  await expect(same).not.toHaveCount(0);
+  for (const shape of await same.all()) expect(await shape.evaluate((x) => getComputedStyle(x).color)).toBe('rgb(167, 173, 169)');
   await item.getByRole('button', { name: 'Wiederherstellen' }).click();
   await expect(dialog).toContainText('Vor Wiederherstellung von Vor Umbau');
   await close(e);
@@ -167,4 +177,46 @@ test('Anmeldung über den Anbieter: nur für vorhandene Konten', async ({ open }
   await openProject(page, id);
   await admin.page.goto('/#/konten');
   await expect(admin.page.locator('li', { hasText: email })).toContainText('mit Anmeldedienst verknüpft');
+});
+
+test('Stände in die Revisionsliste übernehmen', async ({ open }) => {
+  test.slow();
+  const { admin, members: [reader] } = await sheet(open, ['reader']);
+  const a = admin.page;
+  await saved(a);
+  let dialog = await review(a);
+  await dialog.getByLabel('Name des Versionsstands').fill('Stand Mai');
+  await dialog.getByLabel('Bemerkung').fill('Vor der Abnahme');
+  await dialog.getByRole('button', { name: 'Versionsstand sichern' }).click();
+  const item = dialog.getByRole('listitem').filter({ hasText: 'Stand Mai' });
+  await item.getByRole('button', { name: 'In Revisionsliste übernehmen' }).click();
+  await expect(item).toContainText('bereits übernommen');
+  await expect(item.getByRole('button', { name: 'In Revisionsliste übernehmen' })).toHaveCount(0);
+  await close(a);
+
+  await a.getByRole('button', { name: 'Projektdaten' }).click();
+  dialog = a.getByRole('dialog');
+  const table = dialog.getByRole('region', { name: 'Revisionen' });
+  await expect(table.getByRole('row', { name: /Stand Mai.*Vor der Abnahme/ })).toHaveCount(1);
+  await table.getByRole('button', { name: /^.* Stand Mai$/ }).click();
+  await expect(table.getByRole('row', { name: /Stand Mai/ })).toHaveCount(0);
+  await close(a);
+
+  dialog = await review(a);
+  await expect(dialog.getByRole('listitem').filter({ hasText: 'Stand Mai' }).getByRole('button', { name: 'In Revisionsliste übernehmen' })).toBeVisible();
+
+  // Freigabe schreibt die Zeile selbst: «bereits übernommen».
+  const row = dialog.getByTestId('cabinet-+S1');
+  await row.getByLabel('Änderungstext').fill('Erstausgabe');
+  await row.getByRole('button', { name: 'Zur Prüfung einreichen' }).click();
+  await row.getByRole('button', { name: 'Freigeben' }).click();
+  await expect(row).toContainText('Freigegeben, Revision A');
+  const approved = dialog.getByRole('listitem').filter({ hasText: 'freigegeben' });
+  await expect(approved).toContainText('bereits übernommen');
+  await close(a);
+
+  const r = reader!.page;
+  const readerDialog = await review(r);
+  await expect(readerDialog.getByRole('listitem').filter({ hasText: 'Stand Mai' })).toBeVisible();
+  await expect(readerDialog.getByRole('button', { name: 'In Revisionsliste übernehmen' })).toHaveCount(0);
 });

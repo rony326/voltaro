@@ -8,6 +8,7 @@ import { byOrder, readIndex, type ProjectIndex } from './index-doc';
 import { connectionRoute, endpointKey, MAX_WIRES, netPotentials, pinSlot, pinWires, resolveEndpoint, type Endpoint, type PageModel } from './page';
 import { keyFunction, type SymbolDef } from './symbols';
 import type { Terminal } from './terminals';
+import { templateColorId } from './wire-colors';
 import { asPinTarget, connect, type WireLink, type WireTarget } from './wiring';
 
 export type PoleRole = 'n' | 'pe' | 'phase';
@@ -183,15 +184,17 @@ export function endPotentials(model: PageModel, symbols: Map<string, SymbolDef>,
 
 /**
  * Potenzial «N» bzw. «PE» für eine neue Leitung mit diesen Enden: das erste lebende gleichnamige, sonst neu angelegt
- * (N gestrichelt, PE strichpunktiert). Ohne N/PE oder mit beiden zugleich `null`.
+ * (N gestrichelt, PE strichpunktiert, mit ihrem
+ * Eintrag der Farbtabelle). Ohne N/PE oder mit beiden zugleich `null`.
  */
 export function autoPotential(indexDoc: Y.Doc, ctx: CommandContext, ends: Pole['role'][]): { id: Id; applied: AppliedCommand } | null {
   const n = ends.includes('n'), pe = ends.includes('pe');
   if (n === pe) return null;
   const name = n ? 'N' : 'PE';
-  const existing = [...readIndex(indexDoc).potentials.values()].sort(byOrder).find((p) => !p.deleted && p.name.value === name);
+  const index = readIndex(indexDoc);
+  const existing = [...index.potentials.values()].sort(byOrder).find((p) => !p.deleted && p.name.value === name);
   if (existing) return { id: existing.id, applied: { label: 'Potenzial anlegen', changes: [] } };
-  return createPotential(indexDoc, ctx, name, { style: n ? 'dash' : 'dashdot' });
+  return createPotential(indexDoc, ctx, name, { style: n ? 'dash' : 'dashdot', colorId: templateColorId(index, name) });
 }
 
 /** Die ersten `count` Pole ab dem angeklickten. */

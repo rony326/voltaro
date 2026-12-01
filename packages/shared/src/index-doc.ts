@@ -3,7 +3,7 @@ import { isLazyField, KINDS, readColor, ENTITY_KINDS, mvFields, plainFields, typ
 import { isId, type Id } from './ids';
 import { flatEntries, resolveMv, type MvValue } from './mv';
 
-export const SCHEMA_VERSION = 7;
+export const SCHEMA_VERSION = 8;
 /**
  * Ältester Programmstand, der sich verbinden darf. Wird nur bei einer brechenden Änderung erhöht; dann müssen
  * auch die lokalen Speichernamen getrennt werden, damit alte Offline-Daten nicht eingespielt werden.
@@ -26,7 +26,9 @@ export interface Location {
 export interface Page {
   kind: 'pages'; id: Id; locationId: Id; number: MvValue; name: MvValue; order: string; deleted: boolean; type: PageType; format: PageFormat;
 }
-export interface Potential { kind: 'potentials'; id: Id; name: MvValue; order: string; deleted: boolean; style: LineStyle; tap: TapStyle; color: string | null }
+export interface Potential { kind: 'potentials'; id: Id; name: MvValue; order: string; deleted: boolean; style: LineStyle; tap: TapStyle; color: string | null; colorId: Id | null }
+/** Eintrag der Farbtabelle. Ein ungültiger Farbwert wird übergangen: `color` ist dann leer, `color2` null. */
+export interface WireColor { kind: 'wireColors'; id: Id; code: MvValue; color: string; color2: string | null; usage: string; order: string; deleted: boolean }
 export interface RailEntry { name: string; style: LineStyle; tap: TapStyle }
 /** Eigener Satz, wie gespeichert. Zusammen mit den eingebauten liefert ihn `railSets`. */
 export interface StoredRailSet { kind: 'railSets'; id: Id; name: MvValue; order: string; deleted: boolean; entries: RailEntry[] }
@@ -43,6 +45,7 @@ export interface ProjectIndex {
   cables: Map<Id, Cable>;
   cores: Map<Id, Core>;
   railSets: Map<Id, StoredRailSet>;
+  wireColors: Map<Id, WireColor>;
   /** Nicht schemakonforme Objekte: werden gemeldet, nicht dargestellt und nicht gelöscht. */
   invalid: InvalidEntity[];
 }
@@ -83,12 +86,13 @@ export function readIndex(doc: Y.Doc): ProjectIndex {
   const version = doc.getMap('meta').get('schemaVersion');
   const result: ProjectIndex = {
     schemaVersion: typeof version === 'number' ? version : 0,
-    plants: new Map(), locations: new Map(), pages: new Map(), potentials: new Map(), cables: new Map(), cores: new Map(), railSets: new Map(), invalid: [],
+    plants: new Map(), locations: new Map(), pages: new Map(), potentials: new Map(), cables: new Map(), cores: new Map(), railSets: new Map(), wireColors: new Map(), invalid: [],
   };
   for (const kind of ENTITY_KINDS) {
     for (const { id, plain, mv } of readEntities(doc, kind, result.invalid)) {
       const common = { id, order: plain.order as string, deleted: plain.deletedAt != null };
-      if (kind === 'potentials') result.potentials.set(id, { kind, ...common, name: mv('name'), style: (plain.style as LineStyle | undefined) ?? 'solid', tap: (plain.tap as TapStyle | undefined) ?? 'dot', color: readColor(plain.color) });
+      if (kind === 'potentials') result.potentials.set(id, { kind, ...common, name: mv('name'), style: (plain.style as LineStyle | undefined) ?? 'solid', tap: (plain.tap as TapStyle | undefined) ?? 'dot', color: readColor(plain.color), colorId: (plain.colorId as Id | undefined) ?? null });
+      else if (kind === 'wireColors') result.wireColors.set(id, { kind, ...common, code: mv('code'), color: readColor(plain.color) ?? '', color2: readColor(plain.color2), usage: plain.usage as string });
       else if (kind === 'railSets') result.railSets.set(id, { kind, ...common, name: mv('name'), entries: plain.entries as RailEntry[] });
       else if (kind === 'cables') result.cables.set(id, { kind, ...common, tag: mv('tag'), type: plain.type as string });
       else if (kind === 'cores') result.cores.set(id, { kind, ...common, cableId: plain.cableId as Id, name: mv('name'), color: plain.color as string, crossSection: plain.crossSection as string });

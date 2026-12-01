@@ -7,7 +7,8 @@ import { MvField } from '../MvField';
 import type { ProjectSession, Snapshot } from '../session';
 import type { Navigation } from './Canvas';
 import { CoreSelect, TerminalAssignment } from './Assignments';
-import { ColorField, RailDetails } from './Rails';
+import { RailDetails } from './Rails';
+import { ColorSelect } from '../WireColors';
 import { PotentialSelect, References } from './References';
 import type { PageState } from './usePage';
 
@@ -118,7 +119,7 @@ export function ElementDetails({ session, snap, state, nav }: { session: Project
         </select></label>
         <PlainInput key={`q${id}`} label={T.crossSection} value={connection.crossSection} readOnly={readOnly} onSave={(v) => set('connections', 'crossSection', v.trim().slice(0, 20))} />
         <CoreSelect session={session} snap={snap} state={state} id={id} />
-        <ColorField label={T.lineColor} value={connection.lineColor ?? null} readOnly={readOnly} onChange={(c) => set('connections', 'lineColor', c)} />
+        <ColorSelect session={session} snap={snap} doc={handle.doc} target={{ kind: 'connections', id, freeField: 'lineColor' }} label={T.lineColor} colorId={connection.colorId ?? null} free={connection.lineColor ?? null} />
         <PotentialSelect session={session} snap={snap} state={state} kind="connections" id={id} value={connection.potentialId ?? null} />
         {('placement' in connection.a || 'placement' in connection.b) && <>
           <label className="plain">{T.pinJoin}<select aria-label={T.pinJoin} value={connection.join ?? ''} disabled={readOnly} onChange={(e) => set('connections', 'join', e.target.value || null)}>

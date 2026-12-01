@@ -14,10 +14,12 @@ function setup(rails: string[] = []) {
     S.setPlain(p.s1.doc, A, { kind: 'terminals', id: page.model().placements.get(placement)!.terminalId!, field: 'kind' }, value);
   const wire = (from: S.WireTarget, to: S.WireTarget, who = A) => S.connect(page.doc, who, symbols(), from, to, [], link());
   const live = (name: string) => [...index().potentials.values()].filter((x) => !x.deleted && x.name.value === name);
-  const shapes = () => S.pageShapes({ model: page.model(), symbols: symbols(), devices: new Map(), format: 'A3L', paths: 10, title: { project: '', plant: '', location: '', pageNumber: '', pageName: '' }, potentials: index().potentials });
+  const shapes = () => S.pageShapes({ model: page.model(), symbols: symbols(), devices: new Map(), format: 'A3L', paths: 10, title: { project: '', plant: '', location: '', pageNumber: '', pageName: '' }, potentials: index().potentials, wireColors: index().wireColors });
   return { p, page, ids, symbols, index, link, pin, rail, kind, wire, live, shapes };
 }
 
+/** Farbe je Leitung, wo sie nicht schwarz ist. */
+const wireColors = (model: S.PageModel, index: S.ProjectIndex) => new Map([...S.wireLooks(model, index)].flatMap(([id, look]) => (look.color ? [[id, look.color] as const] : [])));
 const only = <T>(map: Map<string, T>): T => { expect(map.size).toBe(1); return [...map.values()][0]!; };
 
 describe('N und PE beim Zeichnen', () => {
@@ -99,7 +101,7 @@ describe('N und PE beim Zeichnen', () => {
     expect(t.live('N')).toHaveLength(0);
     expect(S.netPotentials(t.page.model()).get(c.id)).toBe(railPotential);
     expect(S.wireStyles(t.page.model(), t.index().potentials).get(c.id)).toBe('dash');
-    expect(S.wireColors(t.page.model(), t.index().potentials).get(c.id)).toBe('#0000ff');
+    expect(wireColors(t.page.model(), t.index()).get(c.id)).toBe('#0000ff');
   });
 
   it('Schiene L1 an einen N-Anschluss: kein N', () => {
@@ -243,7 +245,7 @@ describe('Farben', () => {
     const model = t.page.model(), potentials = t.index().potentials;
     expect(model.connections.get(c2!.id)!.lineColor).toBe('#0000ff');
     expect(potentials.get(l1)!.color).toBe('#a05a2c');
-    expect(S.wireColors(model, potentials)).toEqual(new Map([[c1!.id, '#a05a2c'], [c2!.id, '#0000ff']]));
+    expect(wireColors(model, t.index())).toEqual(new Map([[c1!.id, '#a05a2c'], [c2!.id, '#0000ff']]));
     const rail = S.railShapes(model.rails.get(t.ids.L1!)!, potentials.get(l1), {});
     expect(rail[0]).toMatchObject({ t: 'line', color: '#a05a2c' });
     const all = t.shapes();
@@ -251,7 +253,7 @@ describe('Farben', () => {
     expect(all.filter((s) => s.t === 'line' && s.color === '#0000ff')).toHaveLength(1);
     // Die Aderfarbe färbt nichts.
     S.setPlain(t.page.doc, A, { kind: 'connections', id: c1!.id, field: 'color' }, 'BK');
-    expect(S.wireColors(t.page.model(), potentials).get(c1!.id)).toBe('#a05a2c');
+    expect(wireColors(t.page.model(), t.index()).get(c1!.id)).toBe('#a05a2c');
   });
 
   it('ohne Farbe keine color an Formen; ungültige Farben werden übergangen', () => {
@@ -284,6 +286,6 @@ describe('Farben', () => {
     const t = setup(['L1', 'L2']);
     for (const r of ['L1', 'L2']) S.setPlain(t.p.index, A, { kind: 'potentials', id: t.page.model().rails.get(t.ids[r]!)!.potentialId, field: 'color' }, '#ff0000');
     t.wire(t.rail('L1', 15000), t.rail('L2', 15000));
-    expect(S.wireColors(t.page.model(), t.index().potentials).size).toBe(0);
+    expect(wireColors(t.page.model(), t.index()).size).toBe(0);
   });
 });

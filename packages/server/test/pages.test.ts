@@ -244,7 +244,9 @@ describe('Vollständige Dokumentation', () => {
     expect(joined[0]).toContain('Muster AG');
     expect(joined[1]).toContain('Inhaltsverzeichnis');
     expect(joined.some((t) => t.includes('Sicherungslegende') && t.includes('Steckdosen Werkstatt'))).toBe(true);
-    expect(joined.at(-1)).toContain('Stückliste');
+    expect(joined.at(-2)).toContain('Stückliste');
+    // Ein neues Projekt bringt die Farbtabelle mit; ihr Blatt folgt der Stückliste.
+    expect(joined.at(-1)).toContain('WS-DBL');
     expect(raw).toContain('/Subtype /Image');
     // Verzeichnis und Querverweis führen zur richtigen Seite.
     const target = async (dest: unknown) => pdf.getPageIndex((await pdf.getDestination(dest as string))![0] as never);
@@ -271,6 +273,18 @@ describe('Vollständige Dokumentation', () => {
     expect((await legend.pdf.getPage(1)).view.slice(2).map((v) => Math.round((v / 72) * 25.4))).toEqual([210, 297]);
     for (const bad of ['parts=alles', 'unbekannt=1', 'legend=../x', 'locations=', 'blackWhite=ja'])
       expect((await x.d.p.admin.req('GET', `/api/projects/${x.d.p.id}/pdf?${bad}`)).status, bad).toBe(400);
+    x.close();
+  });
+  it('gibt das Blatt «Farben» aus, schwarzweiss mit dem Kürzel statt des Musters', async () => {
+    const x = await documented();
+    /** Wie oft das Kürzel auf dem Blatt steht. */
+    const shown = async (query: string) => {
+      const { pages } = await x.get(`location=${x.d.location}&parts=colors${query}`);
+      expect(pages).toHaveLength(1);
+      return pages[0]!.text.split('GNGE').length - 1;
+    };
+    expect(await shown('')).toBe(1);
+    expect(await shown('&blackWhite=1')).toBe(2);
     x.close();
   });
   it('erzeugt auch mit beschädigtem Logo ein PDF', async () => {

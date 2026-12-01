@@ -21,13 +21,14 @@ for (const file of process.argv.slice(2)) {
   for (let i = 0; i < 44; i++) {
     S.moveElements(doc, ctx, [id], [i % 2 ? -250 : 250, 0]);
     const model = t('Seite lesen', () => S.readPage(doc));
-    t('Seitenprüfung', () => S.checkPage(model, st.symbols, st.project.devices));
+    t('Seitenprüfung', () => S.checkPage(model, st.symbols, st.project.devices, st.index.wireColors));
     extracts.set(pageId, t('Seitenauszug', () => S.extractPage(model)));
     const project = t('Auswertung', () => resolver.resolve(input()));
     t('Hinweise', () => project.issues.length);
     t('Beschriftungen und Fortsetzungen', () => { for (const p of model.placements.keys()) project.annotations.get(p); for (const r of model.rails.keys()) project.continuation(r); });
     const routes = t('Leitungswege', () => S.wireRoutes(model, st.symbols, st.index.potentials));
-    const colors = t('Farben', () => S.wireColors(model, st.index.potentials));
+    const colors = t('Farben', () => S.wireLooks(model, st.index));
+    t('Kürzel', () => S.wireCodes(model, colors, routes.paths));
     t('Linienarten', () => S.wireStyles(model, st.index.potentials));
     t('Verzweigungspunkte', () => S.branchShapes(model, st.symbols, colors, routes));
   }

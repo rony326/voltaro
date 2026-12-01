@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
-import { can, FIELD_NAMES, KIND_NAMES, nextRevision, SHEETS, T, type Comparison, type Difference, type Id, type LocationNode } from '@voltaro/shared';
+import { can, FIELD_NAMES, hasRevisionEntry, KIND_NAMES, nextRevision, revisionFromSnapshot, setSetting, SHEETS, T, type Comparison, type Difference, type Id, type LocationNode } from '@voltaro/shared';
 import { api, errorText, type ReviewOverview, type Revision, type Version } from './api';
 import { Shapes } from './editor/elements';
 import type { ProjectSession } from './session';
@@ -10,6 +10,7 @@ const when = (value: string) => new Date(value).toLocaleString('de-CH');
 
 export function Review({ session }: { session: ProjectSession }) {
   const snap = useSyncExternalStore(session.subscribe, session.getSnapshot);
+  useSyncExternalStore(session.main.subscribe, session.main.getRevision);
   const base = `/projects/${session.project.id}`;
   const [data, setData] = useState<ReviewOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -25,6 +26,15 @@ export function Review({ session }: { session: ProjectSession }) {
   const cabinets = snap.tree.plants.flatMap((p) => p.locations.map((l) => ({ location: l, name: `${p.tag.value}${l.tag.value} ${l.name.value}` })));
   const cabinetName = (id: Id | null) => cabinets.find((c) => c.location.id === id)?.name ?? '?';
   if (!data) return error ? <p className="alert" role="alert">{error}</p> : <p>{T.loading}</p>;
+  const adopt = (s: Version | Revision) => {
+    const { key, value } = revisionFromSnapshot({ ...s, kind: 'locationId' in s ? 'revision' : 'version', locationId: 'locationId' in s ? s.locationId : null, decidedAt: 'decidedAt' in s ? s.decidedAt : null });
+    session.run(() => setSetting(session.doc, session.ctx, key, value));
+  };
+  const adoptButton = (s: Version | Revision) => {
+    if (!may('edit')) return null;
+    const state = hasRevisionEntry(session.doc, s.id);
+    return state === 'present' ? <span className="muted">{T.reviewAdopted}</span> : <button onClick={() => adopt(s)}>{T.reviewAdopt}</button>;
+  };
   const restore = (id: Id, label: string, location?: Id) => {
     if (confirm(T.reviewConfirmRestore(label))) void run(async () => {
       const { skipped } = await api<{ skipped: Id[] }>('POST', `${base}/snapshots/${id}/restore`, location ? { locationId: location } : {});
@@ -50,6 +60,7 @@ export function Review({ session }: { session: ProjectSession }) {
           <span><a className="button" href={`/api${base}/snapshots/${r.id}/file`} download>{T.reviewFile}</a>
             {r.status === 'approved' && <a className="button" href={`/api${base}/snapshots/${r.id}/pdf`} download>PDF</a>}
             <button onClick={() => setCompare({ from: r.id, to: 'current', location: r.locationId })}>{T.reviewCompare}</button>
+            {adoptButton(r)}
             {may('edit') && <button disabled={busy} onClick={() => restore(r.id, r.label, r.locationId)}>{T.reviewRestore}</button>}</span></li>))}</ul>}
 
       <h3>{T.reviewVersions}</h3>
@@ -58,6 +69,7 @@ export function Review({ session }: { session: ProjectSession }) {
         <li key={v.id}><span><b>{v.label}</b> <span className="muted">{v.note} · {v.createdBy}, {when(v.createdAt)}</span></span>
           <span><a className="button" href={`/api${base}/snapshots/${v.id}/file`} download>{T.reviewFile}</a>
             <button onClick={() => setCompare({ from: v.id, to: 'current' })}>{T.reviewCompare}</button>
+            {adoptButton(v)}
             {may('edit') && <button disabled={busy} onClick={() => restore(v.id, v.label)}>{T.reviewRestore}</button>}</span></li>))}</ul>}
       {compare && <Compare key={JSON.stringify(compare)} base={base} request={compare} snapshots={[...data.versions, ...data.revisions]} cabinets={cabinets} cabinetName={cabinetName} change={setCompare} />}
     </div>

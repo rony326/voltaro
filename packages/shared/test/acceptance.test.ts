@@ -5,10 +5,13 @@ import * as S from '../src';
 
 const load = () => S.readProjectFile(new Uint8Array(fs.readFileSync('examples/beispiel.voltaro'))).docs;
 const ctx: S.CommandContext = { userId: 'abnahme', now: () => Date.UTC(2027, 0, 1) };
-/** Alle Texte der Dokumentation und aller Listen. */
+/**
+ * Alle Texte der Dokumentation und aller Listen. Ohne das Blatt «Farben»: Dessen Nutzung ist freier Text («L1») und
+ * verweist auf nichts.
+ */
 function everything(docs: S.ProjectDocs): string {
   const state = S.loadState(docs);
-  const sheets = S.buildDocumentation({ projectName: 'B', ...state });
+  const sheets = S.buildDocumentation({ projectName: 'B', ...state }).filter((s) => s.part !== 'colors');
   return sheets.flatMap((s) => [s.section, s.name, s.number, ...s.draw().shapes.flatMap((x) => (x.t === 'text' ? [x.text] : []))]).join('\n');
 }
 

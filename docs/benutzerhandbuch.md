@@ -75,7 +75,7 @@ Ein Verteiler wird also als Schrank angelegt, das Gebäude als Standort eingetra
 
 Eine Schiene ist eine durchgehende waagrechte Sammelleitung eines Potenzials, etwa L1, N, PE, 24 V oder eine Busader.
 
-1. Werkzeug «Schiene» (Taste S) wählen. Links erscheinen die **Schienensätze**: 3L+N, 3L+N+PE, L+N+PE, 24V/0V, KNX, LoxLink (`LoxLink BU`, `LoxLink WH`), Tree, DALI und eigene.
+1. Werkzeug «Schiene» (Taste S) wählen. Links erscheinen die **Schienensätze**: 3L+N, 3L+N+PE, L+N+PE, 3L (nur L1 bis L3), N+PE (getrennt davon), PE (einzeln), 24V/0V, KNX, LoxLink (`LoxLink BU`, `LoxLink WH`), Tree, DALI und eigene.
 2. Namen bei Bedarf ändern (etwa `DA+ 2`). Vorhandene Potenziale gleichen Namens werden verwendet, sonst angelegt.
 3. Auf der gewünschten Höhe auf das Blatt klicken. Die Schienen entstehen im Abstand von 7,5 mm über fast die ganze Blattbreite, die oberste auf Höhe des Zeigers. Ist «Zeile mittig» eingeschaltet, liegt stattdessen der ganze Satz mittig in der Zeile unter dem Zeiger (Mitte zwischen erster und letzter Schiene, auf 2,5 mm gerundet), schon in der Vorschau; nahe am Rand bleibt er auf der Zeichenfläche. Das Verschieben bestehender Schienen ändert sich dadurch nicht.
 
@@ -86,7 +86,7 @@ Eine Schiene ist eine durchgehende waagrechte Sammelleitung eines Potenzials, et
 - Verschieben geht nur senkrecht (ziehen oder Pfeiltasten auf und ab), die Enden einer gewählten Schiene zieht man waagrecht. **Abgriffe folgen der Höhe**, ihre waagrechte Lage bleibt dabei. Waagrecht verschiebt man einen Abgriff, indem man das senkrechte Leitungsstück daran zur Seite zieht.
 - Löschen oder Verkürzen lässt die Leitungen stehen. Die Prüfung meldet Abgriffe ausserhalb oder an gelöschten Schienen, ausserdem Schienen ohne gültiges Potenzial, ohne Länge oder übereinanderliegende Schienen. Ausser dem fehlenden Potenzial gilt das jeweils nur für die geöffnete Seite. «Rückgängig» stellt alles wieder her.
 - **Abgreifen:** Beim Verbinden auf die Schiene klicken. Dort entsteht ein Abgriff, oder die Leitung endet dort.
-- **Linienart, Abgriffart und Farbe** gehören zum Potenzial und gelten für alle seine Schienen und Leitungen; man ändert sie in den Eigenschaften einer Schiene. Abgriff «Punkt» oder «durchgeschlauft» (die letzten 2,5 mm laufen schräg, ohne Punkt). Vorgaben der eingebauten Sätze: N gestrichelt, PE strichpunktiert, LoxLink durchgeschlauft. Linienarten sind Darstellung, keine Normaussage.
+- **Linienart, Abgriffart und Farbe** (aus der Farbtabelle, siehe unten) gehören zum Potenzial und gelten für alle seine Schienen und Leitungen; man ändert sie in den Eigenschaften einer Schiene. Abgriff «Punkt» oder «durchgeschlauft» (die letzten 2,5 mm laufen schräg, ohne Punkt). Vorgaben der eingebauten Sätze: N gestrichelt, PE strichpunktiert, LoxLink durchgeschlauft. Linienarten sind Darstellung, keine Normaussage.
 - **Weiterführung:** Hat die nächste oder vorherige Seite **desselben Schranks** eine Schiene desselben Potenzials, stehen am Ende Pfeil und Verweis. Sie entstehen selbst und stimmen auch nach dem Einschieben, Umsortieren und Löschen von Seiten. Dazwischen dürfen Seiten fehlen. Ein Klick springt, im PDF als Link. Liegen mehrere Schienen eines Potenzials auf einer Seite, trägt nur die äusserste den Pfeil. Über Schrankgrenzen geht es mit Klemme oder Abbruchstelle weiter.
 - **Klemmenplan:** Führt eine Klemme auf eine Schiene mit Abgriff «Punkt», ist das Ziel der Potenzialname; bei «durchgeschlauft» sind es die Nachbarn auf der Schiene, am Rand der Verweis zur Nachbarseite.
 - **Kopieren und Makros** nehmen Abgriffe mit, Schienen nicht. Beim Einfügen hängt sich ein Abgriff an die Schiene desselben Potenzials, sofern sie an dieser Stelle liegt, sonst wird er ein freier Verbindungspunkt.
@@ -106,7 +106,30 @@ Statt jeden Pol einzeln zu ziehen:
 ### N, PE und Farben
 
 - Beginnt oder endet eine neue Leitung an N oder PE (Schiene, Anschluss oder Klemme), erhält sie dieses Potenzial selbst, auch hinter Geräten. Bringt das Netz schon ein anderes Potenzial mit, wird nichts gesetzt; Widersprüche meldet die Prüfung.
-- Ohne gewählte Farbe ist alles schwarz. Die Farbe eines Potenzials färbt Schienen und Leitungen; unter «Linienfarbe» weicht eine einzelne Leitung ab. Die Aderfarbe (Kürzel) färbt nichts. Der PDF-Export kann alles schwarzweiss ausgeben.
+- Welche Farbe eine Leitung zeigt, steht im Abschnitt «Aderfarben».
+
+## Aderfarben
+
+Farbe und Kürzel wählt man einmal am Potenzial; sie gelten für alle Leitungen dahinter.
+
+### Farbtabelle
+
+Unter «Projektdaten», Abschnitt **Farben** (nur im Bereich «Ganzes Projekt»). Je Eintrag: Kürzel (höchstens 20 Zeichen), Farbe, wahlweise eine zweite Farbe («Schwarz setzen» wählt Schwarz, wenn noch keine gesetzt ist; «Keine Farbe» entfernt sie) und die Nutzung als freier Text. **Die Angaben zur Nutzung sind gegen keine Norm geprüft.**
+
+- Neue Projekte beginnen mit einer Vorlage. «Standardtabelle übernehmen» legt fehlende Kürzel der Vorlage an und gibt den Potenzialen L1, L2, L3, N und PE ohne Farbe den passenden Eintrag; Vorhandenes bleibt.
+- Neue Einträge legt man unter der Tabelle an, die Pfeile ändern die Reihenfolge. Löschen lässt sich mit «Rückgängig» zurückholen. Potenziale und Leitungen, die auf einen gelöschten Eintrag verweisen, werden schwarz und in den Prüfungen gemeldet; ein Klick führt hin. Der Hinweis zu Leitungen gilt nur für die geöffnete Seite, der zu Potenzialen erscheint immer.
+- Haben zwei Personen ein Kürzel gleichzeitig geändert oder doppelt vergeben, führt der Prüfhinweis zur Zeile. Dort wählt man den geltenden Wert, ändert das Kürzel oder übersteuert die doppelte Vergabe mit Begründung.
+- «Farbkürzel anzeigen» gilt für das ganze Projekt, Bildschirm und PDF.
+- Ändern dürfen nur Bearbeiter und Admin.
+
+### Zuordnen und Vererbung
+
+- Am **Potenzial** (Eigenschaften einer Schiene oder einer Leitung mit gesetztem Potenzial) unter «Farbe», an einer einzelnen **Leitung** unter «Linienfarbe». Die Wahl an der Leitung geht vor; «keine» nimmt sie zurück.
+- Frühere frei gewählte Farben wirken weiter und stehen als «eigene Farbe» in der Auswahl. Sobald ein Eintrag gewählt ist, gilt dieser; «keine» entfernt beides. Neue freie Farben lassen sich nicht mehr setzen.
+- Die Farbe läuft durch Sicherungen, Schutzschalter, Überlastrelais, Hauptkontakte, Hauptschalter, Klemmen und Steckverbinder je Pol weiter, solange die Leitung dahinter kein eigenes Potenzial hat. Sie endet an Verbrauchern, Wandlern, Spulen, Überspannungsableitern, Steuerkontakten sowie Hersteller- und importierten Symbolen und gilt je Seite. Treffen verschiedene Potenziale zusammen, bleibt die Leitung schwarz.
+- Das Kürzel steht einmal je zusammenhängender Leitung. Ist das Feld «Aderfarbe» ausgefüllt, steht dessen Text dort; es färbt nichts.
+- Die Vererbung ist nur Darstellung: Netze, Prüfungen, Klemmenplan und Listen ändern sich nicht.
+- Weiss erscheint hellgrau. Ohne Farbe ist alles schwarz. Der PDF-Export kann alles schwarzweiss ausgeben; die Kürzel bleiben.
 
 ## Zeilen und Verweisformat
 
@@ -132,10 +155,11 @@ Statt jeden Pol einzeln zu ziehen:
 
 ## Dokumentation und Drucken
 
-- «Projektdaten»: Angaben für Deckblatt und Schriftfeld, Logo, Revisionen, Schriftfeldvorlage.
+- «Projektdaten»: Angaben für Deckblatt und Schriftfeld, Logo, Revisionen, Farbtabelle, Schriftfeldvorlage.
 - Der Standort eines Schranks steht in der Schriftfeldvorlage als `{building}`, `{section}` und `{room}` zur Verfügung. Das Deckblatt des Schranks führt ausgefüllte Angaben auf.
 - «Legenden»: Schrank und Legende wählen, Angaben direkt in der Tabelle ergänzen, Spalten anpassen, als PDF oder CSV ausgeben.
 - «Listen»: Stückliste und Kabelliste.
+- Das Blatt **Farben** führt in der Dokumentation jedes Schranks alle Einträge der Farbtabelle mit Kürzel, Farbmuster und Nutzung (Blätter F1, F2, …, nach der Stückliste). Bei leerer Tabelle entfällt es; schwarzweiss steht anstelle des Musters das Kürzel.
 - «Drucken / PDF»: Schränke und Bestandteile wählen. Massstabsgetreu mit «Tatsächliche Grösse» (100 %) drucken.
 
 ## Zusammenarbeit
@@ -168,7 +192,7 @@ Zur Seite oder zum ausgewählten Element, im rechten Bereich. Offene Kommentare 
 
 Potenziale, Kabel, Projektdaten und Verweise aus anderen Schränken bleiben änderbar. «Abweichung prüfen» zeigt, was sich dadurch unterscheidet.
 
-**Versionsstände** sichern jederzeit das ganze Projekt. «Vergleichen» zeigt Unterschiede je Objekt und je Seite, «Wiederherstellen» schreibt den alten Stand als neue Änderung und sichert vorher den jetzigen.
+**Versionsstände** sichern jederzeit das ganze Projekt. «Vergleichen» zeigt Unterschiede je Objekt und je Seite, «Wiederherstellen» schreibt den alten Stand als neue Änderung und sichert vorher den jetzigen. «In Revisionsliste übernehmen» (Bearbeiter, Admin) trägt einen Stand als Zeile in die Revisionstabelle der Projektdaten ein (Revision für ihren Schrank, Versionsstand für das ganze Projekt); die Zeile lässt sich dort bearbeiten oder löschen und danach erneut übernehmen. Freigaben tragen sich selbst ein.
 
 ## Bibliotheken
 

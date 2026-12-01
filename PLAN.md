@@ -457,6 +457,10 @@ Entscheid nötig: [F-05].
 - Neutrale Gerätekästen ohne Logos. «KNX» und «Loxone» erscheinen nur als beschreibende Namen [F-06].
 - Anschlussbelegungen ausschliesslich aus offiziellen Datenblättern, je Symbol mit Dokument, Ausgabe und Abrufdatum. Alles andere `ungeprüft`, mit sichtbarer Marke im Editor.
 - Die Nutzungsbedingungen von Loxone konnte ich nicht lesen (Abruf mit HTTP 403). Übernommen würden nur technische Fakten (Klemmenbezeichnungen), keine Grafiken oder Texte.
+- Netzteile und Zähler (`shared/src/vendor-power.ts`, Entwurf `docs/superpowers/specs/2026-12-01-bauteile-design.md`): 59 Symbole, ein Symbol je Typ, aus bereitgestellten Datenblättern abgelesen, nicht gegengeprüft. Die Weidmüller-Blätter sind ohne Abrufdatum bereitgestellt; die Quelle nennt Anleitung, Ausgabe und Artikel.
+- DMX4ALL (`shared/src/vendor-dmx4all.ts`, Entwurf `docs/superpowers/specs/2026-12-01-dmx4all-design.md`): 72 Symbole, ein Symbol je Produkt, aus 64 Handbüchern abgelesen, nicht gegengeprüft.
+- **Ausnahme Waveshare** (Auftraggeber, 01.12.2026): Für die drei Modbus-POE-Relaisbaugruppen 24964, 27876 und 30544 (`shared/src/vendor-waveshare.ts`) lagen keine Datenblätter vor; die Anschlüsse stammen aus Herstellerbildern, abgerufen am 30.11.2026, nicht gegengeprüft.
+- Siemens LOGO! (`shared/src/vendor-siemens.ts`, Entwurf `docs/superpowers/specs/2026-12-01-logo-design.md`): 19 Symbole. Die Siemens-Dokumente wurden auf Anweisung des Auftraggebers am 01.12.2026 von cache.industry.siemens.com abgerufen; abgelesen, nicht gegengeprüft.
 
 ---
 
@@ -854,6 +858,12 @@ Der 95-%-Wert lag bei «mit allem» im Zweig bis 17,6 ms (Schienen), `main` bis 
 - **F-08, Aderfarben:** Es gelten die **eigenen Kürzel des Auftraggebers** (BR, SW, GR, HBL, GNGE, RT, DBL, WS-DBL, WS-RT, OR, WS, VI), nicht IEC 60757. Die Farben stehen in einer **Tabelle je Projekt** mit der Vorlage des Auftraggebers statt leerer Vorgaben; Potenziale und Leitungen verweisen darauf, die Farbe vererbt sich durch durchgehende Pole (Abschnitt 7.2). Querschnitte sind nicht Teil davon und bleiben ein Feld je Leitung. **Die Nutzungstexte der Vorlage sind gegen keine Norm geprüft.**
 - **F-18, Leiter je Anschluss:** höchstens zwei je Geräteanschluss und je Klemmenseite (Reihenklemmen liessen typabhängig mehr zu; Grenze 2 als Standard). Schienen unbegrenzt, Abzweige auf Leitungen erlaubt und ohne Hinweis. Vorgabe des Auftraggebers mit Verweis auf die NIN; **Wortlaut nicht geprüft**.
 - **Loxone:** Link-Anschlüsse heissen `BU` und `WH`; Relay Extension mit einfacher Versorgung nach Datenblatt; Tree Extension mit je einem Tree-Ast links und rechts.
+- **Netzteile und Zähler:** ein Symbol je Weidmüller-Typ; Klemmen des SDM630 heissen 1 bis 8. Ohne Datenblatt und darum nicht enthalten: PRO MAX 240W 24V 10A, PRO TOP3 240W 24V 10A (ohne CO). Zu bestätigen: Artikelnummer 2589000000 des PRO TOP1 72W 24V 3A F (so im Blatt, fällt aus der Reihe der übrigen F-Typen).
+- **Switches und Überspannungsableiter:** Grundbibliothek ergänzt um Switch 5 und 8 Ports (Kategorie Netzwerk, Kennbuchstabe K) und Überspannungsableiter 1P+N sowie 1P+N und 3P+N mit Meldekontakt (F); eigene Zeichnung, ungeprüft. Entwurf `docs/superpowers/specs/2026-12-01-neutrale-bauteile-design.md`. Ergänzt um 1P und 3P, je mit und ohne Meldekontakt.
+- **Klemmenblöcke:** Ein- und Ausspeisung unterscheiden sich nur in Lage und Beschriftung; Potenziale setzen sie keine. Umsetzung als Ausschnitt gewöhnlicher Klemmen (`shared/src/terminal-blocks.ts`). Der Ausschnitt kennt dafür neu die freiwillige Angabe `terminalKind`; ältere Programmstände übergehen sie, darum keine neue Schemaversion. Entwurf `docs/superpowers/specs/2026-12-01-klemmenbloecke-design.md`.
+- **Waveshare:** Relaisklemmen heissen nach ihrer Lage `CH1.1` bis `CH1.3`; welche davon Öffner, Schliesser und gemeinsam ist, bleibt am Gerät zu prüfen. RS485 ist auf den Bildern nicht vorhanden.
+- **Siemens LOGO!:** ein Symbol je Typ für 0BA8 bis 0BA2; bei 24CE und 24RCE ist das Klemmenbild nur für 0BA0 belegt. Nicht enthalten: LOGO!Power, CSM, CMK, CMR, CIM, Contact. Die Nutzungsbedingungen von Siemens sind nicht geprüft; übernommen sind nur technische Bezeichnungen, keine Grafiken oder Texte.
+- **DMX4ALL:** ein Symbol je Produkt; eigene Namen für Relaisklemmen und DMX-Gruppen. Offen: Handbuch zum PixxSplitter DR8 (zugeordnet war das des X9HR), ausgelaufene Produkte (keine Unterlagen), Belegung von Pin 7 und 8 am DMX-PWM 8 (Liste im Blatt lückenhaft), Polung der Versorgung am DMX-LED-Dimmer BB4 MK2 (im Bild liegt die rote Ader an GND; übernommen ist die Beschriftung).
 
 ---
 

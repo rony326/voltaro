@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { deleteMacro, deviceBox, KNX_LIBRARY, LIBRARY, LOXONE_LIBRARY, newId, readMacros, symbolFragment, T, type Fragment, type SymbolDef } from '@voltaro/shared';
+import { deleteMacro, deviceBox, DMX4ALL_LIBRARY, KNX_LIBRARY, LIBRARY, LOXONE_LIBRARY, newId, POWER_LIBRARY, readMacros, SIEMENS_LIBRARY, symbolFragment, T, TERMINAL_BLOCKS, WAVESHARE_LIBRARY, type Fragment, type SymbolDef } from '@voltaro/shared';
 import { api, errorText } from '../api';
 import type { LibraryInfo } from '../Libraries';
 import type { ProjectSession } from '../session';
@@ -9,6 +9,7 @@ import type { Tool } from './usePage';
 
 const BUILT_IN: Library[] = [
   { id: 'basis', name: T.basicLibrary, symbols: LIBRARY }, { id: 'knx', name: T.knxLibrary, symbols: KNX_LIBRARY }, { id: 'loxone', name: T.loxoneLibrary, symbols: LOXONE_LIBRARY },
+  { id: 'power', name: T.powerLibrary, symbols: POWER_LIBRARY }, { id: 'dmx4all', name: T.dmx4allLibrary, symbols: DMX4ALL_LIBRARY }, { id: 'waveshare', name: T.waveshareLibrary, symbols: WAVESHARE_LIBRARY }, { id: 'siemens', name: T.siemensLibrary, symbols: SIEMENS_LIBRARY },
 ];
 
 /** Ausschnitt, der das ganze Symbol zeigt. */
@@ -40,7 +41,7 @@ interface Props {
   session: ProjectSession; tool: Tool;
   /** Symbole des Projekts, für die zuletzt verwendeten. */
   symbols: ReadonlyMap<string, SymbolDef>;
-  /** `symbolId` fehlt bei Makros. */
+  /** `symbolId` fehlt bei Makros und Klemmenblöcken. */
   onPick: (fragment: Fragment, label: string, symbolId?: string) => void;
 }
 
@@ -61,6 +62,8 @@ export function Palette({ session, tool, symbols: projectSymbols, onPick }: Prop
   const truncated = !local && remote.total > remote.symbols.length;
   const first = found[0]?.symbols[0];
   const recent = searching ? [] : recentSymbols(readUsed(), BUILT_IN, projectSymbols);
+  // Klemmenblöcke gehören zur Grundbibliothek, die Suche findet sie von überall.
+  const blocks = library === 'basis' || searching ? TERMINAL_BLOCKS.filter((b) => matches(query, `${b.name} ${T.terminalBlocks}`)) : [];
   const macros = readMacros(session.doc).filter((m) => matches(query, m.name));
 
   const toggle = (key: string, open: boolean) => { const next = { ...readGroups(), [key]: open }; writeGroups(next); setGroups(next); };
@@ -114,7 +117,8 @@ export function Palette({ session, tool, symbols: projectSymbols, onPick }: Prop
             {!local && l.id === library && truncated && <p className="muted">{T.moreResults(remote.symbols.length, remote.total)}</p>}
           </div>
         ))}
-        {!(remote.error && !local) && shown.every((l) => l.symbols.length === 0) && <p className="muted">{T.noSymbols}</p>}
+        {blocks.length > 0 && group('#blocks', T.terminalBlocks, blocks.length, false, () => blocks.map((b) => item(b.id, b.name, () => onPick(b.fragment, b.name))))}
+        {!(remote.error && !local) && blocks.length === 0 && shown.every((l) => l.symbols.length === 0) && <p className="muted">{T.noSymbols}</p>}
         <p className="muted">{T.unverified}</p>
       </div>
     </aside>

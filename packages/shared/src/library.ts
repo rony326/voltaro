@@ -57,6 +57,26 @@ function delay(kind: 'on' | 'off', blade: (y: number) => number): Shape[] {
     kind === 'on' ? A(cx, y, r, 90, 270) : A(cx, y, r, -90, 90),
   ];
 }
+/** Pole eines Überspannungsableiters ab x = 0; PE unten bei x = pe. */
+const arrester = (n: number, pe: number): Shape[] => [
+  ...poles(n, (x) => [L(x, -7.5, x, -4), R(x - 1.5, -4, 3, 6), L(x - 2.5, 1.5, x + 2.5, -3.5), L(x, 2, x, 5)]), ...(n > 1 ? [L(0, 5, (n - 1) * 7.5, 5)] : []), L(pe, 5, pe, 10),
+];
+const arresterPins = (names: string[], pe: number): Pin[] => [...names.map((n, i) => top(n, i * 7.5, -7.5, true)), bottom('PE', pe, 10, true)];
+/**
+ * Meldekontakt (Wechsler) bis x, mit Wirkverbindung ab from. Seine Anschlüsse zeigen nach rechts, damit mehrpoliges
+ * Verbinden (gleiche Richtung) keine Phase auf ihn legt.
+ */
+const signal = (from: number, x: number): Shape[] => [
+  L(x, 0, x - 5, 0, x - 10, -2.5), L(x, -5, x - 9.5, -5, x - 9.5, -2.5), L(x, 5, x - 9.5, 5, x - 9.5, 2.5), D(from, -1.2, x - 7.5, -1.2),
+];
+const signalPins = (x: number): Pin[] => [pin('11', x, 0, 'right'), pin('12', x, -5, 'right'), pin('14', x, 5, 'right')];
+/** Netzwerk-Switch mit einem Anschluss je Port und Kleinspannung oben. */
+function networkSwitch(ports: number): SymbolDef {
+  const first = -2.5 * (ports - 1), half = 2.5 * ports, xs = Array.from({ length: ports }, (_, i) => first + i * 5);
+  return sym(`switch-${ports}`, `Switch ${ports} Ports`, 'Netzwerk', 'K', [top('+', -2.5, -10), top('-', 2.5, -10), ...xs.map((x, i) => bottom(String(i + 1), x, 10))], [
+    R(-half, -6, 2 * half, 12), T(0, -1, 'Switch', 3), L(-2.5, -10, -2.5, -6), L(2.5, -10, 2.5, -6), ...xs.flatMap((x) => [R(x - 1.5, 3, 3, 3), L(x, 6, x, 10)]),
+  ], -half - 1);
+}
 /** Lage des beweglichen Schaltstücks auf der Höhe y. */
 const makeBlade = (y: number) => -2.5 + ((y + 2) / 4.5) * 2.5;
 const breakBlade = (y: number) => 2 - ((y + 3.5) / 6) * 2;
@@ -77,9 +97,14 @@ export const LIBRARY: SymbolDef[] = [
     D(-6, -2.2, 13.8, -2.2), L(-6, -4.2, -6, -0.2), R(-3, 3, 21, 5.5), T(19.5, 6.8, 'I>', 2.5, 'start'),
   ], -8),
   sym('ueberlastrelais-3p', 'Überlastrelais 3-polig', 'Schutzorgane', 'F', polePins(three), [...poles(3, (x) => [L(x, -7.5, x, -2.5), thermal(x, -2.5), L(x, 2, x, 7.5)]), R(-3, -3.5, 21, 6.5)], -5),
-  sym('ueberspannung-4p', 'Überspannungsableiter 3P+N', 'Schutzorgane', 'F', [...['L1', 'L2', 'L3', 'N'].map((n, i) => top(n, i * 7.5, -7.5, true)), bottom('PE', 10, 10, true)], [
-    ...poles(4, (x) => [L(x, -7.5, x, -4), R(x - 1.5, -4, 3, 6), L(x - 2.5, 1.5, x + 2.5, -3.5), L(x, 2, x, 5)]), L(0, 5, 22.5, 5), L(10, 5, 10, 10),
-  ], -5),
+  sym('ueberspannung-4p', 'Überspannungsableiter 3P+N', 'Schutzorgane', 'F', arresterPins(['L1', 'L2', 'L3', 'N'], 10), arrester(4, 10), -5),
+  sym('ueberspannung-4p-melde', 'Überspannungsableiter 3P+N mit Meldekontakt', 'Schutzorgane', 'F', [...arresterPins(['L1', 'L2', 'L3', 'N'], 10), ...signalPins(40)], [...arrester(4, 10), ...signal(25.5, 40)], -5),
+  sym('ueberspannung-3p', 'Überspannungsableiter 3P', 'Schutzorgane', 'F', arresterPins(['L1', 'L2', 'L3'], 7.5), arrester(3, 7.5), -5),
+  sym('ueberspannung-3p-melde', 'Überspannungsableiter 3P mit Meldekontakt', 'Schutzorgane', 'F', [...arresterPins(['L1', 'L2', 'L3'], 7.5), ...signalPins(32.5)], [...arrester(3, 7.5), ...signal(18, 32.5)], -5),
+  sym('ueberspannung-1p', 'Überspannungsableiter 1P', 'Schutzorgane', 'F', arresterPins(['L'], 0), arrester(1, 0), -5),
+  sym('ueberspannung-1p-melde', 'Überspannungsableiter 1P mit Meldekontakt', 'Schutzorgane', 'F', [...arresterPins(['L'], 0), ...signalPins(17.5)], [...arrester(1, 0), ...signal(3, 17.5)], -5),
+  sym('ueberspannung-2p', 'Überspannungsableiter 1P+N', 'Schutzorgane', 'F', arresterPins(['L', 'N'], 5), arrester(2, 5), -5),
+  sym('ueberspannung-2p-melde', 'Überspannungsableiter 1P+N mit Meldekontakt', 'Schutzorgane', 'F', [...arresterPins(['L', 'N'], 5), ...signalPins(25)], [...arrester(2, 5), ...signal(10.5, 25)], -5),
   sym('schuetz-spule', 'Schützspule', 'Schütze und Relais', 'Q', [top('A1', 0, -7.5, true), bottom('A2', 0, 7.5, true)], coil(), -5),
   sym('relais-spule', 'Relaisspule', 'Schütze und Relais', 'K', [top('A1', 0, -7.5, true), bottom('A2', 0, 7.5, true)], coil(), -5),
   sym('relais-ansprech', 'Relais ansprechverzögert', 'Schütze und Relais', 'K', coilPins(), [...coil(), ...crossed(-7)], -8),
@@ -100,6 +125,8 @@ export const LIBRARY: SymbolDef[] = [
   sym('schalter', 'Schalter rastend', 'Taster und Schalter', 'S', [top('13'), bottom('14')], [...makeContact(0), D(-6, 0.3, -1.2, 0.3), L(-6, -1.5, -6, 2.1), L(-4.5, 0.3, -3.75, 1.5, -3, 0.3)], -8),
   sym('klemme', 'Klemme', 'Klemmen und Stecker', 'X', [top('1', 0, -2.5), bottom('2', 0, 2.5)], [L(0, -2.5, 0, -1), C(0, 0, 1), L(0, 1, 0, 2.5)], -2),
   sym('steckverbinder', 'Steckverbinder', 'Klemmen und Stecker', 'X', [top('1', 0, -5), bottom('2', 0, 5)], [L(0, -5, 0, -1.5), A(0, 0, 1.5, 180, 360), L(0, 0, 0, 5), C(0, 0, 0.5, true)]),
+  networkSwitch(5),
+  networkSwitch(8),
   sym('netzteil', 'Netzteil AC/DC', 'Stromversorgung', 'T', [top('L', -2.5, -10, true), top('N', 2.5, -10, true), bottom('+', -2.5, 10, true), bottom('-', 2.5, 10, true)], [L(-2.5, -10, -2.5, -6), L(2.5, -10, 2.5, -6), R(-6, -6, 12, 12), L(-6, 6, 6, -6), T(-2.5, -2, '~', 3.5), T(2.5, 4, '=', 3.5), L(-2.5, 6, -2.5, 10), L(2.5, 6, 2.5, 10)], -8),
   sym('trafo', 'Transformator', 'Stromversorgung', 'T', [top('1.1', 0, -10, true), bottom('2.1', 0, 10, true), top('1.2', 7.5, -10), bottom('2.2', 7.5, 10)], [L(0, -10, 0, -7, 3.75, -7, 3.75, -6), L(7.5, -10, 7.5, -7, 3.75, -7), C(3.75, -2.5, 3.5), C(3.75, 2.5, 3.5), L(3.75, 6, 3.75, 7, 0, 7, 0, 10), L(3.75, 7, 7.5, 7, 7.5, 10)]),
   sym('motor-3ph', 'Drehstrommotor', 'Motoren', 'M', [top('U1', -7.5, -10, true), top('V1', 0, -10, true), top('W1', 7.5, -10, true), pin('PE', 15, 0, 'right')], [L(-7.5, -10, -7.5, -7.5, -4, -4), L(0, -10, 0, -6), L(7.5, -10, 7.5, -7.5, 4, -4), D(6, 0, 15, 0), C(0, 0, 6), T(0, 0.5, 'M', 4), T(0, 4.5, '3~', 2.5)], -10),

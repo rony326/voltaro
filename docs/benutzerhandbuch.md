@@ -149,6 +149,7 @@ Unter «Projektdaten», Abschnitt **Farben** (nur im Bereich «Ganzes Projekt»)
 ## Klemmen und Kabel
 
 - Ein Klemmensymbol legt eine Klemme in der zuletzt angelegten Leiste des Schranks an.
+- **Klemmenblöcke** (Grundbibliothek, unten in der Auswahl): LNPE, 3LPE und 3LNPE, je als Einspeisung (extern oben) oder Ausspeisung (extern unten). Ein Block platziert gewöhnliche Klemmen mit fortlaufender Nummer; N und PE haben gleich die richtige Klemmenart, Potenziale setzt er keine. Die Leiterbezeichnung ist freier Text. Eigene Blöcke: Klemmen auswählen und als Makro speichern; die Klemmenart bleibt dabei und beim Kopieren erhalten. Ältere Makros kennen sie noch nicht.
 - **Anschluss 2 (unten) ist extern, Anschluss 1 intern.**
 - «Klemmen»: Reihenfolge, Nummern, PE/N, Stockwerke, Brücken, Reserve, Klemmenplan als PDF.
 - «Kabel»: Kabel und Adern verwalten. Belegt wird eine Ader in den Eigenschaften der Verbindung.
@@ -199,8 +200,13 @@ Potenziale, Kabel, Projektdaten und Verweise aus anderen Schränken bleiben änd
 - **Symbolauswahl:** Gruppen lassen sich auf- und zuklappen; der Browser merkt sich den Zustand. Die Suche umfasst alle eingebauten Bibliotheken, die gewählte zuerst. Serverbibliotheken (etwa QElectroTech) werden nur durchsucht, wenn sie gewählt sind. Eingabe nimmt den ersten Treffer, ausser bei gewählter Serverbibliothek.
 - **Kacheln oder Liste:** umschaltbar, je Browser gemerkt. Kürzt eine Kachel den Namen, erscheint er beim Überfahren vollständig; auf Touchgeräten zeigt ihn die Liste.
 - **Zuletzt verwendet:** die sechs zuletzt gesetzten Symbole, je Browser. Symbole aus Serverbibliotheken erscheinen hier in der Fassung, die das Projekt bereits verwendet.
-- Eingebaut: Grundbibliothek, KNX, Loxone. **Alle Darstellungen sind fachlich ungeprüft.**
+- Eingebaut: Grundbibliothek, KNX, Loxone, DMX4ALL, Waveshare, Siemens LOGO!, Netzteile und Zähler. **Alle Darstellungen sind fachlich ungeprüft.**
 - **Loxone:** Anschlüsse aus den Datenblättern abgelesen, **nicht gegengeprüft**. Beim ausgewählten Symbol steht unter «Quelle» die Artikelnummer des Datenblatts und wie sicher die Angaben sind. «Nach Aderfarbe oder Foto» heisst: Im Datenblatt stehen keine Klemmennamen. Vor dem Verdrahten mit dem Datenblatt vergleichen. `.1`/`.2` und `+`/`-` unterscheiden zwei Klemmen eines Paars. Funk- und Steckergeräte haben keine Anschlüsse.
+- **Netzteile und Zähler:** ein Symbol je Typ (Weidmüller PRO MAX, MAX3, TOP1 bis TOP3, Pulse, Eastron SDM630, Shelly Pro 3EM), Anschlüsse **nicht gegengeprüft**. Beim SDM630 stehen die Klemmennummern 1 bis 8; welcher Aussenleiter wo liegt, hängt vom Netz ab. `P1` und `P2` an den Impulsausgängen sind eigene Namen.
+- **DMX4ALL:** ein Symbol je Produkt, Anschlüsse **nicht gegengeprüft**. Liegen DMX IN und DMX OUT an denselben Klemmen, stehen sie einmal. Relaisklemmen (`1.1`, `1.2`, beim Wechsler `1.3`) und die Vorsätze `IN`, `THRU`, `OUT1` bei Splittern sind eigene Namen; die Quelle am Symbol vermerkt es. Für den PixxSplitter DR8 fehlt das Handbuch, er hat keine Anschlüsse.
+- **Waveshare:** drei Modbus-POE-Relaisbaugruppen, Anschlüsse aus Herstellerbildern, **nicht gegengeprüft**. `CH1.1` bis `CH1.3` zählen die drei Klemmen eines Kanals von links nach rechts und sagen nichts über Öffner, Schliesser und gemeinsamen Anschluss: vor dem Verdrahten am Gerät prüfen.
+- **Siemens LOGO!:** Basismodule, Digital- und Analogmodule sowie TDE, ein Symbol je Typ für 0BA8 bis 0BA2, Anschlüsse **nicht gegengeprüft**. `Q1.1` und `Q1.2` sind die Klemmen 1 und 2 des Relais Q1. Bei 24CE und 24RCE ist das Klemmenbild nur für 0BA0 belegt (siehe Quelle am Symbol).
+- **Grundbibliothek:** Switches mit 5 und 8 Ports (ein Anschluss je Netzwerkkabel) und Überspannungsableiter 1P, 1P+N, 3P und 3P+N, je mit oder ohne Meldekontakt 11/12/14. Die Meldeanschlüsse liegen rechts, damit mehrpoliges Verbinden sie nicht mit Phasen belegt.
 - **KNX:** nur die Spannungsversorgung, Anschlüsse Platzhalter.
 - QElectroTech-Symbole erscheinen als eigene Bibliothek, wenn die Administration sie geladen hat.
 - **QElectroTech-Texte:** Um 90 oder 270 Grad gedrehte feste Texte stehen senkrecht und lesen sich von unten nach oben, andere Drehungen bleiben waagrecht (Hinweis im Importbericht). Schriftgrössen gelten von 0,5 bis 20 mm. Läge das Kennzeichen innerhalb der Zeichnung, steht es links daneben.

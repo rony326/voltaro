@@ -90,3 +90,15 @@ test('Kacheln und Liste umschalten, der volle Name steht im Hinweis, die Wahl bl
   const boxes = await palette(page).locator('.symbols .symbol').evaluateAll((all) => all.map((e) => e.getBoundingClientRect().top));
   expect(new Set(boxes).size).toBe(boxes.length);
 });
+
+test('Klemmenblöcke sind eine eigene Gruppe und auch aus anderen Bibliotheken zu finden', async ({ open }) => {
+  const page = await sheet(open);
+  await expect(group(page, 'Klemmenblöcke')).toHaveAttribute('aria-expanded', 'false');
+  await page.getByLabel('Bibliothek').selectOption('knx');
+  await expect(group(page, 'Klemmenblöcke')).toHaveCount(0);
+  await page.getByLabel('Symbol suchen').fill('klemmenblöcke');
+  await palette(page).getByRole('button', { name: /^LNPE / }).first().click();
+  await click(page, 100, 100);
+  await page.keyboard.press('Escape');
+  await expect(elements(page, 'placement')).toHaveCount(3);
+});

@@ -48,7 +48,7 @@ export function PageWorkspace({ session, snap: current, page, nav, onIssue, focu
           {lock && <span className="tag released">{T.releasedPage(lock.label)}</span>}
           {!snap.readOnly && tools.map(([name, label, tool]) => <button key={name} aria-pressed={state.tool.name === name} onClick={() => { if (state.tool.name !== name) state.setTool(tool); }}>{label}</button>)}
           {tool.name === 'place' && <span className="tag">{tool.label} · {T.placeHint}</span>}
-          {tool.name === 'wire' && <span className="tag" data-testid="wire-hint"><b>{T.poles(tool.poles, null)}</b> · {T.wireHint}</span>}
+          {tool.name === 'wire' && <span className="tag" data-testid="wire-hint"><b>{T.poles(tool.poles, state.autoPoles)}</b> · {T.wireHint}</span>}
           {tool.name === 'rail' && <span className="tag">{T.railPlaceHint}</span>}
           {nav.picking && <span className="tag">{T.pickHint} <button onClick={nav.cancelPick}>{T.cancel}</button></span>}
           <span className="spacer" />

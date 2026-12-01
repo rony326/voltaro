@@ -10,15 +10,17 @@ export function ColorField({ label, value, readOnly, onChange }: { label: string
   const input = useRef<HTMLInputElement>(null);
   const latest = useRef(onChange);
   latest.current = onChange;
+  // Dasselbe Element bleibt bestehen, damit der Zuhörer auch für jede weitere Wahl gilt; der Wert folgt dem Dokument.
   useEffect(() => {
     const el = input.current!;
     const changed = () => { const v = el.value.toLowerCase(); if (COLOR_PATTERN.test(v)) latest.current(v); };
     el.addEventListener('change', changed);
     return () => el.removeEventListener('change', changed);
   }, []);
+  useEffect(() => { input.current!.value = value ?? '#000000'; }, [value]);
   return (
     <div className="color-field">
-      <label className="plain">{label}<input ref={input} type="color" aria-label={label} key={value ?? ''} defaultValue={value ?? '#000000'} disabled={readOnly} className={value ? '' : 'unset'} /></label>
+      <label className="plain">{label}<input ref={input} type="color" aria-label={label} defaultValue={value ?? '#000000'} disabled={readOnly} className={value ? '' : 'unset'} /></label>
       {value ? <button type="button" disabled={readOnly} onClick={() => onChange(null)}>{T.noColor}</button> : <span className="muted">{T.noColor}</span>}
     </div>
   );

@@ -137,7 +137,7 @@ export const T = {
   polesSkipped: 'Phasen vor dem angeklickten Pol bleiben unverbunden (gestrichelt rot).',
   lineStyle: 'Linienart', lineStyleNames: { solid: 'durchgezogen', dash: 'gestrichelt', dashdot: 'strichpunktiert' },
   tapStyle: 'Abgriffart', tapStyleNames: { dot: 'Punkt', loop: 'durchgeschlauft' },
-  color: 'Farbe', noColor: 'Keine Farbe', lineColor: 'Linienfarbe', ownColor: 'Eigene Farbe', potentialStyleHint: 'Gilt für das ganze Potenzial: alle Schienen und Leitungen darauf.',
+  color: 'Farbe', noColor: 'Keine Farbe', lineColor: 'Linienfarbe', potentialStyleHint: 'Gilt für das ganze Potenzial: alle Schienen und Leitungen darauf.',
   rows: 'Zeilen je Blatt', rowsHint: '0 = keine Zeilen. Gilt auch für bestehende Seiten; freigegebene Revisionen bleiben unverändert.',
   refFormat: 'Verweisformat', refFormatNames: { '.': '13.1 (Seite.Pfad)', '/': '13/1 (Seite/Pfad)' },
   minLength: (n: number) => `Mindestens ${n} Zeichen`, role: 'Rolle', add: 'Hinzufügen', more: 'Mehr laden', unknownUser: 'System', new: 'neu', loading: 'Lade …',

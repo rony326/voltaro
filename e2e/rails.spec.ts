@@ -42,6 +42,8 @@ test('Schienensatz setzen, ziehen, übernehmen und mehrpolig verbinden', async (
   const ls = await at(page, 200, 142.5);
   await page.mouse.move(ls.x, ls.y, { steps: 3 });
   await expect(canvas(page).getByTestId('pole-missing').first()).toBeVisible();
+  // Der fehlende N-Pol steht in der Spalte der Vorschau (Abgriff bei 200 mm), nicht beim Klick auf L1 bei 100 mm.
+  await expect(canvas(page).getByTestId('pole-missing')).toHaveAttribute('cx', String((await canvas(page).getByTestId('pole-preview').first().getAttribute('points'))!.split(',')[0]));
   await click(page, 100, 142.5);
   await expect(elements(page, 'connection')).toHaveCount(4);
   await page.keyboard.press('Escape');
@@ -53,6 +55,9 @@ test('Schienensatz setzen, ziehen, übernehmen und mehrpolig verbinden', async (
   await expect(props.getByRole('heading', { name: 'Verbindung' })).toBeVisible();
   await props.getByLabel('Linienfarbe').fill('#00AA00');
   await expect(canvas(page).locator('[data-kind="connection"].selected .colored').first()).toHaveAttribute('style', /color: (rgb\(0, 170, 0\)|#00aa00)/);
+  // Eine zweite Wahl gleich danach wird ebenfalls geschrieben.
+  await props.getByLabel('Linienfarbe').fill('#0000CC');
+  await expect(canvas(page).locator('[data-kind="connection"].selected .colored').first()).toHaveAttribute('style', /color: (rgb\(0, 0, 204\)|#0000cc)/);
   await props.getByRole('button', { name: 'Keine Farbe' }).click();
   await expect(canvas(page).locator('[data-kind="connection"].selected .colored')).toHaveCount(0);
   await page.keyboard.press('Escape');
@@ -69,9 +74,7 @@ test('Schienensatz setzen, ziehen, übernehmen und mehrpolig verbinden', async (
   await expect(canvas(page).locator('[data-kind="rail"].selected')).toHaveCount(1);
   await page.keyboard.press('Control+z');
   await expect(tapAt(page, 82.5)).toHaveCount(1);
-  await page.keyboard.press('Control+z');
-  await page.keyboard.press('Control+z');
-  await page.keyboard.press('Control+z');
+  for (let i = 0; i < 4; i++) await page.keyboard.press('Control+z');
   await expect(elements(page, 'connection')).toHaveCount(0);
   await expect(elements(page, 'rail')).toHaveCount(4);
 
@@ -122,17 +125,24 @@ test('Schiene auswählen, Eigenschaften ändern und Prüfhinweis anspringen', as
   await expect(canvas(page).locator('[data-kind="rail"].selected polyline[stroke-dasharray]')).toHaveCount(1);
   await props.getByLabel('Farbe', { exact: true }).fill('#AA2200');
   await expect(canvas(page).locator('[data-kind="rail"].selected .colored').first()).toHaveAttribute('style', /color: (rgb\(170, 34, 0\)|#aa2200)/);
+  await props.getByLabel('Farbe', { exact: true }).fill('#2200AA');
+  await expect(canvas(page).locator('[data-kind="rail"].selected .colored').first()).toHaveAttribute('style', /color: (rgb\(34, 0, 170\)|#2200aa)/);
+
+  // Pfeiltasten verschieben nur bis an den Rand der Zeichenfläche (oben 20 mm).
+  await canvas(page).focus();
+  for (let i = 0; i < 20; i++) await page.keyboard.press('ArrowUp');
+  await expect(canvas(page).locator('[data-kind="rail"].selected polyline.hit')).toHaveAttribute('points', '3500,2000 39500,2000');
 
   // Endgriff ziehen kürzt die Schiene.
   const handle = canvas(page).getByTestId('rail-end').last();
   await expect(handle).toHaveCount(1);
   const box = (await handle.boundingBox())!;
-  const target = await at(page, 300, 60);
+  const target = await at(page, 300, 20);
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
   await page.mouse.move(target.x, target.y, { steps: 6 });
   await page.mouse.up();
-  await expect(canvas(page).locator('[data-kind="rail"].selected polyline.hit')).toHaveAttribute('points', /30000,6000$/);
+  await expect(canvas(page).locator('[data-kind="rail"].selected polyline.hit')).toHaveAttribute('points', /30000,2000$/);
 
   // Eine zweite Schiene auf gleicher Höhe überlappt: Der Hinweis wählt die Schiene aus.
   await page.keyboard.press('s');
@@ -174,4 +184,19 @@ test('Verweisformat und Zeilen in den Einstellungen, Zeilen auch je Schrank', as
   await openPage(page, 1);
   await expect(letter('D')).toHaveCount(1);
   await expect(letter('E')).toHaveCount(0);
+});
+
+test('Ohne Ziffer gilt die Polzahl der Geräte: LS 3-polig zu Hauptkontakten gibt drei Leitungen', async ({ open }) => {
+  const page = await sheet(open);
+  await place(page, 'Leitungsschutzschalter 3', 100, 60);
+  await place(page, 'Hauptkontakte', 100, 100);
+  await page.keyboard.press('w');
+  await expect(page.getByTestId('wire-hint')).toContainText('wie Gerät');
+  await click(page, 100, 67.5);
+  const target = await at(page, 100, 92.5);
+  await page.mouse.move(target.x, target.y, { steps: 3 });
+  await expect(canvas(page).getByTestId('pole-preview')).toHaveCount(3);
+  await expect(page.getByTestId('wire-hint')).toContainText('(3)');
+  await click(page, 100, 92.5);
+  await expect(elements(page, 'connection')).toHaveCount(3);
 });

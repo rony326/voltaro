@@ -12,6 +12,8 @@ export interface PageState {
   /** Zeilen A.. im Heftrand, 0 = keine. */
   rows: number; peers: Peer[]; issues: CheckIssue[];
   selection: ReadonlySet<Id>; select: (ids: Iterable<Id>) => void; tool: Tool; setTool: (tool: Tool) => void;
+  /** Polzahl, die das Leitungswerkzeug ohne gewählte Ziffer an der aktuellen Stelle verwendet. */
+  autoPoles: number | null; setAutoPoles: (n: number | null) => void;
 }
 
 /** Abonniert mehrere Dokumente; liefert eine Kennung, die sich bei jeder Änderung ändert. */
@@ -39,6 +41,9 @@ export function usePage(session: ProjectSession, snap: Snapshot, page: Page): Pa
 
   const [selected, setSelected] = useState<ReadonlySet<Id>>(new Set());
   const [tool, setTool] = useState<Tool>({ name: 'select' });
+  const [autoPoles, setAutoPoles] = useState<number | null>(null);
+  // Wird die Seite schreibgeschützt, endet das Werkzeug; es kehrt nicht zurück, wenn sie wieder frei wird.
+  useEffect(() => { if (snap.readOnly) setTool({ name: 'select' }); }, [snap.readOnly]);
   // Gelöschtes fällt aus der Auswahl.
   const selection = useMemo(() => new Set([...selected].filter((id) => model.placements.has(id) || model.connections.has(id) || model.junctions.has(id) || model.texts.has(id) || model.rails.has(id))), [selected, model]);
   const select = useCallback((ids: Iterable<Id>) => setSelected(new Set(ids)), []);
@@ -51,6 +56,6 @@ export function usePage(session: ProjectSession, snap: Snapshot, page: Page): Pa
     page, handle, location, ready, model, symbols, devices, deviceHandle: (id) => { const d = devices.get(id); return d ? session.open('loc', d.locationId) : location; },
     paths: pathCount(session.doc, snap.index.locations.get(page.locationId), page.format),
     rows: rowCount(session.doc, snap.index.locations.get(page.locationId), page.format), peers: handle.peers, issues,
-    selection, select, tool: snap.readOnly ? { name: 'select' } : tool, setTool,
+    selection, select, tool: snap.readOnly ? { name: 'select' } : tool, setTool, autoPoles, setAutoPoles,
   };
 }

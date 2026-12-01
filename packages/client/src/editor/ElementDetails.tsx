@@ -9,10 +9,10 @@ import type { Navigation } from './Canvas';
 import { CoreSelect, TerminalAssignment } from './Assignments';
 import { ColorField, RailDetails } from './Rails';
 import { PotentialSelect, References } from './References';
+import type { PageState } from './usePage';
 
 /** So viele Betriebsmittel lassen sich in einer Auswahlliste überblicken; der Rest über die Suche. */
 const DEVICE_LIMIT = 100;
-import type { PageState } from './usePage';
 
 function PlainInput({ label, value, readOnly, onSave }: { label: string; value: string; readOnly: boolean; onSave: (v: string) => void }) {
   const [draft, setDraft] = useState<string | null>(null);

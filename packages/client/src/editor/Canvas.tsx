@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  symbolFunction, placementTag, coreLabel, sheetImages, add, branchShapes, connect, connectPoles, defaultPoles, lineDash, placeRailSet, planPoles, railSets, railBounds, railSetY, resizeRail, skippedPoles, connectionRoute, connectionShapes, createText, drawingArea, extractFragment, GRID, insertFragment, junctionDegrees, junctionShapes, moveElements, nearestOnPolyline,
+  symbolFunction, placementTag, coreLabel, sheetImages, add, branchShapes, connect, connectPoles, defaultPoles, lineDash, placeRailSet, planPoles, railSets, railBounds, railSetY, RAIL_PITCH, resizeRail, skippedPoles, connectionRoute, connectionShapes, createText, drawingArea, extractFragment, GRID, insertFragment, junctionDegrees, junctionShapes, moveElements, nearestOnPolyline,
   orientElements, placementShapes, railShapes, removeElements, resolveEndpoint, route, SHEETS, sheetShapes, snap as toGrid, snapPoint, T, transform, UNKNOWN_SYMBOL, wireColors, wirePath, wireStyles,
   type Fragment, type Id, type PageModel, type PolePlan, type Pt, type Rot, type Shape, type TitleInfo, type WireTarget,
 } from '@voltaro/shared';
@@ -128,6 +128,11 @@ export function Canvas({ session, snap, state, title, nav }: Props) {
     return model;
   }, [model, gesture]);
   const limits = railBounds(page.format);
+  /** Senkrechte Verschiebung, begrenzt so, dass gewählte Schienen auf der Zeichenfläche bleiben. */
+  const railDy = (ids: Iterable<Id>, dy: number) => {
+    const ys = [...ids].flatMap((id) => { const r = model.rails.get(id); return r ? [r.y] : []; });
+    return ys.length ? Math.max(limits.top - Math.min(...ys), Math.min(limits.bottom - Math.max(...ys), dy)) : dy;
+  };
 
   /** Worauf eine Leitung an dieser Stelle trifft: ein Anschluss vor einem Punkt vor Leitung oder Schiene. */
   const targetAt = (at: Pt): { target: WireTarget; at: Pt } => {
@@ -233,9 +238,7 @@ export function Canvas({ session, snap, state, title, nav }: Props) {
       }
     } else if (g?.type === 'move') {
       const d: Pt = [toGrid(at[0] - g.start[0]), toGrid(at[1] - g.start[1])];
-      // Schienen bleiben auf der Zeichenfläche.
-      const ys = g.ids.flatMap((id) => { const r = model.rails.get(id); return r ? [r.y] : []; });
-      if (ys.length) d[1] = Math.max(limits.top - Math.min(...ys), Math.min(limits.bottom - Math.max(...ys), d[1]));
+      d[1] = railDy(g.ids, d[1]);
       if (d[0] !== g.delta[0] || d[1] !== g.delta[1]) { update({ ...g, delta: d }); handle.present('drag', d); }
     } else if (g?.type === 'box') update({ ...g, end: at });
     if (performance.now() - lastSent.current > 50) { lastSent.current = performance.now(); handle.present('cursor', at); }
@@ -291,7 +294,8 @@ export function Canvas({ session, snap, state, title, nav }: Props) {
       else if (key.startsWith('arrow') && ids.length) {
         done();
         const d: Record<string, Pt> = { arrowleft: [-GRID, 0], arrowright: [GRID, 0], arrowup: [0, -GRID], arrowdown: [0, GRID] };
-        session.run(() => moveElements(handle.doc, session.ctx, ids, d[key]!));
+        const delta: Pt = [d[key]![0], railDy(ids, d[key]![1])];
+        if (delta[0] !== 0 || delta[1] !== 0) session.run(() => moveElements(handle.doc, session.ctx, ids, delta));
       }
     };
     window.addEventListener('keydown', onKey);
@@ -331,11 +335,18 @@ export function Canvas({ session, snap, state, title, nav }: Props) {
   // Mehrpolige Vorschau: alle Leitungen, Pole ohne Gegenstück rot, übersprungene Phasen gestrichelt rot.
   const dirOf = (t: WireTarget) => (t.type === 'pin' ? resolveEndpoint(model, symbols, t)?.dir ?? null : null);
   const planned = wire && hover ? plan(wire.from, hover.target, wire.via) : null;
+  // Fehlende Schienenpole stehen in der Spalte des ersten Paars, nicht an der ursprünglich angeklickten Stelle.
+  const head = planned?.pairs[0];
+  const railX = head ? (head.from.target.type === 'rail' ? head.from.at[0] : head.to.target.type === 'rail' ? head.to.at[0] : null) : null;
+  const missing = (planned?.missing ?? []).map((pole): Pt => (pole.target.type === 'rail' && railX !== null ? [railX, pole.at[1]] : pole.at));
+  const autoPoles = tool.name === 'wire' && hover ? poleCount(wire?.from ?? hover.target, wire ? hover.target : null) : null;
+  const { setAutoPoles } = state;
+  useEffect(() => { setAutoPoles(autoPoles); }, [autoPoles, setAutoPoles]);
   const skipped = planned?.missing.length ? [...skippedPoles(model, symbols, snap.index, terminals, wire!.from), ...skippedPoles(model, symbols, snap.index, terminals, hover!.target)] : [];
   const branches = branchShapes(shown, symbols, colors);
   const branchAt = new Set(branches.flatMap((b) => (b.t === 'circle' ? [b.c.join()] : [])));
   const railGhost = tool.name === 'rail' ? tool.entries.flatMap((e, i): Shape[] => {
-    const y = railSetY(page.format, tool.entries.length, cursor[1]) + i * 750;
+    const y = railSetY(page.format, tool.entries.length, cursor[1]) + i * RAIL_PITCH;
     const dash = lineDash(e.style);
     return [{ t: 'line', pts: [[limits.x1, y], [limits.x2, y]], ...(dash ? { dash } : {}) }, { t: 'text', at: [limits.x1 + 100, y - 80], text: e.name || '?', size: 220, anchor: 'start' }];
   }) : null;
@@ -397,8 +408,8 @@ export function Canvas({ session, snap, state, title, nav }: Props) {
         <g className="overlay">
           {wire && hover && !planned && <polyline className="preview" points={route(wire.at, dirOf(wire.from), hover.at, dirOf(hover.target), wire.via).map((p) => p.join(',')).join(' ')} />}
           {planned?.pairs.map((pair, i) => <polyline key={i} className="preview" data-testid="pole-preview" points={route(pair.from.at, dirOf(pair.from.target), pair.to.at, dirOf(pair.to.target), pair.via).map((p) => p.join(',')).join(' ')} />)}
-          {planned?.missing.map((pole, i) => <circle key={i} className="pole-missing" data-testid="pole-missing" cx={pole.at[0]} cy={pole.at[1]} r={180} />)}
-          {skipped.map((pole, i) => <circle key={i} className="pole-skipped" data-testid="pole-skipped" cx={pole.at[0]} cy={pole.at[1]} r={180} />)}
+          {missing.map((at, i) => <circle key={i} className="pole-missing" data-testid="pole-missing" cx={at[0]} cy={at[1]} r={180}><title>{T.polesMissing(missing.length)}</title></circle>)}
+          {skipped.map((pole, i) => <circle key={i} className="pole-skipped" data-testid="pole-skipped" cx={pole.at[0]} cy={pole.at[1]} r={180}><title>{T.polesSkipped}</title></circle>)}
           {railGhost && <g className="ghost"><Shapes shapes={railGhost} /></g>}
           {hover && hover.target.type !== 'free' && <circle className="snap" cx={hover.at[0]} cy={hover.at[1]} r={150} />}
           {ghostShapes && <g className="ghost"><Shapes shapes={ghostShapes} /></g>}

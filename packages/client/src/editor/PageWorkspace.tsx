@@ -62,18 +62,23 @@ export function PageWorkspace({ session, snap: current, page, nav, onIssue, focu
           {lock && <span className="tag released">{T.releasedPage(lock.label)}</span>}
           {!snap.readOnly && tools.map(([name, label, tool]) => <button key={name} aria-pressed={state.tool.name === name} onClick={() => { if (state.tool.name !== name) state.setTool(tool); }}>{label}</button>)}
           {!snap.readOnly && ([['row', T.snapRow], ['column', T.snapColumn]] as const).map(([key, label]) => <button key={key} aria-pressed={fields[key]} onClick={() => toggle(key)}>{label}</button>)}
-          {tool.name === 'place' && <span className="tag">{tool.label} · {T.placeHint}</span>}
-          {tool.name === 'wire' && <span className="tag" data-testid="wire-hint"><b>{T.poles(tool.poles, state.autoPoles)}</b> · {T.wireHint}</span>}
-          {tool.name === 'rail' && <span className="tag">{T.railPlaceHint}</span>}
-          {nav.picking && <span className="tag">{T.pickHint} <button onClick={nav.cancelPick}>{T.cancel}</button></span>}
           <span className="spacer" />
           <a className="button" href={`/api/projects/${session.project.id}/pdf?page=${page.id}`} download>{T.pdfPage}</a>
         </div>
         <div className="drawing">
           {tool.name === 'rail' && <RailChooser session={session} snap={snap} state={state} tool={tool} />}
           {!snap.readOnly && tool.name !== 'rail' && <Palette session={session} tool={state.tool} symbols={state.symbols} onPick={(fragment, label, symbolId) => state.setTool({ name: 'place', fragment, label, symbolId })} />}
-          {state.ready ? <Canvas key={page.id} session={session} snap={snap} state={state} title={title} nav={nav} fields={fields} />
-            : <p className="center">{snap.status === 'connected' ? T.loading : T.pageNotLocal}</p>}
+          <div className="canvas-area">
+            {state.ready ? <Canvas key={page.id} session={session} snap={snap} state={state} title={title} nav={nav} fields={fields} />
+              : <p className="center">{snap.status === 'connected' ? T.loading : T.pageNotLocal}</p>}
+            {/* Über der Zeichnung, damit ein langer Hinweis die Werkzeugleiste nicht umbricht und das Blatt nicht springt. */}
+            <div className="tool-hint" data-testid="tool-hint">
+              {tool.name === 'place' && <span className="tag">{tool.label} · {T.placeHint}</span>}
+              {tool.name === 'wire' && <span className="tag" data-testid="wire-hint"><b>{T.poles(tool.poles, state.autoPoles)}</b> · {T.wireHint}</span>}
+              {tool.name === 'rail' && <span className="tag">{T.railPlaceHint}</span>}
+              {nav.picking && <span className="tag">{T.pickHint} <button onClick={nav.cancelPick}>{T.cancel}</button></span>}
+            </div>
+          </div>
         </div>
       </section>
       <div className="pane side">

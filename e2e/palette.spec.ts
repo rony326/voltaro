@@ -133,3 +133,18 @@ test('Ausführung wählen: wird gemerkt, der Meldekontakt bleibt, die Suche zeig
   await page.getByLabel('Symbol suchen').press('Enter');
   await expect(page.getByText('Sicherung · ')).toBeVisible();
 });
+
+test('Der Hinweis zum Werkzeug verschiebt die Zeichenfläche nicht und fängt keine Klicks ab', async ({ open }) => {
+  const page = await sheet(open);
+  const box = async () => { const b = (await canvas(page).boundingBox())!; return [b.y, b.height]; };
+  const before = await box();
+  await page.keyboard.press('w');
+  await expect(page.getByTestId('wire-hint')).toBeVisible();
+  expect(await box()).toEqual(before);
+  const hint = (await page.getByTestId('wire-hint').boundingBox())!;
+  expect(await page.evaluate(([x, y]) => Boolean(document.elementFromPoint(x!, y!)?.closest('[data-testid=canvas]')), [hint.x + hint.width / 2, hint.y + hint.height / 2])).toBe(true);
+  await page.keyboard.press('Escape');
+  await symbol(page, 'Motorschutzschalter 3-polig').click();
+  await expect(page.getByTestId('tool-hint')).toContainText('Motorschutzschalter 3-polig');
+  expect(await box()).toEqual(before);
+});

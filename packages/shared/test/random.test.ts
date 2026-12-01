@@ -65,3 +65,79 @@ describe('Zufällige parallele Änderungen', () => {
       expect(S.readDevices(again)).toEqual(views[0]);
     });
 });
+
+describe('Zufällige parallele Änderungen an Schienen', () => {
+  for (let seed = 1; seed <= 40; seed++)
+    it(`Schienen und Abgriffe, Startwert ${seed}`, () => {
+      const r = random(seed);
+      const base = new Y.Doc();
+      S.initDoc(base);
+      const symbols = new Map<string, S.SymbolDef>();
+      const potential = S.newId();
+      const grid = (from: number, steps: number) => from + r.next(steps) * S.GRID;
+      const newRail = () => ({ potentialId: potential, y: grid(3000, 40), x1: grid(3000, 20), x2: grid(20000, 40) });
+      const start = { userId: 'start', now: () => ++clock };
+      for (let i = 0; i < 2; i++) S.createRail(base, start, newRail());
+      const copies = ['anna', 'beat', 'cleo'].map((n) => replica(base, n));
+      type Copy = (typeof copies)[number];
+      /** Je Abgriff: wer ihn gesetzt hat, wo und mit welcher Leitung. Nur diese Person kann ihn zurücknehmen. */
+      const taps = new Map<string, { by: Copy; railId: string; x: number; connection: string }>();
+      /** Abgriffe, die auf der Kopie ihrer Urheberin leben. */
+      const alive = new Set<string>();
+      const track = (c: Copy) => {
+        const model = S.readPage(c.doc);
+        for (const [id, tap] of taps) if (tap.by === c) { if (model.junctions.has(id)) alive.add(id); else alive.delete(id); }
+      };
+      for (let step = 0; step < 150; step++) {
+        const c = r.pick(copies)!;
+        const model = S.readPage(c.doc);
+        const rail = r.pick([...model.rails.values()]);
+        const action = r.next(12);
+        if (action === 0 || (!rail && action < 6)) c.history.push(S.createRail(c.doc, c.ctx, newRail()).applied);
+        else if (action === 1 && rail) c.history.push(S.moveRails(c.doc, c.ctx, [rail.id], (r.next(9) - 4) * S.GRID));
+        else if (action === 2 && rail) { const x1 = grid(3000, 40); c.history.push(S.resizeRail(c.doc, c.ctx, rail.id, x1, x1 + (1 + r.next(60)) * S.GRID)); }
+        else if (action === 3 && rail && r.next(2) === 0) c.history.push(S.removeRails(c.doc, c.ctx, [rail.id]));
+        else if ((action === 4 || action === 5) && rail && rail.x1 < rail.x2) {
+          const x = rail.x1 + r.next((rail.x2 - rail.x1) / S.GRID + 1) * S.GRID;
+          const made = S.connect(c.doc, c.ctx, symbols, { type: 'free', point: [grid(3000, 80), grid(15000, 20)] }, { type: 'rail', rail: rail.id, x });
+          if (!made) continue;
+          c.history.push(made.applied);
+          // Ein schon vorhandener Abgriff an dieser Stelle wird mitbenutzt und gehört dann nicht zu diesem Befehl.
+          const id = (made.end as { junction: string }).junction;
+          if (!model.junctions.has(id) && !taps.has(id)) {
+            const connection = [...S.readPage(c.doc).connections.values()].find((w) => 'junction' in w.b && w.b.junction === id)!.id;
+            taps.set(id, { by: c, railId: rail.id, x, connection });
+          }
+        } else if (action === 6) c.history.undo();
+        else if (action === 7) c.history.redo();
+        else merge(r.pick(copies)!.doc, c.doc);
+        track(c);
+      }
+      for (let i = 0; i < 20; i++) merge(r.pick(copies)!.doc, r.pick(copies)!.doc);
+      for (const x of copies) for (const y of copies) merge(x.doc, y.doc);
+
+      const views = copies.map((x) => S.readPage(x.doc));
+      for (const view of views.slice(1)) expect(view).toEqual(views[0]);
+      const model = views[0]!;
+      // Kein Abgriff verloren: Was seine Urheberin nicht zurückgenommen hat, ist samt Schienenbezug, Lage und Leitung da.
+      for (const id of alive) {
+        const tap = taps.get(id)!, junction = model.junctions.get(id);
+        expect(junction, id).toBeDefined();
+        expect([junction!.railId, junction!.pos[0]]).toEqual([tap.railId, tap.x]);
+        const rail = model.rails.get(tap.railId);
+        // Die Höhe gehört der Schiene.
+        if (rail) expect(junction!.pos[1]).toBe(rail.y);
+        expect(model.connections.get(tap.connection)?.b).toEqual({ junction: id });
+      }
+      // Zurückgenommene Abgriffe tauchen nicht wieder auf.
+      for (const id of taps.keys()) if (!alive.has(id)) expect(model.junctions.has(id), id).toBe(false);
+      expect(taps.size).toBeGreaterThan(0);
+      // Export und Import erhalten Schienen und Abgriffe.
+      const docs = S.emptyProjectDocs(new Y.Doc());
+      S.initDoc(docs.index);
+      const page = S.newId();
+      docs.pages.set(page, copies[0]!.doc);
+      const again = S.readProjectFile(S.writeProjectFile(docs, 'Zufall', new Date(Date.UTC(2026, 0, 1)))).docs.pages.get(page)!;
+      expect(S.readPage(again)).toEqual(model);
+    });
+});

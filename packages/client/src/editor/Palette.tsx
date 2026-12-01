@@ -4,7 +4,7 @@ import { api, errorText } from '../api';
 import type { LibraryInfo } from '../Libraries';
 import type { ProjectSession } from '../session';
 import { Shapes } from './elements';
-import { groupOpen, matches, readGroups, readUsed, recentSymbols, searchLibraries, sectionsOf, writeGroups, type Library } from './palette-state';
+import { groupOpen, matches, readGroups, readUsed, readView, recentSymbols, searchLibraries, sectionsOf, writeGroups, writeView, type Library, type PaletteView } from './palette-state';
 import type { Tool } from './usePage';
 
 const BUILT_IN: Library[] = [
@@ -49,6 +49,7 @@ export function Palette({ session, tool, symbols: projectSymbols, onPick }: Prop
   const [library, setLibrary] = useState('basis');
   const [libraries, setLibraries] = useState<LibraryInfo[]>([]);
   const [groups, setGroups] = useState(readGroups);
+  const [view, setView] = useState(readView);
   const load = () => { api<LibraryInfo[]>('GET', `/libraries?project=${session.project.id}`).then(setLibraries).catch(() => setLibraries([])); };
   useEffect(load, [session.project.id]);
   const local = BUILT_IN.some((l) => l.id === library);
@@ -63,12 +64,14 @@ export function Palette({ session, tool, symbols: projectSymbols, onPick }: Prop
   const macros = readMacros(session.doc).filter((m) => matches(query, m.name));
 
   const toggle = (key: string, open: boolean) => { const next = { ...readGroups(), [key]: open }; writeGroups(next); setGroups(next); };
+  const show = (next: PaletteView) => { writeView(next); setView(next); };
   const pick = (s: SymbolDef) => onPick(symbolFragment(s), s.name, s.id);
   const item = (key: string, label: string, choose: () => void, icon?: ReactNode) => (
-    <button key={key} className={tool.name === 'place' && tool.label === label ? 'symbol active' : 'symbol'} onClick={choose}>{icon}<span>{label}</span></button>
+    <button key={key} title={icon ? label : undefined} className={tool.name === 'place' && tool.label === label ? 'symbol active' : 'symbol'} onClick={choose}>{icon}<span>{label}</span></button>
   );
   const symbolItem = (s: SymbolDef) => item(s.id, s.name, () => pick(s),
     <svg viewBox={viewBox(s)} aria-hidden="true" stroke="currentColor" fill="none"><Shapes shapes={s.geometry.filter((g) => s.pinLabels !== 'none' || g.t !== 'text')} /></svg>);
+  const items = (list: SymbolDef[]) => <div className={`symbols ${view}`}>{list.map(symbolItem)}</div>;
   /** Beim Suchen sind alle Gruppen offen; der gemerkte Zustand bleibt. */
   const group = (key: string, title: string, count: number | null, initial: boolean, content: () => ReactNode) => {
     const open = searching || groupOpen(groups, key, initial);
@@ -92,19 +95,22 @@ export function Palette({ session, tool, symbols: projectSymbols, onPick }: Prop
           {BUILT_IN.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
           {libraries.map((l) => <option key={l.id} value={l.id}>{l.name} ({l.symbols})</option>)}
         </select>
+        <div className="view-switch" role="group" aria-label={T.paletteView}>
+          {(['tiles', 'list'] as const).map((v) => <button key={v} aria-pressed={view === v} onClick={() => show(v)}>{T.paletteViews[v]}</button>)}
+        </div>
         <input type="search" aria-label={T.searchSymbols} placeholder={T.searchSymbols} value={query} onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && local && first) { pick(first); e.currentTarget.blur(); } }} />
       </div>
       <div className="palette-list">
         <button className="symbol" onClick={box}><span>+ {T.deviceBoxTool}</span></button>
-        {recent.length > 0 && group('#recent', T.recentSymbols, recent.length, true, () => recent.map(symbolItem))}
+        {recent.length > 0 && group('#recent', T.recentSymbols, recent.length, true, () => items(recent))}
         {macros.length > 0 && group('#macros', T.macros, macros.length, true, () => macros.map((m) => (
           <div className="macro" key={m.id}>{item(m.id, m.name, () => onPick(m.fragment, m.name))}<button aria-label={`${T.delete} ${m.name}`} onClick={() => deleteMacro(session.doc, session.ctx, m.id)}>×</button></div>)))}
         {!local && remote.error && <p className="hint">{T.libraryOffline}</p>}
         {shown.map((l) => (
           <div key={l.id}>
             {l.id !== library && <p className="from-library">{l.name}</p>}
-            {sectionsOf(l).map((s, i) => group(s.key, s.category, truncated && l.id === library ? null : s.symbols.length, i === 0, () => s.symbols.map(symbolItem)))}
+            {sectionsOf(l).map((s, i) => group(s.key, s.category, truncated && l.id === library ? null : s.symbols.length, i === 0, () => items(s.symbols)))}
             {!local && l.id === library && truncated && <p className="muted">{T.moreResults(remote.symbols.length, remote.total)}</p>}
           </div>
         ))}

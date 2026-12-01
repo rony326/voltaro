@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { KNX_LIBRARY, LIBRARY, LOXONE_LIBRARY, type SymbolDef } from '@voltaro/shared';
-import { groupOpen, noteUsed, readGroups, readUsed, recentSymbols, searchLibraries, sectionsOf, writeGroups, RECENT_SHOWN, RECENT_STORED } from '../src/editor/palette-state';
+import { groupOpen, noteUsed, readGroups, readUsed, readView, recentSymbols, searchLibraries, sectionsOf, writeGroups, writeView, RECENT_SHOWN, RECENT_STORED } from '../src/editor/palette-state';
 
 const library = (id: string, symbols: SymbolDef[]) => ({ id, name: id, symbols });
 const all = [library('basis', LIBRARY), library('knx', KNX_LIBRARY), library('loxone', LOXONE_LIBRARY)];
@@ -66,4 +66,14 @@ it('zuletzt verwendet: unbekannte Symbole belegen keinen Platz, Projektsymbole i
   // Eingebaute Symbole immer in der aktuellen Fassung der Bibliothek.
   const old = { ...LIBRARY[0]!, version: 99 };
   expect(recentSymbols([old.id], all, new Map([['o', old]]))).toEqual([LIBRARY[0]]);
+});
+
+it('die Ansicht ist ohne brauchbaren Wert «Kacheln» und wird gemerkt', () => {
+  expect(readView()).toBe('tiles');
+  writeView('list');
+  expect(readView()).toBe('list');
+  for (const raw of ['kaputt', '"constructor"', '[]']) {
+    vi.stubGlobal('localStorage', { getItem: () => raw });
+    expect(readView()).toBe('tiles');
+  }
 });

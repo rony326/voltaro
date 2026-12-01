@@ -2,8 +2,8 @@ import { APP, type SymbolDef } from '@voltaro/shared';
 
 export interface Library { id: string; name: string; symbols: SymbolDef[] }
 
-/** Geklappte Gruppen und zuletzt verwendete Symbole, je Browser gemerkt. */
-const GROUPS_KEY = `${APP.id}:palette-groups`, USED_KEY = `${APP.id}:palette-used`;
+/** Geklappte Gruppen, zuletzt verwendete Symbole und Ansicht, je Browser gemerkt. */
+const VIEW_KEY = `${APP.id}:palette-view`, GROUPS_KEY = `${APP.id}:palette-groups`, USED_KEY = `${APP.id}:palette-used`;
 /** Gespeichert wird mehr als gezeigt: Symbole anderer Projekte sollen keinen Platz belegen. */
 export const RECENT_SHOWN = 6, RECENT_STORED = 30;
 
@@ -22,6 +22,10 @@ export function readGroups(): Groups {
 }
 export const writeGroups = (groups: Groups): void => { write(GROUPS_KEY, groups); };
 export const groupOpen = (groups: Groups, key: string, initial: boolean): boolean => (Object.hasOwn(groups, key) ? groups[key]! : initial);
+
+export type PaletteView = 'tiles' | 'list';
+export const readView = (): PaletteView => (read(VIEW_KEY) === 'list' ? 'list' : 'tiles');
+export const writeView = (view: PaletteView): void => { write(VIEW_KEY, view); };
 
 export function readUsed(): string[] {
   const raw = read(USED_KEY);

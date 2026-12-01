@@ -67,3 +67,26 @@ test('zuletzt verwendete Symbole stehen zuoberst, erst nach dem Setzen', async (
   await click(page, 180, 100);
   await expect(elements(page, 'placement')).toHaveCount(2);
 });
+
+test('Kacheln und Liste umschalten, der volle Name steht im Hinweis, die Wahl bleibt', async ({ open }) => {
+  const page = await sheet(open);
+  const name = 'Leitungsschutzschalter 3-polig';
+  const one = symbol(page, 'Leitungsschutzschalter 1-polig'), three = symbol(page, name);
+  const top = async () => [(await one.boundingBox())!.y, (await three.boundingBox())!.y] as const;
+  await expect(palette(page).getByRole('button', { name: 'Kacheln' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(three).toHaveAttribute('title', name);
+  const [a, b] = await top();
+  expect(b).toBe(a);
+  // Nichts ragt seitlich über die Auswahl hinaus.
+  expect(await palette(page).locator('.palette-list').evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
+  await three.click();
+  await click(page, 100, 100);
+  await page.keyboard.press('Escape');
+  await expect(elements(page, 'placement')).toHaveCount(1);
+  await palette(page).getByRole('button', { name: 'Liste' }).click();
+  await page.reload();
+  await openPage(page);
+  await expect(palette(page).getByRole('button', { name: 'Liste' })).toHaveAttribute('aria-pressed', 'true');
+  const boxes = await palette(page).locator('.symbols .symbol').evaluateAll((all) => all.map((e) => e.getBoundingClientRect().top));
+  expect(new Set(boxes).size).toBe(boxes.length);
+});

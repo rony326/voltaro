@@ -5,6 +5,7 @@ export * from './entities';
 export * from './index-doc';
 export * from './site-tree';
 export * from './geometry';
+export * from './symbol-families';
 export * from './symbols';
 export * from './library';
 export * from './page';

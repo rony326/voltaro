@@ -13,6 +13,11 @@ const ONE: readonly [string, string][] = [['1', '2']];
 const POLES: Record<string, readonly [string, string][]> = {
   'basis:ls-1p': ONE,
   'basis:ls-3p': THREE,
+  'basis:ls-1p-nt': [...ONE, ['N', 'N2']],
+  'basis:ls-3p-nt': [...THREE, ['N', 'N2']],
+  'basis:ls-3x1p': THREE,
+  'basis:fi-2p': [...ONE, ['N', 'N2']],
+  'basis:fils-4p': [...THREE, ['N', 'N2']],
   'basis:fi-4p': [...THREE, ['N', 'N2']],
   'basis:fils-2p': [['1', '2'], ['N', 'N2']],
   'basis:sicherung': ONE,

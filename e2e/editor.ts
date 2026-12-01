@@ -5,11 +5,25 @@ import { tree } from './helpers';
 export const canvas = (page: Page) => page.getByTestId('canvas');
 export const elements = (page: Page, kind: string) => canvas(page).locator(`[data-kind="${kind}"]`);
 
-/** Bildschirmposition zu Blattkoordinaten in Millimetern. */
+/**
+ * Bildschirmposition zu Blattkoordinaten in Millimetern. Der Hinweis zum Werkzeug kann die Werkzeugleiste umbrechen
+ * und die Zeichenfläche verschieben: Lage und Ausschnitt werden gemeinsam gelesen, sobald sie ruhig sind.
+ */
 export async function at(page: Page, x: number, y: number) {
-  const box = (await canvas(page).boundingBox())!;
-  const [vx, vy, scale] = (await canvas(page).locator('svg').first().getAttribute('data-view'))!.split(',').map(Number) as [number, number, number];
-  return { x: box.x + (x * 100 - vx) * scale, y: box.y + (y * 100 - vy) * scale };
+  const { left, top, view } = await canvas(page).evaluate(async (el) => {
+    const read = () => { const r = el.getBoundingClientRect(); return { left: r.x, top: r.y, width: r.width, height: r.height, view: el.querySelector('svg')!.getAttribute('data-view')! }; };
+    const frame = () => new Promise<void>((done) => { requestAnimationFrame(() => done()); setTimeout(done, 1000); });
+    let last = read();
+    for (let calm = 0, i = 0; calm < 2 && i < 60; i++) {
+      await frame();
+      const next = read();
+      calm = JSON.stringify(next) === JSON.stringify(last) ? calm + 1 : 0;
+      last = next;
+    }
+    return last;
+  });
+  const [vx, vy, scale] = view.split(',').map(Number) as [number, number, number];
+  return { x: left + (x * 100 - vx) * scale, y: top + (y * 100 - vy) * scale };
 }
 export async function click(page: Page, x: number, y: number, options: { modifiers?: 'Shift'[] } = {}) {
   const p = await at(page, x, y);

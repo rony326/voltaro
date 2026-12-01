@@ -21,7 +21,8 @@ const FORMS: { name: string; amps: number[]; nh: boolean }[] = [
 const fuses = FORMS.flatMap((f) => (f.nh ? ['gG', 'aM'] : ['gG']).flatMap((cls) => f.amps.map((a) => `${f.name} ${cls} ${a} A`)));
 
 const STANDARD: Record<string, string[]> = {
-  'basis:ls-1p': breaker, 'basis:ls-3p': breaker, 'basis:fi-4p': rcd, 'basis:fils-2p': rcbo, 'basis:sicherung': fuses, 'basis:sicherung-3p': fuses,
+  'basis:ls-1p': breaker, 'basis:ls-3p': breaker, 'basis:ls-1p-nt': breaker, 'basis:ls-3p-nt': breaker, 'basis:ls-3x1p': breaker,
+  'basis:fi-2p': rcd, 'basis:fi-4p': rcd, 'basis:fils-2p': rcbo, 'basis:fils-4p': rcbo, 'basis:sicherung': fuses, 'basis:sicherung-3p': fuses,
 };
 const baseId = (symbolKey: string) => symbolKey.split('@')[0]!;
 

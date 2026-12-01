@@ -32,6 +32,9 @@ const poles = (n: number, fn: (x: number) => Shape[]) => Array.from({ length: n 
 const polePins = (names: [string, string][]) => names.flatMap(([a, b], i) => [top(a, i * 7.5, -7.5, true), bottom(b, i * 7.5, 7.5, true)]);
 const breaker = (x: number): Shape[] => [...makeContact(x), L(x - 0.8, -3.3, x + 0.8, -1.7), L(x + 0.8, -3.3, x - 0.8, -1.7), R(x - 2.2, 3.2, 1.4, 2)];
 const link = (n: number, y = 0.3) => (n > 1 ? [D(-1.2, y, (n - 1) * 7.5 - 1.2, y)] : []);
+/** Neutralleitertrenner: von Hand geschaltet, ohne Verbindung zu den Polen. */
+const neutralLink = (x: number): Shape[] => [...makeContact(x), L(x - 1, -2.5, x + 1, -2.5), D(x - 1.2, 0.3, x + 3, 0.3), L(x + 3, -1, x + 3, 1.6)];
+const NEUTRAL: [string, string] = ['N', 'N2'];
 const three: [string, string][] = [['1', '2'], ['3', '4'], ['5', '6']];
 /** Thermisches Element eines Pols. */
 const thermal = (x: number, y: number): Shape => L(x, y, x, y + 1, x + 2, y + 1, x + 2, y + 3.5, x, y + 3.5, x, y + 4.5);
@@ -88,10 +91,15 @@ const delayedBreak = (id: string, name: string, kind: 'on' | 'off') =>
 export const LIBRARY: SymbolDef[] = [
   sym('ls-1p', 'Leitungsschutzschalter 1-polig', 'Schutzorgane', 'F', polePins([['1', '2']]), breaker(0)),
   sym('ls-3p', 'Leitungsschutzschalter 3-polig', 'Schutzorgane', 'F', polePins([['1', '2'], ['3', '4'], ['5', '6']]), [...poles(3, breaker), ...link(3)]),
+  sym('ls-1p-nt', 'Leitungsschutzschalter 1-polig mit Neutralleitertrenner', 'Schutzorgane', 'F', polePins([['1', '2'], NEUTRAL]), [...breaker(0), ...neutralLink(7.5)]),
+  sym('ls-3p-nt', 'Leitungsschutzschalter 3-polig mit Neutralleitertrenner', 'Schutzorgane', 'F', polePins([...three, NEUTRAL]), [...poles(3, breaker), ...link(3), ...neutralLink(22.5)]),
   sym('fi-4p', 'FI-Schutzschalter 4-polig', 'Schutzorgane', 'F', polePins([['1', '2'], ['3', '4'], ['5', '6'], ['N', 'N2']]), [...poles(4, makeContact), ...link(4), C(11.25, 4.5, 1.5), T(25, 5, 'IΔ', 2.5, 'start')]),
+  sym('fi-2p', 'FI-Schutzschalter 2-polig', 'Schutzorgane', 'F', polePins([['1', '2'], NEUTRAL]), [...poles(2, makeContact), ...link(2), C(3.75, 4.5, 1.5), T(10, 5, 'IΔ', 2.5, 'start')]),
   sym('fils-2p', 'FI/LS-Schalter 2-polig', 'Schutzorgane', 'F', polePins([['1', '2'], ['N', 'N2']]), [...breaker(0), ...makeContact(7.5), ...link(2), C(3.75, 5, 1.2), T(10, 5, 'IΔ', 2.2, 'start')]),
+  sym('fils-4p', 'FI/LS-Schalter 4-polig', 'Schutzorgane', 'F', polePins([...three, NEUTRAL]), [...poles(3, breaker), ...makeContact(22.5), ...link(4), C(11.25, 5, 1.2), T(25, 5, 'IΔ', 2.2, 'start')]),
   sym('sicherung', 'Sicherung', 'Schutzorgane', 'F', polePins([['1', '2']]), [L(0, -7.5, 0, 7.5), R(-1.5, -4, 3, 8)]),
   sym('sicherung-3p', 'Sicherung 3-polig', 'Schutzorgane', 'F', polePins(three), poles(3, (x) => [L(x, -7.5, x, 7.5), R(x - 1.5, -4, 3, 8)])),
+  sym('ls-3x1p', 'Sicherungsgruppe 3 × LS 1-polig', 'Schutzorgane', 'F', polePins(three), poles(3, breaker)),
   sym('motorschutz-3p', 'Motorschutzschalter 3-polig', 'Schutzorgane', 'Q', three.flatMap(([a, b], i) => [top(a, i * 7.5, -10, true), bottom(b, i * 7.5, 12.5, true)]), [
     ...poles(3, (x) => [L(x, -10, x, -5), L(x - 2.5, -4.5, x, 0, x, 3), L(x - 0.8, -5.8, x + 0.8, -4.2), L(x + 0.8, -5.8, x - 0.8, -4.2), thermal(x, 3), L(x, 7.5, x, 12.5)]),
     D(-6, -2.2, 13.8, -2.2), L(-6, -4.2, -6, -0.2), R(-3, 3, 21, 5.5), T(19.5, 6.8, 'I>', 2.5, 'start'),

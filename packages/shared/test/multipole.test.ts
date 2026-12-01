@@ -79,6 +79,14 @@ describe('Mehrpolige Leitung', () => {
     expect(t.names(t.plan(t.pin(fils, '1'), t.rail('L2', 10000), 2))).toEqual(['1>L2', 'N>N']);
   });
 
+  it('neue Schutzorgane: N geht an N', () => {
+    const t = setup();
+    const nt = t.page.place('ls-3p-nt', 100, 100), rcbo = t.page.place('fils-4p', 200, 100), one = t.page.place('ls-1p-nt', 300, 100);
+    for (const [id, x] of [[nt, 10000], [rcbo, 20000]] as const)
+      expect(t.names(t.plan(t.rail('L1', x), t.pin(id, '1'), 4))).toEqual(['L1>1', 'L2>3', 'L3>5', 'N>N']);
+    expect(t.names(t.plan(t.rail('L3', 30000), t.pin(one, '1'), 2))).toEqual(['L3>1', 'N>N']);
+  });
+
   it('verbindet 3 Pole vom Leitungsschutz an die Hauptkontakte', () => {
     const t = setup([]);
     const ls = t.page.place('ls-3p', 100, 50), k = t.page.place('hauptkontakte-3p', 100, 100);

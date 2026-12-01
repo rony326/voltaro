@@ -141,6 +141,7 @@ export const T = {
   editor: 'Zeichnung', sheet: 'Blatt', symbols: 'Symbole', searchSymbols: 'Symbol suchen', recentSymbols: 'Zuletzt verwendet', paletteView: 'Ansicht der Symbole', paletteViews: { tiles: 'Kacheln', list: 'Liste' }, macros: 'Makros', macroName: 'Name des Makros', saveMacro: 'Als Makro speichern',
   unverified: 'Darstellung fachlich ungeprüft', symbolSource: 'Quelle', toolSelect: 'Auswählen (V)', toolWire: 'Verbinden (W)', toolText: 'Text (T)', snapRow: 'Zeile mittig', snapColumn: 'Spalte mittig', placeHint: 'Klicken setzt, R dreht, Esc beendet', paste: 'Einfügen', newText: 'Text',
   rotate: 'Drehen (R)', mirror: 'Spiegeln (X)', selected: (n: number) => `${n} Elemente ausgewählt`, editingElement: (name: string) => `${name} bearbeitet dieses Element gerade.`,
+  ratingMenu: 'Kenndaten und Angaben', ratingMenuTitle: (tag: string) => `Kenndaten von ${tag}`, ratingSteps: 'Kenndaten in Schritten', ratingValue: 'Wert:', ratingRecent: 'Zuletzt im Projekt verwendet', ratingBack: 'Zurück', ratingClear: 'Wert löschen',
   deviceTag: 'Betriebsmittelkennzeichen', device: 'Betriebsmittel', coreNumber: 'Adernummer', coreColor: 'Aderfarbe (IEC 60757)', crossSection: 'Querschnitt in mm²', net: 'Netz', openNet: 'offen', moved: 'verschoben',
   pageNotLocal: 'Diese Seite ist nicht lokal gespeichert. Sie erscheint, sobald wieder eine Verbindung besteht.',
   addPlant: 'Anlage', addLocation: 'Schrank', addPage: 'Seite', delete: 'Löschen', up: 'Nach oben', down: 'Nach unten', emptyTree: 'Noch keine Anlage. Lege die erste an.',

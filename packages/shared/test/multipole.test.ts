@@ -53,6 +53,16 @@ const routesOf = (page: Page, symbols: Map<string, S.SymbolDef>) => {
 };
 
 describe('Mehrpolige Leitung', () => {
+  it('nennt die Phasen vor dem angeklickten Pol, nicht N und PE', () => {
+    const t = setup(['L1', 'L2', 'L3', 'N', 'PE']);
+    const skipped = (target: S.WireTarget) => S.skippedPoles(t.page.model(), t.symbols(), t.index(), t.terminals(), target).map(t.name);
+    expect(skipped(t.rail('L1', 10000))).toEqual([]);
+    expect(skipped(t.rail('L3', 10000))).toEqual(['L1', 'L2']);
+    expect(skipped(t.rail('PE', 10000))).toEqual(['L1', 'L2', 'L3']);
+    const fi = t.page.place('fi-4p', 100, 100);
+    expect(skipped(t.pin(fi, '5'))).toEqual(['1', '3']);
+    expect(skipped({ type: 'free', point: [0, 0] })).toEqual([]);
+  });
   it('verbindet 4 Pole von den Schienen an den FI', () => {
     const t = setup();
     const fi = t.page.place('fi-4p', 100, 100);

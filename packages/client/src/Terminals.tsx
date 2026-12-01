@@ -1,7 +1,7 @@
 import { useState, useSyncExternalStore } from 'react';
 import {
   addLevel, bridgeTerminals, combine, createStrip, createTerminal, moveTerminal, planTerminalRenumber, setPlain, setValue, sortTerminals, suggestTag, suggestValue, T,
-  TERMINAL_KINDS, takenTags, terminalPlan, terminalPlanSheets, unlockValue, schemeFor, type Id, type TerminalKind,
+  refFormat, TERMINAL_KINDS, takenTags, terminalPlan, terminalPlanSheets, unlockValue, schemeFor, type Id, type TerminalKind,
 } from '@voltaro/shared';
 import { Shapes } from './editor/elements';
 import type { ProjectSession } from './session';
@@ -44,7 +44,7 @@ export function Terminals({ session, selected }: { session: ProjectSession; sele
   const run = (command: Parameters<ProjectSession['run']>[0]) => session.run(command);
   const plan = renumber ? planTerminalRenumber(list) : [];
   const plant = snap.index.plants.get(snap.index.locations.get(strip.locationId)!.plantId);
-  const sheets = terminalPlanSheets(rows, { project: session.project.name, plant: plant?.tag.value ?? '', location: snap.index.locations.get(strip.locationId)!.tag.value }, strip.tag.value);
+  const sheets = terminalPlanSheets(rows, { project: session.project.name, plant: plant?.tag.value ?? '', location: snap.index.locations.get(strip.locationId)!.tag.value }, strip.tag.value, refFormat(session.doc));
 
   return (
     <>
@@ -65,7 +65,7 @@ export function Terminals({ session, selected }: { session: ProjectSession; sele
         <button className="primary" disabled={!plan.length || readOnly} onClick={() => { run(() => combine('Klemmen nummerieren', ...plan.map((r) => suggestValue(doc, session.ctx, { kind: 'terminals', id: r.id, field: 'number' }, r.to)))); setRenumber(false); }}>{T.applyCount(plan.length)}</button>
       </section>}
       <table className="grid terminal-table">
-        <thead><tr><th>{T.selectTerminal}</th><th>{T.externalTarget}</th><th>{T.cable} / {T.core}</th><th>{T.terminal}</th><th>{T.terminalKind}</th><th>{T.level}</th><th>{T.reserve}</th><th>{T.internalTarget}</th><th>{T.pageRef}</th><th /></tr></thead>
+        <thead><tr><th>{T.selectTerminal}</th><th>{T.externalTarget}</th><th>{T.cable} / {T.core}</th><th>{T.terminal}</th><th>{T.terminalKind}</th><th>{T.level}</th><th>{T.reserve}</th><th>{T.internalTarget}</th><th>{T.pageRef(refFormat(session.doc))}</th><th /></tr></thead>
         <tbody>{rows.map(({ terminal: t, external, internal, pages }, i) => {
           const set = (field: string, value: unknown) => run(() => setPlain(doc, session.ctx, { kind: 'terminals', id: t.id, field }, value));
           return (

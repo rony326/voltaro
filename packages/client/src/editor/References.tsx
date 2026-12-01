@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { createPotential, linkValue, parseRef, refFormat, setPlain, setValue, sortedPotentials, symbolFunction, T, type EntityKind, type Id } from '@voltaro/shared';
+import { createPotential, linkValue, parseRef, qualifiedRef, refFormat, setPlain, setValue, sortedPotentials, symbolFunction, T, type EntityKind, type Id } from '@voltaro/shared';
 import type { ProjectSession, Snapshot } from '../session';
 import type { Navigation } from './Canvas';
 import type { PageState } from './usePage';
@@ -37,7 +37,7 @@ export function References({ session, snap, state, nav, id }: { session: Project
     if (!l) return T.missingTarget;
     const location = snap.index.locations.get(l.locationId);
     const potential = l.placement.p ? snap.index.potentials.get(l.placement.p)?.name.value : '';
-    return `${location?.tag.value ?? ''}${refFormat(session.doc) === '/' ? ' ' : '/'}${project.pageRef(l.pageId, l.path)}${potential ? ` · ${potential}` : ''}`;
+    return `${qualifiedRef(refFormat(session.doc), location?.tag.value ?? '', project.pageRef(l.pageId, l.path))}${potential ? ` · ${potential}` : ''}`;
   };
   const candidates = query === null ? [] : project.links().filter((l) => l.placement.id !== id && label(l.placement.id).toLowerCase().includes(query.toLowerCase())).slice(0, 50);
   const value = (v: string) => { const r = parseRef(v); return r.type === 'link' ? label(r.placementId) : r.type === 'text' ? r.text : '–'; };

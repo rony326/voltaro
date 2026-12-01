@@ -168,6 +168,8 @@ export interface CoreEnd { name: string; locationId: Id; pageId: Id; label?: boo
 export type RefFormat = '.' | '/';
 /** Projekteinstellung `refFormat`: `13.1` (Vorgabe) oder `13/1`. */
 export const refFormat = (indexDoc: Y.Doc): RefFormat => (indexDoc.getMap('settings').get('refFormat') === '/' ? '/' : '.');
+/** Verweis in einen anderen Schrank: `+S2/13.1`; bei `/` trennt ein Leerzeichen (`+S2 13/1`), damit nicht zwei Schrägstriche aufeinandertreffen. */
+export const qualifiedRef = (format: RefFormat, prefix: string, short: string) => `${prefix}${format === '/' ? ' ' : '/'}${short}`;
 
 /** Was eine Leitung erreicht: einen Anschluss oder, hinter einem Abgriff, ein Potenzial oder die Fortsetzung der Schiene. */
 export type WireGoal = { at: Located; pin: string } | { label: string } | { next: RailEnd };
@@ -485,8 +487,7 @@ export class ProjectResolver {
       if (!from || from.locationId === target.locationId) return short;
       const here = index.locations.get(from.locationId), there = index.locations.get(target.locationId)!;
       const plant = here && here.plantId !== there.plantId ? (index.plants.get(there.plantId)?.tag.value ?? '') : '';
-      // Bei `/` trennt ein Leerzeichen, damit nicht zwei Schrägstriche aufeinandertreffen.
-      return `${plant}${there.tag.value}${format === '/' ? ' ' : '/'}${short}`;
+      return qualifiedRef(format, `${plant}${there.tag.value}`, short);
     };
     const refText = (fromPage: Id, to: Located) => qualify(fromPage, to.pageId, pageRef(to.pageId, to.path));
     const outer = (list: RailRow[], side: 'left' | 'right') => list.reduce((best, r) =>

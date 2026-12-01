@@ -4,11 +4,12 @@ import { buildTree, byOrder, type LocationNode, type PlantNode } from './index-d
 import type { Id } from './ids';
 import { fitImage, textWidth, wrapText, type Image } from './layout';
 import { emptyPage, FRAME, pathCount, rowCount, SHEETS, type PageModel } from './page';
-import { FIELD_LABELS, fieldValues, legendColumns, readLegends, readLogo, readRevisions, TITLE_HEIGHT, titleTemplate, type Legend, type Logo } from './project-data';
-import type { Project, ProjectDevice } from './refs';
+import { FIELD_LABELS, fieldValues, LEGEND_FIELD_NAMES, legendColumns, readLegends, readLogo, readRevisions, TITLE_HEIGHT, titleTemplate, type Legend, type Logo } from './project-data';
+import { refFormat, type Project, type ProjectDevice } from './refs';
 import { pageShapes, sheetImages, sheetShapes, type TitleInfo } from './scene';
 import type { Shape, SymbolDef } from './symbols';
 import { terminalPlan, terminalPlanSheets } from './terminal-plan';
+import { T } from './texts';
 
 export const DOC_PARTS = ['cover', 'toc', 'revisions', 'schematics', 'terminals', 'legends', 'parts', 'cables'] as const;
 export type DocPart = (typeof DOC_PARTS)[number];
@@ -111,7 +112,8 @@ export function legendTable(context: DocContext, locationId: Id, legend: Legend)
   const chosen = cabinetDevices(context, locationId).filter((d) => d.symbol && legend.categories.includes(d.symbol.category));
   const columns = legendColumns(legend);
   return {
-    columns: columns.map((c) => ({ label: c.label, width: c.width })),
+    // Die vorgegebene Überschrift der Seitenspalte folgt dem Verweisformat; eine eigene bleibt.
+    columns: columns.map((c) => ({ label: c.field === 'pageRef' && c.label === LEGEND_FIELD_NAMES.pageRef ? T.pageRef(refFormat(context.indexDoc)) : c.label, width: c.width })),
     devices: chosen.map((d) => d.device.id),
     rows: chosen.map(({ device, symbol, ref }) => ({ cells: columns.map(({ field }) => (field === 'tag' ? device.tag.value : field === 'symbol' ? (symbol?.name ?? '') : field === 'pageRef' ? ref : data(device, field))) })),
   };
@@ -233,7 +235,7 @@ export function buildDocumentation(context: DocContext, options: DocOptions = {}
       });
     }
     if (parts.has('terminals')) for (const strip of project.strips().filter((d) => d.locationId === location.id && (!options.strip || d.id === options.strip)).sort((a, b) => natural(a.tag.value, b.tag.value))) {
-      const sheets = terminalPlanSheets(terminalPlan(project, strip.id), { project: projectName, plant: cabinet.plant.tag.value, location: location.tag.value }, strip.tag.value);
+      const sheets = terminalPlanSheets(terminalPlan(project, strip.id), { project: projectName, plant: cabinet.plant.tag.value, location: location.tag.value }, strip.tag.value, refFormat(context.indexDoc));
       sheets.forEach((s, i) => content.push({
         part: 'terminals', format: 'A3L', name: s.name, number: `${strip.tag.value}/${i + 1}`,
         // Tabelle ohne den vorläufigen Rahmen des Klemmenplans; Rahmen und Schriftfeld kommen von hier.

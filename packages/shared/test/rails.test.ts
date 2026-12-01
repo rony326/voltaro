@@ -190,9 +190,36 @@ describe('Schienensätze', () => {
     expect(rails(to)).toEqual([]);
     expect(rails(from)).toEqual(before);
   });
+  it('Kopie auf ein kleineres Format wird auf dessen Zeichenfläche gekürzt', () => {
+    const p = plant(), from = p.page(p.s1, '1'), to = p.page(p.s1, '2');
+    place(p, from, builtIn(p, '3L+N').entries, 3000);
+    place(p, from, builtIn(p, 'DALI').entries, 25000);
+    S.copyRails(from.doc, to.doc, A, 'A4L');
+    const b = S.railBounds('A4L');
+    expect(b).toEqual({ x1: 3500, x2: 27000, top: 2000, bottom: 17750 });
+    // DALI läge im Schriftfeld des A4-Blatts und entfällt.
+    expect(rails(to).map((r) => [r.y, r.x1, r.x2])).toEqual([3000, 3750, 4500, 5250].map((y) => [y, 3500, 27000]));
+    expect(S.copyRails(from.doc, p.page(p.s1, '3').doc, A, 'A3L').ids).toHaveLength(6);
+  });
+  it('Satz und Enden bleiben auf der Zeichenfläche', () => {
+    const b = S.railBounds('A3L');
+    expect(S.railSetY('A3L', 4, 100000)).toBe(b.bottom - 3 * S.RAIL_PITCH);
+    expect(S.railSetY('A3L', 4, 0)).toBe(b.top);
+    expect(S.railSetY('A3L', 2, 6130)).toBe(6250);
+    expect(S.railEnds('A3L', -5000, 100000)).toEqual([b.x1, b.x2]);
+    expect(S.railEnds('A3L', 10120, 20000)).toEqual([10000, 20000]);
+    expect(S.railEnds('A3L', 20000, 20000)).toBeNull();
+    expect(S.railEnds('A3L', 50000, 60000)).toBeNull();
+  });
 });
 
 describe('Fortsetzungen und Verweisformat', () => {
+  it('Schrankpräfix je Format', () => {
+    expect(S.qualifiedRef('.', '+S2', '13.1')).toBe('+S2/13.1');
+    expect(S.qualifiedRef('/', '=A2+S2', '13/1')).toBe('=A2+S2 13/1');
+    expect(S.T.pageRef('/')).toBe('Seite/Pfad');
+    expect(S.T.pageRef()).toBe('Seite.Pfad');
+  });
   const ends = (c: S.RailContinuation) => [c.left?.text ?? null, c.right?.text ?? null];
 
   /** Wie im Client: Dasselbe Verzeichnis bleibt, solange sich das Projektdokument nicht ändert. */

@@ -108,13 +108,37 @@ export function createRailSet(indexDoc: Y.Doc, ctx: CommandContext, name: string
   return { id, applied };
 }
 
+/**
+ * Bereich, in dem Schienen liegen dürfen: Die Enden lassen links und rechts Platz für Pfeil und Verweis, oben für den
+ * Potenzialnamen; unten bleibt das Schriftfeld frei. Alles im Raster.
+ */
+export function railBounds(format: PageFormat): { x1: number; x2: number; top: number; bottom: number } {
+  const area = drawingArea(format);
+  return {
+    x1: Math.ceil((area.x + RAIL_INSET) / GRID) * GRID, x2: Math.floor((area.right - RAIL_INSET) / GRID) * GRID,
+    top: Math.ceil((area.y + 2 * GRID) / GRID) * GRID, bottom: Math.floor((area.bottom - GRID) / GRID) * GRID,
+  };
+}
+
+/** Oberste Schiene eines Satzes mit `count` Schienen, so begrenzt, dass alle auf die Zeichenfläche passen. */
+export function railSetY(format: PageFormat, count: number, y: number): number {
+  const b = railBounds(format);
+  const snapped = Math.round(y / GRID) * GRID;
+  return Math.max(b.top, Math.min(b.bottom - Math.max(0, count - 1) * RAIL_PITCH, snapped));
+}
+
+/** Enden auf den erlaubten Bereich begrenzt; `null`, wenn keine Länge bleibt. */
+export function railEnds(format: PageFormat, x1: number, x2: number): [number, number] | null {
+  const b = railBounds(format);
+  const [a, c] = [Math.max(b.x1, Math.round(x1 / GRID) * GRID), Math.min(b.x2, Math.round(x2 / GRID) * GRID)];
+  return a < c ? [a, c] : null;
+}
+
 /** Legt die Schienen untereinander ab `y` an. Gleichnamige lebende Potenziale werden verwendet, fehlende angelegt. */
 export function placeRailSet(
   t: { indexDoc: Y.Doc; pageDoc: Y.Doc; format: PageFormat }, ctx: CommandContext, entries: RailEntry[], y: number,
 ): { applied: AppliedCommand; ids: Id[] } {
-  const area = drawingArea(t.format);
-  const snap = (v: number) => Math.round(v / GRID) * GRID;
-  const x1 = snap(area.x + RAIL_INSET), x2 = snap(area.right - RAIL_INSET);
+  const { x1, x2 } = railBounds(t.format);
   // Alles prüfen, bevor etwas geschrieben wird: Potenziale und Schienen liegen in verschiedenen Dokumenten.
   const list = checkedEntries(entries);
   list.forEach((_, i) => checked({ potentialId: newId(), y: y + i * RAIL_PITCH, x1, x2 }));
@@ -134,9 +158,17 @@ export function placeRailSet(
   return { applied: combine('Schienensatz einfügen', ...commands), ids };
 }
 
-/** Übernimmt die lebenden Schienen einer Seite als eigenständige Kopien. */
-export function copyRails(from: Y.Doc, to: Y.Doc, ctx: CommandContext): { applied: AppliedCommand; ids: Id[] } {
-  const rails = [...readPage(from).rails.values()].sort((a, b) => a.y - b.y || a.x1 - b.x1);
+/**
+ * Übernimmt die lebenden Schienen einer Seite als eigenständige Kopien. Mit `format` (dem der Zielseite) werden sie auf
+ * deren Zeichenfläche gekürzt; was ganz ausserhalb liegt, entfällt.
+ */
+export function copyRails(from: Y.Doc, to: Y.Doc, ctx: CommandContext, format?: PageFormat): { applied: AppliedCommand; ids: Id[] } {
+  const bounds = format && railBounds(format);
+  const rails = [...readPage(from).rails.values()].sort((a, b) => a.y - b.y || a.x1 - b.x1).flatMap((r) => {
+    if (!bounds) return [r];
+    const ends = r.y >= bounds.top && r.y <= bounds.bottom ? railEnds(format, r.x1, r.x2) : null;
+    return ends ? [{ ...r, x1: ends[0], x2: ends[1] }] : [];
+  });
   let ids: Id[] = [];
   const applied = run(to, ctx, 'Schienen übernehmen', (r) => {
     ids = rails.map(({ potentialId, y, x1, x2 }) => r.create('rails', { potentialId, y, x1, x2 }));

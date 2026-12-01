@@ -1,7 +1,8 @@
 import type { Id } from './ids';
-import { parseRef, type Located, type Project, type ProjectTerminal, type WireGoal } from './refs';
+import { parseRef, type Located, type Project, type ProjectTerminal, type RefFormat, type WireGoal } from './refs';
 import { sheetShapes, type TitleInfo } from './scene';
 import { symbolFunction, type Shape } from './symbols';
+import { T } from './texts';
 
 /** Eine Seite einer Klemme: Ziele, Kabelader und wo die Klemme gezeichnet ist. */
 export interface TerminalSide { targets: string[]; cable: string; core: string }
@@ -60,8 +61,10 @@ export function terminalPlan(project: Project, stripId: Id): TerminalRow[] {
 }
 
 const COLUMNS: [string, number][] = [
-  ['Externes Ziel', 10000], ['Kabel', 3500], ['Ader', 2500], ['Brücke', 1400], ['Klemme', 2800], ['Art', 1600], ['Stock', 1400], ['Seite.Pfad', 3800], ['Ader', 2500], ['Internes Ziel', 9500],
+  ['Externes Ziel', 10000], ['Kabel', 3500], ['Ader', 2500], ['Brücke', 1400], ['Klemme', 2800], ['Art', 1600], ['Stock', 1400], ['', 3800], ['Ader', 2500], ['Internes Ziel', 9500],
 ];
+/** Spalte mit Seite und Pfad; ihre Überschrift folgt dem Verweisformat. */
+const PAGE_COLUMN = 7;
 const ROW = 650;
 export const ROWS_PER_SHEET = 33;
 const KIND_LABEL = { standard: '', pe: 'PE', n: 'N' } as const;
@@ -72,7 +75,8 @@ const clip = (text: string, width: number, size: number) => {
 };
 
 /** Blätter des Klemmenplans (A3 quer), in Anlehnung an DIN EN 61082-1, fachlich ungeprüft. */
-export function terminalPlanSheets(rows: TerminalRow[], title: Omit<TitleInfo, 'pageNumber' | 'pageName'>, strip: string): { name: string; shapes: Shape[]; body: Shape[] }[] {
+/** `format`: Verweisformat für die Überschrift «Seite.Pfad» bzw. «Seite/Pfad». */
+export function terminalPlanSheets(rows: TerminalRow[], title: Omit<TitleInfo, 'pageNumber' | 'pageName'>, strip: string, format: RefFormat = '.'): { name: string; shapes: Shape[]; body: Shape[] }[] {
   const count = Math.max(1, Math.ceil(rows.length / ROWS_PER_SHEET));
   return Array.from({ length: count }, (_, page) => {
     const name = `Klemmenplan ${strip}${count > 1 ? ` (${page + 1}/${count})` : ''}`;
@@ -80,7 +84,7 @@ export function terminalPlanSheets(rows: TerminalRow[], title: Omit<TitleInfo, '
     const shapes: Shape[] = [];
     const top = 2400;
     let x = 2000;
-    const columns = COLUMNS.map(([label, width]) => { const c = { label, x, width }; x += width; return c; });
+    const columns = COLUMNS.map(([label, width], i) => { const c = { label: i === PAGE_COLUMN ? T.pageRef(format) : label, x, width }; x += width; return c; });
     const text = (column: number, y: number, value: string, size = 250) => {
       if (value) shapes.push({ t: 'text', at: [columns[column]!.x + 150, y], text: clip(value, columns[column]!.width, size), size, anchor: 'start' });
     };

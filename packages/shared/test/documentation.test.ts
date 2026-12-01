@@ -121,6 +121,13 @@ describe('Legenden und Listen', () => {
     p.setting('legend:x', { name: 'Schütze', categories: ['Schütze und Relais'], format: 'A4L', pageRef: true });
     expect(S.readLegends(p.index).map((l) => l.name)).toEqual(['Sicherungslegende', 'Schütze']);
     expect(S.legendTable(p.context(), p.s1.id, S.readLegends(p.index)[1]!).rows[0]!.cells.at(-1)).toBe('1.4');
+    // Die vorgegebene Überschrift folgt dem Verweisformat, eine eigene bleibt.
+    expect(S.legendTable(p.context(), p.s1.id, S.readLegends(p.index)[1]!).columns.at(-1)!.label).toBe('Seite.Pfad');
+    p.setting('refFormat', '/');
+    expect(S.legendTable(p.context(), p.s1.id, S.readLegends(p.index)[1]!).columns.at(-1)!.label).toBe('Seite/Pfad');
+    p.setting('legend:x', { name: 'Schütze', categories: ['Schütze und Relais'], format: 'A4L', pageRef: true, columns: [{ field: 'pageRef', label: 'Blatt', width: 10 }] });
+    expect(S.legendTable(p.context(), p.s1.id, S.readLegends(p.index)[1]!).columns.map((c) => c.label)).toEqual(['Blatt']);
+    p.setting('refFormat', '.');
     p.setting('legend:sicherungen', { ...S.DEFAULT_LEGEND, deletedAt: 1 });
     expect(S.readLegends(p.index).map((l) => l.name)).toEqual(['Schütze']);
   });
@@ -170,6 +177,20 @@ describe('Zusammenstellung', () => {
     expect(sheets.flatMap(texts)).not.toContain('NURS2');
     // Der Verweis in den anderen Schrank ist auch allein verständlich.
     expect(texts(sheets[3]!).some((t) => t.startsWith('→ +S2/1.'))).toBe(true);
+  });
+  it('Tabellenblätter haben keine Zeilen A–F; der Klemmenplan folgt dem Verweisformat', () => {
+    const { p } = full();
+    p.setting('rowsA3L', 6);
+    p.setting('rowsA4P', 6);
+    const letters = (sheet: S.Sheet) => sheet.draw().shapes.filter((s) => s.t === 'text' && s.at[0] < 2000 && /^[A-J]$/.test(s.text));
+    const sheets = S.buildDocumentation(p.context(), { locations: [p.s1.id] });
+    expect(sheets.filter((s) => s.part === 'schematics').every((s) => letters(s).length === 6)).toBe(true);
+    for (const s of sheets.filter((x) => x.part !== 'schematics')) expect(letters(s), s.part).toEqual([]);
+    const terminals = () => texts(S.buildDocumentation(p.context(), { locations: [p.s1.id] }).find((s) => s.part === 'terminals')!);
+    expect(terminals()).toContain('Seite.Pfad');
+    p.setting('refFormat', '/');
+    expect(terminals()).toContain('Seite/Pfad');
+    expect(terminals()).not.toContain('Seite.Pfad');
   });
   it('stellt der ganzen Anlage Gesamtdeckblatt und Gesamtverzeichnis voran und zählt je Schrank neu', () => {
     const { p } = full();

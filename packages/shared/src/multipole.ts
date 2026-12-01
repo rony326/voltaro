@@ -46,13 +46,25 @@ function normalized(model: PageModel, t: WireTarget): WireTarget {
 
 /** Alle Pole ab dem angeklickten in Reihenfolge, danach N und PE, die davor liegen. */
 function candidates(model: PageModel, symbols: Map<string, SymbolDef>, index: ProjectIndex, terminals: Map<Id, Terminal>, target: WireTarget): Candidate[] {
+  const { list, start } = allCandidates(model, symbols, index, terminals, target);
+  return start < 0 ? [] : [...list.slice(start), ...list.slice(0, start).filter((c) => c.role !== 'phase')];
+}
+
+/** Phasen vor dem angeklickten Pol: Sie werden nicht verbunden (kein Umlauf zum Anfang). */
+export function skippedPoles(model: PageModel, symbols: Map<string, SymbolDef>, index: ProjectIndex, terminals: Map<Id, Terminal>, target: WireTarget): Pole[] {
+  const { list, start } = allCandidates(model, symbols, index, terminals, target);
+  return start < 0 ? [] : list.slice(0, start).filter((c) => c.role === 'phase').map(plain);
+}
+
+/** Alle Pole in ihrer Reihenfolge und die Stelle des angeklickten (-1, wenn er fehlt). */
+function allCandidates(model: PageModel, symbols: Map<string, SymbolDef>, index: ProjectIndex, terminals: Map<Id, Terminal>, target: WireTarget): { list: Candidate[]; start: number } {
   const t = normalized(model, target);
   const potentialName = (id: string | null | undefined) => (id ? index.potentials.get(id)?.name.value : undefined);
-  const ordered = (list: Candidate[], start: number) => (start < 0 ? [] : [...list.slice(start), ...list.slice(0, start).filter((c) => c.role !== 'phase')]);
+  const ordered = (list: Candidate[], start: number) => ({ list, start });
   switch (t.type) {
     case 'rail': {
       const clicked = model.rails.get(t.rail);
-      if (!clicked) return [];
+      if (!clicked) return { list: [], start: -1 };
       const rails = [...model.rails.values()].filter((r) => r.x1 <= t.x && t.x <= r.x2).sort((a, b) => a.y - b.y || (a.id < b.id ? -1 : 1));
       const list = rails.map((r): Candidate => ({ target: { type: 'rail', rail: r.id, x: t.x }, at: [t.x, r.y], role: poleRole(potentialName(r.potentialId)), dir: null }));
       return ordered(list, rails.findIndex((r) => r.id === t.rail));
@@ -60,7 +72,7 @@ function candidates(model: PageModel, symbols: Map<string, SymbolDef>, index: Pr
     case 'pin': {
       const p = model.placements.get(t.placement);
       const at = p && resolveEndpoint(model, symbols, { placement: t.placement, pin: t.pin });
-      if (!p || !at) return [];
+      if (!p || !at) return { list: [], start: -1 };
       const pinName = (placementId: string, pinId: string) => {
         const q = model.placements.get(placementId)!;
         return q.pinNames?.[pinId]?.value || symbols.get(q.symbol)?.pins.find((x) => x.id === pinId)?.name;
@@ -85,13 +97,13 @@ function candidates(model: PageModel, symbols: Map<string, SymbolDef>, index: Pr
     }
     case 'junction': {
       const j = model.junctions.get(t.id);
-      return j ? [{ target: t, at: j.pos, role: 'phase', dir: null }] : [];
+      return { list: j ? [{ target: t, at: j.pos, role: 'phase', dir: null }] : [], start: j ? 0 : -1 };
     }
     case 'wire': {
-      if (!model.connections.has(t.connection)) return [];
-      return [{ target: t, at: t.point, role: poleRole(potentialName(netPotentials(model).get(t.connection))), dir: null }];
+      if (!model.connections.has(t.connection)) return { list: [], start: -1 };
+      return { list: [{ target: t, at: t.point, role: poleRole(potentialName(netPotentials(model).get(t.connection))), dir: null }], start: 0 };
     }
-    case 'free': return [{ target: t, at: t.point, role: 'phase', dir: null }];
+    case 'free': return { list: [{ target: t, at: t.point, role: 'phase', dir: null }], start: 0 };
   }
 }
 

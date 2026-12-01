@@ -51,7 +51,8 @@ Farbe, Kürzel und Linienart laufen vom Potenzial (Schiene oder von Hand gesetzt
 - Sicherung (1- und 3-polig), Leitungsschutzschalter, FI, FI/LS, Motorschutzschalter, Überlastrelais, Hauptkontakte, Hauptschalter, Klemmen, Steckverbinder (letzte drei einschliesslich Zuordnung [V]).
 - Je Pol getrennt: 1→2, 3→4, 5→6, N→N.
 - Sie endet an Verbrauchern, Wandlern, Spulen, Überspannungsableitern, Steuerkontakten und an Hersteller- oder importierten Symbolen.
-- Treffen über diesen Weg verschiedene Potenziale oder Farben aufeinander, bleibt die Leitung schwarz und ohne Kürzel.
+- Eine Leitung mit eigenem Potenzial (Schiene oder von Hand, über Verbindungspunkte bis zum nächsten Gerät) behält es immer. Vererbt wird nur an Leitungen ohne eigenes Potenzial; sie sind Quelle und Grenze zugleich: Hinter ihnen läuft nichts Fremdes weiter.
+- Erreichen eine Leitung ohne eigenes Potenzial über diesen Weg verschiedene Potenziale, bleibt sie schwarz und ohne Kürzel.
 - Gilt je Seite. [V]
 - **Nur Darstellung:** Netzliste, Prüfungen, Klemmenplan und Listen ändern sich nicht. [V]
 

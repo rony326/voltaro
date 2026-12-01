@@ -235,7 +235,9 @@ function pairUp(a: Candidate[], b: Candidate[], count: number): { pairs: [Candid
     for (const [mine, other] of [[0, 1], [1, 0]] as const) {
       if (!sel[mine]!.some((c) => c.role === role) || sel[other]!.some((c) => c.role === role)) continue;
       const extra = all[other]!.slice(k).find((c) => c.role === role);
-      const drop = sel[other]!.findLastIndex((c, i) => i > 0 && c.role === 'phase');
+      // Weichen muss zuerst ein N oder PE ohne Gegenstück, erst dann die letzte Phase.
+      const unmatched = sel[other]!.findIndex((c, i) => i > 0 && c.role !== 'phase' && !sel[mine]!.some((m) => m.role === c.role));
+      const drop = unmatched >= 0 ? unmatched : sel[other]!.findLastIndex((c, i) => i > 0 && c.role === 'phase');
       if (!extra || drop < 0) continue;
       sel[other]!.splice(drop, 1);
       sel[other]!.push(extra);

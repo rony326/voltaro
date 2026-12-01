@@ -236,10 +236,50 @@ describe('Mehrpolige Leitung', () => {
     expect(S.connectPoles(t.page.doc, A, t.symbols(), { pairs: [], missing: [] })).toBeNull();
   });
 
+  it('Gerät mit PE statt N: N der Schienen weicht, nicht die dritte Phase', () => {
+    const t = setup(['L1', 'L2', 'L3', 'N', 'PE']);
+    const fu = t.page.place('frequenzumrichter', 100, 100);
+    for (const [from, to] of [[t.rail('L1', 10000), t.pin(fu, 'L1')], [t.pin(fu, 'L1'), t.rail('L1', 10000)]] as const) {
+      const plan = t.plan(from, to, 4);
+      expect(t.names(plan).map((n) => n.split('>').sort().join('>'))).toEqual(['L1>L1', 'L2>L2', 'L3>L3', 'PE>PE']);
+      expect(plan.missing).toEqual([]);
+    }
+    expect(t.names(t.plan(t.rail('L1', 10000), t.pin(fu, 'U'), 4))).toEqual(['L1>U', 'L2>V', 'L3>W', 'PE>PE2']);
+  });
+
   it('defaultPoles', () => {
     const t = setup();
     const ls = t.page.place('ls-3p', 100, 50), k = t.page.place('klemme', 50, 50), fi = t.page.place('fi-4p', 150, 50), sp = t.page.place('schuetz-spule', 200, 50);
     const d = (target: S.WireTarget) => S.defaultPoles(t.page.model(), t.symbols(), target);
     expect([d(t.pin(ls, '1')), d(t.pin(k, '1')), d(t.pin(fi, '2')), d(t.pin(sp, 'A1')), d(t.rail('L1', 10000))]).toEqual([3, 1, 4, 1, 1]);
   });
+});
+
+describe('Mehrpolige Leitung an allen Symbolen der Bibliotheken', () => {
+  /** Je Symbol und Richtung mit mindestens zwei Anschlüssen: gegen ein zweites gleiches Symbol und gegen L1, L2, L3, N, PE. */
+  const groups = [S.LIBRARY, ...Object.values(S.VENDOR_LIBRARIES)].flat().flatMap((def) => (['up', 'down', 'left', 'right'] as const).flatMap((dir) => {
+    const pins = def.pins.filter((pin) => pin.dir === dir).sort((a, b) => (dir === 'up' || dir === 'down' ? a.x - b.x || a.y - b.y : a.y - b.y || a.x - b.x));
+    return pins.length >= 2 ? [{ def, dir, pins }] : [];
+  }));
+  it('verbindet so viele Pole, wie beide Seiten nach Rolle hergeben', () => {
+    const failures: string[] = [];
+    for (const { def, dir, pins } of groups) {
+      const t = setup(['L1', 'L2', 'L3', 'N', 'PE']);
+      const place = (x: number, y: number) => S.insertFragment(t.page.target, A, S.symbolFragment(def), [x, y]).ids[0]!;
+      const a = place(10000, 15000), b = place(25000, 25000);
+      const k = Math.min(5, pins.length);
+      const roles = pins.slice(0, k).map((pin) => S.poleRole(pin.name));
+      const has = (role: S.PoleRole) => roles.filter((r) => r === role).length;
+      // Schienen: höchstens drei Phasen, je ein N und PE.
+      const ideal = Math.min(k, Math.min(3, has('phase')) + Math.min(1, has('n')) + Math.min(1, has('pe')));
+      const check = (label: string, plan: S.PolePlan, expected: number) => {
+        const wrong = plan.pairs.filter((p) => p.from.role !== p.to.role);
+        if (plan.pairs.length < expected || wrong.length) failures.push(`${def.id} ${dir} ${label}: ${t.names(plan).join(' ')} (erwartet ${expected})`);
+      };
+      check('gleiches Symbol', t.plan(t.pin(a, pins[0]!.id), t.pin(b, pins[0]!.id), k), k);
+      check('ab Schiene', t.plan(t.rail('L1', 10000), t.pin(a, pins[0]!.id), k), ideal);
+      check('zur Schiene', t.plan(t.pin(a, pins[0]!.id), t.rail('L1', 10000), k), ideal);
+    }
+    expect(failures).toEqual([]);
+  }, 60000);
 });

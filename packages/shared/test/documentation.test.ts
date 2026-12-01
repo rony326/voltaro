@@ -215,11 +215,11 @@ describe('Zusammenstellung', () => {
     expect(S.buildDocumentation(p.context(), { locations: [p.s1.id] }).map((s) => s.part)).toEqual(['cover']);
   });
   it('verteilt lange Listen auf Blätter, ohne Zeilen zu verlieren oder überzulaufen', () => {
-    const rows = Array.from({ length: 300 }, (_, i) => ({ cells: [`-F${i}`, 'Sehr langer Verwendungszweck '.repeat(i % 7)] }));
+    const rows = Array.from({ length: 500 }, (_, i) => ({ cells: [`-F${i}`, 'Sehr langer Verwendungszweck '.repeat(i % 7)] }));
     const result = S.paginateTable('A4P', [{ label: 'a', width: 1 }, { label: 'b', width: 2 }], rows);
     expect(result.pages.length).toBeGreaterThan(5);
-    expect(result.pages.flat()).toHaveLength(300);
-    for (const page of result.pages) expect(page.reduce((s, r) => s + r.height, 0)).toBeLessThan(29700 - 4700);
+    expect(result.pages.flat()).toHaveLength(500);
+    for (const page of result.pages) expect(page.reduce((s, r) => s + r.height, 0)).toBeLessThan(42000 - 4700);
   });
 });
 

@@ -95,6 +95,7 @@ function sheet(location: { id: string; doc: Y.Doc }, name: string) {
 }
 
 const main = cabinet('+S1', 'Hauptschrank');
+let channelContact!: { doc: Y.Doc; id: string };
 {
   const p = sheet(main, 'Motorabgang Förderband');
   const f = p.place('ls-3p', 80, 60), q = p.place('hauptkontakte-3p', 80, 110), m = p.place('motor-3ph', 87.5, 190), pe = p.place('pe', 102.5, 215);
@@ -129,6 +130,14 @@ const main = cabinet('+S1', 'Hauptschrank');
   stubs.signal = { pageId: p.pageId, id: signal, doc: p.pageDoc };
   p.text(60, 25, 'Selbsthaltung mit Betriebsmeldung');
   link(p.stub(f, '1', 80, 35, l1), stubs.l1);
+  // Strompfad einer Leuchte über Relaisausgang Q1 des Miniservers (Kanalkontakt, Zuordnung unten).
+  const channel = p.place('kanalkontakt', 220, 110), light = p.place('meldeleuchte', 220, 150), n2 = p.place('n', 220, 185);
+  p.wire([channel, '2'], [light, 'X1']);
+  p.wire([light, 'X2'], [n2, 'N']);
+  p.stub(channel, '1', 220, 80, l1);
+  p.about(light, 'Leuchte Eingang', 'Meldeleuchte 230 V', 'Beleuchtung Eingang über Loxone Q1');
+  p.text(200, 25, 'Loxone-Kanal im Strompfad');
+  channelContact = { doc: p.pageDoc, id: channel };
 }
 {
   const p = sheet(main, 'Gebäudeautomation');
@@ -206,6 +215,11 @@ const main = cabinet('+S1', 'Hauptschrank');
   p.run(p.tap(treeGreen, 377.5), p.at(inputs, 'GN'));
   p.run(p.tap(treeWhite, 382.5), p.at(inputs, 'WH'));
   p.about(supply, 'Speisung Bus', 'Netzteil 24 V', 'Versorgung der Buskomponenten');
+  // Der Kanalkontakt auf «Steuerung» gehört zum Miniserver und zeigt dessen Relaisausgang Q1.
+  const miniserver = S.readPage(p.pageDoc).placements.get(server)!;
+  S.setPlain(channelContact.doc, ctx, { kind: 'placements', id: channelContact.id, field: 'deviceId' }, miniserver.deviceId);
+  S.setPlain(channelContact.doc, ctx, { kind: 'placements', id: channelContact.id, field: 'locationId' }, main.id);
+  S.setChannel(channelContact.doc, ctx, channelContact.id, S.channelsOf(S.readSymbols(index).get(miniserver.symbol)).find((c) => c.label === 'Q1')!);
   p.text(60, 225, 'Beispiel: Anschlüsse und Zuordnung der Busadern sind ungeprüft');
 }
 const field = cabinet('+S2', 'Feldverteiler');

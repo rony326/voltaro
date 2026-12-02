@@ -18,6 +18,12 @@ export interface BoxInput {
    * links oben.
    */
   groups?: BoxGroup[];
+  /**
+   * Einfache Variante (DMX4ALL, ohne Muster): dieselben Balken und Gruppennamen auf der gewöhnlichen Zeichnung.
+   * Anschlüsse, Rahmen und Kennzeichen bleiben, wo sie ohne Gruppen lägen; Namen nur oben und unten, wo sie zwischen
+   * Anschluss- und Gerätenamen Platz haben, seitliche Gruppen nur als Balken. Nicht zusammen mit `groups`.
+   */
+  bars?: BoxGroup[];
   /** Funktion im Pfeilschild am rechten Rand (`KNX`, `Relay` …); der Gerätename rückt dann unter das Kennzeichen. */
   arrow?: string;
   /** Gestrichelter Rahmen. */
@@ -104,7 +110,8 @@ export function deviceBox(input: BoxInput): SymbolDef {
   /** Einheitsvektor vom Rand nach innen. */
   const inward = { top: [0, 1], bottom: [0, -1], left: [1, 0], right: [-1, 0] } as const;
 
-  for (const g of pattern ? input.groups! : []) {
+  const grouped = input.groups ?? input.bars ?? [];
+  for (const g of grouped) {
     const names = sides[g.side];
     const from = Math.max(0, g.from), to = Math.min(names.length, g.from + g.count) - 1;
     if (to < from) continue;
@@ -154,12 +161,22 @@ export function deviceBox(input: BoxInput): SymbolDef {
   };
   (['top', 'bottom', 'left', 'right'] as const).forEach((side) => sides[side].forEach((_, i) => add(side, i)));
 
-  for (const g of pattern ? input.groups! : []) {
+  for (const g of grouped) {
     const names = sides[g.side];
     const from = Math.max(0, g.from), to = Math.min(names.length, g.from + g.count) - 1;
     if (to < from || !g.label) continue;
     const [a, b] = [edgeAt(g.side, from), edgeAt(g.side, to)];
     const text = g.label.slice(0, 40);
+    if (!pattern) {
+      if (g.side === 'left' || g.side === 'right') continue;
+      // Nicht breiter als der eigene Balken, damit benachbarte Namen frei bleiben; zu kleine entfallen.
+      const room = b[0] - a[0] + 2 * PATTERN.barOver;
+      const size = Math.min(PATTERN.groupSize, Math.floor((PATTERN.groupSize * room) / textWidth(text, PATTERN.groupSize) / 10) * 10);
+      if (size < 100) continue;
+      const at: Pt = [Math.round((a[0] + b[0]) / 2), g.side === 'top' ? y + inner.top + 150 : y + height - inner.bottom - 50];
+      geometry.push({ t: 'text', at, text, size, anchor: 'middle' });
+      continue;
+    }
     if (g.side === 'top' || g.side === 'bottom') {
       geometry.push({ t: 'text', at: [Math.round((a[0] + b[0]) / 2), g.side === 'top' ? y + PATTERN.groupTop : y + height - PATTERN.groupBottom], text, size: PATTERN.groupSize, anchor: 'middle' });
     } else {

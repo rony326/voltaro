@@ -6,7 +6,7 @@ import type { Located, Project } from './refs';
 import { isChannelCarrier, type SymbolDef } from './symbols';
 
 /**
- * Kanäle eines Geräts (Loxone, später DMX4ALL) und ihre Zuordnung zu Kanalkontakten im Strompfad.
+ * Kanäle eines Geräts (Loxone, DMX4ALL) und ihre Zuordnung zu Kanalkontakten im Strompfad.
  *
  * Ein Kanalkontakt (`basis:kanalkontakt`) ist eine weitere Darstellung desselben Betriebsmittels. Gewählt wird ein Kanal,
  * indem die Anschlussnamen der Darstellung (`pin:1`, `pin:2`) die Namen der Geräteanschlüsse erhalten: Es gibt keine neue
@@ -21,20 +21,49 @@ export interface Channel { id: string; label: string; kind: ChannelKind; pins: s
 
 const KIND_ORDER: ChannelKind[] = ['relay', 'input', 'analogIn', 'analogOut', 'dimmer', 'dmx'];
 
-/** Namensregeln für Geräteanschlüsse; die erste passende bestimmt Kanal und Art. */
-const RULES: { pattern: RegExp; kind: (symbolId: string) => ChannelKind }[] = [
+type Rule = { pattern: RegExp; kind: (symbol: SymbolDef) => ChannelKind | null; label?: (id: string) => string };
+
+/** Namensregeln für Anschlüsse der Loxone-Kästen; die erste passende bestimmt Kanal und Art. */
+const LOXONE: Rule[] = [
   { pattern: /^(Q\d+)\.[12]$/, kind: () => 'relay' },
   { pattern: /^(I\d+)$/, kind: () => 'input' },
   { pattern: /^(AI\d+)(?: ?[+-])?$/, kind: () => 'analogIn' },
   // Die Ausgänge der Dimmer Extension sind Dimmerkanäle.
-  { pattern: /^(AQ\d+)$/, kind: (id) => (id.includes('dimmer') ? 'dimmer' : 'analogOut') },
+  { pattern: /^(AQ\d+)$/, kind: (s) => (s.id.includes('dimmer') ? 'dimmer' : 'analogOut') },
   { pattern: /^(Dim \d+)(?: N)?$/, kind: () => 'dimmer' },
 ];
+
+/** DMX4ALL: Ausgänge `OUTn` sind an LED-Dimmern Dimmerkanäle, an den 0-10-V-Schnittstellen Analogausgänge, sonst keine Kanäle. */
+const ANALOG_OUT = new Set(['dmx4all:dmx-analog-0-10v-8-kanal', 'dmx4all:dmx-analog-0-10v-1-kanal']);
+const outKind = (s: SymbolDef): ChannelKind | null => (s.category === 'DMX4ALL LED-Dimmer' ? 'dimmer' : ANALOG_OUT.has(s.id) ? 'analogOut' : null);
+
+/**
+ * Namensregeln für Anschlüsse der DMX4ALL-Kästen (`vendor-dmx4all.ts`). Haupt-DMX, Versorgung, Pixel-, Servo- und
+ * Busanschlüsse sind keine Kanäle.
+ */
+const DMX4ALL: Rule[] = [
+  // Relaisklemmen n.1/n.2; beim Wechsler bleibt n.3 aussen vor (welche Klemmen der Schliesser sind, ist ungeprüft).
+  { pattern: /^(\d+)\.[12]$/, kind: () => 'relay', label: (n) => `Relais ${n}` },
+  { pattern: /^(IN\d+)$/, kind: () => 'input' },
+  { pattern: /^(ANALOG\d*)$/, kind: () => 'analogOut' },
+  { pattern: /^(OUT\d*)(?: ?[+-])?$/, kind: outKind },
+  { pattern: /^(LED\d+)[+-]$/, kind: () => 'dimmer' },
+  { pattern: /^(PWM\d+)$/, kind: () => 'dimmer' },
+  // Farbkanäle: «R (-)» am LED-Dimmer 4, «1 R» am 16xRGB.
+  { pattern: /^([RGBW]) \(-\)$/, kind: () => 'dimmer' },
+  { pattern: /^(\d+ [RGB])$/, kind: () => 'dimmer' },
+  // DMX-Gruppen mit eigenem Vorsatz (IN, THRU, OUT1, DMX1 …).
+  { pattern: /^(\S+) DMX[+-]$/, kind: () => 'dmx' },
+  { pattern: /^(DMX\d+|DMX OUT) ?[+-]$/, kind: () => 'dmx' },
+];
+
+const RULES: Record<string, Rule[]> = { loxone: LOXONE, dmx4all: DMX4ALL };
 
 /**
  * Kanäle, deren Anschlussnamen keiner Regel folgen, je Symbol (ohne Fassung), zusätzlich zu den Regeln. Fehlt dem
  * eingefrorenen Symbol ein Anschluss, fällt der Kanal weg.
  */
+const rgbw = (): Channel[] => ['R', 'G', 'B', 'W'].map((c) => ({ id: c, label: c, kind: 'dimmer', pins: [c] }));
 const SPECIAL: Record<string, Channel[]> = {
   // Nano IO Air: Relais schalten auf L' bzw. L'', je zwei Klemmen.
   'loxone:nano-io-air': [
@@ -47,30 +76,36 @@ const SPECIAL: Record<string, Channel[]> = {
   'loxone:nano-relay-air': [{ id: 'Load', label: 'Load', kind: 'relay', pins: ['Load'] }],
   // Nano DI Tree: Eingänge nur mit Ziffer beschriftet.
   'loxone:nano-di-tree': Array.from({ length: 6 }, (_, i): Channel => ({ id: `I${i + 1}`, label: `I${i + 1}`, kind: 'input', pins: [String(i + 1)] })),
+  // RGBW-Dimmer: je Farbklemme ein Dimmerkanal. Leuchten mit RGBW-Eingängen (Pendulum) haben keine Kanäle.
+  'loxone:rgbw-24v-dimmer-tree': rgbw(), 'loxone:rgbw-24v-compact-dimmer-tree': rgbw(),
+  'loxone:rgbw-24v-dimmer-air': rgbw(), 'loxone:rgbw-24v-compact-dimmer-air': rgbw(), 'loxone:multi-extension-air': rgbw(),
 };
 
-/** Nummerierte Kanäle nach Nummer, benannte (UP, DOWN) in der Reihenfolge am Gerät. */
-const byNumber = (a: string, b: string) => (/\d/.test(a) && /\d/.test(b) ? a.localeCompare(b, 'de-CH', { numeric: true }) : 0);
+/** Unnummerierte Kanäle (UP, DOWN, IN, THRU) vor den nummerierten, diese nach ihrer ersten Zahl; sonst wie am Gerät. */
+const number = (id: string) => { const m = /\d+/.exec(id); return m ? Number(m[0]) : -1; };
 
-/** Kanäle eines Gerätesymbols, nach Art (Relais, Eingänge, Analog, Dimmer) und Nummer geordnet. */
+/** Kanäle eines Gerätesymbols, nach Art (Relais, Eingänge, Analog, Dimmer, DMX) und Nummer geordnet. */
 export function channelsOf(symbol: SymbolDef | undefined): Channel[] {
   // Nur Kanalträger: Ein anderes Gerät mit Namen wie Q1.1 (Siemens LOGO!) hätte keinen Spiegel und keinen Rückverweis.
   if (!symbol || !isChannelCarrier(symbol.id)) return [];
+  const rules = RULES[symbol.id.split(':')[0]!] ?? [];
   const names = new Set(symbol.pins.map((p) => p.name));
   const found = new Map<string, Channel>();
   for (const c of SPECIAL[symbol.id] ?? []) if (c.pins.every((n) => names.has(n))) found.set(c.id, { ...c, pins: [...c.pins] });
   for (const name of names) {
-    for (const rule of RULES) {
+    for (const rule of rules) {
       const m = rule.pattern.exec(name);
       if (!m) continue;
-      const id = m[1]!;
-      const channel = found.get(id) ?? { id, label: id, kind: rule.kind(symbol.id), pins: [] };
+      const kind = rule.kind(symbol);
+      if (!kind) break;
+      const label = rule.label ? rule.label(m[1]!) : m[1]!;
+      const channel = found.get(label) ?? { id: label, label, kind, pins: [] };
       channel.pins.push(name);
-      found.set(id, channel);
+      found.set(label, channel);
       break;
     }
   }
-  return [...found.values()].sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) || byNumber(a.id, b.id));
+  return [...found.values()].sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) || number(a.id) - number(b.id));
 }
 
 /** Anschlussnamen des Kanalkontakts: zwei Klemmen auf `1` und `2`, ein einzelner Anschluss nur auf `1`. */

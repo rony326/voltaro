@@ -255,3 +255,79 @@ describe('Befunde zum Kanalkontakt', () => {
     expect(p.codes('contact-duplicate')[0]!.values[1]).toBe('Q1.1');
   });
 });
+
+describe('DMX4ALL-Kanäle aus den Anschlüssen', () => {
+  const dmx = (slug: string) => S.DMX4ALL_LIBRARY.find((s) => s.id === `dmx4all:${slug}`)!;
+  const of = (slug: string) => S.channelsOf(dmx(slug));
+  const list = (slug: string) => of(slug).map((c) => `${c.label}:${c.kind}:${c.pins.join('/')}`);
+  const relays = (n: number) => range('', n).map((k) => `Relais ${k}:relay:${k}.1/${k}.2`);
+
+  it('Relais: je Relais die Klemmen .1/.2, beim Wechsler ohne .3', () => {
+    for (const t of ['dmx-relais-8-inrush', 'dmx-relais-8-inrush-plus']) expect(list(t), t).toEqual(relays(8));
+    expect(list('dmx-relais-2-inrush')).toEqual(relays(2));
+    expect(list('dmx-relais-2')).toEqual(relays(2));
+  });
+  it('Relais und Analog: Relais, dann Analogausgänge', () => {
+    const analog = range('ANALOG', 4).map((a) => `${a}:analogOut:${a}`);
+    expect(list('dmx-relais-analog-interface-4')).toEqual([...relays(4), ...analog]);
+    expect(list('artnet-relais-analog-interface-4')).toEqual([...relays(4), ...analog]);
+    expect(list('dmx-relais-analog-interface-1')).toEqual([...relays(1), 'ANALOG:analogOut:ANALOG']);
+    expect(list('dmx-analog-0-10v-8-kanal')).toEqual(range('OUT', 8).map((o) => `${o}:analogOut:${o}`));
+    expect(list('dmx-analog-0-10v-1-kanal')).toEqual(['OUT:analogOut:OUT+']);
+  });
+  it('LED-Dimmer: Ausgänge, Farben und PWM als Dimmerkanäle', () => {
+    for (const t of ['x9', 'x9hr', 'x9hr-plus', 'x9hrx', 'x9hrx-plus']) expect(list(`dmx-led-dimmer-${t}`), t).toEqual(range('OUT', 9).map((o) => `${o}:dimmer:${o}`));
+    expect(list('dmx-led-dimmer-cc4')).toEqual(range('OUT', 4).map((o) => `${o}:dimmer:${o}-/${o}+`));
+    expect(list('dmx-led-dimmer-cc1')).toEqual(['OUT:dimmer:OUT-/OUT+']);
+    expect(list('artnet-led-dimmer-4-mk2')).toEqual(range('OUT', 4).map((o) => `${o}:dimmer:${o}`));
+    expect(list('artnet-led-dimmer-6')).toEqual([...range('IN', 2).map((i) => `${i}:input:${i}`), ...range('OUT', 6).map((o) => `${o}:dimmer:${o}`)]);
+    expect(list('dmx-led-dimmer-4')).toEqual(['W', 'B', 'G', 'R'].map((c) => `${c}:dimmer:${c} (-)`));
+    expect(list('dmx-led-dimmer-maxirgb-rdm')).toEqual(['B', 'G', 'R'].map((c) => `${c}:dimmer:${c} (-)`));
+    expect(list('dmx-led-dimmer-bb4-mk2')).toEqual(range('LED', 4).map((l) => `${l}:dimmer:${l}+/${l}-`));
+    expect(list('dmx-led-dimmer-xs3')).toEqual(range('OUT', 3).map((o) => `${o}:dimmer:${o}`));
+    expect(list('dmx-pwm-8')).toEqual([...range('PWM', 6), 'PWM8'].map((o) => `${o}:dimmer:${o}`));
+    const rgb = of('dmx-led-dimmer-16xrgb');
+    expect(rgb.filter((c) => c.kind === 'dimmer')).toHaveLength(48);
+    expect(rgb.filter((c) => c.kind === 'dmx').map((c) => c.label)).toEqual(['IN', 'OUT']);
+    expect(rgb.slice(0, 4).map((c) => `${c.label}:${c.kind}:${c.pins.join('/')}`)).toEqual(['1 R:dimmer:1 R', '1 G:dimmer:1 G', '1 B:dimmer:1 B', '2 R:dimmer:2 R']);
+  });
+  it('DMX-Gruppen und Eingänge', () => {
+    const groups = (names: string[]) => names.map((g) => `${g}:dmx:${g} DMX-/${g} DMX+`);
+    expect(list('dmx-splitter-6')).toEqual([`IN:dmx:IN DMX+/IN DMX-`, `THRU:dmx:THRU DMX+/THRU DMX-`, ...groups(range('OUT', 6))]);
+    expect(list('dmx-splitter-4-rdm')).toEqual([`IN:dmx:IN DMX+/IN DMX-`, ...groups(range('OUT', 4))]);
+    expect(list('artnet-player-x8')).toEqual([...range('IN', 8).map((i) => `${i}:input:${i}`), 'DMX1:dmx:DMX1 DMX+/DMX1 DMX-', 'DMX2:dmx:DMX2 DMX+/DMX2 DMX-']);
+    expect(list('dmx-merger-mk3-2in-1out')).toEqual(['DMX OUT:dmx:DMX OUT-/DMX OUT+', 'DMX1:dmx:DMX1-/DMX1+', 'DMX2:dmx:DMX2-/DMX2+']);
+    expect(list('dmx-twinpoe-ap-rdm')).toEqual(['DMX1:dmx:DMX1+/DMX1-', 'DMX2:dmx:DMX2+/DMX2-']);
+    expect(of('artnet-dmx-mux24').map((c) => c.label)).toEqual(range('IN', 24));
+    expect(list('dmx-stepper-rdm')).toEqual(['IN1:input:IN1', 'IN2:input:IN2']);
+  });
+  it('ohne Kanäle: Haupt-DMX, Versorgung, Pixel, Demux, DSI/DALI, Servo', () => {
+    for (const t of ['dmx-universal-demux', 'dmx-dsi-dali-interface-8', 'dmx-servo-control-2', 'artnet-pixxcontrol-px2', 'dmx-stage-profi-1-1-rdm', 'dcf77-key', 'dmx-adressmodul-mit-led-display']) expect(of(t), t).toEqual([]);
+  });
+  it('DMX4ALL-Kästen führen wie eine Spule, auch Version 1', () => {
+    expect(S.isChannelCarrier('dmx4all:dmx-relais-8-inrush@2')).toBe(true);
+    expect(S.keyFunction('dmx4all:dmx-relais-8-inrush@2')).toBe('coil');
+    expect(S.keyFunction('dmx4all:dmx-relais-8-inrush@1')).toBe('coil');
+  });
+  it('Loxone RGBW: vier Dimmerkanäle an den Farbklemmen, Leuchten ohne Kanäle', () => {
+    for (const t of ['rgbw-24v-dimmer-tree', 'rgbw-24v-compact-dimmer-tree', 'rgbw-24v-dimmer-air', 'rgbw-24v-compact-dimmer-air']) {
+      expect(S.channelsOf(lox(t)).map((c) => `${c.label}:${c.kind}:${c.pins.join('/')}`), t).toEqual(['R', 'G', 'B', 'W'].map((c) => `${c}:dimmer:${c}`));
+    }
+    expect(labels('multi-extension-air')).toEqual([...range('Q', 8), ...range('I', 12), 'R', 'G', 'B', 'W']);
+    expect(S.channelsOf(lox('pendulum-slim-rgbw'))).toEqual([]);
+    expect(S.channelsOf(lox('dmx-extension'))).toEqual([]);
+  });
+  it('Kanalkontakt an einem DMX-Relais: Spiegel und Rückverweis', () => {
+    const p = plant();
+    const a = p.page(p.s1, '1'), b = p.page(p.s1, '2');
+    const box = S.insertFragment(a.target, A, S.symbolFragment(dmx('dmx-relais-8-inrush')), [20000, 10000]).ids[0]!;
+    const contact = b.place('kanalkontakt', 130, 60);
+    S.assignToDevice(b.doc, A, p.project(), contact, deviceOf(a, box), p.s1.id);
+    const source = S.channelSource(p.project(), deviceOf(a, box))!;
+    expect(source.placement.id).toBe(box);
+    S.setChannel(b.doc, A, contact, S.channelsOf(source.symbol).find((c) => c.label === 'Relais 3')!);
+    expect(names(p, b, contact)).toEqual(['3.1', '3.2']);
+    expect(p.texts(box)).toEqual(['3.1/3.2  2.3']);
+    expect(p.texts(contact)).toEqual(['(1.5)']);
+  });
+});

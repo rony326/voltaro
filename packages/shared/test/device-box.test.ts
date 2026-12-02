@@ -7,6 +7,8 @@ import * as S from '../src';
 const BEFORE = JSON.parse(fs.readFileSync(new URL('./fixtures/device-box-before.json', import.meta.url), 'utf8')) as {
   loxonePins: Record<string, [string, string, number, number, string][]>;
   otherBoxes: Record<string, string>;
+  /** Anschlüsse der DMX4ALL-Kästen vor den Gruppen (Version 1, Commit 281321d). */
+  dmx4allPins: Record<string, [string, string, number, number, string][]>;
 };
 const digest = (v: unknown) => createHash('sha256').update(JSON.stringify(v)).digest('hex').slice(0, 16);
 const loxone = (slug: string) => S.LOXONE_LIBRARY.find((s) => s.id === `loxone:${slug}`)!;
@@ -24,8 +26,8 @@ const arrowText = (s: S.SymbolDef) => texts(s).at(-1)!;
 
 describe('Gerätekasten nach Muster', () => {
   it('lässt alle übrigen Gerätekästen unverändert', () => {
-    const now = Object.fromEntries(Object.entries(S.VENDOR_LIBRARIES).filter(([k]) => k !== 'loxone').flatMap(([, lib]) => lib.map((s) => [s.id, digest(s)])));
-    expect(now).toEqual(BEFORE.otherBoxes);
+    const now = Object.fromEntries(Object.entries(S.VENDOR_LIBRARIES).filter(([k]) => k !== 'loxone' && k !== 'dmx4all').flatMap(([, lib]) => lib.map((s) => [s.id, digest(s)])));
+    expect(now).toEqual(Object.fromEntries(Object.entries(BEFORE.otherBoxes).filter(([id]) => !id.startsWith('dmx4all:'))));
   });
 
   it('behält Namen und Kennungen aller Loxone-Anschlüsse, nur die Lage folgt dem Muster', () => {
@@ -201,5 +203,85 @@ describe('Symbolfarbe, Schemaversion 9', () => {
     const back = S.readProjectFile(S.writeProjectFile(docs, 'P', new Date(0)));
     const colors = new Set(S.readSymbols(back.docs.index).get(key)!.geometry.flatMap((g) => ('color' in g && g.color ? [g.color] : [])));
     expect(colors).toEqual(new Set([supply, link, relay, analog]));
+  });
+});
+
+describe('DMX4ALL: einfache Variante mit Gruppen', () => {
+  const dmx = (slug: string) => S.DMX4ALL_LIBRARY.find((s) => s.id === `dmx4all:${slug}`)!;
+  /** Gruppennamen: Texte der Grösse bis 200 ausser Anschlussnamen. */
+  const groupTexts = (s: S.SymbolDef) => texts(s).filter((t) => t.size <= 200 && !t.vertical && !s.pins.some((p) => p.name === t.text && t.size === 180));
+
+  it('lässt Kennungen, Namen und Lage aller Anschlüsse wie in Version 1', () => {
+    expect(S.DMX4ALL_LIBRARY.map((s) => s.id)).toEqual(Object.keys(BEFORE.dmx4allPins));
+    for (const s of S.DMX4ALL_LIBRARY) expect(s.pins.map((p) => [p.id, p.name, p.x, p.y, p.dir]), s.id).toEqual(BEFORE.dmx4allPins[s.id]);
+  });
+
+  it('Version 2, durchgezogener Rahmen, kein Pfeilschild, Kennzeichen wie bisher', () => {
+    for (const s of S.DMX4ALL_LIBRARY) {
+      expect(S.symbolSchema.safeParse(s).error, s.id).toBeUndefined();
+      expect([s.version, s.review], s.id).toEqual([2, 'unverified']);
+      const frame = lines(s)[0]!;
+      expect([frame.closed, frame.dash], s.id).toEqual([true, undefined]);
+      expect(lines(s).some((l) => l.pts.length === 5 && !l.closed), s.id).toBe(false);
+      const left = Math.min(...frame.pts.map((p) => p[0])), top = Math.min(...frame.pts.map((p) => p[1]));
+      expect(s.tagAt, s.id).toEqual({ at: [left - 100, top + 300], anchor: 'end' });
+      // Keine Kreise: Anschlüsse wie bisher als Striche mit senkrechten Namen oben und unten.
+      expect(s.geometry.some((g) => g.t === 'circle'), s.id).toBe(false);
+    }
+  });
+
+  it('Balken nach den Farbregeln des Musters', () => {
+    expect(bars(dmx('dmx-relais-8-inrush')).map((b) => b.color)).toEqual([supply, bus, ...Array(8).fill(relay)]);
+    expect(groupTexts(dmx('dmx-relais-8-inrush')).map((t) => t.text)).toEqual(['Power', 'DMX']);
+    expect(bars(dmx('dmx-relais-analog-interface-4')).map((b) => b.color)).toEqual([supply, bus, ...Array(4).fill(relay), analog]);
+    expect(bars(dmx('dmx-led-dimmer-x9')).map((b) => b.color)).toEqual([supply, bus, analog]);
+    expect(bars(dmx('dmx-splitter-6')).map((b) => b.color)).toEqual([supply, bus, bus, ...Array(6).fill(bus)]);
+    expect(groupTexts(dmx('dmx-splitter-6')).map((t) => t.text)).toEqual(['Power', 'IN', 'THRU', ...Array.from({ length: 6 }, (_, i) => `OUT${i + 1}`)]);
+    // Seitliche Gruppen nur als Balken.
+    expect(bars(dmx('dmx-led-dimmer-4')).map((b) => b.color)).toEqual([bus, supply, analog]);
+    expect(groupTexts(dmx('dmx-led-dimmer-4'))).toEqual([]);
+    // Ohne Anschlüsse keine Balken; Relaisausgänge ohne Schliesser-Zeichen.
+    expect(bars(dmx('dcf77-key'))).toEqual([]);
+    expect(contacts(dmx('dmx-relais-8-inrush'))).toEqual([]);
+  });
+
+  it('Gruppennamen liegen im Kasten und überdecken weder einander noch Anschluss- oder Gerätenamen', () => {
+    type Box = { x0: number; x1: number; y0: number; y1: number; text: string };
+    const box = (t: Text): Box => {
+      if (t.vertical) {
+        // Senkrecht, von unten nach oben gelesen: «end» liegt oben.
+        const w = S.textWidth(t.text, t.size);
+        const [y0, y1] = t.anchor === 'end' ? [t.at[1], t.at[1] + w] : [t.at[1] - w, t.at[1]];
+        return { x0: t.at[0] - t.size * 0.75, x1: t.at[0], y0, y1, text: t.text };
+      }
+      const w = S.textWidth(t.text, t.size), x0 = t.anchor === 'middle' ? t.at[0] - w / 2 : t.anchor === 'end' ? t.at[0] - w : t.at[0];
+      return { x0, x1: x0 + w, y0: t.at[1] - t.size * 0.75, y1: t.at[1] + t.size * 0.2, text: t.text };
+    };
+    const overlap = (a: Box, b: Box) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+    let labelled = 0;
+    for (const s of S.DMX4ALL_LIBRARY) {
+      const frame = lines(s)[0]!;
+      const [left, right] = [Math.min(...frame.pts.map((p) => p[0])), Math.max(...frame.pts.map((p) => p[0]))];
+      const groups = groupTexts(s).filter((t) => t.text !== s.name).map(box);
+      labelled += groups.length;
+      const others = texts(s).filter((t) => !groupTexts(s).includes(t) || t.text === s.name).map(box);
+      for (const g of groups) {
+        expect(g.x0 >= left && g.x1 <= right, `${s.id}: ${g.text}`).toBe(true);
+        for (const o of [...groups.filter((x) => x !== g), ...others]) expect(overlap(g, o), `${s.id}: ${g.text} / ${o.text}`).toBe(false);
+      }
+    }
+    expect(labelled).toBeGreaterThan(100);
+  });
+
+  it('Balken in der einfachen Variante verschieben keine Anschlüsse', () => {
+    const input = { id: 'box:s', name: 'S', category: 'K', letter: 'K', top: ['A', 'B', 'C'], left: ['L1', 'L2'] };
+    const plain = S.deviceBox(input);
+    const grouped = S.deviceBox({ ...input, bars: [{ side: 'top', from: 0, count: 2, label: 'Bus', color: bus }, { side: 'left', from: 0, count: 2, label: 'Seite', color: supply }] });
+    expect(grouped.pins).toEqual(plain.pins);
+    expect(grouped.tagAt).toEqual(plain.tagAt);
+    const [b] = bars(grouped);
+    expect(Math.min(...b!.pts.map((p) => p[0]))).toBe(grouped.pins[0]!.x - 215);
+    expect(texts(grouped).find((t) => t.text === 'Bus')!.at[0]).toBe((grouped.pins[0]!.x + grouped.pins[1]!.x) / 2);
+    expect(texts(grouped).some((t) => t.text === 'Seite')).toBe(false);
   });
 });

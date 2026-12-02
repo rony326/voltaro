@@ -85,3 +85,24 @@ describe('Seitenauszüge zwischen altem und neuem Stand', () => {
     expect(project.issues.filter((i) => i.code === 'pin-full')).toEqual([]);
   });
 });
+
+describe('Kanalkontakt im Seitenauszug', () => {
+  it('kommt ohne neue Felder aus: der alte Leser liest ihn, der neue findet Spiegel und Rückverweis', () => {
+    const p = plant(), page = p.page(p.s1, '1');
+    const miniserver = S.LOXONE_LIBRARY.find((s) => s.id === 'loxone:miniserver')!;
+    const box = S.insertFragment(page.target, { userId: 'anna', now: () => 1 }, S.symbolFragment(miniserver), [20000, 10000]).ids[0]!;
+    const contact = page.place('kanalkontakt', 90, 60);
+    const ctx = { userId: 'anna', now: () => 2 };
+    const deviceId = page.model().placements.get(box)!.deviceId!;
+    S.assignToDevice(page.doc, ctx, p.project(), contact, deviceId, p.s1.id);
+    S.setChannel(page.doc, ctx, contact, S.channelsOf(miniserver)[0]!);
+    const extract = S.extractPage(page.model());
+    expect(oldSchema.safeParse(JSON.parse(JSON.stringify(extract))).error).toBeUndefined();
+    const read = stored(extract)!;
+    expect(read.p.find((e) => e[0] === contact)![7]).toMatchObject({ pn: { 1: 'Q1.1', 2: 'Q1.2' }, pf: ['1', '2'] });
+    const devices = new Map([...S.readDevices(p.s1.doc)].map(([id, d]) => [id, { ...d, locationId: p.s1.id }] as const));
+    const project = S.resolveProject({ indexDoc: p.index, index: S.readIndex(p.index), symbols: S.readSymbols(p.index), devices, extracts: new Map([[page.id, read]]) });
+    expect(project.annotations.get(box)!.map((a) => a.shape.text)).toEqual([expect.stringMatching(/^Q1\.1\/Q1\.2 {2}1\.\d$/)]);
+    expect(project.annotations.get(contact)!.map((a) => a.shape.text)).toEqual([expect.stringMatching(/^\(1\.\d\)$/)]);
+  });
+});

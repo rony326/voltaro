@@ -62,6 +62,8 @@ const FUNCTIONS: Record<string, SymbolFunction> = {
   'basis:schliesser-ansprech': 'contact', 'basis:schliesser-rueckfall': 'contact', 'basis:oeffner-ansprech': 'contact', 'basis:oeffner-rueckfall': 'contact',
   // Führen wie eine Spule die Hilfskontakte des Geräts im Kontaktspiegel.
   'basis:motorschutz-3p': 'coil', 'basis:ueberlastrelais-3p': 'coil',
+  // Kanal eines Gerätekastens im Strompfad (`channels.ts`).
+  'basis:kanalkontakt': 'contact',
 };
 /**
  * Funktion eines Symbols allein aus seinem Schlüssel: eigene Symbole tragen sie im Bibliotheksteil
@@ -70,8 +72,14 @@ const FUNCTIONS: Record<string, SymbolFunction> = {
 export function keyFunction(key: string): SymbolFunction {
   const id = key.split('@')[0]!;
   const suffix = /-(coil|contact|link|terminal|view):/.exec(id)?.[1] as SymbolFunction | undefined;
-  return FUNCTIONS[id] ?? suffix ?? 'other';
+  return FUNCTIONS[id] ?? suffix ?? (isChannelCarrier(id) ? 'coil' : 'other');
 }
+/**
+ * Gerätekästen, deren Kanäle sich Kanalkontakten zuordnen lassen (`channels.ts`). Sie führen wie eine Spule das Gerät an
+ * und tragen den Kontaktspiegel; Anschlussnummern 13/14 vergeben sie nur gewöhnlichen Hilfskontakten (`contacts.ts`).
+ */
+const CHANNEL_CARRIERS = ['loxone:'];
+export const isChannelCarrier = (key: string): boolean => CHANNEL_CARRIERS.some((prefix) => key.startsWith(prefix));
 export const symbolFunction = (symbol: SymbolDef | undefined): SymbolFunction => (symbol ? keyFunction(symbol.id) : 'other');
 
 /** Kästchen eines Klemmenblocks (`terminal-blocks.ts`); eine Klemme wie `basis:klemme`, nur anders gezeichnet. */

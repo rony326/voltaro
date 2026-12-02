@@ -5,6 +5,7 @@ import type { Id } from './ids';
 import { flatEntries, resolveMv } from './mv';
 import { readPage, type PageModel } from './page';
 import type { Located, Project } from './refs';
+import { channelContactKey, isChannelContactKey } from './channels';
 
 /**
  * Anschlussnummern der Hilfskontakte: Ordnungsziffer des Kontakts am Gerät, dahinter die Funktionsziffer des Symbols
@@ -103,16 +104,21 @@ export function planContactRenumber(project: Project, deviceId: Id): ContactRenu
   });
 }
 
-/** Doppelte Anschlussnummern je Gerät: gemeldet am ersten Kontakt in Blattreihenfolge, der eine Nummer wiederholt. */
+/**
+ * Doppelte Anschlussnummern je Gerät: gemeldet am ersten Kontakt in Blattreihenfolge, der eine Nummer wiederholt.
+ * Kanalkontakte zählen mit ihrem ganzen Kanal («Q1.1/Q1.2»): Ein Anschluss zweier Kanäle (COMMON) ist kein Doppel.
+ */
 export function contactDuplicates(contacts: Located[]): { at: Located; names: string[] } | null {
   const seen = new Set<string>(), twice = new Set<string>();
   let at: Located | undefined;
   for (const l of contacts) {
-    const own = new Set(shownNames(l));
+    const channel = channelContactKey(l);
+    const own = new Set(isChannelContactKey(l.placement.s) ? (channel ? [channel] : []) : shownNames(l));
     for (const n of own) if (seen.has(n)) { twice.add(n); at ??= l; }
     for (const n of own) seen.add(n);
   }
   return at ? { at, names: [...twice].sort((a, b) => a.localeCompare(b, 'de-CH', { numeric: true })) } : null;
 }
 
-export const isContact = (l: Located) => contactDigits(l.placement.s) !== null;
+/** Hilfskontakt oder Kanalkontakt: beide prüft die Doppelprüfung; nummeriert werden nur Hilfskontakte. */
+export const isContact = (l: Located) => contactDigits(l.placement.s) !== null || isChannelContactKey(l.placement.s);

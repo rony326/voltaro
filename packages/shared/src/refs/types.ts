@@ -73,7 +73,7 @@ export interface Project {
   /** Anschlüsse, an denen eine Ader aufgelegt ist. */
   coreEnds: (coreId: Id) => CoreEnd[];
   /**
-   * Verwendungszweck einer Klemme: der eigene, sonst der des Schutzorgans, an dem sie über die Leitung hängt
+   * Verwendungszweck einer Klemme: der eigene (von Hand gesetzt), sonst der des Schutzorgans, an dem sie über die Leitung hängt
    * (`derived`). Mehrere verschiedene in Blattreihenfolge, mit « / » getrennt.
    */
   terminalPurpose: (terminalId: Id) => { text: string; derived: boolean };

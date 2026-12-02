@@ -107,7 +107,9 @@ export function wireViews(v: ViewContext, { railTargets }: RailViews) {
     return text;
   };
   const terminalPurpose = (terminalId: Id) => {
-    const own = terminals.get(terminalId)?.purpose.value.trim() ?? '';
+    // Nur von Hand gesetzt zählt: «Fixierung aufheben» gibt den abgeleiteten Text zurück.
+    const purpose = terminals.get(terminalId)?.purpose;
+    const own = purpose?.mode === 'manual' ? purpose.value.trim() : '';
     return own ? { text: own, derived: false } : { text: derivedPurpose(terminalId), derived: true };
   };
   return { wiresAt, coreUses, behind, goalLabel, coreEnds, potentialUses, terminalPurpose };

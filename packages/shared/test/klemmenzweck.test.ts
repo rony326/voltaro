@@ -90,6 +90,10 @@ describe('Verwendungszweck der Klemme aus dem Schutzorgan', () => {
     expect(t.of(t.one, k)).toEqual({ text: 'Reserve', derived: false });
     S.setValue(t.p.s1.doc, A, { kind: 'terminals', id: t.terminal(t.one, k), field: 'purpose' }, '');
     expect(t.of(t.one, k)).toEqual({ text: 'Küche / Bad', derived: true });
+    // «Fixierung aufheben» gibt ebenfalls frei.
+    S.setValue(t.p.s1.doc, A, { kind: 'terminals', id: t.terminal(t.one, k), field: 'purpose' }, 'Reserve');
+    S.unlockValue(t.p.s1.doc, A, { kind: 'terminals', id: t.terminal(t.one, k), field: 'purpose' });
+    expect(t.of(t.one, k)).toEqual({ text: 'Küche / Bad', derived: true });
   });
 });
 

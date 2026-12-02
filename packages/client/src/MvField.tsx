@@ -13,9 +13,11 @@ interface Props {
   /** Pflichtwert: Eine leere Eingabe wird verworfen. */
   required?: boolean;
   maxLength?: number;
+  /** Wird angezeigt, solange das Feld leer ist (etwa ein abgeleiteter Wert). */
+  placeholder?: string | undefined;
 }
 
-export function MvField({ session, handle, peers, issues, readOnly, kind, id, field, value, label, suggestions, bare, required, maxLength = 200 }: Props) {
+export function MvField({ session, handle, peers, issues, readOnly, kind, id, field, value, label, suggestions, bare, required, maxLength = 200, placeholder }: Props) {
   const listId = useId();
   // Entwurf samt Ausgangswert: So fällt auf, wenn jemand den Wert während der Eingabe ändert.
   const [draft, setDraft] = useState<{ text: string; base: string } | null>(null);
@@ -37,7 +39,7 @@ export function MvField({ session, handle, peers, issues, readOnly, kind, id, fi
   return (
     <div className="field">
       <label><span className={bare ? 'sr-only' : undefined}>{label ?? FIELD_NAMES[field] ?? field}</span>
-        <input value={draft?.text ?? value.value} readOnly={readOnly} maxLength={maxLength} list={suggestions ? listId : undefined}
+        <input value={draft?.text ?? value.value} readOnly={readOnly} maxLength={maxLength} list={suggestions ? listId : undefined} placeholder={placeholder}
           onFocus={() => { if (!readOnly) { handle.present('editing', key); setDraft((d) => d ?? { text: value.value, base: value.value }); } }}
           onChange={(e) => setDraft((d) => ({ text: e.target.value, base: d?.base ?? value.value }))}
           onBlur={finish}

@@ -65,8 +65,8 @@ export function Terminals({ session, selected }: { session: ProjectSession; sele
         <button className="primary" disabled={!plan.length || readOnly} onClick={() => { run(() => combine('Klemmen nummerieren', ...plan.map((r) => suggestValue(doc, session.ctx, { kind: 'terminals', id: r.id, field: 'number' }, r.to)))); setRenumber(false); }}>{T.applyCount(plan.length)}</button>
       </section>}
       <table className="grid terminal-table">
-        <thead><tr><th>{T.selectTerminal}</th><th>{T.externalTarget}</th><th>{T.cable} / {T.core}</th><th>{T.terminal}</th><th>{T.terminalKind}</th><th>{T.level}</th><th>{T.reserve}</th><th>{T.internalTarget}</th><th>{T.pageRef(refFormat(session.doc))}</th><th /></tr></thead>
-        <tbody>{rows.map(({ terminal: t, external, internal, pages }, i) => {
+        <thead><tr><th>{T.selectTerminal}</th><th>{T.externalTarget}</th><th>{T.cable} / {T.core}</th><th>{T.terminal}</th><th>{T.terminalKind}</th><th>{T.level}</th><th>{T.reserve}</th><th>{T.internalTarget}</th><th>{T.terminalPurpose}</th><th>{T.pageRef(refFormat(session.doc))}</th><th /></tr></thead>
+        <tbody>{rows.map(({ terminal: t, external, internal, pages, purpose }, i) => {
           const set = (field: string, value: unknown) => run(() => setPlain(doc, session.ctx, { kind: 'terminals', id: t.id, field }, value));
           return (
             <tr key={t.id} data-testid="terminal-row">
@@ -81,6 +81,8 @@ export function Terminals({ session, selected }: { session: ProjectSession; sele
               <td>{t.level || ''}{!readOnly && <button title={T.addLevel} aria-label={`${T.addLevel} ${i + 1}`} disabled={t.level >= 4} onClick={() => run(() => addLevel(doc, session.ctx, t.id)?.applied ?? { label: '', changes: [] })}>+</button>}</td>
               <td><input type="checkbox" aria-label={`${T.reserve} ${i + 1}`} checked={t.reserve} disabled={readOnly} onChange={(e) => set('reserve', e.target.checked)} /></td>
               <td className="targets-cell">{internal.targets.join(', ')}{internal.core && ` · ${[internal.cable, internal.core].filter(Boolean).join(' / ')}`}</td>
+              <td><ValueInput label={`${T.terminalPurpose} ${i + 1}`} value={purpose.derived ? '' : purpose.text} readOnly={readOnly} placeholder={purpose.derived ? purpose.text : undefined}
+                onSave={(v) => run(() => setValue(doc, session.ctx, { kind: 'terminals', id: t.id, field: 'purpose' }, v))} /></td>
               <td>{pages.join(', ')}</td>
               <td>{!readOnly && <span className="row-tools">
                 <button title={T.up} aria-label={`${T.up} ${i + 1}`} disabled={i === 0} onClick={() => run(() => moveTerminal(doc, session.ctx, t.id, list[i - 1]!.id))}>↑</button>

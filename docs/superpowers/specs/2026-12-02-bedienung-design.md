@@ -139,3 +139,14 @@ Zusammenfassen im Verlauf technisch gelöst wird, solange Rückgängig ein Schri
 - **Schnellfenster ohne Statuszeilen:** Die Zeilen «Automatischer Vorschlag» bzw. «Von Hand gesetzt und fixiert /
   Fixierung aufheben» entfallen im Schnellfenster; Hinweise zu Konflikten, gleichzeitiger Bearbeitung und doppelten
   Kennzeichen bleiben. In den Eigenschaften bleibt alles wie bisher.
+
+## Nachtrag 2 (Schlussprüfung Paket 1)
+
+- **Funktion umbrechen:** Der Verwendungszweck am Blatt ist keine einzelne unbegrenzte Zeile mehr. Er bricht mit
+  derselben Regel wie die Kenndaten um (`wrapWords`, `RATING_LINE`), höchstens drei Zeilen; braucht der Text mehr,
+  endet die dritte Zeile mit «…». Alle Zeilen tragen den Schlüssel `purpose`, stehen `RATING_GAP` auseinander und
+  wandern gemeinsam. Das Hindernis der Leitungsführung folgt, da es aus `placementShapes` kommt.
+- **Lage des Schnellfensters:** Das Fenster steht unter dem gezeichneten Symbol (Bildschirmrahmen des Elements),
+  linksbündig, 12 px Abstand; fehlt unten der Platz, darüber; danach in den sichtbaren Bereich geklemmt
+  (`quickMenuPos`). Gilt gleich für den Rechtsklick (Rahmen des Symbols, nicht die Mausposition). Das nächste
+  Symbol lässt sich so rechts oder links davon setzen, ohne vom Fenster verdeckt zu werden.

@@ -45,7 +45,7 @@ Neues Modul `shared/src/symbol-style.ts` mit allen Massen, damit alle Familien a
 - Schaltglieder (Kontakte, LS, FI, FI/LS, Sicherungen, Taster, Schalter, Spulen, Überspannungsableiter, Hauptkontakte, Hauptschalter, Überlastrelais, Kanalkontakt): Anschlüsse bei y = ±5 mm.
 - Grössere Geräte (Motoren, Frequenzumrichter, Transformator, Meldeleuchte, Sensor, Switch, Netzteil der Grundbibliothek, Motorschutzschalter): Anschlüsse bei ±7,5 mm, wo das Bild es zulässt, sonst ±10 mm (heute ±10 bis ±12,5).
 - Gerätekasten: 12,5 mm hoch, wenn nur oben und unten Anschlüsse liegen; mit seitlichen Anschlüssen so hoch wie nötig im 5-mm-Raster. Breite = Anschlussreihe + 2,5 mm je Seite, mindestens so breit, dass der Gerätename (1,8 mm) passt.
-- Linienbreite wie heute (0,35 mm). Kennzeichen 2,5 mm, links des ersten Pols; Kenndaten darunter (heutige Darstellung aus `placementShapes`).
+- Linienbreite wie heute (0,35 mm). Kennzeichen 3 mm wie bisher, links des ersten Pols; Kenndaten darunter (heutige Darstellung aus `placementShapes`).
 
 ### Pfadmitte und Pollage
 
@@ -98,6 +98,7 @@ Umgesetzt am 02.12.2026 auf dem Zweig `symbol-look`. Während der Umsetzung ents
 - **Motor einphasig:** `U1` und `U2` bei 0 und +5 mm.
 - **Switch:** `+` und `−` bei 0 und +5 mm.
 - **Klemmenblock:** Ein Block mit `L2` zuerst ergab die Pfadmitte `-0`; jetzt 0. Die Grundlinie des Verwendungszwecks liegt unter dem 5-mm-Kästchen wie früher unter dem 7,5-mm-Kästchen 4,25 mm unter dem Kästchen; gesetzte Kästchen der Version 1 behalten ihre Lage.
+- **Kennzeichen:** bleibt 3 mm wie bisher, für alle Symbole, auch alte (nicht 2,5 mm wie oben zuerst geplant).
 - **Loxone:** Kastenmitte auf das 2,5-mm-Raster gerundet; ergibt bei allen Geräten `pathX = 0`, Zeichnung unverändert (Version 4).
 
 Versionen: Grundbibliothek je Symbol `version + 1`, Klemmenkasten 2, Gerätekästen Weidmüller, Waveshare, Siemens, KNX, WAGO-Schema 2, DMX4ALL 3, Loxone 4; WAGO-Fronten unverändert.

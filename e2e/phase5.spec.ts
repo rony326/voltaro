@@ -86,37 +86,47 @@ test('Kenndaten: Vorschlag wählen, eigenen Text tippen, bei Symbolen ohne Vorsc
   await expect(page.getByRole('region', { name: 'Eigenschaften' }).getByLabel('Kenndaten', { exact: true })).not.toHaveAttribute('list', /.+/);
 });
 
-test('Rechtsklick auf Schutzorgane: Kenndaten in Schritten, Angaben, Escape; Klemme ohne Fenster', async ({ open }) => {
+test('Rechtsklick auf Betriebsmittel: Schnellfenster mit Kennzeichen, Kenndaten, Funktion; Klemme ohne Fenster', async ({ open }) => {
   const { admin: { page } } = await sheet(open, []);
   await place(page, 'Leitungsschutzschalter 1', 100, 60);
   await place(page, 'Klemme', 160, 60);
-  const menu = page.getByRole('dialog', { name: 'Kenndaten und Angaben' });
+  await place(page, 'Schützspule', 220, 60);
+  const menu = page.getByRole('dialog', { name: 'Schnellfenster' });
   const right = async (x: number, y: number) => { const p = await at(page, x, y); await page.mouse.click(p.x, p.y, { button: 'right' }); };
   await right(160, 60);
   await expect(menu).toHaveCount(0);
   await right(100, 60);
   await expect(menu).toBeVisible();
-  await menu.getByRole('button', { name: 'B', exact: true }).click();
-  await menu.getByRole('button', { name: '16', exact: true }).click();
-  await expect(menu.getByLabel('Kenndaten', { exact: true })).toHaveValue('B16');
-  await menu.getByLabel('Beschriftung', { exact: true }).fill('Licht Flur');
-  await menu.getByLabel('Beschriftung', { exact: true }).press('Enter');
-  await menu.getByLabel('Verwendungszweck', { exact: true }).fill('Beleuchtung');
-  await menu.getByLabel('Verwendungszweck', { exact: true }).press('Enter');
-  await menu.getByLabel('Typ', { exact: true }).fill('LS-X');
-  await menu.getByLabel('Typ', { exact: true }).press('Enter');
-  await menu.getByLabel('Hersteller', { exact: true }).fill('Muster AG');
-  await menu.getByLabel('Hersteller', { exact: true }).press('Enter');
-  await menu.getByLabel('Artikelnummer', { exact: true }).fill('4711');
-  await menu.getByLabel('Artikelnummer', { exact: true }).press('Enter');
-  for (const [label, value] of [['Beschriftung', 'Licht Flur'], ['Verwendungszweck', 'Beleuchtung'], ['Typ', 'LS-X'], ['Hersteller', 'Muster AG'], ['Artikelnummer', '4711']]) await expect(menu.getByLabel(label!, { exact: true })).toHaveValue(value!);
+  await expect(menu.getByRole('heading')).toContainText('Leitungsschutzschalter 1-polig');
+  await expect(menu.getByLabel('Kennzeichen', { exact: true })).toHaveValue('-1F3');
+  const chips = menu.getByRole('group', { name: 'Kenndaten' });
+  await chips.getByRole('button', { name: 'B16', exact: true }).click();
+  await expect(chips.getByRole('button', { name: 'B16', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await menu.getByRole('button', { name: 'Weitere Kenndaten' }).click();
+  await expect(menu.getByRole('combobox', { name: 'Kenndaten', exact: true })).toHaveValue('B16');
+  // Werte ausserhalb der ersten sieben Vorschläge gehen über das freie Feld und erscheinen dann als gewählter Knopf.
+  await menu.getByRole('combobox', { name: 'Kenndaten', exact: true }).fill('C13');
+  await menu.getByRole('combobox', { name: 'Kenndaten', exact: true }).press('Enter');
+  await expect(chips.getByRole('button', { name: 'C13', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await menu.getByLabel('Funktion', { exact: true }).fill('Beleuchtung');
+  await menu.getByLabel('Funktion', { exact: true }).press('Enter');
+  await expect(menu.getByLabel('Funktion', { exact: true })).toHaveValue('Beleuchtung');
   // Der Detailbereich bietet dieselben Schritte.
   await page.keyboard.press('Escape');
   await expect(menu).toHaveCount(0);
   await expect(page.getByRole('region', { name: 'Eigenschaften' }).getByRole('group', { name: 'Kenndaten in Schritten' })).toBeVisible();
-  // Klick daneben schliesst ebenfalls.
+  // Ein Betriebsmittel ohne Kenndaten-Vorschläge zeigt nur Kennzeichen und Funktion.
+  await right(220, 60);
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole('group', { name: 'Kenndaten' })).toHaveCount(0);
+  await expect(menu.getByLabel('Kennzeichen', { exact: true })).toBeVisible();
+  await expect(menu.getByLabel('Funktion', { exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  // Auch im Werkzeug «Leitung» öffnet der Rechtsklick das Fenster.
+  await page.keyboard.press('w');
   await right(100, 60);
   await expect(menu).toBeVisible();
+  // Klick daneben schliesst ebenfalls.
   await tree(page).click({ position: { x: 5, y: 5 } });
   await expect(menu).toHaveCount(0);
 });

@@ -6,7 +6,8 @@ import {
 } from '@voltaro/shared';
 import type { ProjectSession, Snapshot } from '../session';
 import { Element, Shapes } from './elements';
-import { RatingMenu } from './RatingMenu';
+import { QuickMenu } from './QuickMenu';
+import { quickTarget } from './quick-menu';
 import { noteUsed } from './palette-state';
 import { pinch, wheelScale, type Fingers, type View } from './pinch';
 import type { PageState } from './usePage';
@@ -93,12 +94,12 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
   /** Aufliegende Finger (Bildschirmpunkte) und, solange zwei aufliegen, der Ausschnitt und die Lage beim Auflegen. */
   const touches = useRef(new Map<number, Pt>());
   const pinching = useRef<{ view: View; from: Fingers } | null>(null);
-  /** Rechtsklick-Fenster der Schutzorgane: Darstellung und Bildschirmposition. */
+  /** Schnellfenster per Rechtsklick: Darstellung und Bildschirmposition. */
   const [menu, setMenu] = useState<{ id: Id; at: [number, number] } | null>(null);
   const contextMenu = (e: React.MouseEvent) => {
     const id = (e.target as Element_).closest('[data-kind="placement"]')?.getAttribute('data-id');
     const p = id ? model.placements.get(id) : undefined;
-    if (!id || !p || p.terminalId || !p.deviceId || !devices.has(p.deviceId) || symbols.get(p.symbol)?.category !== 'Schutzorgane' || tool.name !== 'select') { setMenu(null); return; }
+    if (!id || !quickTarget(p, (d) => devices.has(d)) || (tool.name === 'wire' && wire)) { setMenu(null); return; }
     e.preventDefault();
     select([id]);
     setMenu({ id, at: [e.clientX, e.clientY] });
@@ -663,7 +664,7 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
         {skipped.length > 0 && <p>{T.polesSkipped}</p>}
       </div>}
     </div>
-    {menu && <RatingMenu session={session} snap={snap} state={state} placementId={menu.id} at={menu.at} onClose={() => setMenu(null)} />}
+    {menu && <QuickMenu session={session} snap={snap} state={state} placementId={menu.id} at={menu.at} focusPurpose={false} onClose={() => setMenu(null)} onAll={() => document.querySelector('[aria-label="Eigenschaften"]')?.scrollIntoView()} />}
     </>
   );
 }

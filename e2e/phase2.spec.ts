@@ -24,12 +24,12 @@ test('zwei Personen zeichnen gemeinsam einen Motorstarter', async ({ open }) => 
   await place(a, 'Leitungsschutzschalter 3', 100, 60);
   await place(a, 'Hauptkontakte', 100, 100);
   await expect(elements(b, 'placement')).toHaveCount(2);
-  await place(b, 'Drehstrommotor', 107.5, 150);
+  await place(b, 'Drehstrommotor', 100, 150);
   await place(b, 'Schützspule', 200, 100);
   await expect(elements(a, 'placement')).toHaveCount(4);
-  // LS unten (y+7.5) auf Hauptkontakte oben (y-7.5), dreipolig.
-  for (const dx of [0, 7.5, 15]) await wire(a, [100 + dx, 67.5], [100 + dx, 92.5]);
-  for (const dx of [0, 7.5, 15]) await wire(b, [100 + dx, 107.5], [100 + dx, 140]);
+  // Pole mittig auf −5/0/+5 mm: LS unten (y+5) auf Hauptkontakte oben (y−5), Hauptkontakte unten auf den Motor (y−7,5).
+  for (const dx of [-5, 0, 5]) await wire(a, [100 + dx, 65], [100 + dx, 95]);
+  for (const dx of [-5, 0, 5]) await wire(b, [100 + dx, 105], [100 + dx, 142.5]);
   for (const p of [a, b]) await expect(elements(p, 'connection')).toHaveCount(6);
   await expect.poll(async () => (await tags(a)).sort()).toEqual(['-1F3', '-1M3', '-1Q3', '-1Q5']);
   await expect.poll(async () => (await tags(b)).sort()).toEqual(['-1F3', '-1M3', '-1Q3', '-1Q5']);
@@ -58,13 +58,13 @@ test('Verschieben, T-Abzweig, Drehen, Kopieren, Makro und Löschen', async ({ op
   await place(page, 'Sicherung', 100, 60);
   await place(page, 'Schliesser', 100, 120);
   await place(page, 'Meldeleuchte', 150, 120);
-  await wire(page, [100, 67.5], [100, 112.5]);
+  await wire(page, [100, 65], [100, 115]);
   await wire(page, [100, 90], [150, 112.5]);
   await expect(elements(page, 'connection')).toHaveCount(3);
   await expect(canvas(page).locator('.branches circle')).toHaveCount(1);
   const points = () => elements(page, 'connection').locator('polyline:not(.hit)').evaluateAll((l) => l.map((e) => e.getAttribute('points')));
   await drag(page, [100, 120], [80, 130]);
-  await expect.poll(async () => (await points()).some((p) => p!.endsWith('8000,12250'))).toBe(true);
+  await expect.poll(async () => (await points()).some((p) => p!.endsWith('8000,12500'))).toBe(true);
   await click(page, 150, 120);
   await page.keyboard.press('r');
   await expect.poll(async () => (await points()).some((p) => p!.endsWith('15750,12000'))).toBe(true);
@@ -107,7 +107,7 @@ test('Offline auf derselben Seite, mit Neuladen: beides bleibt, doppeltes Kennze
   await openPage(a);
   await expect(elements(a, 'placement')).toHaveCount(2);
   await place(a, 'Schliesser', 100, 120);
-  await wire(a, [100, 67.5], [100, 112.5]);
+  await wire(a, [100, 65], [100, 115]);
   await admin.context.setOffline(false);
   await expect(a.getByTestId('status')).toHaveText('Verbunden', { timeout: 20_000 });
   for (const p of [a, b]) {

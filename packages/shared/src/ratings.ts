@@ -27,6 +27,23 @@ const STANDARD: Record<string, string[]> = {
 };
 const baseId = (symbolKey: string) => symbolKey.split('@')[0]!;
 
+const COMMON_BREAKER = ['B10', 'B13', 'B16', 'C10', 'C13', 'C16', 'D16'];
+const COMMON_RCD = ['25 A / 30 mA / Typ A', '40 A / 30 mA / Typ A', '63 A / 30 mA / Typ A', '40 A / 300 mA / Typ A'];
+const COMMON_RCBO = ['B13 / 30 mA / Typ A', 'B16 / 30 mA / Typ A', 'C13 / 30 mA / Typ A', 'C16 / 30 mA / Typ A'];
+const COMMON_FUSE = ['Neozed D01 gG 10 A', 'Neozed D01 gG 13 A', 'Neozed D01 gG 16 A', 'Neozed D02 gG 20 A', 'Neozed D02 gG 25 A'];
+/** Kurze Liste gängiger Werte je Symbolart (alle auch in `STANDARD`). */
+export const COMMON: Record<string, string[]> = {
+  'basis:ls-1p': COMMON_BREAKER, 'basis:ls-3p': COMMON_BREAKER, 'basis:ls-1p-nt': COMMON_BREAKER, 'basis:ls-3p-nt': COMMON_BREAKER, 'basis:ls-3x1p': COMMON_BREAKER,
+  'basis:fi-2p': COMMON_RCD, 'basis:fi-4p': COMMON_RCD, 'basis:fils-2p': COMMON_RCBO, 'basis:fils-4p': COMMON_RCBO, 'basis:sicherung': COMMON_FUSE, 'basis:sicherung-3p': COMMON_FUSE,
+};
+
+/** Knopfwerte des Schnellfensters: im Projekt verwendete Werte zuerst, dann die gängigen der Symbolart. Ohne Vorschläge leer. */
+export function quickRatings(symbolKey: string, used: string[]): string[] {
+  const common = COMMON[baseId(symbolKey)];
+  if (!common) return [];
+  return [...new Set([...used.filter(Boolean), ...common])];
+}
+
 /** Standardwerte der Symbolart, danach die verwendeten Werte (ohne Doppelte). Für Symbole ohne Vorschläge leer. */
 export function ratingSuggestions(symbolKey: string, used: Iterable<string> = []): string[] {
   const standard = STANDARD[baseId(symbolKey)];

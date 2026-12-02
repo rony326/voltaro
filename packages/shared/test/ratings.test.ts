@@ -168,3 +168,20 @@ describe('Kenndaten am Betriebsmittel', () => {
     expect(S.usedRatings(contextOf(s).project, 'basis:fi-4p@1')).toEqual([]);
   });
 });
+
+describe('quickRatings', () => {
+  it('gängige Werte je Symbolart, im Projekt verwendete zuerst, ohne Doppelte', () => {
+    expect(S.quickRatings('basis:ls-1p@1', [])).toEqual(['B10', 'B13', 'B16', 'C10', 'C13', 'C16', 'D16']);
+    expect(S.quickRatings('basis:fi-2p', [])).toEqual(['25 A / 30 mA / Typ A', '40 A / 30 mA / Typ A', '63 A / 30 mA / Typ A', '40 A / 300 mA / Typ A']);
+    expect(S.quickRatings('basis:fils-4p', [])).toEqual(['B13 / 30 mA / Typ A', 'B16 / 30 mA / Typ A', 'C13 / 30 mA / Typ A', 'C16 / 30 mA / Typ A']);
+    expect(S.quickRatings('basis:sicherung', [])).toEqual(['Neozed D01 gG 10 A', 'Neozed D01 gG 13 A', 'Neozed D01 gG 16 A', 'Neozed D02 gG 20 A', 'Neozed D02 gG 25 A']);
+    expect(S.quickRatings('basis:ls-3p', ['C16', 'B40'])).toEqual(['C16', 'B40', 'B10', 'B13', 'B16', 'C10', 'C13', 'D16']);
+  });
+  it('jeder gängige Wert steht auch in der Standardliste', () => {
+    for (const [key, values] of Object.entries(S.COMMON)) {
+      const standard = S.ratingSuggestions(key);
+      for (const v of values) expect(standard, `${key} ${v}`).toContain(v);
+    }
+  });
+  it('unbekanntes Symbol: leer', () => { expect(S.quickRatings('basis:klemme', ['X'])).toEqual([]); });
+});

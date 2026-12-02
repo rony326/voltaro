@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { EMPTY_MV, FIELD_NAMES, setValue, T, type Id } from '@voltaro/shared';
+import { EMPTY_MV, FIELD_NAMES, quickRatings, setValue, T, type Id } from '@voltaro/shared';
 import { MvField } from '../MvField';
 import type { ProjectSession, Snapshot } from '../session';
 import { chipRow } from './quick-menu';
@@ -59,15 +59,16 @@ export function QuickMenu({ session, snap, state, placementId, at, focusPurpose,
     {...(f === 'rating' && options ? { suggestions: options } : {})} {...(f === 'purpose' ? { label: T.quickPurpose } : {})} value={(f === 'tag' ? device.tag : device.data?.[f as 'rating' | 'purpose']) ?? EMPTY_MV} />;
   const setRating = (v: string) => session.run(() => setValue(handle.doc, session.ctx, { kind: 'devices', id: device.id, field: 'rating' }, v));
   const rating = device.data?.rating?.value ?? '';
-  const { chips, more: hasMore } = chipRow(options, rating);
+  const { chips } = chipRow(quickRatings(symbolKey, used), rating);
+  const hasMore = !!options && options.some((o) => !chips.includes(o));
   const symbolName = state.symbols.get(placement?.symbol ?? '')?.name;
   return (
     <div ref={box} className="quick-menu" role="dialog" tabIndex={-1} aria-label={T.quickMenu} style={{ left: pos[0], top: pos[1] }} onContextMenu={(e) => e.preventDefault()}>
       <h3><strong>{snap.project.designation(device.id)}</strong> {symbolName && <span className="muted">{symbolName}</span>}</h3>
       {field('tag')}
-      {options && <div className="quick-chips" role="group" aria-label={FIELD_NAMES.rating}>
+      {options && chips.length > 0 && <div className="quick-chips" role="group" aria-label={FIELD_NAMES.rating}>
         {chips.map((c) => <button key={c} type="button" disabled={readOnly} aria-pressed={c === rating} onClick={() => setRating(c)}>{c}</button>)}
-        {(hasMore || more) && <button type="button" aria-label={T.quickMore} aria-expanded={more} onClick={() => setMore(!more)}>…</button>}
+        {hasMore && <button type="button" aria-label={T.quickMore} aria-expanded={more} onClick={() => setMore(!more)}>…</button>}
       </div>}
       {options && more && <><RatingSteps symbolKey={symbolKey} value={rating} used={used} readOnly={readOnly} onSet={setRating} />{field('rating')}</>}
       <div data-quick="purpose">{field('purpose')}</div>

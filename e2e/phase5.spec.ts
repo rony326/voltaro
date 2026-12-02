@@ -100,14 +100,14 @@ test('Rechtsklick auf Betriebsmittel: Schnellfenster mit Kennzeichen, Kenndaten,
   await expect(menu.getByRole('heading')).toContainText('Leitungsschutzschalter 1-polig');
   await expect(menu.getByLabel('Kennzeichen', { exact: true })).toHaveValue('-1F3');
   const chips = menu.getByRole('group', { name: 'Kenndaten' });
-  await chips.getByRole('button', { name: 'B16', exact: true }).click();
-  await expect(chips.getByRole('button', { name: 'B16', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await menu.getByRole('button', { name: 'Weitere Kenndaten' }).click();
-  await expect(menu.getByRole('combobox', { name: 'Kenndaten', exact: true })).toHaveValue('B16');
-  // Werte ausserhalb der ersten sieben Vorschläge gehen über das freie Feld und erscheinen dann als gewählter Knopf.
-  await menu.getByRole('combobox', { name: 'Kenndaten', exact: true }).fill('C13');
-  await menu.getByRole('combobox', { name: 'Kenndaten', exact: true }).press('Enter');
+  await chips.getByRole('button', { name: 'C13', exact: true }).click();
   await expect(chips.getByRole('button', { name: 'C13', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await menu.getByRole('button', { name: 'Weitere Kenndaten' }).click();
+  await expect(menu.getByRole('combobox', { name: 'Kenndaten', exact: true })).toHaveValue('C13');
+  // Ein anderer Wert über das freie Feld erscheint dann als gewählter Knopf.
+  await menu.getByRole('combobox', { name: 'Kenndaten', exact: true }).fill('B40');
+  await menu.getByRole('combobox', { name: 'Kenndaten', exact: true }).press('Enter');
+  await expect(chips.getByRole('button', { name: 'B40', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await menu.getByLabel('Funktion', { exact: true }).fill('Beleuchtung');
   await menu.getByLabel('Funktion', { exact: true }).press('Enter');
   await expect(menu.getByLabel('Funktion', { exact: true })).toHaveValue('Beleuchtung');

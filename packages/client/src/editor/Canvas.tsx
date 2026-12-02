@@ -684,7 +684,7 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
         {skipped.length > 0 && <p>{T.polesSkipped}</p>}
       </div>}
     </div>
-    {menu && <QuickMenu session={session} snap={snap} state={state} placementId={menu.id} at={menu.at} focusPurpose={menu.fresh === true} onClose={() => setMenu(null)} onAll={() => document.querySelector('[aria-label="Eigenschaften"]')?.scrollIntoView()} />}
+    {menu && <QuickMenu session={session} snap={snap} state={state} placementId={menu.id} at={menu.at} focusPurpose={menu.fresh === true} onClose={() => setMenu(null)} onAll={() => document.querySelector(`[aria-label="${T.properties}"]`)?.scrollIntoView()} />}
     </>
   );
 }

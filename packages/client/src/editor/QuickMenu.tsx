@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { EMPTY_MV, FIELD_NAMES, quickRatings, setValue, T, type Id } from '@voltaro/shared';
 import { MvField } from '../MvField';
 import type { ProjectSession, Snapshot } from '../session';
-import { chipRow } from './quick-menu';
+import { chipRow, quickMenuPos } from './quick-menu';
 import { RatingSteps, useRatingChoices } from './RatingSteps';
 import type { PageState } from './usePage';
 
@@ -24,14 +24,16 @@ export function QuickMenu({ session, snap, state, placementId, at, focusPurpose,
     if (!el) return;
     const clamp = () => {
       const { width, height } = el.getBoundingClientRect();
-      setPos([Math.max(4, Math.min(at[0], window.innerWidth - width - 4)), Math.max(4, Math.min(at[1], window.innerHeight - height - 4))]);
+      // Unter dem gezeichneten Symbol; ohne Element (noch nicht gezeichnet) an der Ausweichstelle `at`.
+      const symbol = document.querySelector(`[data-kind="placement"][data-id="${CSS.escape(placementId)}"]`)?.getBoundingClientRect() ?? { left: at[0], top: at[1], right: at[0], bottom: at[1] };
+      setPos(quickMenuPos(symbol, { width, height }, { width: window.innerWidth, height: window.innerHeight }));
     };
     clamp();
     const observer = new ResizeObserver(clamp);
     observer.observe(el);
     window.addEventListener('resize', clamp);
     return () => { observer.disconnect(); window.removeEventListener('resize', clamp); };
-  }, [at, hasDevice]);
+  }, [at, hasDevice, placementId]);
   // Fokus ins Fenster, beim Schliessen zurück auf das Blatt.
   useEffect(() => {
     const back = document.activeElement as HTMLElement | null;

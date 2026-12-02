@@ -17,3 +17,14 @@ export function shouldOpenAfterInsert(fragment: { placements: { deviceId?: strin
   const [only] = fragment.placements;
   return !readOnly && fragment.placements.length === 1 && !!only?.deviceId && !only.terminalId;
 }
+
+/**
+ * Lage des Schnellfensters (links oben, Bildschirmpixel): unter dem Symbol, linksbündig, `gap` Abstand;
+ * fehlt unten der Platz, darüber. Danach waagrecht und senkrecht in den sichtbaren Bereich geklemmt (4 px Rand).
+ */
+export function quickMenuPos(symbol: { left: number; top: number; right: number; bottom: number }, menu: { width: number; height: number }, viewport: { width: number; height: number }, gap = 12): [number, number] {
+  const edge = 4;
+  const below = symbol.bottom + gap;
+  const y = below + menu.height + edge <= viewport.height ? below : symbol.top - gap - menu.height;
+  return [Math.max(edge, Math.min(symbol.left, viewport.width - menu.width - edge)), Math.max(edge, Math.min(y, viewport.height - menu.height - edge))];
+}

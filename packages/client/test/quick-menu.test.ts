@@ -1,5 +1,5 @@
-import { expect, it } from 'vitest';
-import { chipRow, quickTarget, shouldOpenAfterInsert } from '../src/editor/quick-menu';
+import { describe, expect, it } from 'vitest';
+import { chipRow, quickMenuPos, quickTarget, shouldOpenAfterInsert } from '../src/editor/quick-menu';
 
 it('quickTarget: nur Platzierungen mit vorhandenem Betriebsmittel, keine Klemmen', () => {
   const has = (id: string) => id === 'd1';
@@ -25,4 +25,20 @@ it('shouldOpenAfterInsert: nur ein einzelnes Betriebsmittel, nicht bei Leserecht
   expect(shouldOpenAfterInsert({ placements: [{ deviceId: 'd' }, { deviceId: 'e' }] }, false)).toBe(false);
   expect(shouldOpenAfterInsert({ placements: [{ deviceId: 'd', terminalId: 't' }] }, false)).toBe(false);
   expect(shouldOpenAfterInsert({ placements: [{}] }, false)).toBe(false);
+});
+
+describe('quickMenuPos', () => {
+  const menu = { width: 300, height: 200 }, view = { width: 1600, height: 900 };
+  it('unter dem Symbol, linksbündig, 12 px Abstand', () => {
+    expect(quickMenuPos({ left: 400, top: 300, right: 440, bottom: 340 }, menu, view)).toEqual([400, 352]);
+  });
+  it('über dem Symbol, wenn unten kein Platz ist', () => {
+    expect(quickMenuPos({ left: 400, top: 700, right: 440, bottom: 760 }, menu, view)).toEqual([400, 488]);
+  });
+  it('rechts in den Bildschirm geklemmt', () => {
+    expect(quickMenuPos({ left: 1500, top: 300, right: 1540, bottom: 340 }, menu, view)).toEqual([1296, 352]);
+  });
+  it('links nicht ausserhalb', () => {
+    expect(quickMenuPos({ left: -50, top: 300, right: -10, bottom: 340 }, menu, view)[0]).toBe(4);
+  });
 });

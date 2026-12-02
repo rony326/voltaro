@@ -5,6 +5,9 @@ const lib = (id: string) => S.LIBRARY.find((s) => s.id === `basis:${id}`)!;
 const pins = (id: string) => lib(id).pins.map((p) => p.name);
 const dashed = (id: string) => lib(id).geometry.filter((g) => g.t === 'line' && g.dash);
 const L3 = ['1', '2', '3', '4', '5', '6'], N = ['N', 'N2'];
+const PROTECTORS = ['ls-1p', 'ls-3p', 'ls-1p-nt', 'ls-3p-nt', 'ls-3x1p', 'fi-2p', 'fi-4p', 'fils-2p', 'fils-4p'];
+const arrowHeads = (id: string) => lib(id).geometry.filter((g) => g.t === 'line' && g.closed && g.fill);
+const minX = (id: string) => Math.min(...lib(id).geometry.flatMap((g) => (g.t === 'line' ? g.pts.map((p) => p[0]) : g.t === 'circle' ? [g.c[0] - g.r] : [])));
 
 describe('Schutzorgane', () => {
   it('Anschlüsse, Gruppe und Kennbuchstabe', () => {
@@ -16,14 +19,29 @@ describe('Schutzorgane', () => {
     for (const id of ['ls-1p-nt', 'ls-3p-nt', 'ls-3x1p', 'fi-2p', 'fils-4p'])
       expect([lib(id).category, lib(id).letter, lib(id).review]).toEqual(['Schutzorgane', 'F', 'unverified']);
   });
-  it('die Sicherungsgruppe hat keine Schaltverbindung, der Neutralleitertrenner hängt nicht an den Polen', () => {
+  it('die Sicherungsgruppe hat keine Wirklinie, der N-Pol schaltet über die Wirklinie mit', () => {
     expect(dashed('ls-3x1p')).toEqual([]);
-    // Gestrichelt ist nur der Handantrieb rechts vom Trenner.
-    for (const [id, x] of [['ls-1p-nt', 500], ['ls-3p-nt', 1000]] as const) {
-      const toN = dashed(id).filter((g) => g.t === 'line' && Math.min(...g.pts.map((p) => p[0])) < x - 300 && Math.max(...g.pts.map((p) => p[0])) > x - 300);
-      expect(toN).toEqual([]);
+    for (const [id, nX] of [['ls-1p-nt', 500], ['ls-3p-nt', 1000], ['fi-2p', 500], ['fils-4p', 1000]] as const) {
+      const reach = Math.max(...dashed(id).flatMap((g) => (g.t === 'line' ? g.pts.map((p) => p[0]) : [])));
+      // Bis zum N-Schaltstück, das auf Höhe der Wirklinie rund 1 mm links des Pols liegt.
+      expect(reach, id).toBeGreaterThanOrEqual(nX - 150);
     }
-    expect(dashed('ls-3p-nt').length).toBeGreaterThan(dashed('ls-1p-nt').length);
+  });
+  it.each([
+    ['ls-1p', 1], ['ls-3p', 1], ['ls-1p-nt', 1], ['ls-3p-nt', 1], ['ls-3x1p', 3], ['fi-2p', 1], ['fi-4p', 1], ['fils-2p', 1], ['fils-4p', 1],
+  ] as const)('%s: Auslösepfeil je Schaltschloss bzw. FI-Teil, kein Kreis, kein Text', (id, arrows) => {
+    expect(arrowHeads(id)).toHaveLength(arrows);
+    expect(lib(id).geometry.filter((g) => g.t === 'circle' || g.t === 'text')).toEqual([]);
+  });
+  it.each(PROTECTORS)('%s: Kennzeichen links der Zeichnung, alles innerhalb ±5 mm', (id) => {
+    expect(lib(id).tagAt!.at[0]).toBeLessThan(minX(id) - 50);
+    const ys = lib(id).geometry.flatMap((g) => (g.t === 'line' ? g.pts.map((p) => p[1]) : []));
+    expect(Math.max(...ys.map(Math.abs))).toBeLessThanOrEqual(500);
+  });
+  it('LS hat ein Schaltschloss ohne FI-Teil, FI den FI-Teil ohne Schaltschloss, FI/LS beides', () => {
+    const parts = (id: string) => lib(id).geometry.filter((g) => g.t === 'line' && !g.dash && !g.closed).length;
+    expect(parts('fils-2p')).toBe(parts('ls-1p-nt') + 2); // Querstrich und Schwanz
+    expect(parts('fi-2p')).toBe(parts('ls-1p-nt') + 1); // Querstrich und Schwanz, ohne Schaltschloss
   });
   it('jeder Pol führt seinen Leiter weiter', () => {
     for (const id of ['ls-1p-nt', 'ls-3p-nt', 'ls-3x1p', 'fi-2p', 'fils-4p']) {

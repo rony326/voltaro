@@ -47,7 +47,8 @@ test('Schiene ab Seite 2 auf ein neues Potenzial abtrennen, Namenskonflikt, Rüc
 
   await pick(page, 1);
   await expect(nameField(page)).toHaveValue('24V DC 2');
-  await expect(canvas(page).getByTestId('rail-ref')).not.toHaveCount(0);
+  // Vier Verweise: je Schiene einer zur Vor- und einer zur Folgeseite.
+  await expect(canvas(page).getByTestId('rail-ref')).toHaveCount(4);
 
   // Vorhandener Name: Meldung, nichts ändert sich.
   await nameField(page).fill('24V DC');
@@ -55,10 +56,17 @@ test('Schiene ab Seite 2 auf ein neues Potenzial abtrennen, Namenskonflikt, Rüc
   await expect(props(page).getByText('Ein Potenzial «24V DC» gibt es schon.')).toBeVisible();
   await expect(shown(page)).toHaveText('24V DC');
 
+  // Leerer Name: Knöpfe gesperrt.
+  await nameField(page).fill('  ');
+  await expect(following(page)).toBeDisabled();
+  await expect(only(page)).toBeDisabled();
+
   // Abtrennen ab hier.
   await nameField(page).fill('24V DC 2');
   await following(page).click();
   await expect(shown(page)).toHaveText('24V DC 2');
+  // Der Verweis der 24V-Schiene zurück auf Seite 1 entfällt; 0V (zwei) und 24V DC 2 nach Seite 3 bleiben.
+  await expect(canvas(page).getByTestId('rail-ref')).toHaveCount(3);
   await pick(page, 2);
   await expect(shown(page)).toHaveText('24V DC 2');
   await pick(page, 0);

@@ -84,8 +84,8 @@ function SplitRail({ session, snap, state, id }: { session: ProjectSession; snap
     <div className="split-rail">
       <label className="plain">{T.splitRailName}<input maxLength={100} value={name} onChange={(e) => { setDraft({ for: suggestion, text: e.target.value }); setMessage(null); }} /></label>
       <div className="row">
-        <button type="button" onClick={() => split(false)}>{T.splitRailThis}</button>
-        <button type="button" disabled={loading} onClick={() => split(true)}>{T.splitRailFollowing}</button>
+        <button type="button" disabled={!name.trim()} onClick={() => split(false)}>{T.splitRailThis}</button>
+        <button type="button" disabled={loading || !name.trim()} onClick={() => split(true)}>{T.splitRailFollowing}</button>
       </div>
       {loading && <p className="muted">{T.splitRailLoading}</p>}
       {message && <p className="hint">{message}</p>}

@@ -39,3 +39,29 @@ test('Loxone-Kanal einem Kontakt im Strompfad zuordnen: Spiegel am Gerät, Rück
   await expect(page.getByLabel('Kanal', { exact: true })).toHaveValue('');
   await expect.poll(() => noteTexts(page)).toEqual(expect.arrayContaining([expect.stringMatching(/^\?  1\.\d+$/)]));
 });
+
+test('Schliesser am Miniserver: Kanal Q1 ersetzt 13/14, «Kein Kanal» gibt die Nummer zurück', async ({ open }) => {
+  const { page } = (await team(open, [])).admin;
+  await addCabinet(page);
+  const row = tree(page).locator('.node.locations').first();
+  await row.hover();
+  await row.getByRole('button', { name: '+ Seite' }).click();
+  await expect(canvas(page)).toBeVisible();
+  await place(page, 'Miniserver', 250, 120);
+  await place(page, 'Schliesser', 80, 100);
+  await click(page, 80, 100);
+  // Ohne Gerät mit Kanälen kein Feld.
+  await expect(page.getByLabel('Kanal', { exact: true })).toHaveCount(0);
+  const device = page.getByLabel('Betriebsmittel', { exact: true });
+  const own = await device.inputValue();
+  const miniserver = await device.locator('option').evaluateAll((all, current) => all.map((o) => (o as HTMLOptionElement).value).find((v) => v !== current)!, own);
+  await device.selectOption(miniserver);
+  await expect.poll(() => noteTexts(page)).toEqual(expect.arrayContaining([expect.stringMatching(/^13\/14 {2}1\.\d+$/)]));
+  const channel = page.getByLabel('Kanal', { exact: true });
+  // Nur die Relais passen zum Schliesser.
+  await expect(channel.locator('option')).toHaveCount(9);
+  await channel.selectOption({ label: 'Q1 · Relaisausgang' });
+  await expect.poll(() => noteTexts(page)).toEqual(expect.arrayContaining([expect.stringMatching(/^Q1\.1\/Q1\.2 {2}1\.\d+$/)]));
+  await channel.selectOption({ label: 'Kein Kanal' });
+  await expect.poll(() => noteTexts(page)).toEqual(expect.arrayContaining([expect.stringMatching(/^13\/14 {2}1\.\d+$/)]));
+});

@@ -10,6 +10,10 @@ describe('QR-Code', () => {
     expect(a.dark).toHaveLength(a.size * a.size);
     expect(qrFor(url)).toEqual(a);
   });
+  it('bekannte Grössen: 29 Byte (Version 3), 43-stelliges Token (Version 5)', () => {
+    expect(qrFor('https://plan.example.ch/s/abc').size).toBe(29);
+    expect(qrFor(shareUrl('https://plan.example.ch', 'x'.repeat(43))).size).toBe(37); // 23 + 3 + 43 = 69 Byte > 62 (Version 4, Stufe M), also Version 5
+  });
   it('längere Adressen brauchen eine grössere Version', () => {
     expect(qrFor(`${url}/${'x'.repeat(60)}`).size).toBeGreaterThan(qrFor(url).size);
   });

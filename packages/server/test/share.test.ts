@@ -235,4 +235,20 @@ describe('Freigabelink', () => {
     const pdf = (await fetchLink(issued)).buffer;
     expect(createHash('sha256').update(pdf).digest('hex')).toBe(before[0]);
   });
+
+  it('Export zeigt den Code nur Bearbeitern, nie Lesern und Prüfern', async () => {
+    const p = await plant();
+    await p.admin.req('POST', p.link(p.s1.id));
+    for (const role of ['reader', 'reviewer'] as const) {
+      const who = await p.member(role);
+      for (const query of [`location=${p.s1.id}`, '']) {
+        const r = await who.req('GET', `${p.url}/pdf?${query}`);
+        expect(r.status).toBe(200);
+        expect(await coverText(r.buffer)).not.toContain(S.T.qrCaption);
+      }
+    }
+    const editor = await p.member('editor');
+    expect(await coverText((await editor.req('GET', `${p.url}/pdf?location=${p.s1.id}`)).buffer)).toContain(S.T.qrCaption);
+    expect(await coverText((await p.admin.req('GET', `${p.url}/pdf?location=${p.s1.id}`)).buffer)).toContain(S.T.qrCaption);
+  });
 });

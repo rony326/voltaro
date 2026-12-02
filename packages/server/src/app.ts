@@ -202,7 +202,7 @@ export async function buildApp(config: Config, db: Db, options: { storeDebounce?
     return reply.type('application/zip').header('content-disposition', attachment(project.name, APP.fileExtension)).send(Buffer.from(bytes));
   });
   http.get('/api/projects/:id/pdf', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req, reply) => {
-    const { projectId } = await requireProject(req, 'read');
+    const { projectId, role } = await requireProject(req, 'read');
     const list = z.string().max(8000).transform((v) => v.split(','));
     const ids = list.pipe(z.array(z.uuid()).min(1).max(200));
     const flag = z.literal('1').transform(() => true);
@@ -213,7 +213,8 @@ export async function buildApp(config: Config, db: Db, options: { storeDebounce?
     const pages = query.page ? [query.page] : query.pages;
     const locations = query.location ? [query.location] : query.locations;
     const project = await db.selectFrom('project').select('name').where('id', '=', projectId).executeTakeFirstOrThrow();
-    const qr = await qrCodes(share, config.PUBLIC_ORIGIN, projectId, locations);
+    // Das Token ist geheim: Nur Bearbeiter und Admins bekommen den Code auf das Deckblatt.
+    const qr = can(role, 'edit') ? await qrCodes(share, config.PUBLIC_ORIGIN, projectId, locations) : {};
     const result = await pdf.export(projectId, project.name, {
       ...(Object.keys(qr).length ? { qr } : {}),
       ...(pages ? { pages } : {}), ...(locations ? { locations } : {}), ...(query.strip ? { strip: query.strip } : {}), ...(query.legend ? { legend: query.legend } : {}),

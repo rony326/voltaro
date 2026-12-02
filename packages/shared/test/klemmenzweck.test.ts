@@ -92,3 +92,24 @@ describe('Verwendungszweck der Klemme aus dem Schutzorgan', () => {
     expect(t.of(t.one, k)).toEqual({ text: 'Küche / Bad', derived: true });
   });
 });
+
+describe('Verwendungszweck der Klemme im Schema', () => {
+  it('steht rechts neben einer einzelnen Klemme, verschiebbar; Kästchen eines Klemmenblocks zeigen ihn nicht', () => {
+    const p = plant(), page = p.page(p.s1, '1');
+    const ls = page.place('ls-1p', 50, 50), k = page.place('klemme', 50, 100);
+    S.setValue(p.s1.doc, A, { kind: 'devices', id: page.model().placements.get(ls)!.deviceId!, field: 'purpose' }, 'Steckdosen Küche');
+    page.wire(ls, '2', k, '1');
+    const note = p.project().annotations.get(k)?.find((a) => a.key === 'purpose');
+    expect(note?.shape).toMatchObject({ text: 'Steckdosen Küche', at: [5150, 10080], anchor: 'start' });
+    expect(S.LABEL_KEY.test('purpose')).toBe(true);
+    // Ohne Zweck keine Beschriftung.
+    const lone = page.place('klemme', 150, 100);
+    expect(p.project().annotations.get(lone)?.some((a) => a.key === 'purpose') ?? false).toBe(false);
+    // Kästchen eines Blocks: Zweck nur in Klemmenplan und Eigenschaften, im Schema bleibt der Zweck des Blocks.
+    S.insertFragment(page.target, A, S.blockFragment(['1', '2'], 'Abgänge', false), [30000, 10000]);
+    const box = [...page.model().placements.values()].find((q) => S.isBlockBox(q.symbol))!;
+    page.wire(ls, '2', box.id, '1');
+    expect(p.project().terminalPurpose(box.terminalId!).text).toBe('Steckdosen Küche');
+    expect((p.project().annotations.get(box.id) ?? []).filter((a) => a.key === 'purpose').map((a) => a.shape.text)).toEqual(['Abgänge']);
+  });
+});

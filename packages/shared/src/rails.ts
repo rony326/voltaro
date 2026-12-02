@@ -55,6 +55,34 @@ export function removeRails(doc: Y.Doc, ctx: CommandContext, ids: Id[]): Applied
   return run(doc, ctx, 'Löschen', (r) => { const now = ctx.now(); for (const id of ids) if (rails.has(id)) r.plain('rails', id, 'deletedAt', now); });
 }
 
+/**
+ * Hängt die Schiene `railId` auf ein neues Potenzial `name` um (Darstellung vom bisherigen). `later` sind die Seitendokumente
+ * der späteren Stromlaufplan-Seiten desselben Schranks; deren lebende Schienen des bisherigen Potenzials folgen.
+ * Alles wird geprüft und gesperrt, bevor etwas geschrieben wird.
+ */
+export function splitRailPotential(
+  t: { indexDoc: Y.Doc; pageDoc: Y.Doc; later?: Y.Doc[] }, ctx: CommandContext, railId: Id, name: string,
+): { applied: AppliedCommand; potentialId: Id; ids: Id[] } {
+  const trimmed = name.trim();
+  if (trimmed.length < 1 || trimmed.length > 100) throw new Error('Ungültiger Name: 1 bis 100 Zeichen.');
+  const rail = readPage(t.pageDoc).rails.get(railId);
+  if (!rail) throw new Error(`Unbekanntes Objekt rails/${railId}`);
+  const index = readIndex(t.indexDoc);
+  const old = index.potentials.get(rail.potentialId);
+  if ([...index.potentials.values()].some((p) => !p.deleted && p.name.value === trimmed)) throw new Error('Ein Potenzial mit diesem Namen besteht bereits.');
+  const targets: { doc: Y.Doc; id: Id }[] = [{ doc: t.pageDoc, id: railId }];
+  for (const doc of t.later ?? []) {
+    for (const r of readPage(doc).rails.values()) if (r.potentialId === rail.potentialId && r.id !== railId) targets.push({ doc, id: r.id });
+  }
+  ctx.guard?.(t.indexDoc, 'potentials', null);
+  for (const doc of new Set(targets.map((x) => x.doc))) ctx.guard?.(doc, 'rails', null);
+  const created = createPotential(t.indexDoc, ctx, trimmed, { ...(old ? { style: old.style, tap: old.tap } : {}), colorId: old?.colorId ?? undefined });
+  const commands = [created.applied];
+  if (old?.color) commands.push(setPlain(t.indexDoc, ctx, { kind: 'potentials', id: created.id, field: 'color' }, old.color));
+  for (const { doc, id } of targets) commands.push(setPlain(doc, ctx, { kind: 'rails', id, field: 'potentialId' }, created.id));
+  return { applied: combine('Schiene abtrennen', ...commands), potentialId: created.id, ids: targets.map((x) => x.id) };
+}
+
 /** Verbindungspunkt; mit `railId` ein Abgriff auf der Höhe dieser Schiene. */
 export function createJunction(doc: Y.Doc, ctx: CommandContext, pos: Pt, railId?: Id): CreateResult {
   const rail = railId ? readPage(doc).rails.get(railId) : undefined;

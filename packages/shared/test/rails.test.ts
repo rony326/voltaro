@@ -979,3 +979,106 @@ describe('Darstellung', () => {
     expect([at(result.pages[0]!.removed, 3000), at(result.pages[0]!.added, 3750)]).toEqual([true, true]);
   });
 });
+
+describe('Schienen trennen', () => {
+  const potentialOf = (page: { doc: Y.Doc }, rail: string) => S.readPage(page.doc).rails.get(rail)?.potentialId;
+  const setup = () => {
+    const p = plant();
+    const a = p.page(p.s1, '1'), b = p.page(p.s1, '2');
+    const pot = S.createPotential(p.index, A, '24V DC', { style: 'dash', tap: 'loop' }).id;
+    const mk = (page: { doc: Y.Doc }, name = '24V DC', y = 3000) => S.createRail(page.doc, A, { potentialId: name === '24V DC' ? pot : p.potential(name), y, x1: S.drawingArea('A3L').x, x2: S.drawingArea('A3L').right }).id;
+    return { p, a, b, pot, mk };
+  };
+  const count = (p: ReturnType<typeof plant>) => S.readIndex(p.index).potentials.size;
+
+  it('trennt eine Schiene: nur ihr Potenzial ändert sich, Darstellung vom bisherigen', () => {
+    const { p, a, b, pot, mk } = setup();
+    const ra = mk(a), rb = mk(b);
+    const result = S.splitRailPotential({ indexDoc: p.index, pageDoc: a.doc }, A, ra, '24V DC 2');
+    const created = S.readIndex(p.index).potentials.get(result.potentialId)!;
+    expect(created.name.value).toBe('24V DC 2');
+    expect([created.style, created.tap, created.colorId]).toEqual(['dash', 'loop', S.readIndex(p.index).potentials.get(pot)!.colorId]);
+    expect(potentialOf(a, ra)).toBe(result.potentialId);
+    expect(potentialOf(b, rb)).toBe(pot);
+    expect(result.ids).toEqual([ra]);
+    expect(p.codes('rail-potential')).toEqual([]);
+  });
+
+  it('ab hier: nimmt gleichnamige Schienen der Folgeseiten mit', () => {
+    const { p, a, b, pot, mk } = setup();
+    const c = p.page(p.s1, '3'), before = p.page(p.s1, '0'), other = p.page(p.s2, '1');
+    const [ra, rb, rc, rbefore, rother] = [mk(a), mk(b), mk(c), mk(before), mk(other)];
+    const result = S.splitRailPotential({ indexDoc: p.index, pageDoc: a.doc, later: [b.doc, c.doc] }, A, ra, 'N2');
+    expect(result.ids).toHaveLength(3);
+    expect([potentialOf(a, ra), potentialOf(b, rb), potentialOf(c, rc)]).toEqual([result.potentialId, result.potentialId, result.potentialId]);
+    expect([potentialOf(before, rbefore), potentialOf(other, rother)]).toEqual([pot, pot]);
+  });
+
+  it('Schienen anderer Potenziale und gelöschte Schienen bleiben', () => {
+    const { p, a, b, pot, mk } = setup();
+    const ra = mk(a), rb = mk(b), zero = mk(b, '0V', 4000), gone = mk(b, '24V DC', 5000);
+    S.removeRails(b.doc, A, [gone]);
+    const result = S.splitRailPotential({ indexDoc: p.index, pageDoc: a.doc, later: [b.doc] }, A, ra, 'X');
+    expect(result.ids).toEqual([ra, rb]);
+    expect(potentialOf(b, zero)).toBe(p.potential('0V'));
+    expect(S.readPage(b.doc).rails.get(gone)).toBeUndefined();
+    const raw = [...S.readPage(b.doc).rails.values()];
+    expect(raw.every((r) => r.potentialId !== pot)).toBe(true);
+  });
+
+  it('Abgriffe folgen der Schiene', () => {
+    const { p, a, mk } = setup();
+    const rail = mk(a);
+    const tap = a.tap(rail, 5000);
+    S.splitRailPotential({ indexDoc: p.index, pageDoc: a.doc }, A, rail, 'Neu');
+    expect(S.readPage(a.doc).junctions.get(tap)!.railId).toBe(rail);
+    expect(p.project().issues.filter((i) => i.code === 'rail-missing')).toEqual([]);
+  });
+
+  it('lehnt ab und schreibt nichts', () => {
+    const { p, a, mk } = setup();
+    const rail = mk(a);
+    p.potential('0V');
+    const before = count(p);
+    for (const name of ['', '   ', 'x'.repeat(101), '0V']) {
+      expect(() => S.splitRailPotential({ indexDoc: p.index, pageDoc: a.doc }, A, rail, name)).toThrow();
+    }
+    expect(count(p)).toBe(before);
+    expect(S.readIndex(p.index).potentials.get(S.readPage(a.doc).rails.get(rail)!.potentialId)!.name.value).toBe('24V DC');
+  });
+
+  it('Name wird getrimmt', () => {
+    const { p, a, mk } = setup();
+    const result = S.splitRailPotential({ indexDoc: p.index, pageDoc: a.doc }, A, mk(a), '  24V DC 2  ');
+    expect(S.readIndex(p.index).potentials.get(result.potentialId)!.name.value).toBe('24V DC 2');
+  });
+
+  it('Sperre auf einer Folgeseite: kein Teilergebnis', () => {
+    const { p, a, b, pot, mk } = setup();
+    const c = p.page(p.s1, '3');
+    const [ra, rb, rc] = [mk(a), mk(b), mk(c)];
+    const before = count(p);
+    const ctx = { ...A, guard: (doc: Y.Doc) => { if (doc === c.doc) throw new Error('gesperrt'); } };
+    expect(() => S.splitRailPotential({ indexDoc: p.index, pageDoc: a.doc, later: [b.doc, c.doc] }, ctx, ra, 'Neu')).toThrow('gesperrt');
+    expect(count(p)).toBe(before);
+    expect([potentialOf(a, ra), potentialOf(b, rb), potentialOf(c, rc)]).toEqual([pot, pot, pot]);
+  });
+
+  it('unbekannte oder gelöschte Schiene wirft', () => {
+    const { p, a, mk } = setup();
+    const rail = mk(a);
+    expect(() => S.splitRailPotential({ indexDoc: p.index, pageDoc: a.doc }, A, 'unbekannt', 'Neu')).toThrow();
+    S.removeRails(a.doc, A, [rail]);
+    expect(() => S.splitRailPotential({ indexDoc: p.index, pageDoc: a.doc }, A, rail, 'Neu')).toThrow();
+  });
+
+  it('Rückgängig stellt alle Dokumente wieder her', () => {
+    const { p, a, b, pot, mk } = setup();
+    const [ra, rb] = [mk(a), mk(b)];
+    const result = S.splitRailPotential({ indexDoc: p.index, pageDoc: a.doc, later: [b.doc] }, A, ra, 'Neu');
+    const tap = a.tap(ra, 6000);
+    S.undoCommand(A, result.applied);
+    expect([potentialOf(a, ra), potentialOf(b, rb)]).toEqual([pot, pot]);
+    expect(S.readPage(a.doc).junctions.get(tap)!.railId).toBe(ra);
+  });
+});

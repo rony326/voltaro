@@ -93,6 +93,80 @@ describe('Undo je Benutzer', () => {
     h.redo();
     expect(S.buildTree(S.readIndex(a)).plants).toHaveLength(2);
   });
+  describe('Zusammenfassen mit Schlüssel', () => {
+    const tag = (a: Y.Doc, loc: string, value: string) => S.setValue(a, A, { kind: 'locations', id: loc, field: 'tag' }, value);
+    it('fasst Übernahmen eines Felds zu einem Schritt zusammen', () => {
+      const { a, loc } = pair();
+      const h = new S.CommandHistory(A);
+      for (const v of ['+S2', '+S23', '+S234']) h.push(tag(a, loc, v), 'k1');
+      expect(h.undo()!.skipped).toBe(0);
+      expect(tagOf(a, loc)).toMatchObject({ value: '+S1', conflict: false });
+      expect(h.canUndo).toBe(false);
+      h.redo();
+      expect(tagOf(a, loc)).toMatchObject({ value: '+S234', conflict: false });
+    });
+    it('trennt Felder mit verschiedenen Schlüsseln', () => {
+      const { a, loc } = pair();
+      const h = new S.CommandHistory(A);
+      const name = (v: string) => S.setValue(a, A, { kind: 'locations', id: loc, field: 'name' }, v);
+      h.push(tag(a, loc, '+S2'), 'tag'); h.push(tag(a, loc, '+S3'), 'tag'); h.push(name('X'), 'name'); h.push(name('XY'), 'name');
+      h.undo();
+      expect(tagOf(a, loc).value).toBe('+S3');
+      expect(h.canUndo).toBe(true);
+      h.undo();
+      expect(h.canUndo).toBe(false);
+      expect(tagOf(a, loc).value).toBe('+S1');
+    });
+    it('verschmilzt nicht über ein Undo hinweg', () => {
+      const { a, loc } = pair();
+      const h = new S.CommandHistory(A);
+      h.push(tag(a, loc, '+S2'), 'k'); h.push(tag(a, loc, '+S3'), 'k');
+      h.undo();
+      h.push(tag(a, loc, '+S4'), 'k'); h.push(tag(a, loc, '+S5'), 'k');
+      h.undo();
+      expect(tagOf(a, loc).value).toBe('+S1');
+      expect(h.canUndo).toBe(false);
+      // Zwischen zwei Eingaben liegt ein Undo: zwei getrennte Schritte.
+      h.redo(); h.undo();
+      h.push(tag(a, loc, '+S6'), 'k'); h.undo(); h.push(tag(a, loc, '+S7'), 'k');
+      h.undo();
+      expect(tagOf(a, loc).value).toBe('+S1');
+    });
+    it('behält je Befehl einen Schritt ohne Schlüssel', () => {
+      const { a, loc } = pair();
+      const h = new S.CommandHistory(A);
+      h.push(tag(a, loc, '+S2')); h.push(tag(a, loc, '+S3'));
+      h.undo();
+      expect(tagOf(a, loc).value).toBe('+S2');
+      expect(h.canUndo).toBe(true);
+    });
+    it('verschmilzt keine Befehle mit mehreren Änderungen', () => {
+      const { a, loc } = pair();
+      const h = new S.CommandHistory(A);
+      const two = (v: string) => S.combine('zwei', tag(a, loc, v), S.setValue(a, A, { kind: 'locations', id: loc, field: 'name' }, v));
+      h.push(two('A'), 'k'); h.push(two('B'), 'k');
+      h.undo();
+      expect(tagOf(a, loc).value).toBe('A');
+      expect(h.canUndo).toBe(true);
+    });
+    it('lässt bei gleichem Endwert den Ausgangswert stehen, ohne etwas zu überspringen', () => {
+      const { a, loc } = pair();
+      const h = new S.CommandHistory(A);
+      h.push(tag(a, loc, '+S2'), 'k'); h.push(tag(a, loc, '+S1'), 'k');
+      expect(h.undo()!.skipped).toBe(0);
+      expect(tagOf(a, loc)).toMatchObject({ value: '+S1', conflict: false });
+    });
+    it('verschmilzt auch einfache Felder', () => {
+      const { a, loc } = pair();
+      const h = new S.CommandHistory(A);
+      const page = S.createPage(a, A, { locationId: loc, name: 'p' }).id;
+      const note = (v: string) => S.setPlain(a, A, { kind: 'pages', id: page, field: 'note' }, v);
+      h.push(note('a'), 'n'); h.push(note('ab'), 'n');
+      h.undo();
+      expect(S.readIndex(a).pages.get(page)).toBeDefined();
+      expect(h.canUndo).toBe(false);
+    });
+  });
 });
 
 describe('Struktur', () => {

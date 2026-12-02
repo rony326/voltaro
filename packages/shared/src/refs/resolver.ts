@@ -330,7 +330,7 @@ export class ProjectResolver {
     let issueCache: CheckIssue[] | null = null;
     return {
       index, devices, terminals, wiresAt: wires.wiresAt, endName: v.endName, coreUse: (id) => wires.coreUses().get(id) ?? [],
-      coreEnds: wires.coreEnds, railTargets: rails.railTargets, behind: wires.behind, goalLabel: wires.goalLabel,
+      coreEnds: wires.coreEnds, potentialUses: wires.potentialUses, railTargets: rails.railTargets, behind: wires.behind, goalLabel: wires.goalLabel,
       strip: (id) => this.stripCache(terminals).get(id) ?? [], strips: () => [...this.stripCache(terminals).keys()].flatMap((id) => { const d = devices.get(id); return d && !d.deleted ? [d] : []; }),
       placements: v.placements, byDevice: v.byDevice, incoming: { get: v.incoming }, annotations, refText: v.refText, pageRef: v.pageRef,
       continuation: rails.continuation, rail: rails.rail, designation: v.designation,

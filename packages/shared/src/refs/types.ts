@@ -29,6 +29,8 @@ export interface WireEnd { far: Located | undefined; farPin: string; number: str
 export interface RailTap { x: number; at: Located; pin: string }
 /** Eine lebende Schiene mit den Anschlüssen an ihren Abgriffen, nach `x` geordnet. */
 export interface ProjectRail { id: Id; pageId: Id; potentialId: Id; x1: number; x2: number; taps: RailTap[] }
+/** Stelle, an der ein Potenzial gesetzt ist: an einem Symbol, einer Leitung oder einer Schiene. */
+export interface PotentialUse { pageId: Id; kind: 'placements' | 'connections' | 'rails'; id: Id }
 /** `label`: `name` ist eine Bezeichnung, kein Kennzeichen mit Anschluss. */
 export interface CoreEnd { name: string; locationId: Id; pageId: Id; label?: boolean }
 export type RefFormat = '.' | '/';
@@ -70,6 +72,8 @@ export interface Project {
   coreUse: (coreId: Id) => CoreUse[];
   /** Anschlüsse, an denen eine Ader aufgelegt ist. */
   coreEnds: (coreId: Id) => CoreEnd[];
+  /** Stellen eines Potenzials in Blattreihenfolge, je Element einmal. */
+  potentialUses: (potentialId: Id) => PotentialUse[];
   /**
    * Ziele am Abgriff eines Anschlusses. «Punkt»: der Potenzialname. «Durchgeschlauft»: die Anschlüsse am nächsten
    * Abgriff links und rechts derselben Schiene, am Rand der Verweis auf die Fortsetzung.

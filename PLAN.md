@@ -370,6 +370,7 @@ Entwurf: `docs/superpowers/specs/2026-11-30-schienen-design.md`. Weg «Schiene a
 - QElectroTech-Import: Feste Texte mit 90 oder 270 Grad stehen senkrecht, kleine Schriften bleiben klein, ein Kennzeichen in der Zeichnung kommt links daneben (Textlage vom Auftraggeber gemeldet, 01.12.2026). Dunkle Flächen, auf denen etwas liegt, bleiben ungefüllt.
 - Seitenauszüge bleiben zwischen altem und neuem Stand lesbar, weil Clients auf Schema 6 zugelassen bleiben: Vorhandene Felder behalten ihre Form, Neues kommt als eigenes Feld mit Vorgabe dazu (Aufbau 7, Nachweis `shared/test/extract-compat.test.ts`).
 - Gleichnamige lebende Potenziale sowie gleichzeitig gesetzte Namen von Potenzialen und eigenen Schienensätzen meldet die Prüfung; ein Klick führt zum Namen. Zusammengeführt wird nichts, Fortsetzungen hängen weiter an der ID.
+- **Schienen auftrennen (Auftraggeber, 02.12.2026).** Entwurf: `docs/superpowers/specs/2026-12-02-schienen-trennen-design.md`. Eine Schiene lässt sich in den Eigenschaften auf ein **neues** Potenzial umhängen (Befehl `splitRailPotential` in `shared/src/rails.ts`), etwa für einen zweiten 24-V-Kreis mit eigenem Netzteil. Das neue Potenzial übernimmt Linienart, Abgriffart und Farbe des bisherigen; ein vorhandener lebender Name wird abgelehnt. Wahlweise folgen die gleichnamigen Schienen der späteren Stromlaufplan-Seiten desselben Schranks. Leitungen mit von Hand gesetztem Potenzial behalten es. Ein Schritt, «Rückgängig» stellt alles her. **Kein neuer Zusammenführen-Befehl**: Zurück geht es je Schiene über die Auswahl «Potenzial»; Zusammenführen und Löschen von Potenzialen bleibt offen (Abschnitt 12, «Schienen»).
 
 Umgesetzt am 01.12.2026, wartet auf Abnahme; Protokoll und Messwerte in Abschnitt 12. Das Ziel von höchstens 50 ms Median je Verschiebung bei 2000 Seiten mit Schienen war zuerst verfehlt (54 bis 57 ms) und ist seit der schrittweisen Auswertung der Netzprüfung eingehalten (24 bis 25 ms, gemessen am 01.12.2026).
 
@@ -615,6 +616,13 @@ Abweichungen innerhalb der vorgegebenen Reihenfolge [Vorschlag]: Das Format der 
 - Kennbuchstaben von mir vorgeschlagen (K Steuern, S Bedienen, B Messen, E Leuchten, M Antriebe, P Melden).
 - Nicht übernommen: Antennen, Einbauhalterung, zwei Datenblätter fremder Hersteller. Die früheren Platzhalter ohne Datenblatt (u. a. Motion Sensor Tree, AC Control, Hörmann Tree, Door Lock Air, Wallbox 22 kW, Modbus Tree) sind entfernt.
 - Symbolversion 2; Projekte behalten ihre eingefrorenen Platzhalter, bis man sie ersetzt.
+
+**Schienen auftrennen (Abschnitt 7.2), Stand 03.12.2026: umgesetzt, wartet auf Abnahme.** Zweig `schienen-trennen`. Entwurf: `docs/superpowers/specs/2026-12-02-schienen-trennen-design.md`, Plan: `docs/superpowers/plans/2026-12-02-schienen-trennen.md`.
+
+- *Was geht:* In den Eigenschaften einer gewählten Schiene steht das Feld «Name des neuen Potenzials» (vorbelegt mit dem bisherigen Namen und der kleinsten freien Zahl ab 2) und zwei Knöpfe: «Nur diese Schiene abtrennen» und «Ab hier für alle folgenden Seiten abtrennen». Der zweite ist erst bedienbar, wenn alle späteren Stromlaufplan-Seiten desselben Schranks geladen sind (Hinweis «Folgeseiten werden geladen …»); er nimmt dort alle lebenden Schienen des bisherigen Potenzials mit. Das neue Potenzial kopiert Linienart, Abgriffart und Farbe. Ein vorhandener lebender Name wird mit Hinweis abgelehnt. Alles in einem Schritt, «Rückgängig» stellt Potenzial und Schienen her. Von Hand gesetzte Potenziale an Leitungen bleiben. Fortsetzungspfeile, Verweise, Netzliste und Klemmenplan folgen, weil sie das Potenzial auswerten.
+- *Bewusst nicht:* kein Zusammenführen-Befehl (zurück je Schiene über «Potenzial»), kein Löschen von Potenzialen, keine zwei Netze unter demselben Namen. Die offene Zeile zu «Schienen» in Abschnitt 12 bleibt unverändert.
+- *Nicht geprüft:* kein Mehrbenutzer-Lauf mit gleichzeitigem Abtrennen; keine Sichtprüfung durch den Auftraggeber.
+- *Testergebnis, 03.12.2026:* `npm run check` ohne Befund, Vitest 1180/1180 in 68 Dateien, `npm run build` erfolgreich, Playwright 106/106.
 
 **Schienen, mehrpolige Leitung, Zeilen (Abschnitt 7.2), Stand 01.12.2026: umgesetzt, wartet auf Abnahme.** Zweig `schienen`.
 

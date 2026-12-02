@@ -28,6 +28,8 @@ interface Spec {
   top?: Row; bottom?: Row; note?: string;
   /** Funktion im Pfeilschild; ohne Angabe die der Kategorie. */
   arrow?: string;
+  /** Unten zuerst nummerieren, wenn Versorgung und Link nach unten gewechselt haben (Kennungen wie in Version 2). */
+  idOrder?: ('top' | 'bottom')[];
 }
 
 const numbered = (prefix: string, count: number) => Array.from({ length: count }, (_, i) => `${prefix}${i + 1}`);
@@ -71,7 +73,7 @@ const group = (category: string, arrow: string, specs: Spec[]): SymbolDef[] => s
       id: `loxone:${s.slug}`, name: s.name, category: `Loxone ${category}`, letter: s.letter,
       source: `Datenblatt ${s.parts}: ${s.note ?? (s.top || s.bottom ? READ : NONE)}`,
       ...(s.top ? { top: top.names } : {}), ...(s.bottom ? { bottom: bottom.names } : {}),
-      groups, arrow: s.arrow ?? arrow, dashed: true,
+      groups, arrow: s.arrow ?? arrow, dashed: true, ...(s.idOrder ? { idOrder: s.idOrder } : {}),
       // Nur echte Relaisausgänge Qn.1/Qn.2; Doppelklemmen wie L'.1/L'.2 bleiben ohne Zeichen.
       contactsBetween: [...top.names, ...bottom.names].some((n) => /^Q\d+\.1$/.test(n)),
     }),
@@ -82,7 +84,7 @@ const group = (category: string, arrow: string, specs: Spec[]): SymbolDef[] => s
 });
 
 /** Wie im Muster: Busse und Ein- und Ausgänge oben, Versorgung und Link unten. */
-const extension = (slug: string, name: string, parts: string, arrow: string, top: Row = []): Spec => ({ slug, name, parts, letter: 'K', top, bottom: LINK, arrow });
+const extension = (slug: string, name: string, parts: string, arrow: string, top: Row = []): Spec => ({ slug, name, parts, letter: 'K', top, bottom: LINK, arrow, idOrder: ['bottom'] });
 const serial = (label: string, pins = ['Rx', 'GND', 'Tx']) => [black(label, pins)];
 const rs485 = (label: string) => [black(label, ['B', 'GND', 'A'])];
 
@@ -98,15 +100,16 @@ export const LOXONE_LIBRARY: SymbolDef[] = [
   ]),
   ...group('Extensions', 'Extension', [
     // Wie im Muster: Q1 bis Q8 oben, unten nach Versorgung und Link Q9 bis Q14.
-    { slug: 'relay-extension', name: 'Relay Extension', parts: '100038', letter: 'K', top: relays(8), bottom: [...LINK, ...relays(14, 9)], arrow: 'Relay' },
-    { slug: 'dimmer-extension', name: 'Dimmer Extension', parts: '100029, 100043', letter: 'K', top: DIMMER, bottom: [power(['+24V', '+24V', 'GND', 'GND']), blue('Link', ['BU', 'WH']), ...DIGITAL], arrow: 'Dimmer' },
+    { slug: 'relay-extension', name: 'Relay Extension', parts: '100038', letter: 'K', top: relays(8), bottom: [...LINK, ...relays(14, 9)], arrow: 'Relay', idOrder: ['bottom'] },
+    { slug: 'dimmer-extension', name: 'Dimmer Extension', parts: '100029, 100043', letter: 'K', top: DIMMER, bottom: [power(['+24V', '+24V', 'GND', 'GND']), blue('Link', ['BU', 'WH']), ...DIGITAL], arrow: 'Dimmer', idOrder: ['bottom'] },
     extension('di-extension', 'DI Extension', '100283', 'DI', [green('Digital In 24V', numbered('I', 20))]),
     extension('ai-extension', 'AI Extension', '100471', 'AI', [grey('Analog In', pairs(numbered('AI', 8), ' +', ' -'))]),
     extension('ao-extension', 'AO Extension', '100382', 'AO', [grey('Analog Out', numbered('AQ', 4))]),
     extension('air-base-extension', 'Air Base Extension', '100114', 'Air'),
-    { slug: 'multi-extension-air', name: 'Multi Extension Air', parts: '100116', letter: 'K', top: [green('Digital In', numbered('I', 12)), green('1-Wire', ['DQ', 'GND', 'VDD']), grey('RGBW', ['+', 'W', 'B', 'G', 'R']), 'GND'], bottom: [...SUPPLY, ...relays(8)], arrow: 'Air' },
+    { slug: 'multi-extension-air', name: 'Multi Extension Air', parts: '100116', letter: 'K', top: [green('Digital In', numbered('I', 12)), green('1-Wire', ['DQ', 'GND', 'VDD']), grey('RGBW', ['+', 'W', 'B', 'G', 'R']), 'GND'], bottom: [...SUPPLY, ...relays(8)], arrow: 'Air', idOrder: ['bottom'] },
     extension('rs485-extension', 'RS485 Extension', '100011', 'RS485', rs485('RS485')),
-    extension('modbus-extension', 'Modbus Extension', '100124', 'Modbus', rs485('Modbus')),
+    // Im Muster heisst die Gruppe RS485, das Pfeilschild Modbus.
+    extension('modbus-extension', 'Modbus Extension', '100124', 'Modbus', rs485('RS485')),
     extension('dmx-extension', 'DMX Extension', '100012', 'DMX', serial('DMX', ['DMX -', 'GND', 'DMX +'])),
     extension('rs232-extension', 'RS232 Extension', '100013', 'RS232', serial('RS232')),
     extension('1-wire-extension', '1-Wire Extension', '100014', '1-Wire', [green('1-Wire', ['DQ', 'GND', 'VDD'])]),

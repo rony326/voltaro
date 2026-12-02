@@ -41,6 +41,27 @@ describe('Gerätekasten nach Muster', () => {
     }
   });
 
+  it('lässt jede Kennung beim selben Anschluss, auch bei doppelten Namen', () => {
+    for (const s of S.LOXONE_LIBRARY) {
+      const before = BEFORE.loxonePins[s.id]!;
+      // Kennung → Name wie in Version 2.
+      expect(Object.fromEntries(s.pins.map((p) => [p.id, p.name])), s.id).toEqual(Object.fromEntries(before.map((p) => [p[0], p[1]])));
+      // Bei doppelten Namen bestimmt die Nachbarschaft die Rolle (GND der Versorgung oder des Busses …): Mindestens ein
+      // früherer Nachbar steht weiterhin neben dem Anschluss mit derselben Kennung.
+      const names = before.map((p) => p[1]);
+      const neighbours = (row: { id: string; name: string; dir: string }[], id: string) => {
+        const side = row.filter((p) => p.dir === row.find((q) => q.id === id)!.dir), i = side.findIndex((p) => p.id === id);
+        return [side[i - 1]?.name, side[i + 1]?.name].filter((n): n is string => n !== undefined);
+      };
+      const old = before.map(([id, name, , , dir]) => ({ id, name, dir }));
+      for (const [id, name] of before) {
+        if (names.indexOf(name) === names.lastIndexOf(name)) continue;
+        const was = neighbours(old, id), now = neighbours(s.pins, id);
+        expect(was.some((n) => now.includes(n)), `${s.id} ${id}: früher neben ${was.join(', ')}, jetzt neben ${now.join(', ')}`).toBe(true);
+      }
+    }
+  });
+
   it('ordnet die Geräte des Musters wie dort an', () => {
     /** Breite, Höhe und Anschlüsse oben und unten mit Abstand vom linken Rand in mm. */
     const layout = (slug: string) => {
@@ -133,6 +154,9 @@ describe('Gerätekasten nach Muster', () => {
     expect(bars(tree).map((b) => b.color).slice(0, 4)).toEqual([supply, link, supply, supply]);
     const dali = loxone('dali-extension');
     expect(arrowText(dali).text).toBe('DALI');
+    // Im Muster heisst die Gruppe der Modbus Extension «RS485», das Pfeilschild «Modbus».
+    const modbus = loxone('modbus-extension');
+    expect([texts(modbus).filter((t) => t.size === 200).map((t) => t.text), arrowText(modbus).text]).toEqual([['RS485', 'Power', 'Link'], 'Modbus']);
   });
 
   it('Balken reicht über die Anschlüsse seiner Gruppe', () => {

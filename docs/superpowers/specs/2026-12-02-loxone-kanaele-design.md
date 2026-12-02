@@ -8,6 +8,7 @@ Loxone-Geräte sehen aus wie im Muster. Ein Kanal des Geräts (Relaisausgang, Ei
 ## Teil 1: Aussehen
 - Gestrichelter Rahmen, Anschlussgruppen mit farbigem Balken (grün Versorgung und Digitaleingänge, blau Link, rot Relais, grau Analog, schwarz Bus) und Gruppenname (Power, Link, Tree, Digital In …), Pfeilschild mit der Funktion (KNX, DALI, Relay, Miniserver …), Kennzeichen links oben, Name darunter, Schliesser-Zeichen zwischen den Klemmen der Relaisausgänge.
 - Maße und Gruppierung wie im Muster (1:1, 5-mm-Raster). Die Gruppen stehen im Symbol; Anschlussnamen und Lage der Anschlüsse bleiben (keine neue Anschlussbelegung, `version` nur erhöhen, wenn sich Anschlüsse ändern).
+  - **Nachtrag, Entscheid des Auftraggebers vom 02.12.2026:** Die Lage der Anschlüsse folgt dem Muster (Seite und Position ändern sich, darum `version` 3). Anschlussnamen und Kennungen bleiben, jede Kennung beim selben Anschluss wie in Version 2.
 - Gilt für alle Loxone-Symbole der Bibliothek und, wo sinnvoll, für die DMX4ALL-Gerätekästen (gleiche Mittel, kein Muster dafür: einfache Variante mit Gruppen ohne Pfeilschild).
 
 ## Teil 2: Kanalzuordnung (Weg A, vom Auftraggeber am 02.12.2026 bestätigt)

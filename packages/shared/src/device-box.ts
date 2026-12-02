@@ -24,6 +24,11 @@ export interface BoxInput {
   dashed?: boolean;
   /** Schliesser-Zeichen zwischen benachbarten Klemmen `….1` und `….2` oben und unten (Relaisausgänge). */
   contactsBetween?: boolean;
+  /**
+   * Reihenfolge der Seiten beim Vergeben der Kennungen doppelter Namen (`GND`, `GND~2` …); ohne Angabe oben, unten,
+   * links, rechts. Wechseln Anschlüsse die Seite, hält sie jede Kennung beim selben Anschluss wie zuvor.
+   */
+  idOrder?: Side[];
 }
 
 /** Farben der Gruppenbalken, abgelesen aus dem Muster. */
@@ -113,16 +118,24 @@ export function deviceBox(input: BoxInput): SymbolDef {
   }
 
   const pins: Pin[] = [];
+  const ids: Record<Side, string[]> = { top: [], bottom: [], left: [], right: [] };
   const used = new Set<string>();
+  const order = [...new Set<Side>([...(input.idOrder ?? []), 'top', 'bottom', 'left', 'right'])];
+  for (const side of order) {
+    for (const n of sides[side]) {
+      let id = n.slice(0, 36) || String(used.size + 1);
+      for (let k = 2; used.has(id); k++) id = `${n.slice(0, 32)}#${k}`.replace('#', '~');
+      used.add(id);
+      ids[side].push(id);
+    }
+  }
   const add = (side: Side, i: number) => {
     const n = sides[side][i]!;
     const edge = edgeAt(side, i);
     const [dx, dy] = inward[side];
     const at: Pt = [edge[0] - dx * STUB, edge[1] - dy * STUB];
     const dir = ({ top: 'up', bottom: 'down', left: 'left', right: 'right' } as const)[side];
-    let id = n.slice(0, 36) || String(pins.length + 1);
-    for (let k = 2; used.has(id); k++) id = `${n.slice(0, 32)}#${k}`.replace('#', '~');
-    used.add(id);
+    const id = ids[side][i]!;
     pins.push({ id, name: n.slice(0, 40), x: at[0], y: at[1], dir, required: false });
     const text = n.slice(0, 40);
     if (!pattern) {

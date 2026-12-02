@@ -152,3 +152,30 @@ describe('Gerätekasten nach Muster', () => {
     expect(S.symbolSchema.safeParse(bad).success).toBe(false);
   });
 });
+
+describe('Symbolfarbe, Schemaversion 9', () => {
+  it('hebt die Schemaversion, ohne ältere Programmstände auszusperren', () => {
+    expect([S.SCHEMA_VERSION, S.MIN_CLIENT_SCHEMA]).toEqual([9, 6]);
+    expect(S.MIGRATIONS[8]).toBeTypeOf('function');
+  });
+
+  it('liest Version 8: eingefrorene Symbole ohne Farbe bleiben gültig und unverändert', () => {
+    const { docs } = S.readProjectFile(new Uint8Array(fs.readFileSync(new URL('./fixtures/v8.voltaro', import.meta.url))));
+    const index = S.readIndex(docs.index);
+    expect([index.invalid, index.schemaVersion]).toEqual([[], 9]);
+    const symbols = S.readSymbols(docs.index);
+    const relay = symbols.get('loxone:relay-extension@2')!;
+    expect(relay.geometry.some((g) => 'color' in g)).toBe(false);
+    // Alte Lage der Anschlüsse: alle Relais unten.
+    expect(relay.pins.filter((p) => p.dir === 'down')).toHaveLength(28);
+    for (const page of docs.pages.values()) expect(S.readPage(page).invalid).toEqual([]);
+  });
+
+  it('nimmt Symbole mit Farbe in die Projektdatei und liest sie zurück', () => {
+    const docs = S.emptyProjectDocs(S.newProjectIndex());
+    const key = S.freezeSymbol(docs.index, loxone('miniserver'));
+    const back = S.readProjectFile(S.writeProjectFile(docs, 'P', new Date(0)));
+    const colors = new Set(S.readSymbols(back.docs.index).get(key)!.geometry.flatMap((g) => ('color' in g && g.color ? [g.color] : [])));
+    expect(colors).toEqual(new Set([supply, link, relay, analog]));
+  });
+});

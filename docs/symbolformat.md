@@ -24,7 +24,7 @@ Ein Symbol ist ein JSON-Objekt. Massgebend ist das Schema `symbolSchema` in `pac
 - `arc`: `c`, `r`, `from`, `to` in Grad, im Uhrzeigersinn ab der x-Achse
 - `text`: `at` (Grundlinie), `text`, `size`, `anchor`, optional `vertical`, `color`
 
-**Farbe:** `color` ist optional und nur als `#rrggbb` (Kleinbuchstaben) erlaubt; ohne Angabe schwarz. Eine Farbe gilt für Strich und Füllung. Das Schwarzweiss-PDF zeichnet alles schwarz. Ältere Fassungen lesen Symbole mit Farbe weiterhin und zeichnen sie schwarz.
+**Farbe:** `color` ist optional und nur als `#rrggbb` (Kleinbuchstaben) erlaubt; ohne Angabe schwarz. Eine Farbe gilt für Strich und Füllung. Das Schwarzweiss-PDF zeichnet alles schwarz. Eingeführt mit Schemaversion 9 (Migration ohne Umformung, Testdatei `packages/shared/test/fixtures/v8.voltaro`); Programmstände vor Version 9 lesen Symbole mit Farbe weiterhin und zeichnen sie schwarz.
 
 Rohes SVG ist nicht Teil des Formats. Drehen und Spiegeln: zuerst an der senkrechten Achse spiegeln, dann im Uhrzeigersinn drehen; Texte bleiben aufrecht, senkrechte (`vertical`, von unten nach oben gelesen) bleiben senkrecht. Beim Spiegeln wechselt nur bei waagrechten Texten `start` mit `end`. Ausnahme: Bei `pinLabels: none` drehen die Texte mit.
 

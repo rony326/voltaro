@@ -16,6 +16,7 @@ import type { PageState } from './usePage';
 import { useViewport } from './useViewport';
 import { useWireTool } from './useWireTool';
 import { useEditorKeys } from './useEditorKeys';
+import { PeerOverlay, PoleHints, WireOverlay } from './Overlay';
 import { bounds, CLICK, LABEL_DRAG, shifted, toStep, type Anchor, type FieldSnap, type Gesture } from './gestures';
 
 export type { FieldSnap };
@@ -393,37 +394,17 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
         </g>
         <g className="overlay">
           {crossing && <g ref={cross} className="crosshair" data-testid="crosshair"><line y2={sheet.height} /><line x2={sheet.width} /></g>}
-          {previewPath && <polyline className="preview" data-testid="wire-preview" points={previewPath.map((p) => p.join(',')).join(' ')} />}
-          {polePaths.map((path, i) => <polyline key={i} className="preview" data-testid="pole-preview" points={path.map((p) => p.join(',')).join(' ')} />)}
-          {missing.map((at, i) => <circle key={i} className="pole-missing" data-testid="pole-missing" cx={at[0]} cy={at[1]} r={180} />)}
-          {skipped.map((pole, i) => <circle key={i} className="pole-skipped" data-testid="pole-skipped" cx={pole.at[0]} cy={pole.at[1]} r={180} />)}
-          {fullAt.map(([x, y], i) => (
-            <g key={i} className="pin-full" data-testid="pin-full">
-              <circle cx={x} cy={y} r={180} />
-              {i === 0 && <text x={x + 300} y={y - 250} fontSize={13 / view.scale}>{T.pinFull}</text>}
-            </g>))}
+          <WireOverlay previewPath={previewPath} polePaths={polePaths} missing={missing} skipped={skipped} fullAt={fullAt} snapAt={hover && hover.target.type !== 'free' && !hoverFull ? hover.at : null} scale={view.scale} />
           {railGhost && <g className="ghost"><Shapes shapes={railGhost} /></g>}
-          {hover && hover.target.type !== 'free' && !hoverFull && <circle className="snap" cx={hover.at[0]} cy={hover.at[1]} r={150} />}
           {ghostShapes && <g className="ghost"><Shapes shapes={ghostShapes} /></g>}
           {resizable && (['x1', 'x2'] as const).map((end) => (
             <rect key={end} className="rail-end" data-testid="rail-end" aria-label={T.railEnd} x={resizable[end] - grip / 2} y={resizable.y - grip / 2} width={grip} height={grip}
               onPointerDown={(e) => { if (e.button !== 0) return; e.stopPropagation(); host.current!.focus(); start({ type: 'resize', id: resizable.id, end, x: resizable[end] }, e); }} />))}
           {gesture?.type === 'box' && <rect className="box" x={Math.min(gesture.start[0], gesture.end[0])} y={Math.min(gesture.start[1], gesture.end[1])} width={Math.abs(gesture.end[0] - gesture.start[0])} height={Math.abs(gesture.end[1] - gesture.start[1])} />}
-          {peers.map((peer) => peer.drag && peer.selected?.map((id) => {
-            const el = model.placements.get(id) ?? model.texts.get(id);
-            return el && <rect key={`${peer.clientId}${id}`} className="peer-mark" x={el.pos[0] + peer.drag![0] - 500} y={el.pos[1] + peer.drag![1] - 750} width={1000} height={1500} style={{ stroke: peer.color }} />;
-          }))}
-          {peers.map((peer) => peer.cursor && (
-            <g key={peer.clientId} className="cursor" data-testid={`cursor-${peer.name}`} transform={`translate(${peer.cursor[0]} ${peer.cursor[1]}) scale(${1 / view.scale})`} style={{ color: peer.color }}>
-              <path d="M0 0L0 15L4 11L10 11Z" fill="currentColor" stroke="white" strokeWidth="1" />
-              <text x="10" y="24" fontSize="12" fill="currentColor" stroke="none">{peer.name}</text>
-            </g>))}
+          <PeerOverlay peers={peers} model={model} scale={view.scale} />
         </g>
       </svg>
-      {(missing.length > 0 || skipped.length > 0) && <div className="pole-hints" data-testid="pole-hints" role="status">
-        {missing.length > 0 && <p>{T.polesMissing(missing.length)}</p>}
-        {skipped.length > 0 && <p>{T.polesSkipped}</p>}
-      </div>}
+      <PoleHints missing={missing.length} skipped={skipped.length} />
     </div>
     {menu && <RatingMenu session={session} snap={snap} state={state} placementId={menu.id} at={menu.at} onClose={() => setMenu(null)} />}
     </>

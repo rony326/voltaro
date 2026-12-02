@@ -11,6 +11,7 @@ Ein Symbol ist ein JSON-Objekt. Massgebend ist das Schema `symbolSchema` in `pac
 | `letter` | Vorgeschlagener Kennbuchstabe; leer = kein Betriebsmittel |
 | `geometry` | Liste von Formen |
 | `pins` | `id`, `name`, `x`, `y`, `dir` (`up`/`right`/`down`/`left`), `required` |
+| `pathX` | Optional, ganze Zahl im 2,5-mm-Raster (Vielfache von 250): x-Stelle, die «Spalte mittig» in die Pfadmitte legt |
 | `tagAt` | Lage (`at`) und Ausrichtung (`anchor`) des Kennzeichens |
 | `source`, `license`, `author` | Herkunft, Pflicht |
 | `review` | `unverified` oder `verified` |
@@ -25,6 +26,8 @@ Ein Symbol ist ein JSON-Objekt. Massgebend ist das Schema `symbolSchema` in `pac
 - `text`: `at` (Grundlinie), `text`, `size`, `anchor`, optional `vertical`, `color`
 
 **Farbe:** `color` ist optional und nur als `#rrggbb` (Kleinbuchstaben) erlaubt; ohne Angabe schwarz. Eine Farbe gilt für Strich und Füllung. Das Schwarzweiss-PDF zeichnet alles schwarz. Eingeführt mit Schemaversion 9 (Migration ohne Umformung, Testdatei `packages/shared/test/fixtures/v8.voltaro`); Programmstände vor Version 9 lesen Symbole mit Farbe weiterhin und zeichnen sie schwarz.
+
+**Pfadmitte (`pathX`):** Die x-Stelle des Symbols, die in der Mitte des Strompfads (der Spalte) liegt; das Symbol wird so verschoben, dass sie auf die Pfadmitte fällt. Ohne Angabe bleibt die Lage, wie sie ist. Der Wert liegt auf den festen Plätzen des 2,5-mm-Rasters (Vielfache von 250). Eingeführt mit Schemaversion 10 (Migration ohne Umformung, Testdatei `packages/shared/test/fixtures/v9.voltaro`); ältere Programmstände ignorieren das Feld. Das Bestandsabbild der Symbole vor der Umstellung liegt in `packages/shared/test/fixtures/symbols-before-look.json` (erzeugt mit `scripts/symbols-snapshot.ts`).
 
 Rohes SVG ist nicht Teil des Formats. Drehen und Spiegeln: zuerst an der senkrechten Achse spiegeln, dann im Uhrzeigersinn drehen; Texte bleiben aufrecht, senkrechte (`vertical`, von unten nach oben gelesen) bleiben senkrecht. Beim Spiegeln wechselt nur bei waagrechten Texten `start` mit `end`. Ausnahme: Bei `pinLabels: none` drehen die Texte mit.
 

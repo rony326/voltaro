@@ -18,6 +18,8 @@ export const fragmentSchema = z.object({
   /** Angaben je Betriebsmittel des Ausschnitts. */
   data: z.record(z.string(), z.record(z.string(), z.string().max(200))).optional(),
   symbols: z.array(symbolSchema).max(200),
+  /** x-Stelle, die «Spalte mittig» in die Pfadmitte legt. */
+  pathX: z.number().int().multipleOf(250).optional(),
   placements: z.array(z.object({ ref, pos: point, rot: rotation, mirror: z.boolean(), symbol: z.string().max(120), device: ref.optional(), potential: z.uuid().optional(), pins: z.record(z.string().max(40), z.string().max(200)).optional(),
     /** Klemmenart; fehlt sie, entsteht eine gewöhnliche Klemme. */
     terminalKind: z.enum(TERMINAL_KINDS).optional(),

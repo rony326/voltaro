@@ -38,6 +38,8 @@ export const MIGRATIONS: Record<number, Migration> = {
   // Version 9 erlaubt eine Farbe (`color`, #rrggbb) an Linien, Kreisen und Texten der Symbole. Eingefrorene Symbole
   // ohne Farbe bleiben gültig; ältere Programmstände lesen Symbole mit Farbe und zeichnen sie schwarz.
   8: (files) => files,
+  // Version 10 ergänzt `pathX` an Symbolen und Ausschnitten; ältere Programmstände ignorieren es.
+  9: (files) => files,
 };
 
 export class ProjectFileError extends Error {}

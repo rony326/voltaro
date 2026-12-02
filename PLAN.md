@@ -423,7 +423,7 @@ Tests lesen das PDF mit pdf.js zurück: Seitenmass, Text, Schriften, Lesezeichen
 
 ### 9.1 Format
 
-Eine JSON-Datei je Symbol: `id`, `version`, `name`, `kategorie`, `kennbuchstabe`, `geometrie` (Formen in 1/100 mm), `anschlüsse` (ID, Bezeichnung, Lage, Richtung, Pflicht), `textfelder`, `quelle`, `lizenz`, `urheber`, `prüfstatus`.
+Eine JSON-Datei je Symbol: `id`, `version`, `name`, `kategorie`, `kennbuchstabe`, `geometrie` (Formen in 1/100 mm), `anschlüsse` (ID, Bezeichnung, Lage, Richtung, Pflicht), `textfelder`, `pfadmitte` (`pathX`, optional, Vielfache von 2,5 mm), `quelle`, `lizenz`, `urheber`, `prüfstatus`.
 
 SVG wird beim Import in eigene Formen umgewandelt und nie roh eingebettet. Skripte, externe Verweise und Fremdobjekte können so gar nicht ins Dokument gelangen.
 

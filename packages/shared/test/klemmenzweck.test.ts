@@ -104,7 +104,7 @@ describe('Verwendungszweck der Klemme im Schema', () => {
     S.setValue(p.s1.doc, A, { kind: 'devices', id: page.model().placements.get(ls)!.deviceId!, field: 'purpose' }, 'Steckdosen Küche');
     page.wire(ls, '2', k, '1');
     const note = p.project().annotations.get(k)?.find((a) => a.key === 'purpose');
-    expect(note?.shape).toMatchObject({ text: 'Steckdosen Küche', at: [5150, 10080], anchor: 'start' });
+    expect(note?.shape).toMatchObject({ text: 'Steckdosen Küche', at: [5300, 10080], anchor: 'start' });
     expect(S.LABEL_KEY.test('purpose')).toBe(true);
     // Ohne Zweck keine Beschriftung.
     const lone = page.place('klemme', 150, 100);

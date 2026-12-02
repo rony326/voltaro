@@ -77,7 +77,7 @@ export function annotationViews(v: ViewContext, { railTargets }: RailViews, { go
     // Einzelne Klemme: ihr Verwendungszweck rechts neben dem Klemmenkreis (Kästchen eines Blocks: kein Platz).
     if (fn(l) === 'terminal' && l.placement.t && !isBlockBox(l.placement.s)) {
       const { text } = terminalPurpose(l.placement.t);
-      if (text) annotate('purpose', [150, 80], text, 'info', { rotate: true });
+      if (text) annotate('purpose', [300, 80], text, 'info', { rotate: true });
     }
     // Klemmenblock: Kennzeichen links vom ersten Kästchen, Zweck der Leiste mittig darunter.
     if (isBlockBox(l.placement.s) && l.placement.d) {

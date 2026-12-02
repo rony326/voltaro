@@ -150,6 +150,7 @@ voltaro/
 | OIDC | `openid-client` 6 | MIT |
 | PDF | pdfkit | MIT |
 | ZIP | fflate | MIT |
+| QR-Code (Freigabelink im PDF) | qrcode-generator 2.0.4 (Fehlerkorrektur M) | MIT |
 | PWA | eigener Service Worker, y-indexeddb | MIT |
 | Schrift | Liberation Sans, Lizenztext in `packages/shared/fonts` | SIL OFL 1.1 |
 | Tests PDF | pdfjs-dist (nur Entwicklung) | Apache-2.0 |
@@ -883,6 +884,8 @@ Der 95-%-Wert lag bei «mit allem» im Zweig bis 17,6 ms (Schienen), `main` bis 
 - **Symbolfunktion «Ansicht» (`view`):** aus der Kennung abgeleitet, darum keine Schemaänderung. Ältere Programmstände behandeln Fronten als gewöhnliche Darstellung; steht die Front dort vor dem Schemasymbol, gilt sie als Hauptdarstellung.
 - **DMX4ALL:** ein Symbol je Produkt; eigene Namen für Relaisklemmen und DMX-Gruppen. Offen: Handbuch zum PixxSplitter DR8 (zugeordnet war das des X9HR), ausgelaufene Produkte (keine Unterlagen), Belegung von Pin 7 und 8 am DMX-PWM 8 (Liste im Blatt lückenhaft), Polung der Versorgung am DMX-LED-Dimmer BB4 MK2 (im Bild liegt die rote Ader an GND; übernommen ist die Beschriftung).
 - **Kenndaten, Vorschläge für Schmelzsicherungen:** Die Werte (Diazed DI/DII/DIII/DIV, Neozed D01 bis D03, NH00 bis NH3 mit gG, bei NH zusätzlich aM) stammen aus dem Gedächtnis und sind **ungeprüft**; der Strombereich von Diazed DI ist wie bei DII **angenommen**. Es sind nur Vorschläge, eigener Text bleibt möglich. Quelle in `packages/shared/src/ratings.ts`. Verträglichkeit: Ältere Programmstände ignorieren das Feld in den Betriebsmitteln; eine Legende mit Spalte «Kenndaten» zeigen Programmstände vor dieser Version nicht an. Vor produktivem Einsatz gegen Norm oder Herstellerangaben prüfen.
+
+**QR-Link auf dem Deckblatt (Entscheid vom 02.12.2026):** Je Schrank ein Freigabelink (`/s/<Token>`), der ohne Anmeldung nur das PDF der neuesten freigegebenen Revision dieses Schranks liefert. Das Token (32 Zufallsbytes) liegt **im Klartext** in der Datenbank, damit der Server es beim Freigeben als QR-Code ins Deckblatt drucken und Bearbeitern erneut anzeigen kann (ein Hash ginge nicht). Die Offenlegung ist dieselbe wie bei den gespeicherten freigegebenen PDF in derselben Datenbank. Das Token steht nie in Protokollen oder im Sicherheitsprotokoll, der Link führt in keine andere Route, ist begrenzt (Abrufe je IP und Minute) und jederzeit widerrufbar; Neu ausstellen entwertet gedruckte Codes. Der Code steht nur im PDF, das nach Ausstellen des Links entsteht; bestehende PDF bleiben unverändert.
 
 ---
 

@@ -20,6 +20,7 @@ import { audit, type Db } from './db';
 import { forbidden, HttpError, notFound } from './errors';
 import { ReviewService } from './review';
 import { reviewRoutes } from './review-routes';
+import { qrCodes } from './qr';
 import { ShareService } from './share';
 import { shareRoutes } from './share-routes';
 import { toProjectDocs } from './state';
@@ -212,7 +213,9 @@ export async function buildApp(config: Config, db: Db, options: { storeDebounce?
     const pages = query.page ? [query.page] : query.pages;
     const locations = query.location ? [query.location] : query.locations;
     const project = await db.selectFrom('project').select('name').where('id', '=', projectId).executeTakeFirstOrThrow();
+    const qr = await qrCodes(share, config.PUBLIC_ORIGIN, projectId, locations);
     const result = await pdf.export(projectId, project.name, {
+      ...(Object.keys(qr).length ? { qr } : {}),
       ...(pages ? { pages } : {}), ...(locations ? { locations } : {}), ...(query.strip ? { strip: query.strip } : {}), ...(query.legend ? { legend: query.legend } : {}),
       ...(query.parts ? { parts: query.parts } : {}), ...(query.blackWhite ? { blackWhite: true } : {}), ...(query.controlMark ? { controlMark: true } : {}),
     });
@@ -266,12 +269,13 @@ export async function buildApp(config: Config, db: Db, options: { storeDebounce?
   });
 
   oidcRoutes(http, config, db, auth, (reply, token) => { void setCookie(reply, token); });
-  reviewRoutes(http, { db, collab, review: new ReviewService(db, collab, pdf), requireProject, attachment });
   const locationName = async (projectId: string, locationId: string) => {
     const location = readIndex(await collab.snapshot(indexDocName(projectId))).locations.get(locationId);
     return location && !location.deleted ? location.name.value || location.tag.value : null;
   };
-  shareRoutes(http, { db, share: new ShareService(db, locationName), requireProject, attachment, locationName });
+  const share = new ShareService(db, locationName);
+  reviewRoutes(http, { db, collab, review: new ReviewService(db, collab, pdf, share, config.PUBLIC_ORIGIN), requireProject, attachment });
+  shareRoutes(http, { db, share, requireProject, attachment, locationName });
 
   // -------------------------------------------------------------- Bibliotheken
   /** Globale Bibliotheken ändern nur Systemadministratoren, Projektbibliotheken wer das Projekt bearbeiten darf. */

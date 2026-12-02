@@ -1,7 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 import * as S from '@voltaro/shared';
+import { createHash } from 'node:crypto';
 import { Writable } from 'node:stream';
+import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { buildApp } from '../src/app';
 import { loadConfig } from '../src/config';
 import { Client, ORIGIN, project, start, until, type Ctx } from './helpers';
@@ -40,6 +42,11 @@ async function plant() {
     return made.json.id as string;
   };
   return { ...p, url, link, s1, s2, approve };
+}
+/** Text der ersten Seite des PDFs (Deckblatt). */
+async function coverText(pdf: Uint8Array): Promise<string> {
+  const page = await (await getDocument({ data: new Uint8Array(pdf), verbosity: 0 }).promise).getPage(1);
+  return (await page.getTextContent()).items.map((x) => ('str' in x ? x.str : '')).join(' ');
 }
 const anonymous = () => new Client(ctx);
 const fetchLink = (token: string) => anonymous().req('GET', `/s/${token}`);
@@ -193,5 +200,39 @@ describe('Freigabelink', () => {
       expect(log).toContain('/s/***');
       expect(log).not.toContain(token);
     } finally { await app.close(); }
+  });
+
+  it('das freigegebene PDF enthält den Link-Code', async () => {
+    const p = await plant();
+    expect((await p.admin.req('POST', p.link(p.s1.id))).status).toBe(201);
+    await p.approve(p.s1.id, 'A');
+    const token = (await p.admin.req('GET', p.link(p.s1.id))).json.token as string;
+    expect(await coverText((await fetchLink(token)).buffer)).toContain(S.T.qrCaption);
+    // Der Export des Schranks zeigt den Code ebenfalls.
+    const exported = await p.admin.req('GET', `${p.url}/pdf?location=${p.s1.id}`);
+    expect(exported.status).toBe(200);
+    expect(await coverText(exported.buffer)).toContain(S.T.qrCaption);
+    // Der andere Schrank hat keinen Link und damit keinen Code.
+    const other = await p.admin.req('GET', `${p.url}/pdf?location=${p.s2.id}`);
+    expect(await coverText(other.buffer)).not.toContain(S.T.qrCaption);
+  });
+
+  it('ohne Link kein Code', async () => {
+    const p = await plant();
+    await p.approve(p.s1.id, 'A');
+    const issued = (await p.admin.req('POST', p.link(p.s1.id))).json.token as string;
+    // Das Deckblatt ist bei der Freigabe entstanden, da gab es noch keinen Link.
+    expect(await coverText((await fetchLink(issued)).buffer)).not.toContain(S.T.qrCaption);
+  });
+
+  it('Link nach der Freigabe ausgestellt: bestehendes PDF bleibt unverändert', async () => {
+    const p = await plant();
+    await p.approve(p.s1.id, 'A');
+    const stored = async () => (await ctx.db.selectFrom('snapshot').select('pdf_sha256').where('project_id', '=', p.id).where('location_id', '=', p.s1.id).execute()).map((r) => r.pdf_sha256);
+    const before = await stored();
+    const issued = (await p.admin.req('POST', p.link(p.s1.id))).json.token as string;
+    expect(await stored()).toEqual(before);
+    const pdf = (await fetchLink(issued)).buffer;
+    expect(createHash('sha256').update(pdf).digest('hex')).toBe(before[0]);
   });
 });

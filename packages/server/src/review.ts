@@ -5,6 +5,8 @@ import type { Collab } from './collab';
 import { audit, type Db } from './db';
 import { HttpError, notFound } from './errors';
 import type { PdfService } from './pdf-service';
+import { qrCodes } from './qr';
+import type { ShareService } from './share';
 import { JOBS, runJob, sha256, type CompareResult, type Job, type PackInput, type PackResult } from './review-job';
 import { inWorker } from './worker';
 
@@ -18,7 +20,7 @@ const today = () => new Intl.DateTimeFormat('de-CH', { day: '2-digit', month: '2
 export class ReviewService {
   private queues = new Map<Id, Promise<unknown>>();
   private comparing = 0;
-  constructor(private readonly db: Db, private readonly collab: Collab, private readonly pdf: PdfService) {}
+  constructor(private readonly db: Db, private readonly collab: Collab, private readonly pdf: PdfService, private readonly share: ShareService, private readonly origin: string) {}
 
   /** Freigabe, Aufheben der Sperre und Wiederherstellen laufen je Projekt nacheinander. */
   private exclusive<T>(projectId: Id, task: () => Promise<T>): Promise<T> {
@@ -116,7 +118,7 @@ export class ReviewService {
         const packed = await this.pack({ projectId, name, location: locationId, settings });
         if (packed.digest !== row.digest) throw conflict('changed', 'Der Schrank wurde seit dem Einreichen geändert. Bitte neu einreichen.');
         const data = Buffer.from(packed.data);
-        const pdf = await this.pdf.render(projectId, name, () => Promise.resolve(packed.documents), { locations: [locationId] });
+        const pdf = await this.pdf.render(projectId, name, () => Promise.resolve(packed.documents), { locations: [locationId], qr: await qrCodes(this.share, this.origin, projectId, [locationId]) });
         if (pdf === 'busy') throw new HttpError(429, 'busy', 'Es laufen bereits Exporte. Bitte kurz warten.');
         if (typeof pdf === 'string') throw new HttpError(422, 'pdf', 'Das PDF der Revision lässt sich nicht erzeugen.');
         await this.db.transaction().execute(async (tx) => {

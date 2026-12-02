@@ -33,6 +33,14 @@ export class ShareService {
     return this.status(projectId, locationId).then((s) => s?.token ?? null);
   }
 
+  /** Aktive Token der Schränke eines Projekts (alle oder nur die genannten), für den Druck auf das Deckblatt. */
+  async tokens(projectId: Id, locationIds?: Id[]): Promise<Map<Id, string>> {
+    if (locationIds?.length === 0) return new Map();
+    let query = this.db.selectFrom('share_link').select(['location_id', 'token']).where('project_id', '=', projectId).where('revoked_at', 'is', null);
+    if (locationIds) query = query.where('location_id', 'in', locationIds);
+    return new Map((await query.execute()).map((r) => [r.location_id, r.token]));
+  }
+
   async revoke(projectId: Id, locationId: Id, userId: string): Promise<void> {
     const revoked = await this.db.updateTable('share_link').set({ revoked_at: new Date() })
       .where('project_id', '=', projectId).where('location_id', '=', locationId).where('revoked_at', 'is', null).returning('id').executeTakeFirst();

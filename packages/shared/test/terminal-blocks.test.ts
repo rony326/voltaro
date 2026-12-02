@@ -13,6 +13,63 @@ function setup() {
   return { p, page, terminals, insert, placed, strips, device, own };
 }
 
+describe('Klemmenblock: Pfadmitte', () => {
+  it.each([
+    ['L1 L2 L3 N PE', 500], ['L1 L2 L3 PE', 500], ['L N PE', 0], ['N PE', 250], ['1 2 3', 500], ['1 2 3 4', 750], ['L2 L3', 0], ['L3', -500],
+  ])('Block «%s» legt pathX %i', (text, x) => {
+    expect(S.blockFragment(text.split(' '), '', false).pathX).toBe(x);
+  });
+  it('zeichnet das Kästchen 5 × 5 mm', () => {
+    expect(S.BLOCK_BOX.version).toBe(2);
+    expect(S.BLOCK_BOX.pins.map((p) => p.y)).toEqual([-250, 250]);
+  });
+  it('erkennt alte und neue Kästchen als Block', () => {
+    expect(S.isBlockBox('basis:klemmenkasten@1')).toBe(true);
+    expect(S.isBlockBox('basis:klemmenkasten@2')).toBe(true);
+    expect(S.isBlockBox(S.symbolKey(S.BLOCK_BOX))).toBe(true);
+    expect(S.isBlockBox('basis:klemme@1')).toBe(false);
+  });
+});
+
+describe('Klemmenblock: Kopie mit Pfadmitte', () => {
+  const copy = (s: ReturnType<typeof setup>, ids = [...s.page.model().placements.keys()]) => S.extractFragment(s.page.model(), S.readSymbols(s.p.index), ids, S.readDevices(s.p.s1.doc), s.terminals());
+  it('ein kopierter Block rastet wie frisch gesetzt ein', () => {
+    const s = setup();
+    s.insert(['L1', 'L2', 'L3', 'N', 'PE'], '', [10000, 10000], true);
+    expect(copy(s).pathX).toBe(500);
+    expect(copy(s).pathX).toBe(S.blockFragment(['L1', 'L2', 'L3', 'N', 'PE'], '', false).pathX);
+  });
+  it('Namen gelten unabhängig von Gross- und Kleinschreibung', () => {
+    expect(S.blockFragment(['l1', 'l2', 'l3'], '', false).pathX).toBe(500);
+    expect(S.blockFragment(['l2', 'l3'], '', false).pathX).toBe(0);
+    expect(S.blockFragment(['l', 'n', 'pe'], '', false).pathX).toBe(0);
+  });
+  it('eine Spalte aus LS und Block richtet sich nach dem LS, nicht nach dem ersten Kästchen', () => {
+    const s = setup();
+    const ls = S.LIBRARY.find((x) => x.id === 'basis:ls-3p-nt')!;
+    S.insertFragment(s.page.target, A, S.symbolFragment(ls), [10000, 8000]);
+    s.insert(['L1', 'L2', 'L3', 'N', 'PE'], '', [9500, 10000]);
+    const model = s.page.model();
+    expect(S.columnOffset(model.placements.values(), S.readSymbols(s.p.index))).toBe(10000);
+    expect(copy(s).pathX).toBe(500);
+  });
+  it('ein einzelnes kopiertes Symbol trägt keine feste Pfadmitte, damit sie der Drehung vor dem Absetzen folgt', () => {
+    const s = setup();
+    const ls = S.LIBRARY.find((x) => x.id === 'basis:ls-3p-nt')!;
+    S.insertFragment(s.page.target, A, S.symbolFragment(ls), [10000, 8000]);
+    expect(copy(s).pathX).toBeUndefined();
+  });
+  it('ein einzelnes Gerät mit Pfadmitte neben dem Einfügepunkt folgt beim Drehen columnOffset', () => {
+    const s = setup();
+    const box = S.LOXONE_LIBRARY.find((x) => x.pathX !== undefined && x.pathX !== 0)!;
+    S.insertFragment(s.page.target, A, S.symbolFragment(box), [20000, 8000]);
+    const fragment = copy(s);
+    const symbols = new Map(fragment.symbols.map((x) => [S.symbolKey(x), x]));
+    const offset = (rot: S.Rot) => fragment.pathX ?? S.columnOffset(fragment.placements.map((p) => ({ ...p, rot })), symbols);
+    expect(offset(0)).not.toBe(offset(180));
+  });
+});
+
 describe('Klemmenblock: Namen', () => {
   it('trennt an Leerzeichen und prüft Anzahl, Länge und Doppelte', () => {
     expect(S.parseBlockNames('L N  1 2 DA+ DA- PE ')).toEqual({ names: ['L', 'N', '1', '2', 'DA+', 'DA-', 'PE'], problem: null, duplicates: [] });
@@ -127,9 +184,28 @@ describe('Klemmenblock: Anzeige', () => {
     const project = s.p.project();
     const [first, second] = s.placed();
     const note = (id: string) => (project.annotations.get(id) ?? []).map((a) => [a.key, a.shape.text, a.shape.anchor, a.shape.at[0] - 10000, a.shape.at[1] - 10000] as const);
-    expect(note(first!.id)).toEqual([['tag', '-12X3', 'end', -400, 100], ['purpose', 'Kombi Dämpfer', 'middle', 500, 800]]);
+    expect(note(first!.id)).toEqual([['tag', '-12X3', 'end', -400, 100], ['purpose', 'Kombi Dämpfer', 'middle', 500, 675]]);
     expect(note(second!.id)).toEqual([]);
     expect(S.LABEL_KEY.test('purpose')).toBe(true);
+  });
+  it('Zweck unter alten Kästchen (7,5 mm hoch) bleibt, wo er war', () => {
+    const s = setup();
+    const fresh = S.blockFragment(['1', '2'], 'Alt', false);
+    const old: S.SymbolDef = { ...S.BLOCK_BOX, version: 1, pins: S.BLOCK_BOX.pins.map((p) => ({ ...p, y: p.y * 2 })) };
+    s.insert(['1', '2'], 'Alt', [10000, 10000], false, { ...fresh, symbols: [old], placements: fresh.placements.map((q) => ({ ...q, symbol: S.symbolKey(old) })) });
+    const [first] = s.placed();
+    expect(first!.symbol).toBe('basis:klemmenkasten@1');
+    const purpose = (s.p.project().annotations.get(first!.id) ?? []).find((a) => a.key === 'purpose');
+    expect(purpose?.shape.at[1]).toBe(10000 + 800);
+  });
+  it.each([[3, 2, 800], [11, 1, 675]])('Zweck richtet sich nach der Höhe des Kästchens, nicht nach der Version (Version %i)', (version, scale, below) => {
+    const s = setup();
+    const fresh = S.blockFragment(['1', '2'], 'Zweck', false);
+    const box: S.SymbolDef = { ...S.BLOCK_BOX, version, pins: S.BLOCK_BOX.pins.map((p) => ({ ...p, y: p.y * scale })) };
+    s.insert(['1', '2'], 'Zweck', [10000, 10000], false, { ...fresh, symbols: [box], placements: fresh.placements.map((q) => ({ ...q, symbol: S.symbolKey(box) })) });
+    const [first] = s.placed();
+    const purpose = (s.p.project().annotations.get(first!.id) ?? []).find((a) => a.key === 'purpose');
+    expect(purpose?.shape.at[1]).toBe(10000 + below);
   });
   it('das Kästchen zeigt die Nummer, ein langer Name wird kleiner und zuletzt gekürzt', () => {
     const s = setup();

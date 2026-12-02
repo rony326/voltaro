@@ -12,3 +12,4 @@ backups/
 /core.[0-9]*
 # Datenblätter der Hersteller, nie ins Repo
 /datenblaetter/
+.superpowers/

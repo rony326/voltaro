@@ -940,7 +940,7 @@ describe('Darstellung', () => {
     const list = shapes(p, page);
     expect([dots(list, [9000, 3000]).length, dots(list, [13000, 3750]).length]).toEqual([1, 0]);
     // Die letzten 2,5 mm laufen schräg nach rechts.
-    const wire = through(list, [13000, 5250])[0]!;
+    const wire = through(list, [13000, 5500])[0]!;
     expect(wire.pts.slice(-2)).toEqual([[13000, 4000], [13250, 3750]]);
     expect(S.tapPath([[0, 0], [0, 1000]])).toEqual([[0, 0], [0, 750], [250, 1000]]);
     expect(S.tapPath([[0, 1000], [0, 0]])).toEqual([[0, 1000], [0, 250], [250, 0]]);

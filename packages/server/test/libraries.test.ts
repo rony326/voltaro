@@ -114,7 +114,7 @@ describe('Gedrehte QElectroTech-Texte im PDF', () => {
 });
 
 describe('Bibliotheken: Rechte und Versionen', () => {
-  const symbol = { ...LIBRARY[0]!, id: 'eigen:test' };
+  const symbol = { ...LIBRARY[0]!, id: 'eigen:test', version: 1 };
   it('trennt globale und Projektbibliotheken nach Rechten', async () => {
     const p = await project(ctx);
     const editor = await p.member('editor'), reader = await p.member('reader'), reviewer = await p.member('reviewer');

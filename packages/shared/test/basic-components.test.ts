@@ -14,8 +14,8 @@ describe('Switches und Überspannungsableiter', () => {
     expect(pins('ueberspannung-2p-melde')).toEqual(['L', 'N', 'PE', '11', '12', '14']);
     expect(pins('ueberspannung-4p-melde')).toEqual(['L1', 'L2', 'L3', 'N', 'PE', '11', '12', '14']);
     expect(NEW.map((id) => [lib(id).category, lib(id).letter])).toEqual([['Netzwerk', 'K'], ['Netzwerk', 'K'], ...Array.from({ length: 3 }, () => ['Schutzorgane', 'F'])]);
-    // Überspannungsableiter in Fassung 2 (Polabstand 5 mm).
-    for (const id of NEW) expect([lib(id).version, lib(id).review, S.symbolFunction(lib(id))], id).toEqual([id.startsWith('switch') ? 1 : 2, 'unverified', 'other']);
+    // Switches in Fassung 2, Überspannungsableiter in Fassung 3 (kompakt und mittig).
+    for (const id of NEW) expect([lib(id).version, lib(id).review, S.symbolFunction(lib(id))], id).toEqual([id.startsWith('switch') ? 2 : 3, 'unverified', 'other']);
   });
   it('gibt es auch 1- und 3-polig ohne N, je mit und ohne Meldekontakt', () => {
     const signal = ['11', '12', '14'];
@@ -25,13 +25,13 @@ describe('Switches und Überspannungsableiter', () => {
     expect(pins('ueberspannung-3p-melde')).toEqual(['L1', 'L2', 'L3', 'PE', ...signal]);
     for (const n of ['1p', '1p-melde', '3p', '3p-melde']) {
       const s = lib(`ueberspannung-${n}`);
-      expect([s.category, s.letter, s.version, s.review], n).toEqual(['Schutzorgane', 'F', 2, 'unverified']);
+      expect([s.category, s.letter, s.version, s.review], n).toEqual(['Schutzorgane', 'F', 3, 'unverified']);
       for (const g of s.geometry) if (g.t === 'line') expect(new Set(g.pts.map(String)).size, n).toBeGreaterThan(1);
       for (const q of s.pins) expect(q.dir, `${n} ${q.name}`).toBe(q.name === 'PE' ? 'down' : signal.includes(q.name) ? 'right' : 'up');
     }
   });
   it('lassen das bestehende Symbol ohne Meldekontakt unverändert', () => {
-    expect([pins('ueberspannung-4p'), lib('ueberspannung-4p').version]).toEqual([['L1', 'L2', 'L3', 'N', 'PE'], 2]);
+    expect([pins('ueberspannung-4p'), lib('ueberspannung-4p').version]).toEqual([['L1', 'L2', 'L3', 'N', 'PE'], 3]);
     for (const n of ['L1', 'L2', 'L3', 'N', 'PE']) {
       const at = (id: string) => { const { x, y, dir } = lib(id).pins.find((p) => p.name === n)!; return { x, y, dir }; };
       expect(at('ueberspannung-4p-melde'), n).toEqual(at('ueberspannung-4p'));

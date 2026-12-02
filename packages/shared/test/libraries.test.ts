@@ -65,18 +65,19 @@ describe('Gerätekasten und Herstellerbibliotheken', () => {
     for (const s of S.LOXONE_LIBRARY) {
       expect(s.source, s.id).toMatch(/^Datenblatt [\d, ]+/);
       expect(s.source, s.id).toMatch(/nicht gegengeprüft|ohne Anschlussangaben, ungeprüft/);
-      expect(s.version, s.id).toBe(3);
+      expect(s.version, s.id).toBe(4);
       if (s.pins.length === 0) expect(s.source, s.id).toContain('ohne Anschlussangaben');
     }
     // Jede Artikelnummer gehört zu genau einem Symbol.
     const parts = S.LOXONE_LIBRARY.flatMap((s) => /^Datenblatt ([\d, ]+)/.exec(s.source)![1]!.trim().split(', '));
     expect(new Set(parts).size).toBe(parts.length);
   });
-  it('dreht senkrechte Anschlussnamen mit', () => {
+  it('dreht Anschlussnamen mit', () => {
     const box = S.deviceBox({ id: 'box:y', name: 'G', category: 'K', letter: 'K', top: ['L1'], left: ['A'] });
     const at = (rot: S.Rot) => S.placementShapes({ id: 'p', pos: [0, 0], rot, mirror: false, symbol: 'x', deviceId: null, locationId: null }, box, '').flatMap((s) => (s.t === 'text' && s.text !== 'G' ? [[s.text, s.vertical ?? false]] : []));
-    expect(at(0)).toEqual([['L1', true], ['A', false]]);
-    expect(at(90)).toEqual([['L1', false], ['A', true]]);
+    // Im kompakten Look stehen alle Anschlussnamen waagrecht im Kasten.
+    expect(at(0)).toEqual([['L1', false], ['A', false]]);
+    expect(at(90)).toEqual([['L1', true], ['A', true]]);
   });
 });
 

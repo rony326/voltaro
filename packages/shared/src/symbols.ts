@@ -47,6 +47,8 @@ export const symbolSchema = z.object({
   pins: z.array(pinSchema).max(200),
   /** Lage des Betriebsmittelkennzeichens. */
   tagAt: z.object({ at: point, anchor }).optional(),
+  /** x-Stelle, die «Spalte mittig» in die Pfadmitte legt. */
+  pathX: z.number().int().multipleOf(250).optional(),
   source: z.string().max(200),
   license: z.string().max(100),
   author: z.string().max(100),

@@ -1,0 +1,8397 @@
+{
+ "basis:abbruch": {
+  "version": 1,
+  "pins": [
+   "1"
+  ],
+  "geometry": "7dfcfea2af75224c75404fdbe38271bc5db157d1"
+ },
+ "basis:erde": {
+  "version": 1,
+  "pins": [
+   "E"
+  ],
+  "geometry": "3375d19bc51ba5681195f9c64904c61f6b3529de"
+ },
+ "basis:fi-2p": {
+  "version": 2,
+  "pins": [
+   "1",
+   "2",
+   "N",
+   "N2"
+  ],
+  "geometry": "11cdb9822d40ab9e36cedc1dc7cecaf8ae306cc4"
+ },
+ "basis:fi-4p": {
+  "version": 2,
+  "pins": [
+   "1",
+   "2",
+   "3",
+   "4",
+   "5",
+   "6",
+   "N",
+   "N2"
+  ],
+  "geometry": "2cd4a5dddca4650b3044748dc09a3b7ef98785c9"
+ },
+ "basis:fils-2p": {
+  "version": 2,
+  "pins": [
+   "1",
+   "2",
+   "N",
+   "N2"
+  ],
+  "geometry": "6d6fb6c576b8a2b2fa425f50dfb8a17f330ea794"
+ },
+ "basis:fils-4p": {
+  "version": 2,
+  "pins": [
+   "1",
+   "2",
+   "3",
+   "4",
+   "5",
+   "6",
+   "N",
+   "N2"
+  ],
+  "geometry": "f91f923faefcec06e8550f8140df8dfe34617464"
+ },
+ "basis:frequenzumrichter": {
+  "version": 2,
+  "pins": [
+   "L1",
+   "L2",
+   "L3",
+   "PE",
+   "U",
+   "V",
+   "W",
+   "PE2"
+  ],
+  "geometry": "56d31a6d69e7a2aef8dc48725d67f16d69792fe0"
+ },
+ "basis:hauptkontakte-3p": {
+  "version": 2,
+  "pins": [
+   "1",
+   "2",
+   "3",
+   "4",
+   "5",
+   "6"
+  ],
+  "geometry": "68738fce6e57055684f7b3497dbfb438e043355f"
+ },
+ "basis:hauptschalter-3p": {
+  "version": 2,
+  "pins": [
+   "1",
+   "2",
+   "3",
+   "4",
+   "5",
+   "6"
+  ],
+  "geometry": "56762e9d7b7b97ce7025981b607a2c08e7467623"
+ },
+ "basis:kanalkontakt": {
+  "version": 1,
+  "pins": [
+   "1",
+   "2"
+  ],
+  "geometry": "e201b091fde61fa6e855d55ed9fa4a7c29210bbf"
+ },
+ "basis:klemme": {
+  "version": 1,
+  "pins": [
+   "1",
+   "2"
+  ],
+  "geometry": "0f11b7c7922a7702a7245bf04ab9667459f2062f"
+ },
+ "basis:klemmenkasten": {
+  "version": 1,
+  "pins": [
+   "1",
+   "2"
+  ],
+  "geometry": "9813427bd4ed302b10a195e2b330babb977c68c2"
+ },
+ "basis:ls-1p": {
+  "version": 1,
+  "pins": [
+   "1",
+   "2"
+  ],
+  "geometry": "2b86ed7a8773409c80b6bb50a544ed5086886e91"
+ },
+ "basis:ls-1p-nt": {
+  "version": 2,
+  "pins": [
+   "1",
+   "2",
+   "N",
+   "N2"
+  ],
+  "geometry": "713c7b1f944678297ffb3649bfcef6a35419a23a"
+ },
+ "basis:ls-3p": {
+  "version": 2,
+  "pins": [
+   "1",
+   "2",
+   "3",
+   "4",
+   "5",
+   "6"
+  ],
+  "geometry": "476e465fa2500bdbc94cae342bd3b100953c5747"
+ },
+ "basis:ls-3p-nt": {
+  "version": 2,
+  "pins": [
+   "1",
+   "2",
+   "3",
+   "4",
+   "5",
+   "6",
+   "N",
+   "N2"
+  ],
+  "geometry": "ae731e4b2539df788a3c4570ecac258ece4b4ac7"
+ },
+ "basis:ls-3x1p": {
+  "version": 2,
+  "pins": [
+   "1",
+   "2",
+   "3",
+   "4",
+   "5",
+   "6"
+  ],
+  "geometry": "dbce7f08bf8ca08d815bac22f9782e4d883bac8c"
+ },
+ "basis:meldeleuchte": {
+  "version": 1,
+  "pins": [
+   "X1",
+   "X2"
+  ],
+  "geometry": "4f41958f088332e7b1f417a1bcb73cfb27318837"
+ },
+ "basis:motor-1ph": {
+  "version": 1,
+  "pins": [
+   "U1",
+   "U2"
+  ],
+  "geometry": "8e0cabed6c5786c381f999a441c4ad19df40b7f9"
+ },
+ "basis:motor-3ph": {
+  "version": 2,
+  "pins": [
+   "U1",
+   "V1",
+   "W1",
+   "PE"
+  ],
+  "geometry": "42aeb33de75b9b02c392bc5d799a0e4c42a5f2ed"
+ },
+ "basis:motor-3ph-6": {
+  "version": 2,
+  "pins": [
+   "U1",
+   "V1",
+   "W1",
+   "W2",
+   "U2",
+   "V2",
+   "PE"
+  ],
+  "geometry": "1fd148cef40f2b0844e436fffb38c9eb218a87ac"
+ },
+ "basis:motorschutz-3p": {
+  "version": 2,
+  "pins": [
+   "1",
+   "2",
+   "3",
+   "4",
+   "5",
+   "6"
+  ],
+  "geometry": "a8ba4dbffa91c6ecd4b2f4cc19bfc862a5f14e31"
+ },
+ "basis:n": {
+  "version": 1,
+  "pins": [
+   "N"
+  ],
+  "geometry": "1e72f7bb094931478a7afe1f892848e8bb204d66"
+ },
+ "basis:netzteil": {
+  "version": 1,
+  "pins": [
+   "L",
+   "N",
+   "+",
+   "-"
+  ],
+  "geometry": "e75d73b28f8c5fdbefee6aa6b6538b7a221a9bbf"
+ },
+ "basis:oeffner": {
+  "version": 1,
+  "pins": [
+   "21",
+   "22"
+  ],
+  "geometry": "03d2c5c95d6b522152f97bdd6ee7bc7cd79a5f91"
+ },
+ "basis:oeffner-ansprech": {
+  "version": 1,
+  "pins": [
+   "25",
+   "26"
+  ],
+  "geometry": "c6a842ffdad00588d7606e5cb2dc879c688825e9"
+ },
+ "basis:oeffner-rueckfall": {
+  "version": 1,
+  "pins": [
+   "25",
+   "26"
+  ],
+  "geometry": "289415883390252e3e915645ade1181077a20e3f"
+ },
+ "basis:pe": {
+  "version": 1,
+  "pins": [
+   "PE"
+  ],
+  "geometry": "3bd2193cc13762ff4927cc7331f7455f3d49892f"
+ },
+ "basis:relais-ansprech": {
+  "version": 1,
+  "pins": [
+   "A1",
+   "A2"
+  ],
+  "geometry": "0e5dc6d65c83f05e5e1ffc1a258fb3d7c0e5eefc"
+ },
+ "basis:relais-ansprech-rueckfall": {
+  "version": 1,
+  "pins": [
+   "A1",
+   "A2"
+  ],
+  "geometry": "91510954b79611a2739f4c17e0dabfe6d596bbfa"
+ },
+ "basis:relais-rueckfall": {
+  "version": 1,
+  "pins": [
+   "A1",
+   "A2"
+  ],
+  "geometry": "6b87081d9abd7f23fae1d4eff835e54f5dc5ad1c"
+ },
+ "basis:relais-spule": {
+  "version": 1,
+  "pins": [
+   "A1",
+   "A2"
+  ],
+  "geometry": "8ba32fe86d89b67827c6f033b077b5ca7f50157c"
+ },
+ "basis:schalter": {
+  "version": 1,
+  "pins": [
+   "13",
+   "14"
+  ],
+  "geometry": "eb78c9f5ddaaf9b15a37c60a71ea48b69de2e751"
+ },
+ "basis:schliesser": {
+  "version": 1,
+  "pins": [
+   "13",
+   "14"
+  ],
+  "geometry": "e201b091fde61fa6e855d55ed9fa4a7c29210bbf"
+ },
+ "basis:schliesser-ansprech": {
+  "version": 1,
+  "pins": [
+   "17",
+   "18"
+  ],
+  "geometry": "50bacb4db6e6b285bf85548635b5fac3422077cb"
+ },
+ "basis:schliesser-rueckfall": {
+  "version": 1,
+  "pins": [
+   "17",
+   "18"
+  ],
+  "geometry": "c89fe7d00086de8d5f4f12b0d9caa71565d62f1a"
+ },
+ "basis:schrittschalter": {
+  "version": 1,
+  "pins": [
+   "A1",
+   "A2"
+  ],
+  "geometry": "5175e9179fb6011e37ff2cefeca3d952d528fc51"
+ },
+ "basis:schuetz-spule": {
+  "version": 1,
+  "pins": [
+   "A1",
+   "A2"
+  ],
+  "geometry": "8ba32fe86d89b67827c6f033b077b5ca7f50157c"
+ },
+ "basis:sensor-3l": {
+  "version": 1,
+  "pins": [
+   "BN",
+   "BU",
+   "BK"
+  ],
+  "geometry": "786369f278e169b3dccc671e97cd91eba64b619a"
+ },
+ "basis:sicherung": {
+  "version": 1,
+  "pins": [
+   "1",
+   "2"
+  ],
+  "geometry": "e6af4ee8f6002cf3e9acc6f75851412228527c9e"
+ },
+ "basis:sicherung-3p": {
+  "version": 2,
+  "pins": [
+   "1",
+   "2",
+   "3",
+   "4",
+   "5",
+   "6"
+  ],
+  "geometry": "5ba4dbccd01413e0cb9aa2f23c95f6a0544316be"
+ },
+ "basis:steckverbinder": {
+  "version": 1,
+  "pins": [
+   "1",
+   "2"
+  ],
+  "geometry": "4b8cff782fb0418b697bed8248a3e6e228548225"
+ },
+ "basis:switch-5": {
+  "version": 1,
+  "pins": [
+   "+",
+   "-",
+   "1",
+   "2",
+   "3",
+   "4",
+   "5"
+  ],
+  "geometry": "47931784c9053dd1679df6e82f0bf613fb84b486"
+ },
+ "basis:switch-8": {
+  "version": 1,
+  "pins": [
+   "+",
+   "-",
+   "1",
+   "2",
+   "3",
+   "4",
+   "5",
+   "6",
+   "7",
+   "8"
+  ],
+  "geometry": "7d94da3450cca1d057705cb70e91bfe3561fd27c"
+ },
+ "basis:taster-oe": {
+  "version": 1,
+  "pins": [
+   "21",
+   "22"
+  ],
+  "geometry": "ec9b0123d85efcf96996f1eb48960340b29f01af"
+ },
+ "basis:taster-s": {
+  "version": 1,
+  "pins": [
+   "13",
+   "14"
+  ],
+  "geometry": "1890aba7bc488af143e945e9bfb70903ece87c4c"
+ },
+ "basis:trafo": {
+  "version": 2,
+  "pins": [
+   "1.1",
+   "2.1",
+   "1.2",
+   "2.2"
+  ],
+  "geometry": "0d836e4756bcd8de82b6f005f8b196ae2410ee39"
+ },
+ "basis:ueberlastrelais-3p": {
+  "version": 2,
+  "pins": [
+   "1",
+   "2",
+   "3",
+   "4",
+   "5",
+   "6"
+  ],
+  "geometry": "25307bcc548c1033f6003c30f7f7f0c7105878cc"
+ },
+ "basis:ueberspannung-1p": {
+  "version": 2,
+  "pins": [
+   "L",
+   "PE"
+  ],
+  "geometry": "72b95295bdfa6e56cdbaa50ce1b0063f9e2c8112"
+ },
+ "basis:ueberspannung-1p-melde": {
+  "version": 2,
+  "pins": [
+   "L",
+   "PE",
+   "11",
+   "12",
+   "14"
+  ],
+  "geometry": "02279bc65833ac279e37eff7b4a62e3d04d73edd"
+ },
+ "basis:ueberspannung-2p": {
+  "version": 2,
+  "pins": [
+   "L",
+   "N",
+   "PE"
+  ],
+  "geometry": "8a0a92040994823c1a71b8fe7a8b90a0c0f6bae9"
+ },
+ "basis:ueberspannung-2p-melde": {
+  "version": 2,
+  "pins": [
+   "L",
+   "N",
+   "PE",
+   "11",
+   "12",
+   "14"
+  ],
+  "geometry": "106b38bd5764db45c82b147c03f4f909394d8d1d"
+ },
+ "basis:ueberspannung-3p": {
+  "version": 2,
+  "pins": [
+   "L1",
+   "L2",
+   "L3",
+   "PE"
+  ],
+  "geometry": "9a88c1e31670c128a693a21a1c9e1dc93e0ed4c9"
+ },
+ "basis:ueberspannung-3p-melde": {
+  "version": 2,
+  "pins": [
+   "L1",
+   "L2",
+   "L3",
+   "PE",
+   "11",
+   "12",
+   "14"
+  ],
+  "geometry": "c571c34d85dd45f5db6a44bb91fd3e4f29723b48"
+ },
+ "basis:ueberspannung-4p": {
+  "version": 2,
+  "pins": [
+   "L1",
+   "L2",
+   "L3",
+   "N",
+   "PE"
+  ],
+  "geometry": "c51945dabc9381332046e9b3db079105670e191a"
+ },
+ "basis:ueberspannung-4p-melde": {
+  "version": 2,
+  "pins": [
+   "L1",
+   "L2",
+   "L3",
+   "N",
+   "PE",
+   "11",
+   "12",
+   "14"
+  ],
+  "geometry": "529f020685938c75e8850ab29d437a42e7961711"
+ },
+ "basis:wechsler": {
+  "version": 1,
+  "pins": [
+   "12",
+   "14",
+   "11"
+  ],
+  "geometry": "5f1c8f5ea50a9aacbdf29449b146fd44e18a68c4"
+ },
+ "dmx4all:artnet-dmx-mux16": {
+  "version": 2,
+  "pins": [
+   "GND",
+   "V+",
+   "Ethernet",
+   "GND~2",
+   "DMX-",
+   "DMX+",
+   "IN1",
+   "IN2",
+   "IN3",
+   "IN4",
+   "IN5",
+   "IN6",
+   "IN7",
+   "IN8",
+   "IN9",
+   "IN10",
+   "IN11",
+   "IN12",
+   "IN13",
+   "IN14",
+   "IN15",
+   "IN16",
+   "GND~3",
+   "+5V"
+  ],
+  "geometry": "e837e1d7e38acded55ccf0e8bce54de07fcd18ff"
+ },
+ "dmx4all:artnet-dmx-mux24": {
+  "version": 2,
+  "pins": [
+   "GND",
+   "V+",
+   "Ethernet",
+   "IN24",
+   "IN23",
+   "IN22",
+   "IN21",
+   "IN20",
+   "IN19",
+   "IN18",
+   "IN17",
+   "+5V",
+   "GND~2",
+   "DMX-",
+   "DMX+",
+   "IN1",
+   "IN2",
+   "IN3",
+   "IN4",
+   "IN5",
+   "IN6",
+   "IN7",
+   "IN8",
+   "IN9",
+   "IN10",
+   "IN11",
+   "IN12",
+   "IN13",
+   "IN14",
+   "IN15",
+   "IN16",
+   "GND~3",
+   "+5V~2"
+  ],
+  "geometry": "6e5b8c4105e148b20dc0e14e6606bcda4a1fdfc2"
+ },
+ "dmx4all:artnet-led-dimmer-4-mk2": {
+  "version": 2,
+  "pins": [
+   "Ethernet",
+   "GND",
+   "V+",
+   "OUT4",
+   "OUT3",
+   "OUT2",
+   "OUT1",
+   "V+~2"
+  ],
+  "geometry": "cf810892e0b8ec3c4631a5e006bcd0cad8ec18a9"
+ },
+ "dmx4all:artnet-led-dimmer-4-mk2-plus": {
+  "version": 2,
+  "pins": [
+   "Ethernet",
+   "GND",
+   "V+",
+   "OUT4",
+   "OUT3",
+   "OUT2",
+   "OUT1",
+   "V+~2"
+  ],
+  "geometry": "4dc5d307522602af58997bb13589963645e2087e"
+ },
+ "dmx4all:artnet-led-dimmer-6": {
+  "version": 2,
+  "pins": [
+   "GND",
+   "V+",
+   "Ethernet",
+   "IN1",
+   "IN2",
+   "GND~2",
+   "GND~3",
+   "OUT1",
+   "GND~4",
+   "OUT2",
+   "GND~5",
+   "OUT3",
+   "GND~6",
+   "OUT4",
+   "GND~7",
+   "OUT5",
+   "GND~8",
+   "OUT6"
+  ],
+  "geometry": "bec0659c5420e07a44bca5c91d9ced788c60a49c"
+ },
+ "dmx4all:artnet-led-dimmer-cc4": {
+  "version": 2,
+  "pins": [
+   "GND",
+   "V+",
+   "Ethernet",
+   "GND~2",
+   "DMX-",
+   "DMX+",
+   "OUT1-",
+   "OUT1-~2",
+   "OUT1+",
+   "OUT1+~2",
+   "OUT2-",
+   "OUT2-~2",
+   "OUT2+",
+   "OUT2+~2",
+   "OUT3-",
+   "OUT3-~2",
+   "OUT3+",
+   "OUT3+~2",
+   "OUT4-",
+   "OUT4-~2",
+   "OUT4+",
+   "OUT4+~2"
+  ],
+  "geometry": "b1041ad43b532ab201c32c6e10918922eec41413"
+ },
+ "dmx4all:artnet-multi-pixxcontrol": {
+  "version": 2,
+  "pins": [
+   "POWER 5V",
+   "Ethernet",
+   "CLK",
+   "GND",
+   "DATA"
+  ],
+  "geometry": "e8e916eaa24b6810ee71abc872d7fdf63468725e"
+ },
+ "dmx4all:artnet-pixxcontrol-px1": {
+  "version": 2,
+  "pins": [
+   "Ethernet",
+   "8-24V",
+   "GND",
+   "GND~2",
+   "DATA",
+   "CLK"
+  ],
+  "geometry": "0b48d8fae13998a9d68e9b6725de044a41d53f91"
+ },
+ "dmx4all:artnet-pixxcontrol-px2": {
+  "version": 2,
+  "pins": [
+   "Ethernet",
+   "8-24V",
+   "GND",
+   "CTRL +",
+   "CTRL -",
+   "GND~2",
+   "D1",
+   "C1",
+   "V1",
+   "GND~3",
+   "D2",
+   "C2",
+   "V2"
+  ],
+  "geometry": "aa38a0725731fdc1f5645d16616223d72f0996ba"
+ },
+ "dmx4all:artnet-pixxcontrol-px2-plus": {
+  "version": 2,
+  "pins": [
+   "Ethernet",
+   "8-24V",
+   "GND",
+   "CTRL +",
+   "CTRL -",
+   "GND~2",
+   "D1",
+   "C1",
+   "V1",
+   "GND~3",
+   "D2",
+   "C2",
+   "V2"
+  ],
+  "geometry": "cc6d50465a7334af502e136c8f4f9fa112fadb26"
+ },
+ "dmx4all:artnet-player-x16": {
+  "version": 2,
+  "pins": [
+   "GND",
+   "8-24V",
+   "Ethernet",
+   "DMX2 DMX+",
+   "DMX2 DMX-",
+   "DMX2 GND",
+   "DMX1 DMX+",
+   "DMX1 DMX-",
+   "DMX1 GND",
+   "IN1",
+   "IN2",
+   "IN3",
+   "IN4",
+   "IN5",
+   "IN6",
+   "IN7",
+   "IN8",
+   "GND~2"
+  ],
+  "geometry": "1967bc6db47c11f20ceaba1f40a0dc7d0c131bb4"
+ },
+ "dmx4all:artnet-player-x16-plus": {
+  "version": 2,
+  "pins": [
+   "GND",
+   "8-24V",
+   "Ethernet",
+   "DMX2 DMX+",
+   "DMX2 DMX-",
+   "DMX2 GND",
+   "DMX1 DMX+",
+   "DMX1 DMX-",
+   "DMX1 GND",
+   "IN1",
+   "IN2",
+   "IN3",
+   "IN4",
+   "IN5",
+   "IN6",
+   "IN7",
+   "IN8",
+   "GND~2"
+  ],
+  "geometry": "92083d5d541ef06e58bfbd4cb34b04f5f2c5bb1b"
+ },
+ "dmx4all:artnet-player-x4": {
+  "version": 2,
+  "pins": [
+   "GND",
+   "8-24V",
+   "Ethernet",
+   "DMX2 DMX+",
+   "DMX2 DMX-",
+   "DMX2 GND",
+   "DMX1 DMX+",
+   "DMX1 DMX-",
+   "DMX1 GND",
+   "IN1",
+   "IN2",
+   "IN3",
+   "IN4",
+   "IN5",
+   "IN6",
+   "IN7",
+   "IN8",
+   "GND~2"
+  ],
+  "geometry": "bbb05ef3e1e854e8cc4cead67d4782018008dacb"
+ },
+ "dmx4all:artnet-player-x8": {
+  "version": 2,
+  "pins": [
+   "GND",
+   "8-24V",
+   "Ethernet",
+   "DMX2 DMX+",
+   "DMX2 DMX-",
+   "DMX2 GND",
+   "DMX1 DMX+",
+   "DMX1 DMX-",
+   "DMX1 GND",
+   "IN1",
+   "IN2",
+   "IN3",
+   "IN4",
+   "IN5",
+   "IN6",
+   "IN7",
+   "IN8",
+   "GND~2"
+  ],
+  "geometry": "42fed850890616b1412c9f4e3fb961ea6a46ebb2"
+ },
+ "dmx4all:artnet-relais-analog-interface-4": {
+  "version": 2,
+  "pins": [
+   "GND",
+   "V+",
+   "Ethernet",
+   "DMX+",
+   "DMX-",
+   "GND~2",
+   "1.1",
+   "1.2",
+   "2.1",
+   "2.2",
+   "3.1",
+   "3.2",
+   "4.1",
+   "4.2",
+   "GND/0V",
+   "ANALOG1",
+   "ANALOG2",
+   "ANALOG3",
+   "ANALOG4",
+   "GND/0V~2"
+  ],
+  "geometry": "0c99685bad4ccc8f688865adccdbb7bc58d1f222"
+ },
+ "dmx4all:dcf77-key": {
+  "version": 2,
+  "pins": [],
+  "geometry": "50efbdb29f1618365a09e92e2843e747e56819ce"
+ },
+ "dmx4all:dcf77-sensor": {
+  "version": 2,
+  "pins": [
+   "5-24V",
+   "GND",
+   "DATA"
+  ],
+  "geometry": "5fd6b7b007c42ab6cd8bf038a211490134bb135d"
+ },
+ "dmx4all:dmx-adressmodul-mit-led-display": {
+  "version": 2,
+  "pins": [
+   "DMX- IN",
+   "DMX+ IN",
+   "GND",
+   "DMX- OUT",
+   "DMX+ OUT",
+   "GND~2",
+   "+5V",
+   "GND~3"
+  ],
+  "geometry": "2f6dcaebcacfb586ed19b2d16784d512cec99566"
+ },
+ "dmx4all:dmx-analog-0-10v-1-kanal": {
+  "version": 2,
+  "pins": [
+   "DMX+",
+   "DMX-",
+   "GND",
+   "0V/GND",
+   "+12V",
+   "OUT+",
+   "0V"
+  ],
+  "geometry": "4285675cfbdc12848a4549f9305e461e8046d79c"
+ },
+ "dmx4all:dmx-analog-0-10v-8-kanal": {
+  "version": 2,
+  "pins": [
+   "DMX+",
+   "DMX-",
+   "GND",
+   "V+",
+   "GND~2",
+   "GND~3",
+   "GND~4",
+   "OUT1",
+   "OUT2",
+   "OUT3",
+   "OUT4",
+   "OUT5",
+   "OUT6",
+   "OUT7",
+   "OUT8"
+  ],
+  "geometry": "77cfd461c1fbc53979ec049ca590ca00b0ff5336"
+ },
+ "dmx4all:dmx-audio-unit": {
+  "version": 2,
+  "pins": [
+   "USB",
+   "LINE OUT",
+   "8-24V",
+   "GND/0V",
+   "GND",
+   "DMX-",
+   "DMX+"
+  ],
+  "geometry": "1bf225d7a85b4921c91252421622cd71da5ae5c9"
+ },
+ "dmx4all:dmx-dsi-dali-interface-8": {
+  "version": 2,
+  "pins": [
+   "DMX+",
+   "DMX-",
+   "GND",
+   "V+",
+   "GND~2",
+   "GND~3",
+   "GND~4",
+   "OUT1",
+   "OUT2",
+   "OUT3",
+   "OUT4",
+   "OUT5",
+   "OUT6",
+   "OUT7",
+   "OUT8"
+  ],
+  "geometry": "ade9481a21b47e6c2dac9a7c40c817187b878d36"
+ },
+ "dmx4all:dmx-iec62386-gateway": {
+  "version": 2,
+  "pins": [
+   "A",
+   "B",
+   "A~2",
+   "B~2",
+   "12-48V",
+   "GND",
+   "GND~2",
+   "DMX-",
+   "DMX+"
+  ],
+  "geometry": "cfe5b8c4cc50a3ccf620bc92f2e85115a067fdeb"
+ },
+ "dmx4all:dmx-led-dimmer-16xrgb": {
+  "version": 2,
+  "pins": [
+   "V+",
+   "GND",
+   "IN GND",
+   "IN DMX-",
+   "IN DMX+",
+   "OUT GND",
+   "OUT DMX-",
+   "OUT DMX+",
+   "IR DATA",
+   "IR GND",
+   "IR 5V",
+   "1 R",
+   "1 G",
+   "1 B",
+   "1 +",
+   "1 +~2",
+   "2 R",
+   "2 G",
+   "2 B",
+   "2 +",
+   "2 +~2",
+   "3 R",
+   "3 G",
+   "3 B",
+   "3 +",
+   "3 +~2",
+   "4 R",
+   "4 G",
+   "4 B",
+   "4 +",
+   "4 +~2",
+   "5 R",
+   "5 G",
+   "5 B",
+   "5 +",
+   "5 +~2",
+   "6 R",
+   "6 G",
+   "6 B",
+   "6 +",
+   "6 +~2",
+   "7 R",
+   "7 G",
+   "7 B",
+   "7 +",
+   "7 +~2",
+   "8 R",
+   "8 G",
+   "8 B",
+   "8 +",
+   "8 +~2",
+   "9 R",
+   "9 G",
+   "9 B",
+   "9 +",
+   "9 +~2",
+   "10 R",
+   "10 G",
+   "10 B",
+   "10 +",
+   "10 +~2",
+   "11 R",
+   "11 G",
+   "11 B",
+   "11 +",
+   "11 +~2",
+   "12 R",
+   "12 G",
+   "12 B",
+   "12 +",
+   "12 +~2",
+   "13 R",
+   "13 G",
+   "13 B",
+   "13 +",
+   "13 +~2",
+   "14 R",
+   "14 G",
+   "14 B",
+   "14 +",
+   "14 +~2",
+   "15 R",
+   "15 G",
+   "15 B",
+   "15 +",
+   "15 +~2",
+   "16 R",
+   "16 G",
+   "16 B",
+   "16 +",
+   "16 +~2"
+  ],
+  "geometry": "b42e0f95f7c65255d8fc6ebcc61827cd60a702a4"
+ },
+ "dmx4all:dmx-led-dimmer-4": {
+  "version": 2,
+  "pins": [
+   "GND",
+   "DMX-",
+   "DMX+",
+   "GND~2",
+   "V+",
+   "W (-)",
+   "B (-)",
+   "G (-)",
+   "R (-)",
+   "V+ (+)"
+  ],
+  "geometry": "52ac8ce2e05572a6de5d0595ec4dbca76a178b4b"
+ },
+ "dmx4all:dmx-led-dimmer-bb4-mk2": {
+  "version": 2,
+  "pins": [
+   "VIN 8-24V",
+   "GND",
+   "GND~2",
+   "LED1+",
+   "LED1-",
+   "LED2+",
+   "LED2-",
+   "LED3+",
+   "LED3-",
+   "LED4+",
+   "LED4-",
+   "DMX-",
+   "DMX+",
+   "GND~3"
+  ],
+  "geometry": "12d2602fd4965f004845c10ef17c9b1a5891a463"
+ },
+ "dmx4all:dmx-led-dimmer-cc1": {
+  "version": 2,
+  "pins": [
+   "GND",
+   "DMX-",
+   "DMX+",
+   "8-48V",
+   "GND~2",
+   "OUT-",
+   "OUT+"
+  ],
+  "geometry": "876dfc54e771887c6d42bd43ae8b3c29d28416eb"
+ },
+ "dmx4all:dmx-led-dimmer-cc4": {
+  "version": 2,
+  "pins": [
+   "GND",
+   "V+",
+   "GND~2",
+   "DMX-",
+   "DMX+",
+   "OUT1-",
+   "OUT1-~2",
+   "OUT1+",
+   "OUT1+~2",
+   "OUT2-",
+   "OUT2-~2",
+   "OUT2+",
+   "OUT2+~2",
+   "OUT3-",
+   "OUT3-~2",
+   "OUT3+",
+   "OUT3+~2",
+   "OUT4-",
+   "OUT4-~2",
+   "OUT4+",
+   "OUT4+~2"
+  ],
+  "geometry": "92e80b5628f695747f6265ee0ab3178673a433cc"
+ },
+ "dmx4all:dmx-led-dimmer-maxirgb-rdm": {
+  "version": 2,
+  "pins": [
+   "DMX+",
+   "DMX-",
+   "GND",
+   "GND~2",
+   "V+",
+   "B (-)",
+   "G (-)",
+   "R (-)",
+   "V (+)"
+  ],
+  "geometry": "3a098a5e5b524cfd2e958697d5920d46541e2948"
+ },
+ "dmx4all:dmx-led-dimmer-x9": {
+  "version": 2,
+  "pins": [
+   "GND",
+   "V+",
+   "CTRL",
+   "DMX+",
+   "DMX-",
+   "GND~2",
+   "GND~3",
+   "OUT1",
+   "GND~4",
+   "OUT2",
+   "GND~5",
+   "OUT3",
+   "GND~6",
+   "OUT4",
+   "GND~7",
+   "OUT5",
+   "GND~8",
+   "OUT6",
+   "GND~9",
+   "OUT7",
+   "GND~10",
+   "OUT8",
+   "GND~11",
+   "OUT9"
+  ],
+  "geometry": "e5927e7e30905d528f98e034d214db4d49a1aea6"
+ },
+ "dmx4all:dmx-led-dimmer-x9hr": {
+  "version": 2,
+  "pins": [
+   "GND",
+   "V+",
+   "CTRL",
+   "DMX+",
+   "DMX-",
+   "GND~2",
+   "GND~3",
+   "OUT1",
+   "GND~4",
+   "OUT2",
+   "GND~5",
+   "OUT3",
+   "GND~6",
+   "OUT4",
+   "GND~7",
+   "OUT5",
+   "GND~8",
+   "OUT6",
+   "GND~9",
+   "OUT7",
+   "GND~10",
+   "OUT8",
+   "GND~11",
+   "OUT9"
+  ],
+  "geometry": "94a9792c551807857eb4604d97c6372f15db4dc0"
+ },
+ "dmx4all:dmx-led-dimmer-x9hr-plus": {
+  "version": 2,
+  "pins": [
+   "GND",
+   "V+",
+   "CTRL",
+   "DMX+",
+   "DMX-",
+   "GND~2",
+   "GND~3",
+   "OUT1",
+   "GND~4",
+   "OUT2",
+   "GND~5",
+   "OUT3",
+   "GND~6",
+   "OUT4",
+   "GND~7",
+   "OUT5",
+   "GND~8",
+   "OUT6",
+   "GND~9",
+   "OUT7",
+   "GND~10",
+   "OUT8",
+   "GND~11",
+   "OUT9"
+  ],
+  "geometry": "072be4789d24a5cd14b2ba35f1c15922c92a48f1"
+ },
+ "dmx4all:dmx-led-dimmer-x9hrx": {
+  "version": 2,
+  "pins": [
+   "GND",
+   "V+",
+   "CTRL",
+   "DMX+",
+   "DMX-",
+   "GND~2",
+   "GND~3",
+   "OUT1",
+   "GND~4",
+   "OUT2",
+   "GND~5",
+   "OUT3",
+   "GND~6",
+   "OUT4",
+   "GND~7",
+   "OUT5",
+   "GND~8",
+   "OUT6",
+   "GND~9",
+   "OUT7",
+   "GND~10",
+   "OUT8",
+   "GND~11",
+   "OUT9"
+  ],
+  "geometry": "a074f92a68157747120bbc3cb44d4ba25f0008ec"
+ },
+ "dmx4all:dmx-led-dimmer-x9hrx-plus": {
+  "version": 2,
+  "pins": [
+   "GND",
+   "V+",
+   "CTRL",
+   "DMX+",
+   "DMX-",
+   "GND~2",
+   "GND~3",
+   "OUT1",
+   "GND~4",
+   "OUT2",
+   "GND~5",
+   "OUT3",
+   "GND~6",
+   "OUT4",
+   "GND~7",
+   "OUT5",
+   "GND~8",
+   "OUT6",
+   "GND~9",
+   "OUT7",
+   "GND~10",
+   "OUT8",
+   "GND~11",
+   "OUT9"
+  ],
+  "geometry": "e2c578cedad2cbc863edb5bc757ac3df23ba4248"
+ },
+ "dmx4all:dmx-led-dimmer-xs3": {
+  "version": 2,
+  "pins": [
+   "GND",
+   "DMX+",
+   "DMX-",
+   "12V +",
+   "12V -",
+   "OUT1",
+   "OUT2",
+   "OUT3",
+   "V+"
+  ],
+  "geometry": "4bd097fc6d3cc6dcd2dbb0d97d6b0ca7293e44de"
+ },
+ "dmx4all:dmx-merger-mk3-2in-1out": {
+  "version": 2,
+  "pins": [
+   "USB",
+   "GND",
+   "7-24V",
+   "GND~2",
+   "DMX1-",
+   "DMX1+",
+   "GND~3",
+   "DMX2-",
+   "DMX2+",
+   "GND~4",
+   "DMX OUT-",
+   "DMX OUT+"
+  ],
+  "geometry": "cbf6d888e57daa1d58ff2f6d9cf64562b1f0a0a2"
+ },
+ "dmx4all:dmx-pixxcontrol-dr": {
+  "version": 2,
+  "pins": [
+   "USB",
+   "GND",
+   "DMX-",
+   "DMX+",
+   "5-12V",
+   "GND~2",
+   "GND~3",
+   "DATA",
+   "CLOCK"
+  ],
+  "geometry": "e9c6934164653cfaa43a35a1d7f3c8d508658433"
+ },
+ "dmx4all:dmx-player-l-mk2": {
+  "version": 2,
+  "pins": [
+   "0V",
+   "7-24V",
+   "DIG-IN",
+   "USB",
+   "DMX+",
+   "DMX-",
+   "GND",
+   "PRG1",
+   "PRG2",
+   "PRG3",
+   "PRG4",
+   "PRG5",
+   "PRG6",
+   "PRG7",
+   "PRG8",
+   "PRG9",
+   "PRG10",
+   "SPD+",
+   "SPD-",
+   "INTENS+",
+   "INTENS-",
+   "TRIGGER",
+   "IR",
+   "SCL",
+   "SDA",
+   "GND~2",
+   "+5V"
+  ],
+  "geometry": "f94ab1fc93c16023ffb7e752c4e050f1b06b93ac"
+ },
+ "dmx4all:dmx-player-xs": {
+  "version": 2,
+  "pins": [
+   "RS232",
+   "V+",
+   "GND",
+   "GND~2",
+   "DMX-",
+   "DMX+"
+  ],
+  "geometry": "6b1b3e98212cec8ce6c0e42f9d2f9cbc5e798588"
+ },
+ "dmx4all:dmx-pwm-8": {
+  "version": 2,
+  "pins": [
+   "DMX+",
+   "DMX-",
+   "GND",
+   "GND~2",
+   "V+",
+   "PWM1",
+   "PWM2",
+   "PWM3",
+   "PWM4",
+   "PWM5",
+   "PWM6",
+   "PWM8",
+   "0V",
+   "5V"
+  ],
+  "geometry": "44c6ddbb296d31700c7e35495aa64ac8d841412b"
+ },
+ "dmx4all:dmx-relais-2": {
+  "version": 2,
+  "pins": [
+   "1.1",
+   "1.2",
+   "1.3",
+   "2.1",
+   "2.2",
+   "2.3",
+   "12-24V",
+   "GND",
+   "DMX+",
+   "DMX-",
+   "GND~2"
+  ],
+  "geometry": "7569e20016223f20e09fe7c4824121fb0d5cd4e1"
+ },
+ "dmx4all:dmx-relais-2-inrush": {
+  "version": 2,
+  "pins": [
+   "1.1",
+   "1.2",
+   "2.1",
+   "2.2",
+   "12-24V",
+   "GND",
+   "DMX+",
+   "DMX-",
+   "GND~2"
+  ],
+  "geometry": "2761074198d75224707aebd0a6d8e7f9024455b9"
+ },
+ "dmx4all:dmx-relais-8-inrush": {
+  "version": 2,
+  "pins": [
+   "GND",
+   "V+",
+   "DMX+",
+   "DMX-",
+   "GND~2",
+   "1.1",
+   "1.2",
+   "2.1",
+   "2.2",
+   "3.1",
+   "3.2",
+   "4.1",
+   "4.2",
+   "5.1",
+   "5.2",
+   "6.1",
+   "6.2",
+   "7.1",
+   "7.2",
+   "8.1",
+   "8.2"
+  ],
+  "geometry": "2bfa0369e60d2e0b54e3029f12864d0330f3223c"
+ },
+ "dmx4all:dmx-relais-8-inrush-plus": {
+  "version": 2,
+  "pins": [
+   "GND",
+   "V+",
+   "DMX+",
+   "DMX-",
+   "GND~2",
+   "1.1",
+   "1.2",
+   "2.1",
+   "2.2",
+   "3.1",
+   "3.2",
+   "4.1",
+   "4.2",
+   "5.1",
+   "5.2",
+   "6.1",
+   "6.2",
+   "7.1",
+   "7.2",
+   "8.1",
+   "8.2"
+  ],
+  "geometry": "c06b26e13fb6bc7f00de86f7b13685a951b491f8"
+ },
+ "dmx4all:dmx-relais-analog-interface-1": {
+  "version": 2,
+  "pins": [
+   "GND",
+   "DMX-",
+   "DMX+",
+   "12-24V",
+   "GND/0V",
+   "ANALOG",
+   "1.1",
+   "1.2"
+  ],
+  "geometry": "3ace339b2584012a864a3407093085f8a6f00ab1"
+ },
+ "dmx4all:dmx-relais-analog-interface-4": {
+  "version": 2,
+  "pins": [
+   "GND",
+   "V+",
+   "GND~2",
+   "DMX-",
+   "DMX+",
+   "1.1",
+   "1.2",
+   "2.1",
+   "2.2",
+   "3.1",
+   "3.2",
+   "4.1",
+   "4.2",
+   "GND/0V",
+   "ANALOG1",
+   "ANALOG2",
+   "ANALOG3",
+   "ANALOG4",
+   "GND/0V~2"
+  ],
+  "geometry": "33bccea7f9dbf734f475073443b788f67342cf48"
+ },
+ "dmx4all:dmx-servo-control-2": {
+  "version": 2,
+  "pins": [
+   "DMX+",
+   "DMX-",
+   "GND",
+   "GND~2",
+   "V+",
+   "SERVO1",
+   "SERVO2"
+  ],
+  "geometry": "cae6c15c83674fcbf299ce8871e76429f8081128"
+ },
+ "dmx4all:dmx-splitter-4": {
+  "version": 2,
+  "pins": [
+   "GND",
+   "V+",
+   "IN DMX+",
+   "IN DMX-",
+   "IN GND",
+   "THRU DMX+",
+   "THRU DMX-",
+   "THRU GND",
+   "OUT1 GND",
+   "OUT1 DMX-",
+   "OUT1 DMX+",
+   "OUT2 GND",
+   "OUT2 DMX-",
+   "OUT2 DMX+",
+   "OUT3 GND",
+   "OUT3 DMX-",
+   "OUT3 DMX+",
+   "OUT4 GND",
+   "OUT4 DMX-",
+   "OUT4 DMX+"
+  ],
+  "geometry": "fbac55ee5047a88047a3e531827d7a730941ea2d"
+ },
+ "dmx4all:dmx-splitter-4-rdm": {
+  "version": 2,
+  "pins": [
+   "GND",
+   "8-24V",
+   "IN DMX+",
+   "IN DMX-",
+   "IN GND",
+   "OUT1 GND",
+   "OUT1 DMX-",
+   "OUT1 DMX+",
+   "OUT2 GND",
+   "OUT2 DMX-",
+   "OUT2 DMX+",
+   "OUT3 GND",
+   "OUT3 DMX-",
+   "OUT3 DMX+",
+   "OUT4 GND",
+   "OUT4 DMX-",
+   "OUT4 DMX+"
+  ],
+  "geometry": "654655eff39f1e43428de3b0322e98c816a6b21c"
+ },
+ "dmx4all:dmx-splitter-4-rdm-plus": {
+  "version": 2,
+  "pins": [
+   "GND",
+   "8-24V",
+   "IN DMX+",
+   "IN DMX-",
+   "IN GND",
+   "OUT1 GND",
+   "OUT1 DMX-",
+   "OUT1 DMX+",
+   "OUT2 GND",
+   "OUT2 DMX-",
+   "OUT2 DMX+",
+   "OUT3 GND",
+   "OUT3 DMX-",
+   "OUT3 DMX+",
+   "OUT4 GND",
+   "OUT4 DMX-",
+   "OUT4 DMX+"
+  ],
+  "geometry": "5550c94ef9c25adeea295abf245e02b3e383d008"
+ },
+ "dmx4all:dmx-splitter-6": {
+  "version": 2,
+  "pins": [
+   "GND",
+   "8-24V",
+   "IN DMX+",
+   "IN DMX-",
+   "IN GND",
+   "THRU DMX+",
+   "THRU DMX-",
+   "THRU GND",
+   "OUT1 GND",
+   "OUT1 DMX-",
+   "OUT1 DMX+",
+   "OUT2 GND",
+   "OUT2 DMX-",
+   "OUT2 DMX+",
+   "OUT3 GND",
+   "OUT3 DMX-",
+   "OUT3 DMX+",
+   "OUT4 GND",
+   "OUT4 DMX-",
+   "OUT4 DMX+",
+   "OUT5 GND",
+   "OUT5 DMX-",
+   "OUT5 DMX+",
+   "OUT6 GND",
+   "OUT6 DMX-",
+   "OUT6 DMX+"
+  ],
+  "geometry": "c5eb5ec84e3075c75206b1926220446eaabd372a"
+ },
+ "dmx4all:dmx-splitter-6-plus": {
+  "version": 2,
+  "pins": [
+   "GND",
+   "8-24V",
+   "IN DMX+",
+   "IN DMX-",
+   "IN GND",
+   "THRU DMX+",
+   "THRU DMX-",
+   "THRU GND",
+   "OUT1 GND",
+   "OUT1 DMX-",
+   "OUT1 DMX+",
+   "OUT2 GND",
+   "OUT2 DMX-",
+   "OUT2 DMX+",
+   "OUT3 GND",
+   "OUT3 DMX-",
+   "OUT3 DMX+",
+   "OUT4 GND",
+   "OUT4 DMX-",
+   "OUT4 DMX+",
+   "OUT5 GND",
+   "OUT5 DMX-",
+   "OUT5 DMX+",
+   "OUT6 GND",
+   "OUT6 DMX-",
+   "OUT6 DMX+"
+  ],
+  "geometry": "88aa952f75d4099a740925a3d4463a3f4dc6696c"
+ },
+ "dmx4all:dmx-stage-profi-1-1-poe-xlr3": {
+  "version": 2,
+  "pins": [
+   "USB / POWER 5V",
+   "Ethernet",
+   "GND",
+   "DMX-",
+   "DMX+"
+  ],
+  "geometry": "e2f58d7ed0e44af100ae9a2a0a15ae709b63a416"
+ },
+ "dmx4all:dmx-stage-profi-1-1-poe-xlr5": {
+  "version": 2,
+  "pins": [
+   "USB / POWER 5V",
+   "Ethernet",
+   "GND",
+   "DMX-",
+   "DMX+"
+  ],
+  "geometry": "b0f31db537830624e241633e682f3664d8248586"
+ },
+ "dmx4all:dmx-stage-profi-1-1-rdm": {
+  "version": 2,
+  "pins": [
+   "USB / POWER 5V",
+   "Ethernet",
+   "GND",
+   "DMX-",
+   "DMX+"
+  ],
+  "geometry": "dddf7c2d0e807d109e635460f0f85cdec1a0479e"
+ },
+ "dmx4all:dmx-stage-profi-1-1-rdm-xlr5": {
+  "version": 2,
+  "pins": [
+   "USB / POWER 5V",
+   "Ethernet",
+   "GND",
+   "DMX-",
+   "DMX+"
+  ],
+  "geometry": "ffac885bffaed3b79bff9272b6610407e1bed411"
+ },
+ "dmx4all:dmx-stepper-rdm": {
+  "version": 2,
+  "pins": [
+   "GND",
+   "V+",
+   "GND~2",
+   "DMX-",
+   "DMX+",
+   "2B",
+   "2A",
+   "1B",
+   "1A",
+   "IN2",
+   "IN1",
+   "GND~3"
+  ],
+  "geometry": "dfa77b7c47c812b7ee5054ee00a7c8b13739d7eb"
+ },
+ "dmx4all:dmx-twinpoe-ap-rdm": {
+  "version": 2,
+  "pins": [
+   "DMX1+",
+   "DMX1-",
+   "GND1",
+   "DMX2+",
+   "DMX2-",
+   "GND2",
+   "1",
+   "2",
+   "3",
+   "4",
+   "5",
+   "6",
+   "7",
+   "8"
+  ],
+  "geometry": "4531ebc90ba587caf0cd1635a351d78f80323da0"
+ },
+ "dmx4all:dmx-universal-demux": {
+  "version": 2,
+  "pins": [
+   "DMX+",
+   "DMX-",
+   "GND",
+   "V+",
+   "GND~2",
+   "GND~3",
+   "GND~4",
+   "OUT1",
+   "OUT2",
+   "OUT3",
+   "OUT4",
+   "OUT5",
+   "OUT6",
+   "OUT7",
+   "OUT8"
+  ],
+  "geometry": "2b60aa8e4416fa652f071e4c5e703c91379ad449"
+ },
+ "dmx4all:dmx-universe-dr1-1-rdm": {
+  "version": 2,
+  "pins": [
+   "Ethernet",
+   "8-24V",
+   "GND",
+   "GND~2",
+   "DMX+",
+   "DMX-"
+  ],
+  "geometry": "ca0ae7fa078587eb28c2b69285b4c04d8093b421"
+ },
+ "dmx4all:hub75e-dot-matrix-control": {
+  "version": 2,
+  "pins": [
+   "Ethernet",
+   "GND",
+   "+5V",
+   "HUB75E"
+  ],
+  "geometry": "3a43488953ab631d948a9eeb49ecfd3d1d64ad41"
+ },
+ "dmx4all:minipixx-3-5-rdm": {
+  "version": 2,
+  "pins": [
+   "GND",
+   "DMX-",
+   "DMX+",
+   "GND~2",
+   "DATA",
+   "5V"
+  ],
+  "geometry": "d43efd2864921b82748aa30a9ae970a61eb82612"
+ },
+ "dmx4all:minipixx-4-12-rdm": {
+  "version": 2,
+  "pins": [
+   "GND",
+   "DMX-",
+   "DMX+",
+   "GND~2",
+   "CLK",
+   "DATA",
+   "12V"
+  ],
+  "geometry": "a07726748d4d78fc5a9ea8b7a54b6705c248cca6"
+ },
+ "dmx4all:minipixx-4-5-rdm": {
+  "version": 2,
+  "pins": [
+   "GND",
+   "DMX-",
+   "DMX+",
+   "GND~2",
+   "CLK",
+   "DATA",
+   "5V"
+  ],
+  "geometry": "8851ba1ddae6892918cfdb9729f1f8dfd65be6f7"
+ },
+ "dmx4all:nanodmx-usb-interface": {
+  "version": 2,
+  "pins": [
+   "USB",
+   "DMX-OUT"
+  ],
+  "geometry": "8f5f8ba1d20e16404c14b2c18a0460a8aeb80f36"
+ },
+ "dmx4all:pixxrangeextender-12v": {
+  "version": 2,
+  "pins": [
+   "D",
+   "C",
+   "G",
+   "12V",
+   "DO",
+   "CO",
+   "GND"
+  ],
+  "geometry": "75199246059fc10a24b34c38c0c5e2c2a250a2f1"
+ },
+ "dmx4all:pixxrangeextender-5v": {
+  "version": 2,
+  "pins": [
+   "D",
+   "C",
+   "G",
+   "5V",
+   "DO",
+   "CO",
+   "GND"
+  ],
+  "geometry": "2ccd2a51b10056d8afacff5a90062fc3b22c90e5"
+ },
+ "dmx4all:pixxsplitter-dr8": {
+  "version": 2,
+  "pins": [],
+  "geometry": "59f3bc87c1aa750faf0181c23a01234ac18fa829"
+ },
+ "dmx4all:sd-player-8": {
+  "version": 2,
+  "pins": [
+   "EXT",
+   "GND",
+   "8-24V",
+   "GND~2",
+   "GND~3",
+   "DATA",
+   "CLK"
+  ],
+  "geometry": "dc0a320e656dc50eb9906cd0f60e70e6a4568431"
+ },
+ "dmx4all:twi-analog-extension": {
+  "version": 2,
+  "pins": [
+   "+5V",
+   "GND",
+   "SDA",
+   "SCL"
+  ],
+  "geometry": "98ca807bbf519b0899c2c84a80c102604ee74691"
+ },
+ "dmx4all:twi-programmdisplay-extension": {
+  "version": 2,
+  "pins": [
+   "+5V",
+   "GND",
+   "SDA",
+   "SCL"
+  ],
+  "geometry": "920094643fc9bd6dfdb758ca2e5404c439387567"
+ },
+ "dmx4all:wireless-artnet-dmx-11": {
+  "version": 2,
+  "pins": [
+   "Antenne",
+   "USB",
+   "GND",
+   "DMX-",
+   "DMX+",
+   "GND~2",
+   "V+"
+  ],
+  "geometry": "9a3cc7e70bf64c2d860b8a7d2e6ac2d137c3f269"
+ },
+ "eastron:sdm630-mbus": {
+  "version": 1,
+  "pins": [
+   "1",
+   "2",
+   "3",
+   "4",
+   "bus1",
+   "bus2",
+   "P1 -",
+   "P1 +",
+   "P2 -",
+   "P2 +",
+   "5",
+   "6",
+   "7",
+   "8"
+  ],
+  "geometry": "d31b84000d5cef68fbbb1eec740a27b0187d0f52"
+ },
+ "eastron:sdm630-modbus": {
+  "version": 1,
+  "pins": [
+   "1",
+   "2",
+   "3",
+   "4",
+   "B",
+   "A",
+   "G",
+   "P1 -",
+   "P1 +",
+   "P2 -",
+   "P2 +",
+   "5",
+   "6",
+   "7",
+   "8"
+  ],
+  "geometry": "d14dafac1e463203a63db128be50152ab3217430"
+ },
+ "eastron:sdm630-mt": {
+  "version": 1,
+  "pins": [
+   "1",
+   "2",
+   "3",
+   "4",
+   "B",
+   "A",
+   "G",
+   "P1 -",
+   "P1 +",
+   "P2 -",
+   "P2 +",
+   "5",
+   "6",
+   "7",
+   "8"
+  ],
+  "geometry": "16aa6480e6860723aef0b52f3831b8f1b212fffd"
+ },
+ "eastron:sdm630-pulse": {
+  "version": 1,
+  "pins": [
+   "1",
+   "2",
+   "3",
+   "4",
+   "P1 -",
+   "P1 +",
+   "P2 -",
+   "P2 +",
+   "5",
+   "6",
+   "7",
+   "8"
+  ],
+  "geometry": "f0fe86f8cf4268651582c27d458202ddaa46fd09"
+ },
+ "eastron:sdm630-std": {
+  "version": 1,
+  "pins": [
+   "1",
+   "2",
+   "3",
+   "4",
+   "B",
+   "A",
+   "G",
+   "P1 -",
+   "P1 +",
+   "P2 -",
+   "P2 +",
+   "5",
+   "6",
+   "7",
+   "8"
+  ],
+  "geometry": "cbce50f774a5fb212b426e4ce04e3d5b2f90f4f7"
+ },
+ "knx:spannungsversorgung": {
+  "version": 1,
+  "pins": [
+   "L",
+   "N",
+   "PE",
+   "KNX+",
+   "KNX-",
+   "AUX+",
+   "AUX-"
+  ],
+  "geometry": "6b639bf817116af692537902ec0908a21e5bb0b9"
+ },
+ "loxone:1-wire-extension": {
+  "version": 3,
+  "pins": [
+   "DQ",
+   "GND~2",
+   "VDD",
+   "+24V",
+   "GND",
+   "BU",
+   "WH"
+  ],
+  "geometry": "f52c9254c14b627fed926bab1676b4c54f6bb36e"
+ },
+ "loxone:ai-extension": {
+  "version": 3,
+  "pins": [
+   "AI1 +",
+   "AI1 -",
+   "AI2 +",
+   "AI2 -",
+   "AI3 +",
+   "AI3 -",
+   "AI4 +",
+   "AI4 -",
+   "AI5 +",
+   "AI5 -",
+   "AI6 +",
+   "AI6 -",
+   "AI7 +",
+   "AI7 -",
+   "AI8 +",
+   "AI8 -",
+   "+24V",
+   "GND",
+   "BU",
+   "WH"
+  ],
+  "geometry": "fd6b83fa01a1b368abcd7bcd04d3b662d145b190"
+ },
+ "loxone:air-base-extension": {
+  "version": 3,
+  "pins": [
+   "+24V",
+   "GND",
+   "BU",
+   "WH"
+  ],
+  "geometry": "6ed1d1647a78fbb68d64892ed8d783baac5c03ab"
+ },
+ "loxone:alarm-siren-air": {
+  "version": 3,
+  "pins": [
+   "OG",
+   "WH"
+  ],
+  "geometry": "ceed57e623473fdb18b9f4b11c8367eef7735f49"
+ },
+ "loxone:alarm-siren-tree": {
+  "version": 3,
+  "pins": [
+   "OG",
+   "WH",
+   "GN",
+   "WH~2"
+  ],
+  "geometry": "292ac4367ff7ebdb90f1a306a3fb5f15e3bf8081"
+ },
+ "loxone:ao-extension": {
+  "version": 3,
+  "pins": [
+   "AQ1",
+   "AQ2",
+   "AQ3",
+   "AQ4",
+   "+24V",
+   "GND",
+   "BU",
+   "WH"
+  ],
+  "geometry": "07ebc30ce99bccdc568e5e99d22e62c35473a236"
+ },
+ "loxone:audioserver": {
+  "version": 3,
+  "pins": [
+   "+24V",
+   "GND",
+   "GN",
+   "WH",
+   "LAN",
+   "SPKR 1L +",
+   "SPKR 1L -",
+   "SPKR 1R +",
+   "SPKR 1R -",
+   "SPKR 2L +",
+   "SPKR 2L -",
+   "SPKR 2R +",
+   "SPKR 2R -"
+  ],
+  "geometry": "36d43e7adbf756c25fed89dbc018bb984de1de2b"
+ },
+ "loxone:belimo-tree": {
+  "version": 3,
+  "pins": [
+   "+24V",
+   "GND",
+   "GN",
+   "WH",
+   "MP"
+  ],
+  "geometry": "51f647d06651be0b253fbf7b9303e5ecab3f71d6"
+ },
+ "loxone:button-air": {
+  "version": 3,
+  "pins": [],
+  "geometry": "134b1d498692367c6e3a4a896ec52c968667749b"
+ },
+ "loxone:cable-temperature-sensor": {
+  "version": 3,
+  "pins": [
+   "BN",
+   "WH",
+   "GN"
+  ],
+  "geometry": "ddd34fc73b29513e2b926649e2909d9e3f8e0ed5"
+ },
+ "loxone:current-transformer-40ma-100": {
+  "version": 3,
+  "pins": [
+   "S1",
+   "S2"
+  ],
+  "geometry": "d22e7abd1594dba263939943cc1b61f79ae13e43"
+ },
+ "loxone:current-transformer-40ma-25": {
+  "version": 3,
+  "pins": [
+   "S1",
+   "S2"
+  ],
+  "geometry": "c7b955161ccb4959313a7f04bd91a356afee91f6"
+ },
+ "loxone:current-transformer-5a-200": {
+  "version": 3,
+  "pins": [
+   "S1",
+   "S2"
+  ],
+  "geometry": "f808bd61c8ed077ddfb4a7508fedeca01416c2a7"
+ },
+ "loxone:current-transformer-5a-400": {
+  "version": 3,
+  "pins": [
+   "S1",
+   "S2"
+  ],
+  "geometry": "26549ab18228d5c89edb79129a6b8a7c6d76ffdf"
+ },
+ "loxone:dali-air": {
+  "version": 3,
+  "pins": [
+   "L",
+   "N",
+   "DA +",
+   "DA -"
+  ],
+  "geometry": "b87abd23859ee603655edd8773beaedfa0ff033b"
+ },
+ "loxone:dali-extension": {
+  "version": 3,
+  "pins": [
+   "DA +",
+   "DA -",
+   "+24V",
+   "GND",
+   "BU",
+   "WH"
+  ],
+  "geometry": "c6371221b8080ecef8ee6f7d97e234c10b2aaf3f"
+ },
+ "loxone:dali-extension-10": {
+  "version": 3,
+  "pins": [
+   "DA +",
+   "DA -",
+   "+24V",
+   "GND",
+   "BU",
+   "WH"
+  ],
+  "geometry": "7e4d5a207b44011522e214f99b3c2cd867bf87f4"
+ },
+ "loxone:damper-tree": {
+  "version": 3,
+  "pins": [
+   "24V",
+   "GND",
+   "G",
+   "W"
+  ],
+  "geometry": "f9fac029b47c3bc280d577cfc54132a25aebd987"
+ },
+ "loxone:di-extension": {
+  "version": 3,
+  "pins": [
+   "I1",
+   "I2",
+   "I3",
+   "I4",
+   "I5",
+   "I6",
+   "I7",
+   "I8",
+   "I9",
+   "I10",
+   "I11",
+   "I12",
+   "I13",
+   "I14",
+   "I15",
+   "I16",
+   "I17",
+   "I18",
+   "I19",
+   "I20",
+   "+24V",
+   "GND",
+   "BU",
+   "WH"
+  ],
+  "geometry": "c74dd6543e5beb67abf9397a298d117cc275d1d9"
+ },
+ "loxone:dimmer-extension": {
+  "version": 3,
+  "pins": [
+   "L",
+   "N",
+   "N~2",
+   "AQ1",
+   "L~2",
+   "N~3",
+   "N~4",
+   "AQ2",
+   "L~3",
+   "N~5",
+   "N~6",
+   "AQ3",
+   "L~4",
+   "N~7",
+   "N~8",
+   "AQ4",
+   "+24V",
+   "+24V~2",
+   "GND",
+   "GND~2",
+   "BU",
+   "WH",
+   "+24 out",
+   "I1",
+   "I2",
+   "I3",
+   "I4",
+   "I5",
+   "I6",
+   "I7",
+   "I8",
+   "GND~3"
+  ],
+  "geometry": "366cebc4fd0ab776a5be4a758740e55929e4fc46"
+ },
+ "loxone:dmx-extension": {
+  "version": 3,
+  "pins": [
+   "DMX -",
+   "GND~2",
+   "DMX +",
+   "+24V",
+   "GND",
+   "BU",
+   "WH"
+  ],
+  "geometry": "7f065bf47ee321c70b24285fb7d579e10c889ccd"
+ },
+ "loxone:door-window-contact-air": {
+  "version": 3,
+  "pins": [],
+  "geometry": "07fca9704c9924917d746c329e384bd02c2b93a4"
+ },
+ "loxone:door-window-contact-air-aa": {
+  "version": 3,
+  "pins": [],
+  "geometry": "17f548673e14bae8e490fb8c245fba0f19768d1a"
+ },
+ "loxone:energy-meter-1-phase-tree": {
+  "version": 3,
+  "pins": [
+   "L",
+   "N",
+   "+24V",
+   "GND",
+   "GN",
+   "WH",
+   "L~2",
+   "N~2"
+  ],
+  "geometry": "a71e76145438c67488277eb4ffc25e36da5c05d3"
+ },
+ "loxone:energy-meter-3-phase-tree": {
+  "version": 3,
+  "pins": [
+   "L1",
+   "L2",
+   "L3",
+   "N",
+   "+24V",
+   "GND",
+   "GN",
+   "WH",
+   "L1~2",
+   "L2~2",
+   "L3~2",
+   "N~2"
+  ],
+  "geometry": "12f27802190f37f5fb3127b294e1ff49ecd7f0e0"
+ },
+ "loxone:energy-meter-ct-40ma-tree": {
+  "version": 3,
+  "pins": [
+   "L1",
+   "L2",
+   "L3",
+   "N",
+   "+24V",
+   "GND",
+   "GN",
+   "WH",
+   "CT1 S1",
+   "CT1 S2",
+   "CT2 S1",
+   "CT2 S2",
+   "CT3 S1",
+   "CT3 S2"
+  ],
+  "geometry": "35088697bc2f9ed3843187b4b6d7aa2551d8210c"
+ },
+ "loxone:energy-meter-ct-5a-tree": {
+  "version": 3,
+  "pins": [
+   "L1",
+   "L2",
+   "L3",
+   "N",
+   "+24V",
+   "GND",
+   "GN",
+   "WH",
+   "CT1 S1",
+   "CT1 S2",
+   "CT2 S1",
+   "CT2 S2",
+   "CT3 S1",
+   "CT3 S2"
+  ],
+  "geometry": "487fb064c834750f575876b8c6dee70f47c15d7b"
+ },
+ "loxone:enocean-extension": {
+  "version": 3,
+  "pins": [
+   "+24V",
+   "GND",
+   "BU",
+   "WH"
+  ],
+  "geometry": "d7d176913e8a7a66e2e2f3b7b5634530b61da446"
+ },
+ "loxone:flush-presence-sensor-tree": {
+  "version": 3,
+  "pins": [
+   "+24V",
+   "GND",
+   "GN",
+   "WH/GN"
+  ],
+  "geometry": "0c55359d09883162ff24a66d13bef6faf2871d9e"
+ },
+ "loxone:froeling-extension": {
+  "version": 3,
+  "pins": [
+   "Rx",
+   "GND~2",
+   "Tx",
+   "+24V",
+   "GND",
+   "BU",
+   "WH"
+  ],
+  "geometry": "669c28a68b4fda740fe912f8c9c3f5db192271c0"
+ },
+ "loxone:intercom": {
+  "version": 3,
+  "pins": [
+   "WH",
+   "GN",
+   "WH~2",
+   "OG",
+   "TX-",
+   "TX+",
+   "RX-",
+   "RX+"
+  ],
+  "geometry": "952c17e6109bfade2b29c4034169d3cbd54e5802"
+ },
+ "loxone:internorm-extension": {
+  "version": 3,
+  "pins": [
+   "+24V",
+   "GND",
+   "BU",
+   "WH"
+  ],
+  "geometry": "29019f7f38d85eccbfecfb15e5759352e3fe73c8"
+ },
+ "loxone:ir-control-air": {
+  "version": 3,
+  "pins": [
+   "USB"
+  ],
+  "geometry": "940c54b7555862c10bc1f11f79055e1d4fee3c3c"
+ },
+ "loxone:ir-meter-reader-air": {
+  "version": 3,
+  "pins": [
+   "+",
+   "-"
+  ],
+  "geometry": "56dbb21cfa0d42598ee0e938bbb4b53610e5daae"
+ },
+ "loxone:knx-extension": {
+  "version": 3,
+  "pins": [
+   "KNX+",
+   "KNX-",
+   "+24V",
+   "GND",
+   "BU",
+   "WH"
+  ],
+  "geometry": "6187aa7e5b83a62dab5ebde5de44d270bd275d9e"
+ },
+ "loxone:led-ceiling-light-rgbw-air": {
+  "version": 3,
+  "pins": [
+   "L",
+   "PE",
+   "N"
+  ],
+  "geometry": "0a8d89592dca93e9f9c348f5eb6d3ebbea3b3da3"
+ },
+ "loxone:led-ceiling-light-rgbw-tree": {
+  "version": 3,
+  "pins": [
+   "WH",
+   "GN",
+   "GND",
+   "+24V"
+  ],
+  "geometry": "a29fbcba862dfdca1b3160351f3794c28e17c2e1"
+ },
+ "loxone:led-spot-rgbw-pwm-gen1": {
+  "version": 3,
+  "pins": [],
+  "geometry": "7961e9f5da8389e8fc81d83c6631d4f61136595f"
+ },
+ "loxone:led-spot-rgbw-tree": {
+  "version": 3,
+  "pins": [
+   "+24V",
+   "GND",
+   "GN",
+   "WH"
+  ],
+  "geometry": "ec21c040d66414d470844914bb68a5606b46c07f"
+ },
+ "loxone:led-spot-ww": {
+  "version": 3,
+  "pins": [
+   "+24V",
+   "GND"
+  ],
+  "geometry": "6b48110bf88d78e518f41c64b294202b28885b36"
+ },
+ "loxone:led-spot-ww-tree-gen1": {
+  "version": 3,
+  "pins": [],
+  "geometry": "73f2f884687c9505370cf634e84abd63304874d8"
+ },
+ "loxone:m-bus-extension": {
+  "version": 3,
+  "pins": [
+   "M -",
+   "M +",
+   "+24V",
+   "GND",
+   "BU",
+   "WH"
+  ],
+  "geometry": "6adb1a0b625f54c24921af6e56ce26572b9058de"
+ },
+ "loxone:miniserver": {
+  "version": 3,
+  "pins": [
+   "+24V",
+   "GND",
+   "BU",
+   "WH",
+   "GN",
+   "WH~2",
+   "I1",
+   "I2",
+   "I3",
+   "I4",
+   "I5",
+   "I6",
+   "I7",
+   "I8",
+   "AI1",
+   "AI2",
+   "AI3",
+   "AI4",
+   "LAN",
+   "Q1.1",
+   "Q1.2",
+   "Q2.1",
+   "Q2.2",
+   "Q3.1",
+   "Q3.2",
+   "Q4.1",
+   "Q4.2",
+   "Q5.1",
+   "Q5.2",
+   "Q6.1",
+   "Q6.2",
+   "Q7.1",
+   "Q7.2",
+   "Q8.1",
+   "Q8.2"
+  ],
+  "geometry": "45d62995e12a04b9eb50fa18f1fa4f4e29a80fa2"
+ },
+ "loxone:miniserver-compact": {
+  "version": 3,
+  "pins": [
+   "+24V",
+   "GND",
+   "BU",
+   "WH",
+   "GN",
+   "WH~2",
+   "GN~2",
+   "WH~3",
+   "I1",
+   "I2",
+   "I3",
+   "I4",
+   "LAN",
+   "Q1.1",
+   "Q1.2",
+   "Q2.1",
+   "Q2.2"
+  ],
+  "geometry": "e597b971432fcd4f2099eb4d83eb6313117db94a"
+ },
+ "loxone:miniserver-go": {
+  "version": 3,
+  "pins": [
+   "GND",
+   "+",
+   "-",
+   "LAN",
+   "USB"
+  ],
+  "geometry": "4ee2186b6b29534a20b1de44245e81e2d6160b0a"
+ },
+ "loxone:modbus-air": {
+  "version": 3,
+  "pins": [
+   "+24V",
+   "GND",
+   "A",
+   "B",
+   "GND~2"
+  ],
+  "geometry": "b339477a4e7d336bd12a6703f134d5ace086e527"
+ },
+ "loxone:modbus-extension": {
+  "version": 3,
+  "pins": [
+   "B",
+   "GND~2",
+   "A",
+   "+24V",
+   "GND",
+   "BU",
+   "WH"
+  ],
+  "geometry": "425659a162163efaba51ecbd7e4395e5078aa8dd"
+ },
+ "loxone:multi-extension-air": {
+  "version": 3,
+  "pins": [
+   "I1",
+   "I2",
+   "I3",
+   "I4",
+   "I5",
+   "I6",
+   "I7",
+   "I8",
+   "I9",
+   "I10",
+   "I11",
+   "I12",
+   "DQ",
+   "GND~2",
+   "VDD",
+   "+",
+   "W",
+   "B",
+   "G",
+   "R",
+   "GND~3",
+   "+24V",
+   "GND",
+   "Q1.1",
+   "Q1.2",
+   "Q2.1",
+   "Q2.2",
+   "Q3.1",
+   "Q3.2",
+   "Q4.1",
+   "Q4.2",
+   "Q5.1",
+   "Q5.2",
+   "Q6.1",
+   "Q6.2",
+   "Q7.1",
+   "Q7.2",
+   "Q8.1",
+   "Q8.2"
+  ],
+  "geometry": "c825bb628c938ca7229a36c198ff10d4001d7657"
+ },
+ "loxone:nano-2-relay-tree": {
+  "version": 3,
+  "pins": [
+   "24V",
+   "GND",
+   "Tree +",
+   "Tree -",
+   "UP",
+   "COMMON",
+   "DOWN"
+  ],
+  "geometry": "07134d8068888b98d8199ac8247823b719bc262a"
+ },
+ "loxone:nano-di-tree": {
+  "version": 3,
+  "pins": [
+   "+24V",
+   "GND",
+   "GN",
+   "WH",
+   "24V OUT",
+   "1",
+   "2",
+   "3",
+   "4",
+   "5",
+   "6"
+  ],
+  "geometry": "74a1f6287e2b453702f8f7d2d9c8f512c9ad4fd3"
+ },
+ "loxone:nano-dimmer-air": {
+  "version": 3,
+  "pins": [
+   "L",
+   "L~2",
+   "N",
+   "N~2",
+   "Dim 1",
+   "Dim 1 N",
+   "Dim 2",
+   "Dim 2 N"
+  ],
+  "geometry": "89e019c67d553d3a5058e6a1d178cc78c15fe1c7"
+ },
+ "loxone:nano-io-air": {
+  "version": 3,
+  "pins": [
+   "L",
+   "L~2",
+   "N",
+   "N~2",
+   "GND",
+   "I1",
+   "I2",
+   "I3",
+   "I4",
+   "I5",
+   "I6",
+   "24V OUT",
+   "L'.1",
+   "L'.2",
+   "Q1 N.1",
+   "Q1 N.2",
+   "L''.1",
+   "L''.2",
+   "Q2 N.1",
+   "Q2 N.2"
+  ],
+  "geometry": "cd5bd6a8d95f9ccd9e6668194695437126b218b8"
+ },
+ "loxone:nano-motor-controller-air": {
+  "version": 3,
+  "pins": [
+   "+24V",
+   "GND",
+   "A",
+   "B"
+  ],
+  "geometry": "6615eeb749fbd2362bdec066cacfffd338379050"
+ },
+ "loxone:nano-motor-controller-tree": {
+  "version": 3,
+  "pins": [
+   "+24V",
+   "GND",
+   "GN",
+   "WH",
+   "A",
+   "B"
+  ],
+  "geometry": "0e276123d153c5c28f9531b9a54da9886d82100b"
+ },
+ "loxone:nano-relay-air": {
+  "version": 3,
+  "pins": [
+   "Hot",
+   "Neutral",
+   "Load"
+  ],
+  "geometry": "d13f317ab38bc70c7f5f849dbc0072e5ad3335ff"
+ },
+ "loxone:nfc-code-touch-air": {
+  "version": 3,
+  "pins": [
+   "OG",
+   "WH"
+  ],
+  "geometry": "956303d1ab91e05a7b94ec7f1aaba2aae4a9c7c0"
+ },
+ "loxone:nfc-code-touch-nano": {
+  "version": 3,
+  "pins": [],
+  "geometry": "1ec4960c5134c1f829c2410e43ef1bf899f77905"
+ },
+ "loxone:nfc-code-touch-tree": {
+  "version": 3,
+  "pins": [
+   "OG",
+   "WH",
+   "GN",
+   "WH~2"
+  ],
+  "geometry": "d60517810c407f2f523011a5557e86b5756cfdfc"
+ },
+ "loxone:p1-meter-reader-air": {
+  "version": 3,
+  "pins": [
+   "P1"
+  ],
+  "geometry": "6052fa04575ccca08f29e0176c0f79ec45c1da51"
+ },
+ "loxone:pendulum-slim-rgbw": {
+  "version": 3,
+  "pins": [
+   "R",
+   "G",
+   "B",
+   "W",
+   "+24V"
+  ],
+  "geometry": "3be259c30d80bf6bc4a961be5d4109b998e54386"
+ },
+ "loxone:pendulum-slim-rgbw-tree": {
+  "version": 3,
+  "pins": [
+   "GN",
+   "+24V",
+   "GND",
+   "WH"
+  ],
+  "geometry": "f7789cc40c86ba8ae74ac03cc4c6bf688d1e6c70"
+ },
+ "loxone:presence-sensor-air": {
+  "version": 3,
+  "pins": [
+   "+",
+   "-"
+  ],
+  "geometry": "4b32ebb38885be365483dfdc222ebcc198b08620"
+ },
+ "loxone:presence-sensor-tree": {
+  "version": 3,
+  "pins": [
+   "24V",
+   "GND",
+   "G",
+   "W"
+  ],
+  "geometry": "9cc3fe854b98f26bf6a52a66dda00c3de924b294"
+ },
+ "loxone:relay-extension": {
+  "version": 3,
+  "pins": [
+   "Q1.1",
+   "Q1.2",
+   "Q2.1",
+   "Q2.2",
+   "Q3.1",
+   "Q3.2",
+   "Q4.1",
+   "Q4.2",
+   "Q5.1",
+   "Q5.2",
+   "Q6.1",
+   "Q6.2",
+   "Q7.1",
+   "Q7.2",
+   "Q8.1",
+   "Q8.2",
+   "+24V",
+   "GND",
+   "BU",
+   "WH",
+   "Q9.1",
+   "Q9.2",
+   "Q10.1",
+   "Q10.2",
+   "Q11.1",
+   "Q11.2",
+   "Q12.1",
+   "Q12.2",
+   "Q13.1",
+   "Q13.2",
+   "Q14.1",
+   "Q14.2"
+  ],
+  "geometry": "aa912a902bdd4066bf336934958a2a641fd30702"
+ },
+ "loxone:remote-air": {
+  "version": 3,
+  "pins": [],
+  "geometry": "b20d1870a4d22ac681db6622fe3dcfdc4e135c1f"
+ },
+ "loxone:rgbw-24v-compact-dimmer-air": {
+  "version": 3,
+  "pins": [
+   "+24V",
+   "GND",
+   "+24V~2",
+   "W",
+   "B",
+   "G",
+   "R"
+  ],
+  "geometry": "c73138a2010c59148a13e11b120399a9d618a396"
+ },
+ "loxone:rgbw-24v-compact-dimmer-tree": {
+  "version": 3,
+  "pins": [
+   "+24V",
+   "GND",
+   "GN",
+   "WH",
+   "+24V~2",
+   "W",
+   "B",
+   "G",
+   "R"
+  ],
+  "geometry": "3f7d486556f83bf53d6bba6420ab7d63b4da1f06"
+ },
+ "loxone:rgbw-24v-dimmer-air": {
+  "version": 3,
+  "pins": [
+   "+24V",
+   "GND",
+   "+24V~2",
+   "W",
+   "B",
+   "G",
+   "R"
+  ],
+  "geometry": "29f806f73b7d93368a592a514d294316e694a030"
+ },
+ "loxone:rgbw-24v-dimmer-tree": {
+  "version": 3,
+  "pins": [
+   "+24V",
+   "GND",
+   "GN",
+   "WH",
+   "+24V~2",
+   "W",
+   "B",
+   "G",
+   "R"
+  ],
+  "geometry": "998082d2e84935463b8d2494b982d7788effeb1d"
+ },
+ "loxone:room-comfort-sensor-air": {
+  "version": 3,
+  "pins": [
+   "24V",
+   "GND"
+  ],
+  "geometry": "88cb505356c7fac0bc185cce823c82bf1edc68de"
+ },
+ "loxone:room-comfort-sensor-tree": {
+  "version": 3,
+  "pins": [
+   "OG",
+   "WH",
+   "GN",
+   "WH~2"
+  ],
+  "geometry": "4642c738db75d53b4481308c02bd05220a3d655a"
+ },
+ "loxone:rs232-extension": {
+  "version": 3,
+  "pins": [
+   "Rx",
+   "GND~2",
+   "Tx",
+   "+24V",
+   "GND",
+   "BU",
+   "WH"
+  ],
+  "geometry": "d0c10e4f5b9a073cafc17f25d7dcf34dc11c8e0c"
+ },
+ "loxone:rs485-extension": {
+  "version": 3,
+  "pins": [
+   "B",
+   "GND~2",
+   "A",
+   "+24V",
+   "GND",
+   "BU",
+   "WH"
+  ],
+  "geometry": "3a3532d4612c8f305961af0012a6c3f8ffe49dc3"
+ },
+ "loxone:schueco-extension": {
+  "version": 3,
+  "pins": [
+   "B",
+   "GND~2",
+   "A",
+   "+24V",
+   "GND",
+   "BU",
+   "WH"
+  ],
+  "geometry": "3875c489649b6be799959953ce1e3607038ff424"
+ },
+ "loxone:shading-actuator-air": {
+  "version": 3,
+  "pins": [
+   "L",
+   "N",
+   "Ab",
+   "Auf",
+   "N Antrieb"
+  ],
+  "geometry": "9502caf3a8b17237fad565aff80d1dd01e25c518"
+ },
+ "loxone:smart-socket-air": {
+  "version": 3,
+  "pins": [],
+  "geometry": "cc0572467677c2ef7566ecfd41a4a21a9f512ed4"
+ },
+ "loxone:smoke-detector-air": {
+  "version": 3,
+  "pins": [],
+  "geometry": "34b3d3dc2ae826fd00a8de00a6e3f4537357034b"
+ },
+ "loxone:stereo-extension": {
+  "version": 3,
+  "pins": [
+   "+24V",
+   "GND",
+   "GN",
+   "WH",
+   "SPKR L +",
+   "SPKR L -",
+   "SPKR R +",
+   "SPKR R -"
+  ],
+  "geometry": "e76d99606b8a3e30e6f1629d2a2b8526408bf09b"
+ },
+ "loxone:temperature-sensor-set": {
+  "version": 3,
+  "pins": [],
+  "geometry": "61ce5c33e7b86f622cc7fe082bf5591d70c43340"
+ },
+ "loxone:touch-air": {
+  "version": 3,
+  "pins": [],
+  "geometry": "d97e684f00b657ddbc20a9341877e7892240216b"
+ },
+ "loxone:touch-for-nano": {
+  "version": 3,
+  "pins": [],
+  "geometry": "932b2e83e2ae44eae930ed47a21734ed0fcbe14c"
+ },
+ "loxone:touch-grill-air": {
+  "version": 3,
+  "pins": [
+   "USB"
+  ],
+  "geometry": "9d092c9f98ba51c8657caf3f849d5071ac5031eb"
+ },
+ "loxone:touch-nightlight-air": {
+  "version": 3,
+  "pins": [
+   "USB"
+  ],
+  "geometry": "77c664d23128f3f89c530f6a8f15781b5a81a7c6"
+ },
+ "loxone:touch-pure-air": {
+  "version": 3,
+  "pins": [
+   "OG",
+   "WH"
+  ],
+  "geometry": "112ce21a834ad2a539b7306b4184117a92aeaa8f"
+ },
+ "loxone:touch-pure-co2-tree": {
+  "version": 3,
+  "pins": [
+   "OG",
+   "WH",
+   "GN",
+   "WH~2"
+  ],
+  "geometry": "897920124a2215ae2e98a2432644633d55e46fa3"
+ },
+ "loxone:touch-pure-tree": {
+  "version": 3,
+  "pins": [
+   "OG",
+   "WH",
+   "GN",
+   "WH~2"
+  ],
+  "geometry": "29fa4e19a3565ce79821d844774438187c2d9d6b"
+ },
+ "loxone:touch-surface-air": {
+  "version": 3,
+  "pins": [
+   "OG",
+   "WH"
+  ],
+  "geometry": "a189726b909e43a94e122336ea4145704bff2655"
+ },
+ "loxone:touch-surface-tree": {
+  "version": 3,
+  "pins": [
+   "OG",
+   "WH",
+   "GN",
+   "WH~2"
+  ],
+  "geometry": "d01f0ea78c20a32a99ea6af6836065134ed31f71"
+ },
+ "loxone:touch-tree": {
+  "version": 3,
+  "pins": [
+   "24V",
+   "GND",
+   "G",
+   "W"
+  ],
+  "geometry": "390b2b61c49c2f1882a0fc830f62d31ad93ac47a"
+ },
+ "loxone:tree-to-air-bridge": {
+  "version": 3,
+  "pins": [
+   "24V",
+   "GND",
+   "G",
+   "W"
+  ],
+  "geometry": "3d437496c2d2999fe111570d6a74fcb7b8d40270"
+ },
+ "loxone:tubular-motor-air": {
+  "version": 3,
+  "pins": [],
+  "geometry": "45a00526c4ddcac7bfcef4dbaa29ceac8977956f"
+ },
+ "loxone:valve-actuator-air": {
+  "version": 3,
+  "pins": [
+   "GND",
+   "+24V"
+  ],
+  "geometry": "8467750e5e8d87c3c2fd74d68343437cf292e669"
+ },
+ "loxone:valve-actuator-tree": {
+  "version": 3,
+  "pins": [
+   "+24V",
+   "GND",
+   "GN",
+   "WH"
+  ],
+  "geometry": "71c90a75d68e9f833cbf61c048df908898d6fd3a"
+ },
+ "loxone:wallbox-11kw-air": {
+  "version": 3,
+  "pins": [
+   "PE",
+   "N",
+   "L1",
+   "L2",
+   "L3",
+   "+24V",
+   "GND",
+   "GN",
+   "WH",
+   "A",
+   "B"
+  ],
+  "geometry": "21c66080f7bc6989cee2f62fb6a4e1ca45f44ddc"
+ },
+ "loxone:wallbox-11kw-tree": {
+  "version": 3,
+  "pins": [
+   "PE",
+   "N",
+   "L1",
+   "L2",
+   "L3",
+   "+24V",
+   "GND",
+   "GN",
+   "WH",
+   "A",
+   "B"
+  ],
+  "geometry": "c633ef069fb948f5eee6d80b60197dd48b246013"
+ },
+ "loxone:wallbox-7kw-air": {
+  "version": 3,
+  "pins": [
+   "PE",
+   "N",
+   "L",
+   "+24V",
+   "GND",
+   "GN",
+   "WH",
+   "A",
+   "B"
+  ],
+  "geometry": "c7d7649f980bcb674bbcde9d843bb6e1339e799e"
+ },
+ "loxone:wallbox-7kw-tree": {
+  "version": 3,
+  "pins": [
+   "PE",
+   "N",
+   "L",
+   "+24V",
+   "GND",
+   "GN",
+   "WH",
+   "A",
+   "B"
+  ],
+  "geometry": "8864a000fcdb128df19d589e4d4fa54edc3e4dca"
+ },
+ "loxone:water-sensor-air": {
+  "version": 3,
+  "pins": [],
+  "geometry": "5cf51aed9103579f26c79da93ced9e70fd96e44c"
+ },
+ "loxone:water-sensor-air-aa": {
+  "version": 3,
+  "pins": [],
+  "geometry": "3717f9e74a7afd5dcbf10b9062ac10c06a2fbd20"
+ },
+ "loxone:weather-station-air": {
+  "version": 3,
+  "pins": [
+   "+24V",
+   "GND"
+  ],
+  "geometry": "078140e2da9f4d9d86b93da8b313f7616df55f63"
+ },
+ "loxone:weather-station-tree": {
+  "version": 3,
+  "pins": [
+   "+24V",
+   "GND",
+   "GN",
+   "WH"
+  ],
+  "geometry": "4a6a7008a9d8033469dc3f9da0b3bd0f8f317cc6"
+ },
+ "loxone:window-handle-air": {
+  "version": 3,
+  "pins": [],
+  "geometry": "b731ba7c97bdca8099778daf4dbe3a68239355a0"
+ },
+ "pulse:n1hfsw5-6-24v": {
+  "version": 1,
+  "pins": [
+   "L",
+   "N",
+   "-",
+   "+"
+  ],
+  "geometry": "143938412b7c800dcd5b8b07af11b6fb1d96cbe1"
+ },
+ "shelly:pro-3em": {
+  "version": 1,
+  "pins": [
+   "C",
+   "N",
+   "A",
+   "B",
+   "IA",
+   "IB",
+   "IC",
+   "IN",
+   "LAN"
+  ],
+  "geometry": "bf95053512557e96efd74a1c7fe13f50f1bbd9d0"
+ },
+ "siemens:logo-12-24rce": {
+  "version": 1,
+  "pins": [
+   "L+",
+   "M",
+   "I1",
+   "I2",
+   "I3",
+   "I4",
+   "I5",
+   "I6",
+   "I7",
+   "I8",
+   "Q1.1",
+   "Q1.2",
+   "Q2.1",
+   "Q2.2",
+   "Q3.1",
+   "Q3.2",
+   "Q4.1",
+   "Q4.2",
+   "FE",
+   "LAN"
+  ],
+  "geometry": "58fee4f36539b4bee2b8aa165fb17d5b6884a4cd"
+ },
+ "siemens:logo-12-24rceo": {
+  "version": 1,
+  "pins": [
+   "L+",
+   "M",
+   "I1",
+   "I2",
+   "I3",
+   "I4",
+   "I5",
+   "I6",
+   "I7",
+   "I8",
+   "Q1.1",
+   "Q1.2",
+   "Q2.1",
+   "Q2.2",
+   "Q3.1",
+   "Q3.2",
+   "Q4.1",
+   "Q4.2",
+   "FE",
+   "LAN"
+  ],
+  "geometry": "d387efa68170a3b8c9d4ab273aaa5cf19e43a5c6"
+ },
+ "siemens:logo-230rce": {
+  "version": 1,
+  "pins": [
+   "L1",
+   "N",
+   "I1",
+   "I2",
+   "I3",
+   "I4",
+   "I5",
+   "I6",
+   "I7",
+   "I8",
+   "Q1.1",
+   "Q1.2",
+   "Q2.1",
+   "Q2.2",
+   "Q3.1",
+   "Q3.2",
+   "Q4.1",
+   "Q4.2",
+   "FE",
+   "LAN"
+  ],
+  "geometry": "1eff8af4e6bd8ad788688d37751986d01e58883c"
+ },
+ "siemens:logo-230rceo": {
+  "version": 1,
+  "pins": [
+   "L1",
+   "N",
+   "I1",
+   "I2",
+   "I3",
+   "I4",
+   "I5",
+   "I6",
+   "I7",
+   "I8",
+   "Q1.1",
+   "Q1.2",
+   "Q2.1",
+   "Q2.2",
+   "Q3.1",
+   "Q3.2",
+   "Q4.1",
+   "Q4.2",
+   "FE",
+   "LAN"
+  ],
+  "geometry": "37774722277b1ec5fbc0d6152d878c5335018515"
+ },
+ "siemens:logo-24ce": {
+  "version": 1,
+  "pins": [
+   "L+",
+   "M",
+   "I1",
+   "I2",
+   "I3",
+   "I4",
+   "I5",
+   "I6",
+   "I7",
+   "I8",
+   "Q1",
+   "M~2",
+   "Q2",
+   "M~3",
+   "Q3",
+   "M~4",
+   "Q4",
+   "M~5",
+   "FE",
+   "LAN"
+  ],
+  "geometry": "65cf67edb2734c07678c83b02c78675a1b9a4c95"
+ },
+ "siemens:logo-24ceo": {
+  "version": 1,
+  "pins": [
+   "L+",
+   "M",
+   "I1",
+   "I2",
+   "I3",
+   "I4",
+   "I5",
+   "I6",
+   "I7",
+   "I8",
+   "Q1",
+   "M~2",
+   "Q2",
+   "M~3",
+   "Q3",
+   "M~4",
+   "Q4",
+   "M~5",
+   "FE",
+   "LAN"
+  ],
+  "geometry": "117f981a9dac994f4d7b2257d2545bd3e05989cc"
+ },
+ "siemens:logo-24rce": {
+  "version": 1,
+  "pins": [
+   "P1",
+   "P2",
+   "I1",
+   "I2",
+   "I3",
+   "I4",
+   "I5",
+   "I6",
+   "I7",
+   "I8",
+   "Q1.1",
+   "Q1.2",
+   "Q2.1",
+   "Q2.2",
+   "Q3.1",
+   "Q3.2",
+   "Q4.1",
+   "Q4.2",
+   "FE",
+   "LAN"
+  ],
+  "geometry": "4b32c975dad7b07d7473a8309a4ba9fc076476d9"
+ },
+ "siemens:logo-24rceo": {
+  "version": 1,
+  "pins": [
+   "P1",
+   "P2",
+   "I1",
+   "I2",
+   "I3",
+   "I4",
+   "I5",
+   "I6",
+   "I7",
+   "I8",
+   "Q1.1",
+   "Q1.2",
+   "Q2.1",
+   "Q2.2",
+   "Q3.1",
+   "Q3.2",
+   "Q4.1",
+   "Q4.2",
+   "FE",
+   "LAN"
+  ],
+  "geometry": "0a6db3143059e9d5d8dd7894d447b90110555fb5"
+ },
+ "siemens:logo-am2": {
+  "version": 1,
+  "pins": [
+   "L+",
+   "M",
+   "L+~2",
+   "M~2",
+   "I1",
+   "M1",
+   "U1",
+   "I2",
+   "M2",
+   "U2",
+   "FE"
+  ],
+  "geometry": "2ed1045b7c51b92d93a7bac9afd24a04d628c27c"
+ },
+ "siemens:logo-am2-aq": {
+  "version": 1,
+  "pins": [
+   "L+",
+   "M",
+   "L+~2",
+   "M~2",
+   "U1+",
+   "M1",
+   "I1",
+   "U2+",
+   "M2",
+   "I2",
+   "FE"
+  ],
+  "geometry": "bea4f9552583aad17ee34ad680335d43970c0b4c"
+ },
+ "siemens:logo-am2-rtd": {
+  "version": 1,
+  "pins": [
+   "L+",
+   "M",
+   "L+~2",
+   "M~2",
+   "U1-",
+   "IC1",
+   "U1+",
+   "U2-",
+   "IC2",
+   "U2+",
+   "FE"
+  ],
+  "geometry": "5bb507ff7f00933d0fc1183b37ed2d4b717bd427"
+ },
+ "siemens:logo-dm16-230r": {
+  "version": 1,
+  "pins": [
+   "L1",
+   "N",
+   "I1",
+   "I2",
+   "I3",
+   "I4",
+   "I5",
+   "I6",
+   "I7",
+   "I8",
+   "Q1.1",
+   "Q1.2",
+   "Q2.1",
+   "Q2.2",
+   "Q3.1",
+   "Q3.2",
+   "Q4.1",
+   "Q4.2",
+   "Q5.1",
+   "Q5.2",
+   "Q6.1",
+   "Q6.2",
+   "Q7.1",
+   "Q7.2",
+   "Q8.1",
+   "Q8.2"
+  ],
+  "geometry": "a688ac02dd609f7a96169f2c0ebcaab8f0f6211b"
+ },
+ "siemens:logo-dm16-24": {
+  "version": 1,
+  "pins": [
+   "L+",
+   "M",
+   "I1",
+   "I2",
+   "I3",
+   "I4",
+   "I5",
+   "I6",
+   "I7",
+   "I8",
+   "Q1",
+   "M~2",
+   "Q2",
+   "M~3",
+   "Q3",
+   "M~4",
+   "Q4",
+   "M~5",
+   "Q5",
+   "M~6",
+   "Q6",
+   "M~7",
+   "Q7",
+   "M~8",
+   "Q8",
+   "M~9"
+  ],
+  "geometry": "e492e941013b24c6f2933becd9e29de79a3742e2"
+ },
+ "siemens:logo-dm16-24r": {
+  "version": 1,
+  "pins": [
+   "L+",
+   "M",
+   "I1",
+   "I2",
+   "I3",
+   "I4",
+   "I5",
+   "I6",
+   "I7",
+   "I8",
+   "Q1.1",
+   "Q1.2",
+   "Q2.1",
+   "Q2.2",
+   "Q3.1",
+   "Q3.2",
+   "Q4.1",
+   "Q4.2",
+   "Q5.1",
+   "Q5.2",
+   "Q6.1",
+   "Q6.2",
+   "Q7.1",
+   "Q7.2",
+   "Q8.1",
+   "Q8.2"
+  ],
+  "geometry": "94f05f1a5a0c4d2a8303db55fabeb498f3c017f2"
+ },
+ "siemens:logo-dm8-12-24r": {
+  "version": 1,
+  "pins": [
+   "L+",
+   "M",
+   "I1",
+   "I2",
+   "I3",
+   "I4",
+   "Q1.1",
+   "Q1.2",
+   "Q2.1",
+   "Q2.2",
+   "Q3.1",
+   "Q3.2",
+   "Q4.1",
+   "Q4.2"
+  ],
+  "geometry": "0cd79777dc7a2790c5bfc33833a008d27162e200"
+ },
+ "siemens:logo-dm8-230r": {
+  "version": 1,
+  "pins": [
+   "L1",
+   "N",
+   "I1",
+   "I2",
+   "I3",
+   "I4",
+   "Q1.1",
+   "Q1.2",
+   "Q2.1",
+   "Q2.2",
+   "Q3.1",
+   "Q3.2",
+   "Q4.1",
+   "Q4.2"
+  ],
+  "geometry": "6ecbac60ffd55f0f27429de0fde857fd4d9550d9"
+ },
+ "siemens:logo-dm8-24": {
+  "version": 1,
+  "pins": [
+   "L+",
+   "M",
+   "I1",
+   "I2",
+   "I3",
+   "I4",
+   "Q1",
+   "M~2",
+   "Q2",
+   "M~3",
+   "Q3",
+   "M~4",
+   "Q4",
+   "M~5"
+  ],
+  "geometry": "115b50865c509f5b559c9f3b8ecc04a897669767"
+ },
+ "siemens:logo-dm8-24r": {
+  "version": 1,
+  "pins": [
+   "P1",
+   "P2",
+   "I1",
+   "I2",
+   "I3",
+   "I4",
+   "Q1.1",
+   "Q1.2",
+   "Q2.1",
+   "Q2.2",
+   "Q3.1",
+   "Q3.2",
+   "Q4.1",
+   "Q4.2"
+  ],
+  "geometry": "02f5e6e0f67a828592dee23dcab0e597f122a865"
+ },
+ "siemens:logo-tde": {
+  "version": 1,
+  "pins": [
+   "P1",
+   "P2",
+   "FE",
+   "X1 P1",
+   "X1 P2"
+  ],
+  "geometry": "197884107be78c394a78f04ef4431bf4fb7df0ee"
+ },
+ "wago-view:750-1400": {
+  "version": 1,
+  "pins": [],
+  "geometry": "9caba1d2c90537fdd51ef33c67fb26305a9b0476"
+ },
+ "wago-view:750-1402": {
+  "version": 1,
+  "pins": [],
+  "geometry": "e90abbc9fe39801e8740e31e38f57dd78d14e164"
+ },
+ "wago-view:750-1405": {
+  "version": 1,
+  "pins": [],
+  "geometry": "f1419586b821742d3788802170220d4626d08e5b"
+ },
+ "wago-view:750-1406": {
+  "version": 1,
+  "pins": [],
+  "geometry": "9df40c7777768d1648f3d39c7779431973dc1124"
+ },
+ "wago-view:750-1407": {
+  "version": 1,
+  "pins": [],
+  "geometry": "cfb813d50027e5cc0b97a98c93eaa55897e595f1"
+ },
+ "wago-view:750-1415": {
+  "version": 1,
+  "pins": [],
+  "geometry": "019af77eee133f5db1aee2170f7fa072a3794d66"
+ },
+ "wago-view:750-1416": {
+  "version": 1,
+  "pins": [],
+  "geometry": "5b9c92501c9e42eb2748e7c0791a0983c3df1ff4"
+ },
+ "wago-view:750-1417": {
+  "version": 1,
+  "pins": [],
+  "geometry": "586a15f21b988b1f0b2f6f946bdcc11933403614"
+ },
+ "wago-view:750-1418": {
+  "version": 1,
+  "pins": [],
+  "geometry": "e0ddde7797e15d5c8fc2b27c3ec22f28022f73e4"
+ },
+ "wago-view:750-1420": {
+  "version": 1,
+  "pins": [],
+  "geometry": "f75c56a885133376ae8cbab105264be337d471dd"
+ },
+ "wago-view:750-1421": {
+  "version": 1,
+  "pins": [],
+  "geometry": "8af8c3dcfb43cd5c450d457515b630fc172c2a10"
+ },
+ "wago-view:750-1422": {
+  "version": 1,
+  "pins": [],
+  "geometry": "3b41d317e75326cc6e43cde0f94a3fc25fb57852"
+ },
+ "wago-view:750-1423": {
+  "version": 1,
+  "pins": [],
+  "geometry": "54212f4402b28e70c76a1ca13a88818f23742e90"
+ },
+ "wago-view:750-1425": {
+  "version": 1,
+  "pins": [],
+  "geometry": "f063f7d58b5ed4cf12c2c70e764669c3b1910949"
+ },
+ "wago-view:750-1491": {
+  "version": 1,
+  "pins": [],
+  "geometry": "33edf11d7e818ceb5dc21bff588823aa496a9e8e"
+ },
+ "wago-view:750-1500": {
+  "version": 1,
+  "pins": [],
+  "geometry": "bd25be512abb35d30ef7d712e3ce927dc54dcf5a"
+ },
+ "wago-view:750-1501": {
+  "version": 1,
+  "pins": [],
+  "geometry": "b271324dcdefbb7c10d64747bc76dd3de8e32b4f"
+ },
+ "wago-view:750-1502": {
+  "version": 1,
+  "pins": [],
+  "geometry": "462b9d0eb994c836ee459ab99127fd75620f19e3"
+ },
+ "wago-view:750-1504": {
+  "version": 1,
+  "pins": [],
+  "geometry": "76db877f52683fd3546dffd34f90a7b734f646f4"
+ },
+ "wago-view:750-1505": {
+  "version": 1,
+  "pins": [],
+  "geometry": "34c679a29de13375f6fa5de2fd1a2c50079864e0"
+ },
+ "wago-view:750-1506": {
+  "version": 1,
+  "pins": [],
+  "geometry": "b47f644f4af2d76ef619121c4727d24baab090e3"
+ },
+ "wago-view:750-1515": {
+  "version": 1,
+  "pins": [],
+  "geometry": "f82cce0f4d04a1c93027ffbe5fe419e35cc87117"
+ },
+ "wago-view:750-1516": {
+  "version": 1,
+  "pins": [],
+  "geometry": "6492cd670ba04a010c1fa33c64e6be659d87dd0c"
+ },
+ "wago-view:750-400": {
+  "version": 1,
+  "pins": [],
+  "geometry": "d8e1bf34dd13a38d50946a9c5cfb64c52002fba8"
+ },
+ "wago-view:750-401": {
+  "version": 1,
+  "pins": [],
+  "geometry": "2d940474234770af2e9af9a3cdf39f1a422833ee"
+ },
+ "wago-view:750-402": {
+  "version": 1,
+  "pins": [],
+  "geometry": "cfd2fd1b1183be60216097cb35f5faee742d508d"
+ },
+ "wago-view:750-403": {
+  "version": 1,
+  "pins": [],
+  "geometry": "132f8921abdc642451ee2407cc03a0f91b8debf3"
+ },
+ "wago-view:750-404": {
+  "version": 1,
+  "pins": [],
+  "geometry": "81bd550fa77244b2e378bf5b64be308144c4b195"
+ },
+ "wago-view:750-405": {
+  "version": 1,
+  "pins": [],
+  "geometry": "dd2594069fe05612c29222f00d3d15a590f6def7"
+ },
+ "wago-view:750-406": {
+  "version": 1,
+  "pins": [],
+  "geometry": "293e5f2349f381d8ab70d50e0614b7b921005e4e"
+ },
+ "wago-view:750-407": {
+  "version": 1,
+  "pins": [],
+  "geometry": "98de8bfc38b87f68df7137c5e19592dd145d1639"
+ },
+ "wago-view:750-408": {
+  "version": 1,
+  "pins": [],
+  "geometry": "c7c1a1f8024230992ff676ebb7adba1296717b2c"
+ },
+ "wago-view:750-409": {
+  "version": 1,
+  "pins": [],
+  "geometry": "8ff47c5488b43ef14a58fea4178fb28ebf58e6ca"
+ },
+ "wago-view:750-410": {
+  "version": 1,
+  "pins": [],
+  "geometry": "5e6c7c1dacf3ab28e2723772327ce2dfd01380e6"
+ },
+ "wago-view:750-411": {
+  "version": 1,
+  "pins": [],
+  "geometry": "71cb1e86526ac3abfe0dc5c0ac79ff4be203ef0a"
+ },
+ "wago-view:750-412": {
+  "version": 1,
+  "pins": [],
+  "geometry": "deffe0136ab32679981fa066027d81e80432d46d"
+ },
+ "wago-view:750-414": {
+  "version": 1,
+  "pins": [],
+  "geometry": "8f3ea3e15305786d67c2521c3736f6fde74dbc48"
+ },
+ "wago-view:750-415": {
+  "version": 1,
+  "pins": [],
+  "geometry": "03f0b054790786d637dc3af14a1d1ae39b1a4571"
+ },
+ "wago-view:750-418": {
+  "version": 1,
+  "pins": [],
+  "geometry": "4100087a552a77f23420e368e571040c66f4a9d0"
+ },
+ "wago-view:750-421": {
+  "version": 1,
+  "pins": [],
+  "geometry": "41f4bc9d0b0a7a7703ccf118c167cb24987aa113"
+ },
+ "wago-view:750-422": {
+  "version": 1,
+  "pins": [],
+  "geometry": "50fa8390690304bace43f78ba86c7b7df0bfb0f8"
+ },
+ "wago-view:750-423": {
+  "version": 1,
+  "pins": [],
+  "geometry": "aef31f8f78f21944e434fcadb246f5d967648d94"
+ },
+ "wago-view:750-424": {
+  "version": 1,
+  "pins": [],
+  "geometry": "b63c59bc7003da95fe70b1f612e15a703bbb0297"
+ },
+ "wago-view:750-425": {
+  "version": 1,
+  "pins": [],
+  "geometry": "e97a53e1624f7592175a175badebd305a1af5725"
+ },
+ "wago-view:750-427": {
+  "version": 1,
+  "pins": [],
+  "geometry": "5446a7fc36fd1a706b6653aca845b5dcf05c358f"
+ },
+ "wago-view:750-428": {
+  "version": 1,
+  "pins": [],
+  "geometry": "45cff19525e6d0c700f5bb73d6c064ea8f6a4c7e"
+ },
+ "wago-view:750-430": {
+  "version": 1,
+  "pins": [],
+  "geometry": "1461b84c876122bef73d22d2a4f7dd2c5eb44eea"
+ },
+ "wago-view:750-431": {
+  "version": 1,
+  "pins": [],
+  "geometry": "e5e563aeb4feb8b763d66c1ef21fa439d16db628"
+ },
+ "wago-view:750-432": {
+  "version": 1,
+  "pins": [],
+  "geometry": "7fe54189827f24a5ad7a430bc2d315532cf6c0bb"
+ },
+ "wago-view:750-433": {
+  "version": 1,
+  "pins": [],
+  "geometry": "842e992d1cde36d2b8c30a498de248183e98c265"
+ },
+ "wago-view:750-435": {
+  "version": 1,
+  "pins": [],
+  "geometry": "b9a22c7820a25f864e9bf1b495b993d2b223dd6a"
+ },
+ "wago-view:750-436": {
+  "version": 1,
+  "pins": [],
+  "geometry": "3eb4987b15de0e3cb41ffe6cda3ab70065e9f715"
+ },
+ "wago-view:750-437": {
+  "version": 1,
+  "pins": [],
+  "geometry": "69851106b9d3e8be7d10278f22a37f707da214dd"
+ },
+ "wago-view:750-438": {
+  "version": 1,
+  "pins": [],
+  "geometry": "e326e44823262d2ef92794dc1ff44dae50e1f7b4"
+ },
+ "wago-view:750-439": {
+  "version": 1,
+  "pins": [],
+  "geometry": "bd992b6c15a32d89717c58ecea2d537bd22be223"
+ },
+ "wago-view:750-450": {
+  "version": 1,
+  "pins": [],
+  "geometry": "f11985ae5b4351b03a87c966ea09b73b250519e0"
+ },
+ "wago-view:750-451": {
+  "version": 1,
+  "pins": [],
+  "geometry": "0151e157b69df8738af1ae7c3f0ee3474c9018c0"
+ },
+ "wago-view:750-452": {
+  "version": 1,
+  "pins": [],
+  "geometry": "0dcdec39315fdfa679f8b06efc948673aa8aa62a"
+ },
+ "wago-view:750-453": {
+  "version": 1,
+  "pins": [],
+  "geometry": "41a36a407785cdba002f392113690d21a5b11727"
+ },
+ "wago-view:750-454": {
+  "version": 1,
+  "pins": [],
+  "geometry": "82599d65f9c3d2c822ee44e8ef559b5b8ce8a73c"
+ },
+ "wago-view:750-455": {
+  "version": 1,
+  "pins": [],
+  "geometry": "678379495d25b221d78c86a9faf79c7254c92c44"
+ },
+ "wago-view:750-455-020-000": {
+  "version": 1,
+  "pins": [],
+  "geometry": "0d0f7cb15ccec49f732c797ec73b35d7953ea4f0"
+ },
+ "wago-view:750-456": {
+  "version": 1,
+  "pins": [],
+  "geometry": "30d2fd69e5fee72bde7555801105860a5e59ad9c"
+ },
+ "wago-view:750-457": {
+  "version": 1,
+  "pins": [],
+  "geometry": "38b1b74d59f8f74ad2148c07bce71048c799f4ab"
+ },
+ "wago-view:750-458": {
+  "version": 1,
+  "pins": [],
+  "geometry": "44c63d649b6b05c91c9875f17751b1df4488e15a"
+ },
+ "wago-view:750-459": {
+  "version": 1,
+  "pins": [],
+  "geometry": "f096064fb75f5587ff2226f93c136cd6c613e367"
+ },
+ "wago-view:750-460": {
+  "version": 1,
+  "pins": [],
+  "geometry": "975d479c5c06bf0880a3450f482fd379c1a7d37c"
+ },
+ "wago-view:750-461": {
+  "version": 1,
+  "pins": [],
+  "geometry": "ad6af8749917f0f2ffdef31db056292b9b52c874"
+ },
+ "wago-view:750-463": {
+  "version": 1,
+  "pins": [],
+  "geometry": "5c0175362e1ad786094b0a36b08661ed695ef392"
+ },
+ "wago-view:750-464": {
+  "version": 1,
+  "pins": [],
+  "geometry": "3ada47fa1aa6e75107fb649c67cccbf911dd2767"
+ },
+ "wago-view:750-465": {
+  "version": 1,
+  "pins": [],
+  "geometry": "f1d6334abc6be3007ba4f0e7559cbb5afa9fc00a"
+ },
+ "wago-view:750-466": {
+  "version": 1,
+  "pins": [],
+  "geometry": "2db4c90c579f7d9c5e9fd15b50bfb7ecef0ca981"
+ },
+ "wago-view:750-467": {
+  "version": 1,
+  "pins": [],
+  "geometry": "708f64caac66f20dc32bd9ce6c03255499938efc"
+ },
+ "wago-view:750-468": {
+  "version": 1,
+  "pins": [],
+  "geometry": "a217ed6a32127cddbf890f0a7b64e18040c3cc8a"
+ },
+ "wago-view:750-469": {
+  "version": 1,
+  "pins": [],
+  "geometry": "34de17a33a396279b3301d45ae35c81089873e63"
+ },
+ "wago-view:750-470": {
+  "version": 1,
+  "pins": [],
+  "geometry": "1d5ff6e50f35505661df7f25311ce0bb6b846b4b"
+ },
+ "wago-view:750-471": {
+  "version": 1,
+  "pins": [],
+  "geometry": "6062bc63d8dedd8c968f0bc6012ab761fe516247"
+ },
+ "wago-view:750-472": {
+  "version": 1,
+  "pins": [],
+  "geometry": "54adb7f28ce7bc3f0dbe9c8616c9f6f8e93fea40"
+ },
+ "wago-view:750-473": {
+  "version": 1,
+  "pins": [],
+  "geometry": "160377c548ad3e123fbb1f1c8692190f21cb72d4"
+ },
+ "wago-view:750-474": {
+  "version": 1,
+  "pins": [],
+  "geometry": "0f7047ceaeb3a87876865480c92cbb49755a16eb"
+ },
+ "wago-view:750-475": {
+  "version": 1,
+  "pins": [],
+  "geometry": "c4f98d6ace427ddc5ab0817045a09bb55b6eb5ec"
+ },
+ "wago-view:750-476": {
+  "version": 1,
+  "pins": [],
+  "geometry": "eaa7b2c86290b1e5db44e6530d4477c25bdea831"
+ },
+ "wago-view:750-477": {
+  "version": 1,
+  "pins": [],
+  "geometry": "46504689d575ecb2d0af53351a048e0eecfe27ae"
+ },
+ "wago-view:750-478": {
+  "version": 1,
+  "pins": [],
+  "geometry": "de3ec83fce4cdaa85a316cd7d2f0829040f02d6c"
+ },
+ "wago-view:750-479": {
+  "version": 1,
+  "pins": [],
+  "geometry": "de228545175471a296fa7f4eabc33b761e2e919f"
+ },
+ "wago-view:750-480": {
+  "version": 1,
+  "pins": [],
+  "geometry": "4109efb5fecb602b5a2da58e474e2691dd9d2366"
+ },
+ "wago-view:750-481-003-000": {
+  "version": 1,
+  "pins": [],
+  "geometry": "7e624ef6dc77626cce226f8c60cda2d4ea5b40e2"
+ },
+ "wago-view:750-482": {
+  "version": 1,
+  "pins": [],
+  "geometry": "7004f420caa47603103081db421c60c60b36d736"
+ },
+ "wago-view:750-482-000-001": {
+  "version": 1,
+  "pins": [],
+  "geometry": "557b88227c58294bca72168efebc7e43bf98201c"
+ },
+ "wago-view:750-483": {
+  "version": 1,
+  "pins": [],
+  "geometry": "fe6412068481697dbb7b018631a1fe72537a0dc7"
+ },
+ "wago-view:750-486": {
+  "version": 1,
+  "pins": [],
+  "geometry": "3b0a4d8445f186cc956b14229d29aa21ffcc32ce"
+ },
+ "wago-view:750-487-003-000": {
+  "version": 1,
+  "pins": [],
+  "geometry": "6401add7d0ad68c996f72b09f9447e40654f42aa"
+ },
+ "wago-view:750-489": {
+  "version": 1,
+  "pins": [],
+  "geometry": "621b39135095709ffcc7e78432212ddf7a8121b6"
+ },
+ "wago-view:750-491": {
+  "version": 1,
+  "pins": [],
+  "geometry": "4ec9e7a177403b107f332af1c40e409c30d09619"
+ },
+ "wago-view:750-492": {
+  "version": 1,
+  "pins": [],
+  "geometry": "3fed999b8e830728ba21e740d0f8c9f3fe44efcc"
+ },
+ "wago-view:750-493": {
+  "version": 1,
+  "pins": [],
+  "geometry": "8f21c2c1d7d69f3ba11c43d9faca74987664976c"
+ },
+ "wago-view:750-494": {
+  "version": 1,
+  "pins": [],
+  "geometry": "7caacfe31f859d9fe7fcc80c6f1c60d26348a0a9"
+ },
+ "wago-view:750-495": {
+  "version": 1,
+  "pins": [],
+  "geometry": "e670c429687ce0be9a5c35d828f5585c68172427"
+ },
+ "wago-view:750-496": {
+  "version": 1,
+  "pins": [],
+  "geometry": "2fa9472581702793a808c6766d8ca11a219a8a8e"
+ },
+ "wago-view:750-497": {
+  "version": 1,
+  "pins": [],
+  "geometry": "f77148ded16f63c8c302d15f5f64b4f4900938cb"
+ },
+ "wago-view:750-498": {
+  "version": 1,
+  "pins": [],
+  "geometry": "9cbc3e1ffe8cb0f1688746d957009dc57c630a49"
+ },
+ "wago-view:750-501": {
+  "version": 1,
+  "pins": [],
+  "geometry": "01fbaa2ca588845f479c64d754aae3c3e224201e"
+ },
+ "wago-view:750-502": {
+  "version": 1,
+  "pins": [],
+  "geometry": "54f195fa19b01a0f5c5b0e85663d511a8f961e6c"
+ },
+ "wago-view:750-504": {
+  "version": 1,
+  "pins": [],
+  "geometry": "67d3f3f1b57e882b92167c5cdffc17d7594d09b0"
+ },
+ "wago-view:750-506": {
+  "version": 1,
+  "pins": [],
+  "geometry": "8b9ab00f2547a13e41f6f67961faff9d9b6d346a"
+ },
+ "wago-view:750-507": {
+  "version": 1,
+  "pins": [],
+  "geometry": "ecc8c99c966d628ef0bfbe8d54345f965c913e41"
+ },
+ "wago-view:750-508": {
+  "version": 1,
+  "pins": [],
+  "geometry": "80ac4403a0125e6457e496a1870be09dff858a5f"
+ },
+ "wago-view:750-508-020-001": {
+  "version": 1,
+  "pins": [],
+  "geometry": "bf858bf9a6561ebe75b042a47b914a20679bfc9f"
+ },
+ "wago-view:750-509": {
+  "version": 1,
+  "pins": [],
+  "geometry": "1f659de3ac027763bbff94ebd79e5257646a3397"
+ },
+ "wago-view:750-511": {
+  "version": 1,
+  "pins": [],
+  "geometry": "b880554e34d7c6669de1dfeca145818fab188dfb"
+ },
+ "wago-view:750-512": {
+  "version": 1,
+  "pins": [],
+  "geometry": "723b2f265c8d39df4cdadecd24443c7cc94b44fe"
+ },
+ "wago-view:750-513": {
+  "version": 1,
+  "pins": [],
+  "geometry": "10b1cb1edab05211b0bd5853b08304dc7866b8c1"
+ },
+ "wago-view:750-514": {
+  "version": 1,
+  "pins": [],
+  "geometry": "0e9fc6cbe786aab5047f2562ee073f9ce59af1fa"
+ },
+ "wago-view:750-515": {
+  "version": 1,
+  "pins": [],
+  "geometry": "a1ed54007994ce25a63f4fa203e90bc5986798ed"
+ },
+ "wago-view:750-516": {
+  "version": 1,
+  "pins": [],
+  "geometry": "440f465ca5da803a6e07e92270d5e9882e0cb461"
+ },
+ "wago-view:750-517": {
+  "version": 1,
+  "pins": [],
+  "geometry": "b7d87ff927a8900ac49bc1215e462402a02cc7ac"
+ },
+ "wago-view:750-519": {
+  "version": 1,
+  "pins": [],
+  "geometry": "c585d7a3520f3e9519230c81ee33ce74f679e1db"
+ },
+ "wago-view:750-522": {
+  "version": 1,
+  "pins": [],
+  "geometry": "a4f3e55f3eeec9005832a8d68fe16ddec8b10e2b"
+ },
+ "wago-view:750-523": {
+  "version": 1,
+  "pins": [],
+  "geometry": "5e643724221d7270ff15c94da01e3a861c9a69f5"
+ },
+ "wago-view:750-527": {
+  "version": 1,
+  "pins": [],
+  "geometry": "7bb04b4e350e8b6660b3c384db073be212191f26"
+ },
+ "wago-view:750-528": {
+  "version": 1,
+  "pins": [],
+  "geometry": "af44930dfc8deaa2874a9b1427607cf1e6079fe2"
+ },
+ "wago-view:750-530": {
+  "version": 1,
+  "pins": [],
+  "geometry": "6bb9888905f177703e1105d344cc94f9496a6d82"
+ },
+ "wago-view:750-531": {
+  "version": 1,
+  "pins": [],
+  "geometry": "ddbd454061f19f22e59c595eedd995517369caa5"
+ },
+ "wago-view:750-532": {
+  "version": 1,
+  "pins": [],
+  "geometry": "23fd805c051e3ac753d9c718c3e890188d296d32"
+ },
+ "wago-view:750-534": {
+  "version": 1,
+  "pins": [],
+  "geometry": "d9bfcd081a1014ac4579df623a63d04e113e15c5"
+ },
+ "wago-view:750-535": {
+  "version": 1,
+  "pins": [],
+  "geometry": "8c49f2a0ae20409a7c7d38fcf7904b4d3f0e496c"
+ },
+ "wago-view:750-536": {
+  "version": 1,
+  "pins": [],
+  "geometry": "539fcbf757e31d6e377f2ada165c547e22b4ee46"
+ },
+ "wago-view:750-537": {
+  "version": 1,
+  "pins": [],
+  "geometry": "4be4016c5994e384035b96d084ccc7148d017f67"
+ },
+ "wago-view:750-538": {
+  "version": 1,
+  "pins": [],
+  "geometry": "07ff94c4d27d528612106b3a60bfb31cc2c759a6"
+ },
+ "wago-view:750-539": {
+  "version": 1,
+  "pins": [],
+  "geometry": "948a706838c351a08ca62d5af58d48034242cc18"
+ },
+ "wago-view:750-550": {
+  "version": 1,
+  "pins": [],
+  "geometry": "fc197a0e4513176bc63761dc0aac6d7a281d5366"
+ },
+ "wago-view:750-552": {
+  "version": 1,
+  "pins": [],
+  "geometry": "8e668ce467951dd0934862f8f2ef8366c82ce0e0"
+ },
+ "wago-view:750-553": {
+  "version": 1,
+  "pins": [],
+  "geometry": "adc4c556be6fab8f0a52d59902e05818d3434f70"
+ },
+ "wago-view:750-554": {
+  "version": 1,
+  "pins": [],
+  "geometry": "9d852dfb0b5667d70fcb93616b96774d0aff3089"
+ },
+ "wago-view:750-555": {
+  "version": 1,
+  "pins": [],
+  "geometry": "868068665ee8dbd744060d7c11f42c644cf01aa6"
+ },
+ "wago-view:750-556": {
+  "version": 1,
+  "pins": [],
+  "geometry": "f73e20a77f81f01866039191804e5179ad7afe0c"
+ },
+ "wago-view:750-557": {
+  "version": 1,
+  "pins": [],
+  "geometry": "fd721efe693529e41760c824155b3cb39b2d6106"
+ },
+ "wago-view:750-559": {
+  "version": 1,
+  "pins": [],
+  "geometry": "1d423c743fefc525d7509513e8472831dddfcd33"
+ },
+ "wago-view:750-560": {
+  "version": 1,
+  "pins": [],
+  "geometry": "11dd8c6e5f25ecc36310cf855de978535fbb1183"
+ },
+ "wago-view:750-562": {
+  "version": 1,
+  "pins": [],
+  "geometry": "e3d9be5d7dc2ccee15ef892bd7c36ab04e823c5b"
+ },
+ "wago-view:750-563": {
+  "version": 1,
+  "pins": [],
+  "geometry": "bb825707f81c78f777766e82ebbef13d63e4ba8c"
+ },
+ "wago-view:750-564": {
+  "version": 1,
+  "pins": [],
+  "geometry": "1f46c80f86d29501e00b8eeb68ae7807ad378c3f"
+ },
+ "wago-view:750-585": {
+  "version": 1,
+  "pins": [],
+  "geometry": "7717a029aac04b2752cd9dd36f2f9e03f1031816"
+ },
+ "wago-view:750-586": {
+  "version": 1,
+  "pins": [],
+  "geometry": "a760bdb20bcc1a867b2714cdfb682d5b1610cbec"
+ },
+ "wago-view:750-597": {
+  "version": 1,
+  "pins": [],
+  "geometry": "f674df52dc03b016002781f8acafb8a0ec0ec0d5"
+ },
+ "wago-view:750-600": {
+  "version": 1,
+  "pins": [],
+  "geometry": "f78c56978916460497e5087973ddbe297d09e4f4"
+ },
+ "wago-view:750-600-000-001": {
+  "version": 1,
+  "pins": [],
+  "geometry": "e3db7b5a10f20a980eb9b6dbd8ba9f0f662ac1e8"
+ },
+ "wago-view:750-627": {
+  "version": 1,
+  "pins": [],
+  "geometry": "5590d57a751f148d7f339df0de4bd6060cf78bd1"
+ },
+ "wago-view:750-628": {
+  "version": 1,
+  "pins": [],
+  "geometry": "2ecb4e894bcab671c0477c0849ba153126b4b62a"
+ },
+ "wago-view:750-8100": {
+  "version": 1,
+  "pins": [],
+  "geometry": "2e07c8a68f4d6f153ee09ad348263035a67b74ec"
+ },
+ "wago-view:750-8101": {
+  "version": 1,
+  "pins": [],
+  "geometry": "d70b36c5c8a372f927c6b5b163e93d4b8485dd48"
+ },
+ "wago-view:750-8102": {
+  "version": 1,
+  "pins": [],
+  "geometry": "d3181f49661d3ff39083406e4948370cf1544cef"
+ },
+ "wago-view:750-8110": {
+  "version": 1,
+  "pins": [],
+  "geometry": "cb77ce24dd5c47c558ed9ee4660d7a619ba3d4e9"
+ },
+ "wago-view:750-8111": {
+  "version": 1,
+  "pins": [],
+  "geometry": "14799aa6f08482e335d8475189fbe559a0832c70"
+ },
+ "wago-view:750-8112": {
+  "version": 1,
+  "pins": [],
+  "geometry": "b4327ddb2211670ad9ea46b2e910015d949a4636"
+ },
+ "wago-view:750-8202": {
+  "version": 1,
+  "pins": [],
+  "geometry": "ed9c48bbd9992e2f5dce1915bf68c969fcf4fbd6"
+ },
+ "wago-view:750-8203": {
+  "version": 1,
+  "pins": [],
+  "geometry": "96fd3ac2fced3fa3683361546728627a6d2743b0"
+ },
+ "wago-view:750-8204": {
+  "version": 1,
+  "pins": [],
+  "geometry": "f782da3ec74147bcfea09e54a9411a515a32ef24"
+ },
+ "wago-view:750-8206": {
+  "version": 1,
+  "pins": [],
+  "geometry": "e2221c0cc75cb85c40c8c425bba63b7cc0bf2960"
+ },
+ "wago-view:750-8207": {
+  "version": 1,
+  "pins": [],
+  "geometry": "e65eacacf9dfee0e005f571558881d5461d862dd"
+ },
+ "wago-view:750-8208": {
+  "version": 1,
+  "pins": [],
+  "geometry": "1155b82b95945d69a0b7eea7d2f106db3d2b0ab8"
+ },
+ "wago-view:750-8210": {
+  "version": 1,
+  "pins": [],
+  "geometry": "268ea12bb751f84b8096ff4d447be7e3b40d8f65"
+ },
+ "wago-view:750-8211": {
+  "version": 1,
+  "pins": [],
+  "geometry": "62769581b8d1d3339cc7327d8da88452281da8a1"
+ },
+ "wago-view:750-8212": {
+  "version": 1,
+  "pins": [],
+  "geometry": "e88b1ed310b6d5d0b126b721898c9a6a76af220f"
+ },
+ "wago-view:750-8213": {
+  "version": 1,
+  "pins": [],
+  "geometry": "e339ad0685c2b7c2e5f3cef2c7083b7df353e7a9"
+ },
+ "wago-view:750-8214": {
+  "version": 1,
+  "pins": [],
+  "geometry": "33a90bc8451e4dc8f1d899ecb0516df9b1966a98"
+ },
+ "wago-view:750-8215": {
+  "version": 1,
+  "pins": [],
+  "geometry": "98ce1e29fdf00d37ae8fc07f9c100d05c269e389"
+ },
+ "wago-view:750-8216": {
+  "version": 1,
+  "pins": [],
+  "geometry": "a0895475d131a0b6119aba877c842d20d0fd1f89"
+ },
+ "wago-view:750-8217": {
+  "version": 1,
+  "pins": [],
+  "geometry": "efdbfa5eb26cdbf1e183118216fb272871ea3074"
+ },
+ "wago-view:750-8302": {
+  "version": 1,
+  "pins": [],
+  "geometry": "c1c3f06c3b0a04daed547099c7c861532658d4aa"
+ },
+ "wago-view:750-849": {
+  "version": 1,
+  "pins": [],
+  "geometry": "fd07d3b84b80519261f1d33cf99bfa1e34c09ac3"
+ },
+ "wago-view:750-889": {
+  "version": 1,
+  "pins": [],
+  "geometry": "7af43efa183ef255658840bed75a2a42334abb65"
+ },
+ "wago-view:753-646": {
+  "version": 1,
+  "pins": [],
+  "geometry": "bfcaf8af2992e7eee20a09b55b15917372a0bc86"
+ },
+ "wago:750-1400": {
+  "version": 1,
+  "pins": [
+   "Stecker 1–20",
+   "21 24 V",
+   "22 0 V"
+  ],
+  "geometry": "87b78f0fa9f4a9b1c073609e761769f2c5955633"
+ },
+ "wago:750-1402": {
+  "version": 1,
+  "pins": [
+   "Stecker 1–20",
+   "21 24 V",
+   "22 0 V"
+  ],
+  "geometry": "aa10ff8bb7f9c0f0885b9b8b697e71a548317933"
+ },
+ "wago:750-1405": {
+  "version": 1,
+  "pins": [
+   "1 DI 1",
+   "2 DI 2",
+   "3 DI 3",
+   "4 DI 4",
+   "5 DI 5",
+   "6 DI 6",
+   "7 DI 7",
+   "8 DI 8",
+   "9 DI 9",
+   "10 DI 10",
+   "11 DI 11",
+   "12 DI 12",
+   "13 DI 13",
+   "14 DI 14",
+   "15 DI 15",
+   "16 DI 16"
+  ],
+  "geometry": "d74718066e378573fc36a74b1adfc938bce0020d"
+ },
+ "wago:750-1406": {
+  "version": 1,
+  "pins": [
+   "1 DI 1",
+   "2 DI 2",
+   "3 DI 3",
+   "4 DI 4",
+   "5 DI 5",
+   "6 DI 6",
+   "7 DI 7",
+   "8 DI 8",
+   "9 DI 9",
+   "10 DI 10",
+   "11 DI 11",
+   "12 DI 12",
+   "13 DI 13",
+   "14 DI 14",
+   "15 DI 15",
+   "16 DI 16"
+  ],
+  "geometry": "742978279b3cc2e9f1b9bb711f8faf7c754aa34f"
+ },
+ "wago:750-1407": {
+  "version": 1,
+  "pins": [
+   "1 DI 1",
+   "2 DI 2",
+   "3 DI 3",
+   "4 DI 4",
+   "5 DI 5",
+   "6 DI 6",
+   "7 DI 7",
+   "8 DI 8",
+   "9 DI 9",
+   "10 DI 10",
+   "11 DI 11",
+   "12 DI 12",
+   "13 DI 13",
+   "14 DI 14",
+   "15 DI 15",
+   "16 DI 16"
+  ],
+  "geometry": "31173f60865954c54dd71e219ded37999013a661"
+ },
+ "wago:750-1415": {
+  "version": 1,
+  "pins": [
+   "1 DI 1",
+   "2 DI 2",
+   "3 DI 3",
+   "4 DI 4",
+   "5 DI 5",
+   "6 DI 6",
+   "7 DI 7",
+   "8 DI 8",
+   "9 24 V",
+   "10 24 V",
+   "11 24 V",
+   "12 24 V",
+   "13 24 V",
+   "14 24 V",
+   "15 24 V",
+   "16 24 V"
+  ],
+  "geometry": "8f748b0bd1d85dfb69b0a95e2dfbfd9ef3eb7f09"
+ },
+ "wago:750-1416": {
+  "version": 1,
+  "pins": [
+   "1 DI 1",
+   "2 DI 2",
+   "3 DI 3",
+   "4 DI 4",
+   "5 DI 5",
+   "6 DI 6",
+   "7 DI 7",
+   "8 DI 8",
+   "9 24 V",
+   "10 24 V",
+   "11 24 V",
+   "12 24 V",
+   "13 24 V",
+   "14 24 V",
+   "15 24 V",
+   "16 24 V"
+  ],
+  "geometry": "f035105e2a908d019cdbeb43acfd81036b524fda"
+ },
+ "wago:750-1417": {
+  "version": 1,
+  "pins": [
+   "1 DI 1",
+   "2 DI 2",
+   "3 DI 3",
+   "4 DI 4",
+   "5 DI 5",
+   "6 DI 6",
+   "7 DI 7",
+   "8 DI 8",
+   "9 0 V",
+   "10 0 V",
+   "11 0 V",
+   "12 0 V",
+   "13 0 V",
+   "14 0 V",
+   "15 0 V",
+   "16 0 V"
+  ],
+  "geometry": "092ea3df9eac3bb3b63df37a9a9b58b137e0f066"
+ },
+ "wago:750-1418": {
+  "version": 1,
+  "pins": [
+   "1 DI 1",
+   "2 DI 2",
+   "3 DI 3",
+   "4 DI 4",
+   "5 DI 5",
+   "6 DI 6",
+   "7 DI 7",
+   "8 DI 8",
+   "9 0 V",
+   "10 0 V",
+   "11 0 V",
+   "12 0 V",
+   "13 0 V",
+   "14 0 V",
+   "15 0 V",
+   "16 0 V"
+  ],
+  "geometry": "277d514f9a711a57e77d480a6b6d4d4a1d42f607"
+ },
+ "wago:750-1420": {
+  "version": 1,
+  "pins": [
+   "1 DI 1",
+   "2 +",
+   "3 -",
+   "4 +",
+   "5 -",
+   "6 DI 2",
+   "7 +",
+   "8 -",
+   "9 DI 3",
+   "10 +",
+   "11 -",
+   "12 +",
+   "13 -",
+   "14 DI 4",
+   "15 +",
+   "16 -"
+  ],
+  "geometry": "b4e46840cf508641f757765faa94f5b372c69854"
+ },
+ "wago:750-1421": {
+  "version": 1,
+  "pins": [
+   "1 DI 1",
+   "2 +",
+   "3 -",
+   "4 +",
+   "5 -",
+   "6 DI 2",
+   "7 +",
+   "8 -",
+   "9 DI 3",
+   "10 +",
+   "11 -",
+   "12 +",
+   "13 -",
+   "14 DI 4",
+   "15 +",
+   "16 -"
+  ],
+  "geometry": "17682b1b191c2d7cafdfa2bc7ad5d5d3696d0288"
+ },
+ "wago:750-1422": {
+  "version": 1,
+  "pins": [
+   "1 DI 1",
+   "2 +",
+   "3 -",
+   "4 +",
+   "5 -",
+   "6 DI 2",
+   "7 +",
+   "8 -",
+   "9 DI 3",
+   "10 +",
+   "11 -",
+   "12 +",
+   "13 -",
+   "14 DI 4",
+   "15 +",
+   "16 -"
+  ],
+  "geometry": "3a03964912d1bd049e539fec1b2dd07958ace94c"
+ },
+ "wago:750-1423": {
+  "version": 1,
+  "pins": [
+   "1 DI 1",
+   "2 +",
+   "3 -",
+   "4 +",
+   "5 -",
+   "6 DI 2",
+   "7 +",
+   "8 -",
+   "9 DI 3",
+   "10 +",
+   "11 -",
+   "12 +",
+   "13 -",
+   "14 DI 4",
+   "15 +",
+   "16 -"
+  ],
+  "geometry": "06655db722099f70c32b7010f8321f3884648abe"
+ },
+ "wago:750-1425": {
+  "version": 1,
+  "pins": [
+   "1 1T1",
+   "2 2T1",
+   "3 3T1",
+   "4 4T1",
+   "5 5T1",
+   "6 6T1",
+   "7 7T1",
+   "8 8T1",
+   "9 1T2",
+   "10 2T2",
+   "11 3T2",
+   "12 4T2",
+   "13 5T2",
+   "14 6T2",
+   "15 7T2",
+   "16 8T2"
+  ],
+  "geometry": "fc69a61f9cd0ae351744c5534d3e2f6f2ce68cdb"
+ },
+ "wago:750-1491": {
+  "version": 1,
+  "pins": [
+   "+Ud 1",
+   "-Ud 1",
+   "-UV 1",
+   "Schirm 1",
+   "+Ud 2",
+   "-Ud 2",
+   "-UV 2",
+   "Schirm 2",
+   "+Uref 1",
+   "-Uref 1",
+   "+UV 1",
+   "Schirm 1~2",
+   "+Uref 2",
+   "-Uref 2",
+   "+UV 2",
+   "Schirm 2~2"
+  ],
+  "geometry": "915c52704d72550f0bbd897afda9623aad2c8cb7"
+ },
+ "wago:750-1500": {
+  "version": 1,
+  "pins": [
+   "Stecker 1–20",
+   "21 24 V",
+   "22 0 V"
+  ],
+  "geometry": "685c7152ac92d773c530a6dac5c87fb3199e8307"
+ },
+ "wago:750-1501": {
+  "version": 1,
+  "pins": [
+   "Stecker 1–20",
+   "21 24 V",
+   "22 0 V"
+  ],
+  "geometry": "ff03879309b4342e625f2610fc1ebd6da1c42a25"
+ },
+ "wago:750-1502": {
+  "version": 1,
+  "pins": [
+   "Stecker 1–20",
+   "21 24 V",
+   "22 0 V"
+  ],
+  "geometry": "32e136c7296253799ed61dba9cb859c825c5b8e0"
+ },
+ "wago:750-1504": {
+  "version": 1,
+  "pins": [
+   "1 DO 1",
+   "2 DO 2",
+   "3 DO 3",
+   "4 DO 4",
+   "5 DO 5",
+   "6 DO 6",
+   "7 DO 7",
+   "8 DO 8",
+   "9 DO 9",
+   "10 DO 10",
+   "11 DO 11",
+   "12 DO 12",
+   "13 DO 13",
+   "14 DO 14",
+   "15 DO 15",
+   "16 DO 16"
+  ],
+  "geometry": "b7e676bb9cc6ecd2d70c2a4e72ed504da7b15c72"
+ },
+ "wago:750-1505": {
+  "version": 1,
+  "pins": [
+   "1 DO 1",
+   "2 DO 2",
+   "3 DO 3",
+   "4 DO 4",
+   "5 DO 5",
+   "6 DO 6",
+   "7 DO 7",
+   "8 DO 8",
+   "9 DO 9",
+   "10 DO 10",
+   "11 DO 11",
+   "12 DO 12",
+   "13 DO 13",
+   "14 DO 14",
+   "15 DO 15",
+   "16 DO 16"
+  ],
+  "geometry": "2b07837426713b0c144d22305401678306e8af21"
+ },
+ "wago:750-1506": {
+  "version": 1,
+  "pins": [
+   "1 DI 1",
+   "2 DI 2",
+   "3 DI 3",
+   "4 DI 4",
+   "5 DI 5",
+   "6 DI 6",
+   "7 DI 7",
+   "8 DI 8",
+   "9 DO 1",
+   "10 DO 2",
+   "11 DO 3",
+   "12 DO 4",
+   "13 DO 5",
+   "14 DO 6",
+   "15 DO 7",
+   "16 DO 8"
+  ],
+  "geometry": "d148da6c149310e720614909fa6638e444d53f6e"
+ },
+ "wago:750-1515": {
+  "version": 1,
+  "pins": [
+   "1 DO 1",
+   "2 DO 2",
+   "3 DO 3",
+   "4 DO 4",
+   "5 DO 5",
+   "6 DO 6",
+   "7 DO 7",
+   "8 DO 8",
+   "9 0 V",
+   "10 0 V",
+   "11 0 V",
+   "12 0 V",
+   "13 0 V",
+   "14 0 V",
+   "15 0 V",
+   "16 0 V"
+  ],
+  "geometry": "ccbe35c0023558e77aa3663d1ea4c4a7aed05728"
+ },
+ "wago:750-1516": {
+  "version": 1,
+  "pins": [
+   "1 DO 1",
+   "2 DO 2",
+   "3 DO 3",
+   "4 DO 4",
+   "5 DO 5",
+   "6 DO 6",
+   "7 DO 7",
+   "8 DO 8",
+   "9 24 V",
+   "10 24 V",
+   "11 24 V",
+   "12 24 V",
+   "13 24 V",
+   "14 24 V",
+   "15 24 V",
+   "16 24 V"
+  ],
+  "geometry": "dde4f316eee07b1252a5b688cbbee617a5f2602f"
+ },
+ "wago:750-400": {
+  "version": 1,
+  "pins": [
+   "1 DI 1",
+   "2 24 V",
+   "3 0 V",
+   "4 Erde",
+   "5 DI 2",
+   "6 24 V",
+   "7 0 V",
+   "8 Erde"
+  ],
+  "geometry": "e6f7d5172e922a98908cf1862f35e820880655a0"
+ },
+ "wago:750-401": {
+  "version": 1,
+  "pins": [
+   "1 DI 1",
+   "2 24 V",
+   "3 0 V",
+   "4 Erde",
+   "5 DI 2",
+   "6 24 V",
+   "7 0 V",
+   "8 Erde"
+  ],
+  "geometry": "396dfceb060b369bf4bdbe25a63ee5d0e4a4b24a"
+ },
+ "wago:750-402": {
+  "version": 1,
+  "pins": [
+   "1 DI 1",
+   "2 24 V",
+   "3 0 V",
+   "4 DI 3",
+   "5 DI 2",
+   "6 24 V",
+   "7 0 V",
+   "8 DI 4"
+  ],
+  "geometry": "f6bd451e2b4a7aebb915b2f5a3d9c01c84472ce8"
+ },
+ "wago:750-403": {
+  "version": 1,
+  "pins": [
+   "1 DI 1",
+   "2 24 V",
+   "3 0 V",
+   "4 DI 3",
+   "5 DI 2",
+   "6 24 V",
+   "7 0 V",
+   "8 DI 4"
+  ],
+  "geometry": "a537b2e9896fb0d7d1936c82cee4c283b124cc38"
+ },
+ "wago:750-404": {
+  "version": 1,
+  "pins": [
+   "1 U/D",
+   "2 24 V",
+   "3 0 V",
+   "4 DO 1",
+   "5 CLOCK",
+   "6 24 V",
+   "7 0 V",
+   "8 DO 2"
+  ],
+  "geometry": "2fa41f790c4efa9d3c65e401a82e8ea9a851b799"
+ },
+ "wago:750-405": {
+  "version": 1,
+  "pins": [
+   "1 DI 1",
+   "2 230 V",
+   "3 N",
+   "4 Erde",
+   "5 DI 2",
+   "6 230 V",
+   "7 N",
+   "8 Erde"
+  ],
+  "geometry": "8da2f73dd8e8bcdfd45c0c871437d4545b5f5877"
+ },
+ "wago:750-406": {
+  "version": 1,
+  "pins": [
+   "1 DI 1",
+   "2 120 V",
+   "3 N",
+   "4 Erde",
+   "5 DI 2",
+   "6 120 V",
+   "7 N",
+   "8 Erde"
+  ],
+  "geometry": "804481a2e8cde5b23959144721d17de0be1a6936"
+ },
+ "wago:750-407": {
+  "version": 1,
+  "pins": [
+   "1 DI 1",
+   "2 220 V",
+   "3 0 V",
+   "4 Erde",
+   "5 DI 2",
+   "6 220 V",
+   "7 0 V",
+   "8 Erde"
+  ],
+  "geometry": "8728df109f99cfb7d6f5eae7da56ed600ea74ebe"
+ },
+ "wago:750-408": {
+  "version": 1,
+  "pins": [
+   "1 DI 1",
+   "2 24 V",
+   "3 0 V",
+   "4 DI 3",
+   "5 DI 2",
+   "6 24 V",
+   "7 0 V",
+   "8 DI 4"
+  ],
+  "geometry": "7c58190c595be85ec2db08fa514caa5e11398786"
+ },
+ "wago:750-409": {
+  "version": 1,
+  "pins": [
+   "1 DI 1",
+   "2 24 V",
+   "3 0 V",
+   "4 DI 3",
+   "5 DI 2",
+   "6 24 V",
+   "7 0 V",
+   "8 DI 4"
+  ],
+  "geometry": "87adffebde204409c785c0b7e5f9cd057ed2e516"
+ },
+ "wago:750-410": {
+  "version": 1,
+  "pins": [
+   "1 DI 1",
+   "2 24 V",
+   "3 0 V",
+   "4 Erde",
+   "5 DI 2",
+   "6 24 V",
+   "7 0 V",
+   "8 Erde"
+  ],
+  "geometry": "601b15937c1067ef277887db17cecb519032822f"
+ },
+ "wago:750-411": {
+  "version": 1,
+  "pins": [
+   "1 DI 1",
+   "2 24 V",
+   "3 0 V",
+   "4 Erde",
+   "5 DI 2",
+   "6 24 V",
+   "7 0 V",
+   "8 Erde"
+  ],
+  "geometry": "f9e2657fc725fca529fc56967cea3a658c4f246c"
+ },
+ "wago:750-412": {
+  "version": 1,
+  "pins": [
+   "1 DI 1",
+   "2 48 V",
+   "3 0 V",
+   "4 Erde",
+   "5 DI 2",
+   "6 48 V",
+   "7 0 V",
+   "8 Erde"
+  ],
+  "geometry": "eb94d50d30b762f04235954dda53a4c2cd23d5b6"
+ },
+ "wago:750-414": {
+  "version": 1,
+  "pins": [
+   "1 DI 1",
+   "2 5 V",
+   "3 0 V",
+   "4 DI 3",
+   "5 DI 2",
+   "6 5 V",
+   "7 0 V",
+   "8 DI 4"
+  ],
+  "geometry": "8183b7e39897fb30459e53b1fb9d22b703b35c7c"
+ },
+ "wago:750-415": {
+  "version": 1,
+  "pins": [
+   "1 DI 1",
+   "2 DI 1",
+   "3 DI 3",
+   "4 DI 3",
+   "5 DI 2",
+   "6 DI 2",
+   "7 DI 4",
+   "8 DI 4"
+  ],
+  "geometry": "a272611624b95d96f9ed6940784e57dacc32eb46"
+ },
+ "wago:750-418": {
+  "version": 1,
+  "pins": [
+   "1 DI 1",
+   "2 24 V",
+   "3 0 V",
+   "4 UV 1",
+   "5 DI 2",
+   "6 24 V",
+   "7 0 V",
+   "8 UV 2"
+  ],
+  "geometry": "b489bcbde76bc131ae093bfa3fbe0e5ee4eb1998"
+ },
+ "wago:750-421": {
+  "version": 1,
+  "pins": [
+   "1 DI 1",
+   "2 24 V",
+   "3 0 V",
+   "4 UV 1",
+   "5 DI 2",
+   "6 24 V",
+   "7 0 V",
+   "8 UV 2"
+  ],
+  "geometry": "d737d6a764cb5a82f736e167349b56c4a0b4ac50"
+ },
+ "wago:750-422": {
+  "version": 1,
+  "pins": [
+   "1 DI 1",
+   "2 24 V",
+   "3 0 V",
+   "4 DI 3",
+   "5 DI 2",
+   "6 24 V",
+   "7 0 V",
+   "8 DI 4"
+  ],
+  "geometry": "05ac268e4a9771e47246346ca887173807a7691d"
+ },
+ "wago:750-423": {
+  "version": 1,
+  "pins": [
+   "1 DI 1",
+   "2 24 V",
+   "3 0 V",
+   "4 DI 3",
+   "5 DI 2",
+   "6 24 V",
+   "7 0 V",
+   "8 DI 4"
+  ],
+  "geometry": "295c5e5d680797b00f8f9b644a55b138c1d2481e"
+ },
+ "wago:750-424": {
+  "version": 1,
+  "pins": [
+   "1 DI 1",
+   "2 24 V",
+   "3 0 V",
+   "4 Erde",
+   "5 DI 2",
+   "6 24 V",
+   "7 0 V",
+   "8 Erde"
+  ],
+  "geometry": "879c4b55b58a215b1e018ffc45d79afbc80cb9ef"
+ },
+ "wago:750-425": {
+  "version": 1,
+  "pins": [
+   "1 DI 1",
+   "2 24 V",
+   "3 0 V",
+   "4 UV 1",
+   "5 DI 2",
+   "6 24 V",
+   "7 0 V",
+   "8 UV 2"
+  ],
+  "geometry": "d2dc4ff75e510e4f83fb9d15677e54a3ffffe8ac"
+ },
+ "wago:750-427": {
+  "version": 1,
+  "pins": [
+   "1 DI 1",
+   "2 110 V",
+   "3 0 V",
+   "4 DI 1",
+   "5 DI 2",
+   "6 110 V",
+   "7 0 V",
+   "8 DI 2"
+  ],
+  "geometry": "64d5385a6fe9a5f184a6949906749f8ba15c533f"
+ },
+ "wago:750-428": {
+  "version": 1,
+  "pins": [
+   "1 DI 1",
+   "2 DI 1",
+   "3 DI 3",
+   "4 DI 3",
+   "5 DI 2",
+   "6 DI 2",
+   "7 DI 4",
+   "8 DI 4"
+  ],
+  "geometry": "179f8b3681285933e2d781480aaabbdda44ef4ce"
+ },
+ "wago:750-430": {
+  "version": 1,
+  "pins": [
+   "1 DI 1",
+   "2 DI 3",
+   "3 DI 5",
+   "4 DI 7",
+   "5 DI 2",
+   "6 DI 4",
+   "7 DI 6",
+   "8 DI 8"
+  ],
+  "geometry": "b8380c533d6ee04d11aa9e9eff73d6d4575c8340"
+ },
+ "wago:750-431": {
+  "version": 1,
+  "pins": [
+   "1 DI 1",
+   "2 DI 3",
+   "3 DI 5",
+   "4 DI 7",
+   "5 DI 2",
+   "6 DI 4",
+   "7 DI 6",
+   "8 DI 8"
+  ],
+  "geometry": "4819a64ce158cbcbde088dac252473d3b35f24ed"
+ },
+ "wago:750-432": {
+  "version": 1,
+  "pins": [
+   "1 DI 1",
+   "2 24 V",
+   "3 24 V",
+   "4 DI 3",
+   "5 DI 2",
+   "6 24 V",
+   "7 24 V",
+   "8 DI 4"
+  ],
+  "geometry": "5eb4f8378fbf29c637f63cf5c076f621210b96f1"
+ },
+ "wago:750-433": {
+  "version": 1,
+  "pins": [
+   "1 DI 1",
+   "2 24 V",
+   "3 24 V",
+   "4 DI 3",
+   "5 DI 2",
+   "6 24 V",
+   "7 24 V",
+   "8 DI 4"
+  ],
+  "geometry": "bb6426e0a4b0534563e9dd19f46c420f7fc0b1c1"
+ },
+ "wago:750-435": {
+  "version": 1,
+  "pins": [
+   "DI",
+   "UV"
+  ],
+  "geometry": "1e84a954917332570ff68e2d5aad5d3cb64fc48e"
+ },
+ "wago:750-436": {
+  "version": 1,
+  "pins": [
+   "1 DI 1",
+   "2 DI 3",
+   "3 DI 5",
+   "4 DI 7",
+   "5 DI 2",
+   "6 DI 4",
+   "7 DI 6",
+   "8 DI 8"
+  ],
+  "geometry": "ea06a3702299a9e52f41039c349a0a6bcb526657"
+ },
+ "wago:750-437": {
+  "version": 1,
+  "pins": [
+   "1 DI 1",
+   "2 DI 3",
+   "3 DI 5",
+   "4 DI 7",
+   "5 DI 2",
+   "6 DI 4",
+   "7 DI 6",
+   "8 DI 8"
+  ],
+  "geometry": "d345815c640a4541b066212a8d1b466670bfef60"
+ },
+ "wago:750-438": {
+  "version": 1,
+  "pins": [
+   "DI 1",
+   "UV 1",
+   "DI 2",
+   "UV 2"
+  ],
+  "geometry": "aca80ce619899b4c6ce3628333523fe27c77a7dc"
+ },
+ "wago:750-439": {
+  "version": 1,
+  "pins": [
+   "DI 1",
+   "0 V",
+   "0 V~2",
+   "DI 3",
+   "DI 2",
+   "0 V~3",
+   "0 V~4",
+   "DI 4",
+   "DI 5",
+   "0 V~5",
+   "0 V~6",
+   "DI 7",
+   "DI 6",
+   "0 V~7",
+   "0 V~8",
+   "DI 8"
+  ],
+  "geometry": "7c0f1e93fbe7ca2064424bef3e003ca675b4daea"
+ },
+ "wago:750-450": {
+  "version": 1,
+  "pins": [
+   "1 +R1",
+   "2 +R1L",
+   "3 +R2",
+   "4 +R2L",
+   "5 +R3",
+   "6 +R3L",
+   "7 +R4",
+   "8 +R4L",
+   "9 -R1",
+   "10 -R1L",
+   "11 -R2",
+   "12 -R2L",
+   "13 -R3",
+   "14 -R3L",
+   "15 -R4",
+   "16 -R4L"
+  ],
+  "geometry": "544892b96ee534643c8ce546a6ade8e2bc876232"
+ },
+ "wago:750-451": {
+  "version": 1,
+  "pins": [
+   "1 +R1",
+   "2 +R2",
+   "3 +R3",
+   "4 +R4",
+   "5 +R5",
+   "6 +R6",
+   "7 +R7",
+   "8 +R8",
+   "9 -R1",
+   "10 -R2",
+   "11 -R3",
+   "12 -R4",
+   "13 -R5",
+   "14 -R6",
+   "15 -R7",
+   "16 -R8"
+  ],
+  "geometry": "0b4b2a468b6d92e84adf23c038e71b9846e800c2"
+ },
+ "wago:750-452": {
+  "version": 1,
+  "pins": [
+   "1 +AI 1",
+   "2 -AI 1",
+   "3 Masse",
+   "4 Schirm",
+   "5 +AI 2",
+   "6 -AI 2",
+   "7 Masse",
+   "8 Schirm"
+  ],
+  "geometry": "772f8fae0818f1a0cac9ad88220fcd3e4ed15248"
+ },
+ "wago:750-453": {
+  "version": 1,
+  "pins": [
+   "1 AI 1",
+   "2 Masse",
+   "3 AI 3",
+   "4 Masse",
+   "5 AI 2",
+   "6 Masse",
+   "7 AI 4",
+   "8 Masse"
+  ],
+  "geometry": "c0ec9666654f6a272a95535a42cbc39f3a06a393"
+ },
+ "wago:750-454": {
+  "version": 1,
+  "pins": [
+   "1 +AI 1",
+   "2 -AI 1",
+   "3 Masse",
+   "4 Schirm",
+   "5 +AI 2",
+   "6 -AI 2",
+   "7 Masse",
+   "8 Schirm"
+  ],
+  "geometry": "e8dc00973c0eaaf500907cfaebe00bc1d3fbbb83"
+ },
+ "wago:750-455": {
+  "version": 1,
+  "pins": [
+   "1 AI 1",
+   "2 Masse",
+   "3 AI 3",
+   "4 Masse",
+   "5 AI 2",
+   "6 Masse",
+   "7 AI 4",
+   "8 Masse"
+  ],
+  "geometry": "cd9177894c127d16254f1fa574f746d22fefa620"
+ },
+ "wago:750-455-020-000": {
+  "version": 1,
+  "pins": [
+   "1 AI 1",
+   "2 24 V",
+   "3 AI 3",
+   "4 24 V",
+   "5 AI 2",
+   "6 24 V",
+   "7 AI 4",
+   "8 24 V"
+  ],
+  "geometry": "9d0c538ae8cd5ba60848b515907a6b85d966204f"
+ },
+ "wago:750-456": {
+  "version": 1,
+  "pins": [
+   "1 +AI 1",
+   "2 -AI 1",
+   "3 Masse",
+   "4 Schirm",
+   "5 +AI 2",
+   "6 -AI 2",
+   "7 Masse",
+   "8 Schirm"
+  ],
+  "geometry": "e240ea5afcfd39ea74782b9628795a8924a57d44"
+ },
+ "wago:750-457": {
+  "version": 1,
+  "pins": [
+   "1 AI 1",
+   "2 Masse",
+   "3 AI 3",
+   "4 Masse",
+   "5 AI 2",
+   "6 Masse",
+   "7 AI 4",
+   "8 Masse"
+  ],
+  "geometry": "1078269ab637ba9f112e3d846fdbfa79b658e9e4"
+ },
+ "wago:750-458": {
+  "version": 1,
+  "pins": [
+   "1 +TC 1",
+   "2 +TC 2",
+   "3 +TC 3",
+   "4 +TC 4",
+   "5 +TC 5",
+   "6 +TC 6",
+   "7 +TC 7",
+   "8 +TC 8",
+   "9 -TC 1",
+   "10 -TC 2",
+   "11 -TC 3",
+   "12 -TC 4",
+   "13 -TC 5",
+   "14 -TC 6",
+   "15 -TC 7",
+   "16 -TC 8"
+  ],
+  "geometry": "ae1929f0586b82013e7293b86105e500f8877b41"
+ },
+ "wago:750-459": {
+  "version": 1,
+  "pins": [
+   "1 AI 1",
+   "2 Masse",
+   "3 AI 3",
+   "4 Masse",
+   "5 AI 2",
+   "6 Masse",
+   "7 AI 4",
+   "8 Masse"
+  ],
+  "geometry": "e830669a168bee5e36b45caf68335ddef7831f5c"
+ },
+ "wago:750-460": {
+  "version": 1,
+  "pins": [
+   "1 +R 1",
+   "2 -R 1",
+   "3 +R 3",
+   "4 -R 3",
+   "5 +R 2",
+   "6 -R 2",
+   "7 +R 4",
+   "8 -R 4"
+  ],
+  "geometry": "8e6ab54e66332338b5e59c8196683c1587a4cb8a"
+ },
+ "wago:750-461": {
+  "version": 1,
+  "pins": [
+   "1 +R 1",
+   "2 RL 1",
+   "3 -R 1",
+   "4 Schirm",
+   "5 +R 2",
+   "6 RL 2",
+   "7 -R 2",
+   "8 Schirm"
+  ],
+  "geometry": "d8d89bddd4ebd6ea9fc36b0735c19a987b42cba5"
+ },
+ "wago:750-463": {
+  "version": 1,
+  "pins": [
+   "1 +AI 1",
+   "2 -AI 1",
+   "3 +AI 3",
+   "4 -AI 3",
+   "5 +AI 2",
+   "6 -AI 2",
+   "7 +AI 4",
+   "8 -AI 4"
+  ],
+  "geometry": "0fab932c3683bd9c0fac33756e4a9a4136322509"
+ },
+ "wago:750-464": {
+  "version": 1,
+  "pins": [
+   "1 +AI 1",
+   "2 -AI 1",
+   "3 +AI 3",
+   "4 -AI 3",
+   "5 +AI 2",
+   "6 -AI 2",
+   "7 +AI 4",
+   "8 -AI 4"
+  ],
+  "geometry": "917dde3fae31060352dd79c3c9621224d4da5bfe"
+ },
+ "wago:750-465": {
+  "version": 1,
+  "pins": [
+   "1 AI 1",
+   "2 24 V",
+   "3 0 V",
+   "4 Schirm",
+   "5 AI 2",
+   "6 24 V",
+   "7 0 V",
+   "8 Schirm"
+  ],
+  "geometry": "6e0188656f1c1c979d6846c635022ffe1b0bdf2e"
+ },
+ "wago:750-466": {
+  "version": 1,
+  "pins": [
+   "1 AI 1",
+   "2 24 V",
+   "3 0 V",
+   "4 Schirm",
+   "5 AI 2",
+   "6 24 V",
+   "7 0 V",
+   "8 Schirm"
+  ],
+  "geometry": "b9abda8baaede38a53356e052dd9d0d814e443ac"
+ },
+ "wago:750-467": {
+  "version": 1,
+  "pins": [
+   "1 AI 1",
+   "3 Masse",
+   "4 Schirm",
+   "5 AI 2",
+   "7 Masse",
+   "8 Schirm"
+  ],
+  "geometry": "12bcc08b0dd176d949d54b8ccf53a71b55976405"
+ },
+ "wago:750-468": {
+  "version": 1,
+  "pins": [
+   "1 AI 1",
+   "2 AI 3",
+   "3 Masse",
+   "4 Schirm",
+   "5 AI 2",
+   "6 AI 4",
+   "7 Masse",
+   "8 Schirm"
+  ],
+  "geometry": "802e724f14cd3cdf877788334d4ec6221dd2f09e"
+ },
+ "wago:750-469": {
+  "version": 1,
+  "pins": [
+   "1 +TC 1",
+   "2 -TC 1",
+   "3 Masse",
+   "4 Schirm",
+   "5 +TC 2",
+   "6 -TC 2",
+   "7 Masse",
+   "8 Schirm"
+  ],
+  "geometry": "d45b433113aaea60cee5a2b37e128d4239d166e2"
+ },
+ "wago:750-470": {
+  "version": 1,
+  "pins": [
+   "1 AI 1",
+   "2 UV 1",
+   "3 0 V",
+   "4 Schirm",
+   "5 AI 2",
+   "6 UV 2",
+   "7 0 V",
+   "8 Schirm"
+  ],
+  "geometry": "637b3c5789926053189b0dcadcd3ec2dbfef9f55"
+ },
+ "wago:750-471": {
+  "version": 1,
+  "pins": [
+   "1 +AI 1",
+   "2 +AI 2",
+   "3 +AI 3",
+   "4 +AI 4",
+   "5 -AI 1",
+   "6 -AI 2",
+   "7 -AI 3",
+   "8 -AI 4"
+  ],
+  "geometry": "c8864b052200f6a5ca321affc197f74d6a96a6ed"
+ },
+ "wago:750-472": {
+  "version": 1,
+  "pins": [
+   "1 AI 1",
+   "2 24 V",
+   "3 0 V",
+   "4 Schirm",
+   "5 AI 2",
+   "6 24 V",
+   "7 0 V",
+   "8 Schirm"
+  ],
+  "geometry": "91aa41d6d0ec7e6379721d3caba5d5d13c42a671"
+ },
+ "wago:750-473": {
+  "version": 1,
+  "pins": [
+   "1 AI 1",
+   "2 UV 1",
+   "3 0 V",
+   "4 Schirm",
+   "5 AI 2",
+   "6 UV 2",
+   "7 0 V",
+   "8 Schirm"
+  ],
+  "geometry": "2a64cc1392bc4f5976cfbb542e799835e43184bf"
+ },
+ "wago:750-474": {
+  "version": 1,
+  "pins": [
+   "1 AI 1",
+   "2 24 V",
+   "3 0 V",
+   "4 Schirm",
+   "5 AI 2",
+   "6 24 V",
+   "7 0 V",
+   "8 Schirm"
+  ],
+  "geometry": "2523eb47493ff61cb49fc31231a0eb3d4126d02c"
+ },
+ "wago:750-475": {
+  "version": 1,
+  "pins": [
+   "1 +AI 1",
+   "2 -AI 1",
+   "4 Schirm",
+   "5 +AI 2",
+   "6 -AI 2",
+   "8 Schirm"
+  ],
+  "geometry": "68a38696a254455d988178acb7c93dbc03a235bc"
+ },
+ "wago:750-476": {
+  "version": 1,
+  "pins": [
+   "1 AI 1",
+   "2 24 V",
+   "3 0 V",
+   "4 Schirm",
+   "5 AI 2",
+   "6 24 V",
+   "7 0 V",
+   "8 Schirm"
+  ],
+  "geometry": "47cd6ab92930a1f1a61e7a48a28f5256d925eee2"
+ },
+ "wago:750-477": {
+  "version": 1,
+  "pins": [
+   "1 +AI 1",
+   "2 -AI 1",
+   "4 Schirm",
+   "5 +AI 2",
+   "6 -AI 2",
+   "8 Schirm"
+  ],
+  "geometry": "eecefa5f4895dbf6df129002d6dafc3af8b850dd"
+ },
+ "wago:750-478": {
+  "version": 1,
+  "pins": [
+   "1 AI 1",
+   "2 24 V",
+   "3 0 V",
+   "4 Schirm",
+   "5 AI 2",
+   "6 24 V",
+   "7 0 V",
+   "8 Schirm"
+  ],
+  "geometry": "eb08db488e22ff74977bbcde67cdfd53c73c2c5e"
+ },
+ "wago:750-479": {
+  "version": 1,
+  "pins": [
+   "1 +AI 1",
+   "2 -AI 1",
+   "4 Schirm",
+   "5 +AI 2",
+   "6 -AI 2",
+   "8 Schirm"
+  ],
+  "geometry": "64e2ebd3063314e251e53e32e26bc956e5aac70f"
+ },
+ "wago:750-480": {
+  "version": 1,
+  "pins": [
+   "1 +AI 1",
+   "2 -AI 1",
+   "4 Schirm",
+   "5 +AI 2",
+   "6 -AI 2",
+   "8 Schirm"
+  ],
+  "geometry": "747a27a3c773483dbfd2d4fcd78605d35d226327"
+ },
+ "wago:750-481-003-000": {
+  "version": 1,
+  "pins": [
+   "+R 1",
+   "RL 1",
+   "-R 1",
+   "+R 2",
+   "RL 2",
+   "-R 2",
+   "Schirm",
+   "Schirm~2"
+  ],
+  "geometry": "708c1878b268950f76a48fa8337818eeb6d9bbea"
+ },
+ "wago:750-482": {
+  "version": 1,
+  "pins": [
+   "1 HART 1 -",
+   "2 HART 1 +",
+   "4 Schirm",
+   "5 HART 2 -",
+   "6 HART 2 +",
+   "8 Schirm"
+  ],
+  "geometry": "8759f185dd06c16ab7b618640301da1ada08f142"
+ },
+ "wago:750-482-000-001": {
+  "version": 1,
+  "pins": [
+   "1 +HART 1",
+   "3 -HART 1",
+   "4 Schirm",
+   "5 +HART 2",
+   "7 -HART 2",
+   "8 Schirm"
+  ],
+  "geometry": "cac598ef173d7d477cddaf47bed47dfcd2847531"
+ },
+ "wago:750-483": {
+  "version": 1,
+  "pins": [
+   "1 +AI 1",
+   "2 -AI 1",
+   "4 Schirm",
+   "5 +AI 2",
+   "6 -AI 2",
+   "8 Schirm"
+  ],
+  "geometry": "5daadd9b6a7fb0d316f48421112fdc7c65c5b839"
+ },
+ "wago:750-486": {
+  "version": 1,
+  "pins": [
+   "UV 1",
+   "0 V",
+   "AI 1",
+   "Schirm",
+   "UV 2",
+   "0 V~2",
+   "AI 2",
+   "Schirm~2",
+   "UV 3",
+   "0 V~3",
+   "AI 3",
+   "Schirm~3",
+   "UV 4",
+   "0 V~4",
+   "AI 4",
+   "Schirm~4"
+  ],
+  "geometry": "7c69adc4aaeb753fd4fa41fce55871f7b0d3043e"
+ },
+ "wago:750-487-003-000": {
+  "version": 1,
+  "pins": [
+   "+TC 1",
+   "-TC 1",
+   "Masse",
+   "+TC 2",
+   "-TC 2",
+   "Masse~2",
+   "Schirm",
+   "Schirm~2"
+  ],
+  "geometry": "6071097eeb2a49b14fd9510233e943123cadcc1f"
+ },
+ "wago:750-489": {
+  "version": 1,
+  "pins": [
+   "+E1",
+   "+I1",
+   "+I2",
+   "+E2",
+   "-E1",
+   "-I1",
+   "-I2",
+   "-E2",
+   "+E3",
+   "+I3",
+   "+I4",
+   "+E4",
+   "-E3",
+   "-I3",
+   "-I4",
+   "-E4"
+  ],
+  "geometry": "292e5a897984789e582a667849240586e961f36e"
+ },
+ "wago:750-491": {
+  "version": 1,
+  "pins": [
+   "1 +UD",
+   "2 -UD",
+   "3 -UV",
+   "4 Schirm",
+   "5 +Uref",
+   "6 -Uref",
+   "7 +UV",
+   "8 Schirm"
+  ],
+  "geometry": "41faad3f4c46556e1b8d2317b0de5709fac39d44"
+ },
+ "wago:750-492": {
+  "version": 1,
+  "pins": [
+   "1 +AI 1",
+   "2 -AI 1",
+   "4 Schirm",
+   "5 +AI 2",
+   "6 -AI 2",
+   "8 Schirm"
+  ],
+  "geometry": "9d4430b2eafa2a98614f6acb8f6922edcdadd73b"
+ },
+ "wago:750-493": {
+  "version": 1,
+  "pins": [
+   "1 L1",
+   "2 L2",
+   "3 L3",
+   "4 N",
+   "5 IL1",
+   "6 IL2",
+   "7 IL3",
+   "8 IN"
+  ],
+  "geometry": "1734de5a112b892d85a1e939dfd49e8fd51adda7"
+ },
+ "wago:750-494": {
+  "version": 1,
+  "pins": [
+   "1 L1",
+   "2 L2",
+   "3 L3",
+   "4 N",
+   "5 IL1",
+   "6 IL2",
+   "7 IL3",
+   "8 IN"
+  ],
+  "geometry": "c63c740919c02694e8d18601b4f9b8727e7669d1"
+ },
+ "wago:750-495": {
+  "version": 1,
+  "pins": [
+   "L1",
+   "L2",
+   "L3",
+   "N",
+   "I1+",
+   "I2+",
+   "I3+",
+   "IN+",
+   "I1-",
+   "I2-",
+   "I3-",
+   "IN-"
+  ],
+  "geometry": "39797d5f91152ffe9e229d36ae2e2c5dc942b090"
+ },
+ "wago:750-496": {
+  "version": 1,
+  "pins": [
+   "1 AI 1",
+   "2 AI 2",
+   "3 AI 3",
+   "4 AI 4",
+   "5 AI 5",
+   "6 AI 6",
+   "7 AI 7",
+   "8 AI 8",
+   "9 24 V",
+   "10 24 V",
+   "11 24 V",
+   "12 24 V",
+   "13 24 V",
+   "14 24 V",
+   "15 24 V",
+   "16 24 V"
+  ],
+  "geometry": "ded4ec113ea124aa9eb32d59c93d5b56fea11179"
+ },
+ "wago:750-497": {
+  "version": 1,
+  "pins": [
+   "1 AI 1",
+   "2 AI 2",
+   "3 AI 3",
+   "4 AI 4",
+   "5 AI 5",
+   "6 AI 6",
+   "7 AI 7",
+   "8 AI 8",
+   "9 M",
+   "10 M",
+   "11 M",
+   "12 M",
+   "13 M",
+   "14 M",
+   "15 M",
+   "16 M"
+  ],
+  "geometry": "1aa6870e903191adee2a10c0f9331cc85fbddfbc"
+ },
+ "wago:750-498": {
+  "version": 1,
+  "pins": [
+   "1 +TC 1",
+   "2 +TC 2",
+   "3 +TC 3",
+   "4 +TC 4",
+   "5 +TC 5",
+   "6 +TC 6",
+   "7 +TC 7",
+   "8 +TC 8",
+   "9 -TC 1",
+   "10 -TC 2",
+   "11 -TC 3",
+   "12 -TC 4",
+   "13 -TC 5",
+   "14 -TC 6",
+   "15 -TC 7",
+   "16 -TC 8"
+  ],
+  "geometry": "46733c262c467963429889134e166ed9489e2692"
+ },
+ "wago:750-501": {
+  "version": 1,
+  "pins": [
+   "1 DO 1",
+   "2 24 V",
+   "3 0 V",
+   "4 Erde",
+   "5 DO 2",
+   "6 24 V",
+   "7 0 V",
+   "8 Erde"
+  ],
+  "geometry": "ff819be7a7ca21e61225e3633e15d9339941ce75"
+ },
+ "wago:750-502": {
+  "version": 1,
+  "pins": [
+   "1 DO 1",
+   "2 24 V",
+   "3 0 V",
+   "4 Erde",
+   "5 DO 2",
+   "6 24 V",
+   "7 0 V",
+   "8 Erde"
+  ],
+  "geometry": "4521aa931d1b9c395d018e350fda566bb4d4f993"
+ },
+ "wago:750-504": {
+  "version": 1,
+  "pins": [
+   "1 DO 1",
+   "2 24 V",
+   "3 0 V",
+   "4 DO 3",
+   "5 DO 2",
+   "6 24 V",
+   "7 0 V",
+   "8 DO 4"
+  ],
+  "geometry": "de5dba2089fa8daff68eeb4c035d3335fade9a85"
+ },
+ "wago:750-506": {
+  "version": 1,
+  "pins": [
+   "1 DO 1",
+   "2 24 V",
+   "3 0 V",
+   "4 Erde",
+   "5 DO 2",
+   "6 24 V",
+   "7 0 V",
+   "8 Erde"
+  ],
+  "geometry": "52c63263638172018e9c3ebd0c60932f9259acf9"
+ },
+ "wago:750-507": {
+  "version": 1,
+  "pins": [
+   "1 DO 1",
+   "2 24 V",
+   "3 0 V",
+   "4 Erde",
+   "5 DO 2",
+   "6 24 V",
+   "7 0 V",
+   "8 Erde"
+  ],
+  "geometry": "294a2bfcd0684d95f588ea59ae92d950d16a422a"
+ },
+ "wago:750-508": {
+  "version": 1,
+  "pins": [
+   "1 DO 1",
+   "2 24 V",
+   "3 0 V",
+   "4 Erde",
+   "5 DO 2",
+   "6 24 V",
+   "7 0 V",
+   "8 Erde"
+  ],
+  "geometry": "696cb314ebbd2684af13ce10d179ceeaf8f2d2ca"
+ },
+ "wago:750-508-020-001": {
+  "version": 1,
+  "pins": [
+   "1 DO 1",
+   "2 24 V",
+   "3 0 V",
+   "5 DO 2",
+   "6 24 V",
+   "7 0 V"
+  ],
+  "geometry": "47dbc0908b2e37d126c914d391a97aae5b3b0f3c"
+ },
+ "wago:750-509": {
+  "version": 1,
+  "pins": [
+   "1 DO 1",
+   "2 230 V",
+   "3 N",
+   "4 Erde",
+   "5 DO 2",
+   "6 230 V",
+   "7 N",
+   "8 Erde"
+  ],
+  "geometry": "a12c4eecb2ab20572261fdfdf48f3e42416e9184"
+ },
+ "wago:750-511": {
+  "version": 1,
+  "pins": [
+   "1 DO 1",
+   "2 24 V",
+   "3 0 V",
+   "4 Erde",
+   "5 DO 2",
+   "6 24 V",
+   "7 0 V",
+   "8 Erde"
+  ],
+  "geometry": "5141ab6eb52f0f4d88e279cf606736f2aa172848"
+ },
+ "wago:750-512": {
+  "version": 1,
+  "pins": [
+   "1 DO 1",
+   "2 L",
+   "3 N",
+   "4 Erde",
+   "5 DO 2",
+   "6 L",
+   "7 N",
+   "8 Erde"
+  ],
+  "geometry": "c978e94049cfa007e55aa963a13dea51beb61bc4"
+ },
+ "wago:750-513": {
+  "version": 1,
+  "pins": [
+   "14",
+   "13",
+   "Erde",
+   "24",
+   "23",
+   "Erde~2"
+  ],
+  "geometry": "d5014be18051681a3f307604768dbc4777bd6dd4"
+ },
+ "wago:750-514": {
+  "version": 1,
+  "pins": [
+   "14",
+   "11",
+   "12",
+   "Erde",
+   "24",
+   "21",
+   "22",
+   "Erde~2"
+  ],
+  "geometry": "9b07cf19ecf1ff796e57b7a82b94117da20ae09a"
+ },
+ "wago:750-515": {
+  "version": 1,
+  "pins": [
+   "13",
+   "23",
+   "33",
+   "43",
+   "14",
+   "24",
+   "34",
+   "44"
+  ],
+  "geometry": "10a93bd379ce26e0b485902774b7d1e4100b426c"
+ },
+ "wago:750-516": {
+  "version": 1,
+  "pins": [
+   "1 DO 1",
+   "2 24 V",
+   "3 0 V",
+   "4 DO 3",
+   "5 DO 2",
+   "6 24 V",
+   "7 0 V",
+   "8 DO 4"
+  ],
+  "geometry": "a01a1ef4fb61a2143d8cf388221c53b4a15f8e91"
+ },
+ "wago:750-517": {
+  "version": 1,
+  "pins": [
+   "14",
+   "11",
+   "12",
+   "24",
+   "21",
+   "22"
+  ],
+  "geometry": "2eefb49e30916cb581580c230936a1046036695a"
+ },
+ "wago:750-519": {
+  "version": 1,
+  "pins": [
+   "1 DO 1",
+   "2 5 V",
+   "3 0 V",
+   "4 DO 3",
+   "5 DO 2",
+   "6 5 V",
+   "7 0 V",
+   "8 DO 4"
+  ],
+  "geometry": "a8b5d563091a4900ab14b2479896f4a91e4dde49"
+ },
+ "wago:750-522": {
+  "version": 1,
+  "pins": [
+   "DO 1",
+   "230 V",
+   "N",
+   "Erde",
+   "DO 1~2",
+   "230 V~2",
+   "N~2",
+   "Erde~2",
+   "DO 2",
+   "230 V~3",
+   "N~3",
+   "Erde~3",
+   "DO 2~2",
+   "230 V~4",
+   "N~4",
+   "Erde~4"
+  ],
+  "geometry": "d27c9cf89ff442812af481880ac1c583cf6aab1a"
+ },
+ "wago:750-523": {
+  "version": 1,
+  "pins": [
+   "1 DO",
+   "2 DO",
+   "3 L",
+   "4 L"
+  ],
+  "geometry": "12da3e7a699c94c4b3e81ad17c55699be7bab2d2"
+ },
+ "wago:750-527": {
+  "version": 1,
+  "pins": [
+   "DO 1",
+   "0 V",
+   "0 V~2",
+   "DO 3",
+   "DO 2",
+   "0 V~3",
+   "0 V~4",
+   "DO 4"
+  ],
+  "geometry": "99bc37f895dcbfcc8478b0bc4fb0e36dd2de04f3"
+ },
+ "wago:750-528": {
+  "version": 1,
+  "pins": [
+   "DO 1.1",
+   "DO 1.2",
+   "DO 3.1",
+   "DO 3.2",
+   "DO 2.1",
+   "DO 2.2",
+   "DO 4.1",
+   "DO 4.2"
+  ],
+  "geometry": "1f9d4330ae045ae25ddc8b6aaf9a31fb5dacf0ec"
+ },
+ "wago:750-530": {
+  "version": 1,
+  "pins": [
+   "1 DO 1",
+   "2 DO 3",
+   "3 DO 5",
+   "4 DO 7",
+   "5 DO 2",
+   "6 DO 4",
+   "7 DO 6",
+   "8 DO 8"
+  ],
+  "geometry": "f2f57b8d370c12524e7173e7431b3a4b244bbde6"
+ },
+ "wago:750-531": {
+  "version": 1,
+  "pins": [
+   "1 DO 1",
+   "2 0 V",
+   "3 0 V",
+   "4 DO 3",
+   "5 DO 2",
+   "6 0 V",
+   "7 0 V",
+   "8 DO 4"
+  ],
+  "geometry": "936d85636aa1d67c05669ddc0f696eed0abc6038"
+ },
+ "wago:750-532": {
+  "version": 1,
+  "pins": [
+   "1 DO 1",
+   "2 0 V",
+   "3 0 V",
+   "4 DO 3",
+   "5 DO 2",
+   "6 0 V",
+   "7 0 V",
+   "8 DO 4"
+  ],
+  "geometry": "a6601f9831178a365306574df159f761a562fabd"
+ },
+ "wago:750-534": {
+  "version": 1,
+  "pins": [
+   "1 DO 1",
+   "2 DO 3",
+   "3 DO 5",
+   "4 DO 7",
+   "5 DO 2",
+   "6 DO 4",
+   "7 DO 6",
+   "8 DO 8"
+  ],
+  "geometry": "83410142bfa2bbbf9a6da661bbda3486be3a57da"
+ },
+ "wago:750-535": {
+  "version": 1,
+  "pins": [
+   "DO 1",
+   "0 V",
+   "DO 2",
+   "0 V~2"
+  ],
+  "geometry": "11acd1065336cd0c4abd6986587efda29d6f3a4d"
+ },
+ "wago:750-536": {
+  "version": 1,
+  "pins": [
+   "1 DO 1",
+   "2 DO 3",
+   "3 DO 5",
+   "4 DO 7",
+   "5 DO 2",
+   "6 DO 4",
+   "7 DO 6",
+   "8 DO 8"
+  ],
+  "geometry": "37bf7a43b2d77c887549585e35f6d18d32681b03"
+ },
+ "wago:750-537": {
+  "version": 1,
+  "pins": [
+   "1 DO 1",
+   "2 DO 3",
+   "3 DO 5",
+   "4 DO 7",
+   "5 DO 2",
+   "6 DO 4",
+   "7 DO 6",
+   "8 DO 8"
+  ],
+  "geometry": "170a5b82284ff67f570f92190582c74b7fe0b364"
+ },
+ "wago:750-538": {
+  "version": 1,
+  "pins": [
+   "14",
+   "11",
+   "12",
+   "24",
+   "21",
+   "22"
+  ],
+  "geometry": "7ef7849e58767321b053593fd951523471855b80"
+ },
+ "wago:750-539": {
+  "version": 1,
+  "pins": [
+   "DO 1",
+   "0 V",
+   "0 V~2",
+   "DO 3",
+   "DO 2",
+   "0 V~3",
+   "0 V~4",
+   "DO 4"
+  ],
+  "geometry": "3fdf86f70ae355c97e4a5041f009bf6fcb41cd3b"
+ },
+ "wago:750-550": {
+  "version": 1,
+  "pins": [
+   "1 AO 1",
+   "3 Masse",
+   "4 Schirm",
+   "5 AO 2",
+   "7 Masse",
+   "8 Schirm"
+  ],
+  "geometry": "9239ecfeb43ee4b03995203ebab48c059e1886d4"
+ },
+ "wago:750-552": {
+  "version": 1,
+  "pins": [
+   "1 AO 1",
+   "2 24 V",
+   "3 0 V",
+   "4 Schirm",
+   "5 AO 2",
+   "6 24 V",
+   "7 0 V",
+   "8 Schirm"
+  ],
+  "geometry": "1d624ddcddbd2cbca169b7414d4378381a63c2fe"
+ },
+ "wago:750-553": {
+  "version": 1,
+  "pins": [
+   "1 AO 1",
+   "2 0 V",
+   "3 AO 3",
+   "4 0 V",
+   "5 AO 2",
+   "6 0 V",
+   "7 AO 4",
+   "8 0 V"
+  ],
+  "geometry": "13565a8dc4cd88eb3d1d8db39aeda669d4bc95e5"
+ },
+ "wago:750-554": {
+  "version": 1,
+  "pins": [
+   "1 AO 1",
+   "2 24 V",
+   "3 0 V",
+   "4 Schirm",
+   "5 AO 2",
+   "6 24 V",
+   "7 0 V",
+   "8 Schirm"
+  ],
+  "geometry": "e852d3181cd864eca1af72dab2d78f81ad67359e"
+ },
+ "wago:750-555": {
+  "version": 1,
+  "pins": [
+   "1 AO 1",
+   "2 0 V",
+   "3 AO 3",
+   "4 0 V",
+   "5 AO 2",
+   "6 0 V",
+   "7 AO 4",
+   "8 0 V"
+  ],
+  "geometry": "92cc6699f9c6e3a5c4b2781046167728d79ff6c8"
+ },
+ "wago:750-556": {
+  "version": 1,
+  "pins": [
+   "1 AO 1",
+   "3 Masse",
+   "4 Schirm",
+   "5 AO 2",
+   "7 Masse",
+   "8 Schirm"
+  ],
+  "geometry": "a71b136e67d7d9d443197c743a88b11045c30aab"
+ },
+ "wago:750-557": {
+  "version": 1,
+  "pins": [
+   "1 AO 1",
+   "2 Masse",
+   "3 AO 3",
+   "4 Masse",
+   "5 AO 2",
+   "6 Masse",
+   "7 AO 4",
+   "8 Masse"
+  ],
+  "geometry": "43c4a4e63c773a6ffe9bda9a46c860bed8cee334"
+ },
+ "wago:750-559": {
+  "version": 1,
+  "pins": [
+   "1 AO 1",
+   "2 Masse",
+   "3 AO 3",
+   "4 Masse",
+   "5 AO 2",
+   "6 Masse",
+   "7 AO 4",
+   "8 Masse"
+  ],
+  "geometry": "5fedaa14531646a01f4a559cc1d39bd53b62988d"
+ },
+ "wago:750-560": {
+  "version": 1,
+  "pins": [
+   "1 AO 1",
+   "2 24 V",
+   "3 0 V",
+   "4 Schirm",
+   "5 AO 2",
+   "6 24 V",
+   "7 0 V",
+   "8 Schirm"
+  ],
+  "geometry": "a4cbbc60dea0e2d74b2d859efd81b7e40ce34c2b"
+ },
+ "wago:750-562": {
+  "version": 1,
+  "pins": [
+   "1 +AO 1",
+   "2 +Sense AO 1",
+   "3 -Sense AO 1",
+   "4 Masse",
+   "5 +AO 2",
+   "6 +Sense AO 2",
+   "7 -Sense AO 2",
+   "8 Masse"
+  ],
+  "geometry": "8542d2e5db3dbc47619e447f922bfa69fbb7f9d5"
+ },
+ "wago:750-563": {
+  "version": 1,
+  "pins": [
+   "1 +AO 1",
+   "2 +Sense AO 1",
+   "3 -Sense AO 1",
+   "4 Masse",
+   "5 +AO 2",
+   "6 +Sense AO 2",
+   "7 -Sense AO 2",
+   "8 Masse"
+  ],
+  "geometry": "c426c448f6117f9f89f3ad97f9f19cf5140c2aaa"
+ },
+ "wago:750-564": {
+  "version": 1,
+  "pins": [
+   "1 +AO 1",
+   "2 +S 1",
+   "3 +AO 2",
+   "4 +S 2",
+   "5 +AO 3",
+   "6 +S 3",
+   "7 +AO 4",
+   "8 +S 4",
+   "9 -AO 1",
+   "10 -S 1",
+   "11 -AO 2",
+   "12 -S 2",
+   "13 -AO 3",
+   "14 -S 3",
+   "15 -AO 4",
+   "16 -S 4"
+  ],
+  "geometry": "1b4055f41e9384e5bb44d1e4fc8fcca28ed3f5d2"
+ },
+ "wago:750-585": {
+  "version": 1,
+  "pins": [
+   "AO 1",
+   "0 V",
+   "Schirm",
+   "AO 2",
+   "0 V~2",
+   "Schirm~2"
+  ],
+  "geometry": "2800607bfe51a3852efe9ba4d689ec2449b0d045"
+ },
+ "wago:750-586": {
+  "version": 1,
+  "pins": [
+   "AO 1",
+   "0 V",
+   "Schirm",
+   "AO 2",
+   "0 V~2",
+   "Schirm~2"
+  ],
+  "geometry": "356517d20e402ea67300b35e44407cfa1ee6742b"
+ },
+ "wago:750-597": {
+  "version": 1,
+  "pins": [
+   "1 AO 1",
+   "2 AO 2",
+   "3 AO 3",
+   "4 AO 4",
+   "5 AO 5",
+   "6 AO 6",
+   "7 AO 7",
+   "8 AO 8",
+   "9 M",
+   "10 M",
+   "11 M",
+   "12 M",
+   "13 M",
+   "14 M",
+   "15 M",
+   "16 M"
+  ],
+  "geometry": "97638167b5b764dacc33f79f8a1636ec75a1db09"
+ },
+ "wago:750-600": {
+  "version": 1,
+  "pins": [],
+  "geometry": "2e79b77a81ff7b39ba2e2c6a5ee56dea7162a649"
+ },
+ "wago:750-600-000-001": {
+  "version": 1,
+  "pins": [
+   "1",
+   "2",
+   "3",
+   "4",
+   "5",
+   "6",
+   "7",
+   "8"
+  ],
+  "geometry": "67a7c281bb345c674783882a99787f3025f38598"
+ },
+ "wago:750-627": {
+  "version": 1,
+  "pins": [
+   "RJ-45"
+  ],
+  "geometry": "175fef914b4801a61de26e3c19b9ea46370a4df8"
+ },
+ "wago:750-628": {
+  "version": 1,
+  "pins": [
+   "Input",
+   "Output",
+   "24 V",
+   "+",
+   "-",
+   "Erde",
+   "0 V",
+   "+~2",
+   "-~2",
+   "Erde~2"
+  ],
+  "geometry": "178c24c2a12e3faeb88cc7d1ccfa0e7b57addac6"
+ },
+ "wago:750-8100": {
+  "version": 1,
+  "pins": [
+   "X1 ETHERNET",
+   "X2 ETHERNET",
+   "1 24 V",
+   "2 0 V"
+  ],
+  "geometry": "2212a6ba77a77d4d9d35e1e75b7fb9ed610d375d"
+ },
+ "wago:750-8101": {
+  "version": 1,
+  "pins": [
+   "X1 ETHERNET",
+   "X2 ETHERNET",
+   "1 24 V",
+   "2 +",
+   "3 -",
+   "4 Erde",
+   "5 0 V",
+   "6 +",
+   "7 -",
+   "8 Erde"
+  ],
+  "geometry": "6a4674cf3da533a112e777173d5f9c2cfe97fb2a"
+ },
+ "wago:750-8102": {
+  "version": 1,
+  "pins": [
+   "X1 ETHERNET",
+   "X2 ETHERNET",
+   "X3.2 RxD",
+   "X3.3 TxD/A",
+   "X3.5 FB_GND",
+   "X3.6 FB_5V",
+   "X3.7 RTS",
+   "X3.8 CTS/B",
+   "X3 Schirm",
+   "1 24 V",
+   "2 +",
+   "3 -",
+   "4 Erde",
+   "5 0 V",
+   "6 +",
+   "7 -",
+   "8 Erde"
+  ],
+  "geometry": "e50c7b2bfcb387e3c7a7363bdcb6a9304bd5ac9b"
+ },
+ "wago:750-8110": {
+  "version": 1,
+  "pins": [
+   "X1 ETHERNET",
+   "X2 ETHERNET",
+   "1 24 V",
+   "2 0 V"
+  ],
+  "geometry": "29278caeb9e1a8df32fb38156e38505ce0840549"
+ },
+ "wago:750-8111": {
+  "version": 1,
+  "pins": [
+   "X1 ETHERNET",
+   "X2 ETHERNET",
+   "1 24 V",
+   "2 +",
+   "3 -",
+   "4 Erde",
+   "5 0 V",
+   "6 +",
+   "7 -",
+   "8 Erde"
+  ],
+  "geometry": "acd4fe22bfb82a0c8b423cd3544b922475f0b5ab"
+ },
+ "wago:750-8112": {
+  "version": 1,
+  "pins": [
+   "X1 ETHERNET",
+   "X2 ETHERNET",
+   "X3.2 RxD",
+   "X3.3 TxD/A",
+   "X3.5 FB_GND",
+   "X3.6 FB_5V",
+   "X3.7 RTS",
+   "X3.8 CTS/B",
+   "X3 Schirm",
+   "1 24 V",
+   "2 +",
+   "3 -",
+   "4 Erde",
+   "5 0 V",
+   "6 +",
+   "7 -",
+   "8 Erde"
+  ],
+  "geometry": "83c81c250a909d0db22eac995c262f9fee3502cd"
+ },
+ "wago:750-8202": {
+  "version": 1,
+  "pins": [
+   "X1 ETHERNET",
+   "X2 ETHERNET",
+   "X3.2 RxD",
+   "X3.3 TxD/A",
+   "X3.5 FB_GND",
+   "X3.6 FB_5V",
+   "X3.7 RTS",
+   "X3.8 CTS/B",
+   "X3 Schirm",
+   "1 24 V",
+   "2 +",
+   "3 -",
+   "4 Erde",
+   "5 0 V",
+   "6 +",
+   "7 -",
+   "8 Erde"
+  ],
+  "geometry": "89ca7df9e96a95c0a99e865d6c4d8fb50ab7c066"
+ },
+ "wago:750-8203": {
+  "version": 1,
+  "pins": [
+   "X1 ETHERNET",
+   "X2 ETHERNET",
+   "X4.2 CAN_L",
+   "X4.3 GND",
+   "X4.5 Schirm",
+   "X4.7 CAN_H",
+   "1 24 V",
+   "2 +",
+   "3 -",
+   "4 Erde",
+   "5 0 V",
+   "6 +",
+   "7 -",
+   "8 Erde"
+  ],
+  "geometry": "6ea6eac4a3ef32f8f5b01223004817a192d4a6d2"
+ },
+ "wago:750-8204": {
+  "version": 1,
+  "pins": [
+   "X1 ETHERNET",
+   "X2 ETHERNET",
+   "X3.2 RxD",
+   "X3.3 TxD/A",
+   "X3.5 FB_GND",
+   "X3.6 FB_5V",
+   "X3.7 RTS",
+   "X3.8 CTS/B",
+   "X3 Schirm",
+   "X4.2 CAN_L",
+   "X4.3 GND",
+   "X4.5 Schirm",
+   "X4.7 CAN_H",
+   "1 24 V",
+   "2 +",
+   "3 -",
+   "4 Erde",
+   "5 0 V",
+   "6 +",
+   "7 -",
+   "8 Erde"
+  ],
+  "geometry": "f3773dd3c6fc82861e2a307795482b9ffffeb819"
+ },
+ "wago:750-8206": {
+  "version": 1,
+  "pins": [
+   "X1 ETHERNET",
+   "X2 ETHERNET",
+   "X3.2 RxD",
+   "X3.3 TxD/A",
+   "X3.5 FB_GND",
+   "X3.6 FB_5V",
+   "X3.7 RTS",
+   "X3.8 CTS/B",
+   "X3 Schirm",
+   "X4.2 CAN_L",
+   "X4.3 GND",
+   "X4.5 Schirm",
+   "X4.7 CAN_H",
+   "X5.3 PB+",
+   "X5.5 PB_GND",
+   "X5.6 PB_+5V",
+   "X5.8 PB-",
+   "1 24 V",
+   "2 +",
+   "3 -",
+   "4 Erde",
+   "5 0 V",
+   "6 +",
+   "7 -",
+   "8 Erde"
+  ],
+  "geometry": "93ebdadc17451402606d2b1e22e302b6c7d924cd"
+ },
+ "wago:750-8207": {
+  "version": 1,
+  "pins": [
+   "X1 ETHERNET",
+   "X2 ETHERNET",
+   "X3.2 RxD",
+   "X3.3 TxD/A",
+   "X3.5 FB_GND",
+   "X3.6 FB_5V",
+   "X3.7 RTS",
+   "X3.8 CTS/B",
+   "X3 Schirm",
+   "ANT",
+   "1 24 V",
+   "2 +",
+   "3 -",
+   "4 Erde",
+   "5 0 V",
+   "6 +",
+   "7 -",
+   "8 Erde"
+  ],
+  "geometry": "1ffaf9ee62bff80c0974442451b546d36d58678b"
+ },
+ "wago:750-8208": {
+  "version": 1,
+  "pins": [
+   "X1 ETHERNET",
+   "X2 ETHERNET",
+   "X3.2 RxD",
+   "X3.3 TxD/A",
+   "X3.5 FB_GND",
+   "X3.6 FB_5V",
+   "X3.7 RTS",
+   "X3.8 CTS/B",
+   "X3 Schirm",
+   "X4.2 CAN_L",
+   "X4.3 GND",
+   "X4.5 Schirm",
+   "X4.7 CAN_H",
+   "X5.3 PB+",
+   "X5.5 PB_GND",
+   "X5.6 PB_+5V",
+   "X5.8 PB-",
+   "1 24 V",
+   "2 +",
+   "3 -",
+   "4 Erde",
+   "5 0 V",
+   "6 +",
+   "7 -",
+   "8 Erde"
+  ],
+  "geometry": "71d6c9ccb5f6179ae8e3c361661cf9a450cc3e14"
+ },
+ "wago:750-8210": {
+  "version": 1,
+  "pins": [
+   "X1 ETHERNET",
+   "X2 ETHERNET",
+   "X11 ETHERNET",
+   "X12 ETHERNET",
+   "1 24 V",
+   "2 +",
+   "3 -",
+   "4 Erde",
+   "5 0 V",
+   "6 +",
+   "7 -",
+   "8 Erde"
+  ],
+  "geometry": "6c26099a8303bdd9887e97cf3fc6dd7145060c3d"
+ },
+ "wago:750-8211": {
+  "version": 1,
+  "pins": [
+   "X1 ETHERNET",
+   "X2 ETHERNET",
+   "X11 ETHERNET",
+   "X12 ETHERNET",
+   "1 24 V",
+   "2 +",
+   "3 -",
+   "4 Erde",
+   "5 0 V",
+   "6 +",
+   "7 -",
+   "8 Erde"
+  ],
+  "geometry": "d58e4e542189a56bac502ac6db0e1d0e125acd4a"
+ },
+ "wago:750-8212": {
+  "version": 1,
+  "pins": [
+   "X1 ETHERNET",
+   "X2 ETHERNET",
+   "X3.2 RxD",
+   "X3.3 TxD/A",
+   "X3.5 FB_GND",
+   "X3.6 FB_5V",
+   "X3.7 RTS",
+   "X3.8 CTS/B",
+   "X3 Schirm",
+   "1 24 V",
+   "2 +",
+   "3 -",
+   "4 Erde",
+   "5 0 V",
+   "6 +",
+   "7 -",
+   "8 Erde"
+  ],
+  "geometry": "4904b232ef25caf9d96c3526432d2cb818a75dd3"
+ },
+ "wago:750-8213": {
+  "version": 1,
+  "pins": [
+   "X1 ETHERNET",
+   "X2 ETHERNET",
+   "X4.2 CAN_L",
+   "X4.3 GND",
+   "X4.5 Schirm",
+   "X4.7 CAN_H",
+   "1 24 V",
+   "2 +",
+   "3 -",
+   "4 Erde",
+   "5 0 V",
+   "6 +",
+   "7 -",
+   "8 Erde"
+  ],
+  "geometry": "e5ea04c846431bc710dff8c59335953b512a63dd"
+ },
+ "wago:750-8214": {
+  "version": 1,
+  "pins": [
+   "X1 ETHERNET",
+   "X2 ETHERNET",
+   "X3.2 RxD",
+   "X3.3 TxD/A",
+   "X3.5 FB_GND",
+   "X3.6 FB_5V",
+   "X3.7 RTS",
+   "X3.8 CTS/B",
+   "X3 Schirm",
+   "X4.2 CAN_L",
+   "X4.3 GND",
+   "X4.5 Schirm",
+   "X4.7 CAN_H",
+   "1 24 V",
+   "2 +",
+   "3 -",
+   "4 Erde",
+   "5 0 V",
+   "6 +",
+   "7 -",
+   "8 Erde"
+  ],
+  "geometry": "c4d5ae03dbf1241f192584a50ab1e0079ba099e3"
+ },
+ "wago:750-8215": {
+  "version": 1,
+  "pins": [
+   "X1 ETHERNET",
+   "X2 ETHERNET",
+   "X11 ETHERNET",
+   "X12 ETHERNET",
+   "X4.2 CAN_L",
+   "X4.3 GND",
+   "X4.5 Schirm",
+   "X4.7 CAN_H",
+   "X6 USB",
+   "1 24 V",
+   "2 +",
+   "3 -",
+   "4 Erde",
+   "5 0 V",
+   "6 +",
+   "7 -",
+   "8 Erde"
+  ],
+  "geometry": "7cb78fb292ab23721cc55f384769295e38e175b2"
+ },
+ "wago:750-8216": {
+  "version": 1,
+  "pins": [
+   "X1 ETHERNET",
+   "X2 ETHERNET",
+   "X3.2 RxD",
+   "X3.3 TxD/A",
+   "X3.5 FB_GND",
+   "X3.6 FB_5V",
+   "X3.7 RTS",
+   "X3.8 CTS/B",
+   "X3 Schirm",
+   "X4.2 CAN_L",
+   "X4.3 GND",
+   "X4.5 Schirm",
+   "X4.7 CAN_H",
+   "X5.3 PB+",
+   "X5.5 PB_GND",
+   "X5.6 PB_+5V",
+   "X5.8 PB-",
+   "1 24 V",
+   "2 +",
+   "3 -",
+   "4 Erde",
+   "5 0 V",
+   "6 +",
+   "7 -",
+   "8 Erde"
+  ],
+  "geometry": "5a9c66869ad637e3bb3a01b69b7452861ba89945"
+ },
+ "wago:750-8217": {
+  "version": 1,
+  "pins": [
+   "X1 ETHERNET",
+   "X2 ETHERNET",
+   "X3.2 RxD",
+   "X3.3 TxD/A",
+   "X3.5 FB_GND",
+   "X3.6 FB_5V",
+   "X3.7 RTS",
+   "X3.8 CTS/B",
+   "X3 Schirm",
+   "ANT",
+   "1 24 V",
+   "2 +",
+   "3 -",
+   "4 Erde",
+   "5 0 V",
+   "6 +",
+   "7 -",
+   "8 Erde"
+  ],
+  "geometry": "6885ec3b0e0aa7299ebe3568c05838da56f4834d"
+ },
+ "wago:750-8302": {
+  "version": 1,
+  "pins": [
+   "X1 ETHERNET",
+   "X2 ETHERNET",
+   "X3.3 A",
+   "X3.5 FB_GND",
+   "X3.6 FB_5V",
+   "X3.8 B",
+   "X3 Schirm",
+   "1 24 V",
+   "2 +",
+   "3 -",
+   "4 Erde",
+   "5 0 V",
+   "6 +",
+   "7 -",
+   "8 Erde"
+  ],
+  "geometry": "07177ab4f4289feec7fee49ef5235125000e3a8b"
+ },
+ "wago:750-849": {
+  "version": 1,
+  "pins": [
+   "RJ-45 1",
+   "RJ-45 2",
+   "24 V",
+   "+",
+   "-",
+   "Erde",
+   "0 V",
+   "+~2",
+   "-~2",
+   "Erde~2"
+  ],
+  "geometry": "ac4b823e3474929d7cd8d0a372bf1a9621fb55d6"
+ },
+ "wago:750-889": {
+  "version": 1,
+  "pins": [
+   "X1",
+   "X2",
+   "24 V",
+   "+",
+   "-",
+   "Erde",
+   "0 V",
+   "+~2",
+   "-~2",
+   "Erde~2"
+  ],
+  "geometry": "83eb9a724d51e7606f8c8a7dd86ed8ddfd53ba74"
+ },
+ "wago:753-646": {
+  "version": 1,
+  "pins": [
+   "2 Prog",
+   "3 +KNX",
+   "4 -KNX",
+   "6 Prog",
+   "7 +KNX",
+   "8 -KNX"
+  ],
+  "geometry": "12d490c062d5a7a56a513df01a6512f7ef11b914"
+ },
+ "waveshare:modbus-poe-eth-relay": {
+  "version": 1,
+  "pins": [
+   "CH1.1",
+   "CH1.2",
+   "CH1.3",
+   "CH2.1",
+   "CH2.2",
+   "CH2.3",
+   "CH3.1",
+   "CH3.2",
+   "CH3.3",
+   "CH4.1",
+   "CH4.2",
+   "CH4.3",
+   "CH5.1",
+   "CH5.2",
+   "CH5.3",
+   "CH6.1",
+   "CH6.2",
+   "CH6.3",
+   "ETH",
+   "+",
+   "-",
+   "CH8.1",
+   "CH8.2",
+   "CH8.3",
+   "CH7.1",
+   "CH7.2",
+   "CH7.3"
+  ],
+  "geometry": "8224b6887e4030fe6f9e3e0ebdfd99cea3900d59"
+ },
+ "waveshare:modbus-poe-eth-relay-b": {
+  "version": 1,
+  "pins": [
+   "CH1.1",
+   "CH1.2",
+   "CH1.3",
+   "CH2.1",
+   "CH2.2",
+   "CH2.3",
+   "CH3.1",
+   "CH3.2",
+   "CH3.3",
+   "CH4.1",
+   "CH4.2",
+   "CH4.3",
+   "CH5.1",
+   "CH5.2",
+   "CH5.3",
+   "CH6.1",
+   "CH6.2",
+   "CH6.3",
+   "CH7.1",
+   "CH7.2",
+   "CH7.3",
+   "CH8.1",
+   "CH8.2",
+   "CH8.3",
+   "ETH",
+   "+",
+   "-",
+   "COM",
+   "DGND",
+   "DI1",
+   "DI2",
+   "DI3",
+   "DI4",
+   "DI5",
+   "DI6",
+   "DI7",
+   "DI8"
+  ],
+  "geometry": "533aa8e99892b35fd561f77108d344d2a6ef2113"
+ },
+ "waveshare:modbus-poe-eth-relay-c": {
+  "version": 1,
+  "pins": [
+   "CH1.1",
+   "CH1.2",
+   "CH1.3",
+   "CH2.1",
+   "CH2.2",
+   "CH2.3",
+   "CH3.1",
+   "CH3.2",
+   "CH3.3",
+   "CH4.1",
+   "CH4.2",
+   "CH4.3",
+   "CH5.1",
+   "CH5.2",
+   "CH5.3",
+   "CH6.1",
+   "CH6.2",
+   "CH6.3",
+   "CH7.1",
+   "CH7.2",
+   "CH7.3",
+   "CH8.1",
+   "CH8.2",
+   "CH8.3",
+   "ETH1",
+   "ETH2",
+   "+",
+   "-",
+   "COM",
+   "DGND",
+   "DI1",
+   "DI2",
+   "DI3",
+   "DI4",
+   "DI5",
+   "DI6",
+   "DI7",
+   "DI8"
+  ],
+  "geometry": "5f26d34a18452fef34b9495a44d267a04dfaf331"
+ },
+ "weidmueller:pro-max-120w-12v-10a": {
+  "version": 1,
+  "pins": [
+   "L",
+   "N",
+   "PE",
+   "+",
+   "+~2",
+   "-",
+   "-~2",
+   "-~3",
+   "11",
+   "12",
+   "14"
+  ],
+  "geometry": "3bcbf5672b8931343b714dd6bb84e0b50a997fb6"
+ },
+ "weidmueller:pro-max-120w-24v-5a": {
+  "version": 1,
+  "pins": [
+   "L",
+   "N",
+   "PE",
+   "+",
+   "+~2",
+   "-",
+   "-~2",
+   "-~3",
+   "11",
+   "12",
+   "14"
+  ],
+  "geometry": "b925f8ff8ae434034753d18b2dc4b5bf22bbdf1c"
+ },
+ "weidmueller:pro-max-180w-24v-7-5a": {
+  "version": 1,
+  "pins": [
+   "L",
+   "N",
+   "PE",
+   "+",
+   "+~2",
+   "-",
+   "-~2",
+   "-~3",
+   "11",
+   "12",
+   "14"
+  ],
+  "geometry": "5c355a461de31d900ead58ff0e2d61f76d0b1221"
+ },
+ "weidmueller:pro-max-240w-48v-5a": {
+  "version": 1,
+  "pins": [
+   "L",
+   "N",
+   "PE",
+   "+",
+   "+~2",
+   "-",
+   "-~2",
+   "-~3",
+   "11",
+   "12",
+   "14"
+  ],
+  "geometry": "d59ceb8c5d7e15de5758342289193f2198fd263f"
+ },
+ "weidmueller:pro-max-480w-24v-20a": {
+  "version": 1,
+  "pins": [
+   "L",
+   "N",
+   "PE",
+   "+",
+   "+~2",
+   "-",
+   "-~2",
+   "-~3",
+   "11",
+   "12",
+   "14"
+  ],
+  "geometry": "6eb877b8992d01d6cab845a8a2c62d7ccf00b85f"
+ },
+ "weidmueller:pro-max-480w-48v-10a": {
+  "version": 1,
+  "pins": [
+   "L",
+   "N",
+   "PE",
+   "+",
+   "+~2",
+   "-",
+   "-~2",
+   "-~3",
+   "11",
+   "12",
+   "14"
+  ],
+  "geometry": "b835d69e6ef7e2e897479915155a66dd8c3c4bb4"
+ },
+ "weidmueller:pro-max-70w-5v-14a": {
+  "version": 1,
+  "pins": [
+   "L",
+   "N",
+   "PE",
+   "+",
+   "+~2",
+   "-",
+   "-~2",
+   "-~3",
+   "11",
+   "12",
+   "14"
+  ],
+  "geometry": "541a1f71de4eb17c7ca2cb60ce11fc963425976c"
+ },
+ "weidmueller:pro-max-72w-12v-6a": {
+  "version": 1,
+  "pins": [
+   "L",
+   "N",
+   "PE",
+   "+",
+   "+~2",
+   "-",
+   "-~2",
+   "-~3",
+   "11",
+   "12",
+   "14"
+  ],
+  "geometry": "2a0b5279df6090e7e1bae0783546700021f5c0b0"
+ },
+ "weidmueller:pro-max-72w-24v-3a": {
+  "version": 1,
+  "pins": [
+   "L",
+   "N",
+   "PE",
+   "+",
+   "+~2",
+   "-",
+   "-~2",
+   "-~3",
+   "11",
+   "12",
+   "14"
+  ],
+  "geometry": "87c2f156184a4b6278cb7aa30e01891ce349121b"
+ },
+ "weidmueller:pro-max-960w-24v-40a": {
+  "version": 1,
+  "pins": [
+   "L",
+   "N",
+   "PE",
+   "+",
+   "+~2",
+   "-",
+   "-~2",
+   "-~3",
+   "11",
+   "12",
+   "14"
+  ],
+  "geometry": "247ebd1695d21ec68b493fd9fb9637363ca7aca9"
+ },
+ "weidmueller:pro-max-960w-48v-20a": {
+  "version": 1,
+  "pins": [
+   "L",
+   "N",
+   "PE",
+   "+",
+   "+~2",
+   "-",
+   "-~2",
+   "-~3",
+   "11",
+   "12",
+   "14"
+  ],
+  "geometry": "7474955b55f26b12027d4075f18a71bc451faa65"
+ },
+ "weidmueller:pro-max3-120w-24v-5a": {
+  "version": 1,
+  "pins": [
+   "L1",
+   "L2",
+   "L3",
+   "PE",
+   "+",
+   "+~2",
+   "-",
+   "-~2",
+   "-~3",
+   "11",
+   "12",
+   "14"
+  ],
+  "geometry": "989c047091893d21d2cae6a278d2de71616a9bff"
+ },
+ "weidmueller:pro-max3-240w-24v-10a": {
+  "version": 1,
+  "pins": [
+   "L1",
+   "L2",
+   "L3",
+   "PE",
+   "+",
+   "+~2",
+   "-",
+   "-~2",
+   "-~3",
+   "11",
+   "12",
+   "14"
+  ],
+  "geometry": "02b3e2cd8c5fb731e708a1960306334193952fc1"
+ },
+ "weidmueller:pro-max3-480w-24v-20a": {
+  "version": 1,
+  "pins": [
+   "L1",
+   "L2",
+   "L3",
+   "PE",
+   "+",
+   "+~2",
+   "-",
+   "-~2",
+   "-~3",
+   "11",
+   "12",
+   "14"
+  ],
+  "geometry": "c797c6b54e6aef57d10283ec093b7921988985d2"
+ },
+ "weidmueller:pro-max3-960w-24v-40a": {
+  "version": 1,
+  "pins": [
+   "L1",
+   "L2",
+   "L3",
+   "PE",
+   "+",
+   "+~2",
+   "-",
+   "-~2",
+   "-~3",
+   "11",
+   "12",
+   "14"
+  ],
+  "geometry": "d39ab765c4df57919cefed9562525580d03aaa5e"
+ },
+ "weidmueller:pro-top1-120w-12v-10a": {
+  "version": 1,
+  "pins": [
+   "L",
+   "N",
+   "PE",
+   "1+",
+   "2+",
+   "1-",
+   "2-",
+   "3-",
+   "14",
+   "13",
+   "I/O"
+  ],
+  "geometry": "b91150bf4682c5e3187b3d29daf1a36377d379a9"
+ },
+ "weidmueller:pro-top1-120w-12v-10a-ex": {
+  "version": 1,
+  "pins": [
+   "L",
+   "N",
+   "PE",
+   "1+",
+   "2+",
+   "1-",
+   "2-",
+   "14",
+   "13",
+   "I/O"
+  ],
+  "geometry": "07671b93f51ea193afa11208fcc36f0c6dcea175"
+ },
+ "weidmueller:pro-top1-120w-12v-10a-f": {
+  "version": 1,
+  "pins": [
+   "L",
+   "N",
+   "PE",
+   "1+",
+   "2+",
+   "1-",
+   "2-",
+   "14",
+   "13",
+   "I/O"
+  ],
+  "geometry": "6f36c1fef2d7819383c2ba5942a592683decd535"
+ },
+ "weidmueller:pro-top1-120w-24v-5a": {
+  "version": 1,
+  "pins": [
+   "L",
+   "N",
+   "PE",
+   "1+",
+   "2+",
+   "1-",
+   "2-",
+   "3-",
+   "14",
+   "13",
+   "I/O"
+  ],
+  "geometry": "1dc177cc9d4a1d30520d8d3cd93f4f113b3222b6"
+ },
+ "weidmueller:pro-top1-120w-24v-5a-ex": {
+  "version": 1,
+  "pins": [
+   "L",
+   "N",
+   "PE",
+   "1+",
+   "2+",
+   "1-",
+   "2-",
+   "3-",
+   "14",
+   "13",
+   "I/O"
+  ],
+  "geometry": "cbbd53c4126deeb55437937f650bbd3e3d389f31"
+ },
+ "weidmueller:pro-top1-120w-24v-5a-f": {
+  "version": 1,
+  "pins": [
+   "L",
+   "N",
+   "PE",
+   "1+",
+   "2+",
+   "1-",
+   "2-",
+   "14",
+   "13",
+   "I/O"
+  ],
+  "geometry": "1541616473bc28f53e08e0cb263535bb00cb9933"
+ },
+ "weidmueller:pro-top1-240w-24v-10a": {
+  "version": 1,
+  "pins": [
+   "L",
+   "N",
+   "PE",
+   "1+",
+   "2+",
+   "1-",
+   "2-",
+   "3-",
+   "14",
+   "13",
+   "I/O"
+  ],
+  "geometry": "73097c70c2408e6a260bfab0a8652817a16d8f6f"
+ },
+ "weidmueller:pro-top1-240w-24v-10a-ex": {
+  "version": 1,
+  "pins": [
+   "L",
+   "N",
+   "PE",
+   "1+",
+   "2+",
+   "1-",
+   "2-",
+   "14",
+   "13",
+   "I/O"
+  ],
+  "geometry": "23b2879be52b295228acca07850a55b65ce5ad1c"
+ },
+ "weidmueller:pro-top1-240w-24v-10a-f": {
+  "version": 1,
+  "pins": [
+   "L",
+   "N",
+   "PE",
+   "1+",
+   "2+",
+   "1-",
+   "2-",
+   "14",
+   "13",
+   "I/O"
+  ],
+  "geometry": "d32a2dcf39d5e58bd4724ee768344b2ef37602d8"
+ },
+ "weidmueller:pro-top1-480w-24v-20a": {
+  "version": 1,
+  "pins": [
+   "L",
+   "N",
+   "PE",
+   "1+",
+   "2+",
+   "1-",
+   "2-",
+   "3-",
+   "14",
+   "13",
+   "I/O"
+  ],
+  "geometry": "fdf35e504b76beaf8144b28896748c25157e8f07"
+ },
+ "weidmueller:pro-top1-480w-24v-20a-ex": {
+  "version": 1,
+  "pins": [
+   "L",
+   "N",
+   "PE",
+   "1+",
+   "2+",
+   "1-",
+   "2-",
+   "14",
+   "13",
+   "I/O"
+  ],
+  "geometry": "f2f5c76c89a5e9a7be11beb8d1f50757da547854"
+ },
+ "weidmueller:pro-top1-480w-48v-10a": {
+  "version": 1,
+  "pins": [
+   "L",
+   "N",
+   "PE",
+   "1+",
+   "2+",
+   "1-",
+   "2-",
+   "3-",
+   "14",
+   "13",
+   "I/O"
+  ],
+  "geometry": "3e38c0d099bde8cb1be654af7d879351b9b5d081"
+ },
+ "weidmueller:pro-top1-480w-48v-10a-ex": {
+  "version": 1,
+  "pins": [
+   "L",
+   "N",
+   "PE",
+   "1+",
+   "2+",
+   "1-",
+   "2-",
+   "14",
+   "13",
+   "I/O"
+  ],
+  "geometry": "aec4a71295860eed2977e593cf7dacf381fc9d74"
+ },
+ "weidmueller:pro-top1-72w-24v-3a": {
+  "version": 1,
+  "pins": [
+   "L",
+   "N",
+   "PE",
+   "1+",
+   "2+",
+   "1-",
+   "2-",
+   "3-",
+   "14",
+   "13",
+   "I/O"
+  ],
+  "geometry": "d29f4689ee8f198dcd93cd9c67493c3c8d1c739f"
+ },
+ "weidmueller:pro-top1-72w-24v-3a-co": {
+  "version": 1,
+  "pins": [
+   "L",
+   "N",
+   "PE",
+   "1+",
+   "2+",
+   "1-",
+   "2-",
+   "14",
+   "13",
+   "I/O"
+  ],
+  "geometry": "8bab0373c155ce3f44c97a31da3f9a8da1e84690"
+ },
+ "weidmueller:pro-top1-72w-24v-3a-f": {
+  "version": 1,
+  "pins": [
+   "L",
+   "N",
+   "PE",
+   "1+",
+   "2+",
+   "1-",
+   "2-",
+   "14",
+   "13",
+   "I/O"
+  ],
+  "geometry": "77864435bd25f093a2c7bfa97cd0e83107a34739"
+ },
+ "weidmueller:pro-top1-960w-24v-40a": {
+  "version": 1,
+  "pins": [
+   "L",
+   "N",
+   "PE",
+   "1+",
+   "2+",
+   "1-",
+   "2-",
+   "3-",
+   "14",
+   "13",
+   "I/O"
+  ],
+  "geometry": "8d8ae3066800fbef7df3045933ffcc4a3bc453d8"
+ },
+ "weidmueller:pro-top1-960w-24v-40a-ex": {
+  "version": 1,
+  "pins": [
+   "L",
+   "N",
+   "PE",
+   "1+",
+   "2+",
+   "1-",
+   "2-",
+   "14",
+   "13",
+   "I/O"
+  ],
+  "geometry": "5dd6fd165609f875e9b2cbaf2027c58b4b3f1f2d"
+ },
+ "weidmueller:pro-top1-960w-48v-20a": {
+  "version": 1,
+  "pins": [
+   "L",
+   "N",
+   "PE",
+   "1+",
+   "2+",
+   "1-",
+   "2-",
+   "3-",
+   "14",
+   "13",
+   "I/O"
+  ],
+  "geometry": "43f4c3108bbd1c5dbb7ee1c2c871bbef8f5c5f7a"
+ },
+ "weidmueller:pro-top1-960w-48v-20a-co": {
+  "version": 1,
+  "pins": [
+   "L",
+   "N",
+   "PE",
+   "1+",
+   "2+",
+   "1-",
+   "2-",
+   "14",
+   "13",
+   "I/O"
+  ],
+  "geometry": "8da215c75ad8219a5dcdba029885a8974c7efe80"
+ },
+ "weidmueller:pro-top2-120w-24v-5a-uw": {
+  "version": 1,
+  "pins": [
+   "L1",
+   "L2",
+   "PE",
+   "1+",
+   "2+",
+   "1-",
+   "2-",
+   "14",
+   "13",
+   "I/O"
+  ],
+  "geometry": "40fef2f6d07b39c705e34b3589a7ddb1fef3e09d"
+ },
+ "weidmueller:pro-top2-120w-24v-5a-uw-ex": {
+  "version": 1,
+  "pins": [
+   "L1",
+   "L2",
+   "PE",
+   "1+",
+   "2+",
+   "1-",
+   "2-",
+   "14",
+   "13",
+   "I/O"
+  ],
+  "geometry": "98b8bb016fff7c26940a8fb4fc7b1a43a85f5a6b"
+ },
+ "weidmueller:pro-top2-240w-24v-10a-uw": {
+  "version": 1,
+  "pins": [
+   "L1",
+   "L2",
+   "PE",
+   "1+",
+   "2+",
+   "1-",
+   "2-",
+   "14",
+   "13",
+   "I/O"
+  ],
+  "geometry": "87e1caf9a19df2a33a77e507eae51e6294ef84d0"
+ },
+ "weidmueller:pro-top2-240w-24v-10a-uw-ex": {
+  "version": 1,
+  "pins": [
+   "L1",
+   "L2",
+   "PE",
+   "1+",
+   "2+",
+   "1-",
+   "2-",
+   "14",
+   "13",
+   "I/O"
+  ],
+  "geometry": "452ade7400d75175589cec8892ab732612a88e64"
+ },
+ "weidmueller:pro-top2-240w-48v-5a-uw": {
+  "version": 1,
+  "pins": [
+   "L1",
+   "L2",
+   "PE",
+   "1+",
+   "2+",
+   "1-",
+   "2-",
+   "14",
+   "13",
+   "I/O"
+  ],
+  "geometry": "58ef3f2fbd7aa623af1340d9c2deac71b1971fe2"
+ },
+ "weidmueller:pro-top3-120w-24v-5a": {
+  "version": 1,
+  "pins": [
+   "L1",
+   "L2",
+   "L3",
+   "PE",
+   "1+",
+   "2+",
+   "1-",
+   "2-",
+   "3-",
+   "14",
+   "13",
+   "I/O"
+  ],
+  "geometry": "fba520df9646ff39d0fb66a05d1408e510065bc5"
+ },
+ "weidmueller:pro-top3-120w-24v-5a-co": {
+  "version": 1,
+  "pins": [
+   "L1",
+   "L2",
+   "L3",
+   "PE",
+   "1+",
+   "2+",
+   "1-",
+   "2-",
+   "3-",
+   "14",
+   "13",
+   "I/O"
+  ],
+  "geometry": "bc0781f1c51544423c2d83467f7535eb156f5c1c"
+ },
+ "weidmueller:pro-top3-240w-24v-10a-co": {
+  "version": 1,
+  "pins": [
+   "L1",
+   "L2",
+   "L3",
+   "PE",
+   "1+",
+   "2+",
+   "1-",
+   "2-",
+   "3-",
+   "14",
+   "13",
+   "I/O"
+  ],
+  "geometry": "ff64d09dd25f9a59a6f4904edbe0ff26836d83ff"
+ },
+ "weidmueller:pro-top3-480w-24v-20a": {
+  "version": 1,
+  "pins": [
+   "L1",
+   "L2",
+   "L3",
+   "PE",
+   "1+",
+   "2+",
+   "1-",
+   "2-",
+   "14",
+   "13",
+   "I/O"
+  ],
+  "geometry": "d230e41b82067d3c70b9a6196f95f5e038df991f"
+ },
+ "weidmueller:pro-top3-480w-24v-20a-co": {
+  "version": 1,
+  "pins": [
+   "L1",
+   "L2",
+   "L3",
+   "PE",
+   "1+",
+   "2+",
+   "1-",
+   "2-",
+   "14",
+   "13",
+   "I/O"
+  ],
+  "geometry": "0e6c5e7bbe7c62967446b401df84edabfbf0872e"
+ },
+ "weidmueller:pro-top3-480w-48v-10a": {
+  "version": 1,
+  "pins": [
+   "L1",
+   "L2",
+   "L3",
+   "PE",
+   "1+",
+   "2+",
+   "1-",
+   "2-",
+   "14",
+   "13",
+   "I/O"
+  ],
+  "geometry": "0dca68249e474579867ef30ad879491cf42f6861"
+ },
+ "weidmueller:pro-top3-480w-48v-10a-co": {
+  "version": 1,
+  "pins": [
+   "L1",
+   "L2",
+   "L3",
+   "PE",
+   "1+",
+   "2+",
+   "1-",
+   "2-",
+   "3-",
+   "14",
+   "13",
+   "I/O"
+  ],
+  "geometry": "66511f64f3ca6415378768387e9a49b412ef9491"
+ },
+ "weidmueller:pro-top3-960w-24v-40a": {
+  "version": 1,
+  "pins": [
+   "L1",
+   "L2",
+   "L3",
+   "PE",
+   "1+",
+   "2+",
+   "1-",
+   "2-",
+   "3-",
+   "14",
+   "13",
+   "I/O"
+  ],
+  "geometry": "25804abaf64de07e2ccc625674234b3470a69245"
+ },
+ "weidmueller:pro-top3-960w-24v-40a-co": {
+  "version": 1,
+  "pins": [
+   "L1",
+   "L2",
+   "L3",
+   "PE",
+   "1+",
+   "2+",
+   "1-",
+   "2-",
+   "3-",
+   "14",
+   "13",
+   "I/O"
+  ],
+  "geometry": "437b7bdb93ce9651640eecd3d512c777cc1a50c5"
+ },
+ "weidmueller:pro-top3-960w-36v-26-6a-co": {
+  "version": 1,
+  "pins": [
+   "L1",
+   "L2",
+   "L3",
+   "PE",
+   "1+",
+   "2+",
+   "1-",
+   "2-",
+   "3-",
+   "14",
+   "13",
+   "I/O"
+  ],
+  "geometry": "5cecff59352715825b3962a4e08a135b67e6abcf"
+ },
+ "weidmueller:pro-top3-960w-48v-20a": {
+  "version": 1,
+  "pins": [
+   "L1",
+   "L2",
+   "L3",
+   "PE",
+   "1+",
+   "2+",
+   "1-",
+   "2-",
+   "14",
+   "13",
+   "I/O"
+  ],
+  "geometry": "7e7fdadbd71eb928d6e26c7c20c20f7cf54b2fe3"
+ },
+ "weidmueller:pro-top3-960w-48v-20a-co": {
+  "version": 1,
+  "pins": [
+   "L1",
+   "L2",
+   "L3",
+   "PE",
+   "1+",
+   "2+",
+   "1-",
+   "2-",
+   "3-",
+   "14",
+   "13",
+   "I/O"
+  ],
+  "geometry": "a8c79263b281dc639a1f68f470bc2c97e3678228"
+ }
+}

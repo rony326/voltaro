@@ -103,7 +103,7 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
   // Ein einzelnes Symbol lässt sich vor dem Setzen drehen.
   const ghost = tool.name === 'place' ? { ...tool.fragment, placements: tool.fragment.placements.map((p) => (tool.fragment.placements.length === 1 ? { ...p, rot: rotation } : p)) } : null;
   /** Abstand des Anschlusses, den «Spalte mittig» beim Setzen einrastet, rechts vom Einfügepunkt. */
-  const offset = ghost ? columnOffset(ghost.placements, new Map(ghost.symbols.map((s) => [symbolKey(s), s]))) : 0;
+  const offset = ghost ? ghost.pathX ?? columnOffset(ghost.placements, new Map(ghost.symbols.map((s) => [symbolKey(s), s]))) : 0;
   /** Einfügepunkt zum Zeiger: aufs Raster oder, je Schalter, nach den Feldmitten. */
   const spot = (at: Pt) => snapToField(at, page.format, state.paths, state.rows, fields, offset);
   /** Oberste Schiene des gewählten Satzes zum Zeiger. */

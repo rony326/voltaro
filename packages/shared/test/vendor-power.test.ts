@@ -20,13 +20,13 @@ describe('Netzteile und Zähler', () => {
     });
     expect(S.VENDOR_LIBRARIES.power).toBe(S.POWER_LIBRARY);
   });
-  it('liefert gültige, ungeprüfte Symbole in Version 1 mit eindeutigen Kennungen, Namen und Anschlüssen', () => {
+  it('liefert gültige, ungeprüfte Symbole in Version 2 mit eindeutigen Kennungen, Namen und Anschlüssen', () => {
     const ids = [...S.LIBRARY, ...S.KNX_LIBRARY, ...S.LOXONE_LIBRARY, ...all()].map((s) => s.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect(new Set(all().map((s) => s.name)).size).toBe(all().length);
     for (const s of all()) {
       expect(S.symbolSchema.safeParse(s).error, s.id).toBeUndefined();
-      expect([s.review, s.version, S.symbolFunction(s)], s.id).toEqual(['unverified', 1, 'other']);
+      expect([s.review, s.version, S.symbolFunction(s)], s.id).toEqual(['unverified', 2, 'other']);
       expect(s.pins.length, s.id).toBeGreaterThan(0);
       expect(new Set(s.pins.map((p) => p.id)).size, s.id).toBe(s.pins.length);
       expect(new Set(s.pins.map((p) => `${p.x},${p.y}`)).size, s.id).toBe(s.pins.length);

@@ -3,6 +3,7 @@ import type { Fragment } from './fragment';
 import type { Pt } from './geometry';
 import type { Id } from './ids';
 import { BLOCK_BOX } from './library';
+import { SLOT_3PH } from './symbol-style';
 import type { PageModel } from './page';
 import { isBlockBox, symbolKey } from './symbols';
 
@@ -30,11 +31,23 @@ export function parseBlockNames(text: string): { names: string[]; problem: Block
 
 const kindOf = (name: string): TerminalKind => (name.toUpperCase() === 'N' ? 'n' : name.toUpperCase() === 'PE' ? 'pe' : 'standard');
 
+/**
+ * Pfadmitte des Blocks, gemessen ab dem ersten Kästchen: `L1`–`L3` am Platz des ersten Namens, `L` auf der Mitte, sonst die
+ * Mitte der Reihe auf dem Raster 250. Gross- und Kleinschreibung zählt nicht.
+ */
+export function blockPathX(names: string[]): number {
+  const first = names[0]?.toUpperCase();
+  if (first === 'L1' || first === 'L2' || first === 'L3') return -SLOT_3PH[first] || 0; // L2 ergäbe sonst -0.
+  if (first === 'L') return 0;
+  return Math.round(((names.length - 1) * BLOCK_PITCH) / 2 / 250) * 250;
+}
+
 /** Ausschnitt eines Blocks, links oben am Einfügepunkt. `externalUp`: Anschluss 2 (extern) oben, sonst unten. */
 export function blockFragment(names: string[], purpose: string, externalUp: boolean): Fragment {
   const text = purpose.trim().slice(0, 200);
   return {
     ...(text ? { data: { block: { purpose: text } } } : {}),
+    pathX: blockPathX(names),
     symbols: [BLOCK_BOX], junctions: [], connections: [], texts: [],
     placements: names.map((name, i) => ({
       ref: `k${i + 1}`, pos: [i * BLOCK_PITCH, 0], rot: externalUp ? 180 : 0, mirror: false, symbol: symbolKey(BLOCK_BOX), device: 'block', terminalKind: kindOf(name), terminalNumber: name,

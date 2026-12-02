@@ -274,7 +274,7 @@ describe('Zeitrelais, Schrittschalter und verzögerte Kontakte', () => {
   const layout = (s: S.SymbolDef) => s.pins.map((pin) => [pin.x, pin.y, pin.dir]);
   const check = (s: S.SymbolDef, name: string, like: string, pins: readonly string[], role: S.SymbolFunction) => {
     expect(S.symbolSchema.safeParse(s).error, s.id).toBeUndefined();
-    expect([s.name, s.letter, s.review, s.version, S.symbolFunction(s), S.keyFunction(S.symbolKey(s))], s.id).toEqual([name, 'K', 'unverified', 1, role, role]);
+    expect([s.name, s.letter, s.review, s.version, S.symbolFunction(s), S.keyFunction(S.symbolKey(s))], s.id).toEqual([name, 'K', 'unverified', 2, role, role]);
     expect(s.pins.map((pin) => [pin.id, pin.name]), s.id).toEqual(pins.map((n) => [n, n]));
     expect(layout(s), s.id).toEqual(layout(lib(like)));
     expect(s.pins.every((pin) => pin.x % S.GRID === 0 && pin.y % S.GRID === 0), s.id).toBe(true);

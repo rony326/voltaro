@@ -4,7 +4,7 @@ import { entityMap, readEntities, type InvalidEntity, type Location } from './in
 import { route, snap, snapPoint, transform, transformDir, add, type Dir, type Pt, type Rot } from './geometry';
 import { isId, type Id } from './ids';
 import { flatEntries, resolveMv, type MvValue } from './mv';
-import type { SymbolDef } from './symbols';
+import { isBlockBox, type SymbolDef } from './symbols';
 import type { WireTarget } from './wiring';
 
 export type Endpoint = { placement: Id; pin: string } | { junction: Id };
@@ -318,19 +318,28 @@ export function rowMiddle(format: PageFormat, rows: number, y: number): number {
 }
 
 /**
- * Waagrechte Lage des Anschlusses, den «Spalte mittig» in die Spaltenmitte legt, gemessen wie die Lagen der
- * Darstellungen: der linkeste unter allen, die nach Drehung und Spiegelung nach oben oder unten zeigen, sonst der
- * linkeste Anschluss; ohne Anschluss 0 (Einfügepunkt).
+ * Waagrechte Lage, die «Spalte mittig» in die Spaltenmitte legt, gemessen wie die Lagen der Darstellungen: tragen
+ * Symbole ein `pathX`, gilt das linkeste davon (nach Drehung und Spiegelung), Klemmenkästchen nur, wenn sonst keines
+ * eines trägt; sonst der linkeste unter allen
+ * Anschlüssen, die nach Drehung und Spiegelung nach oben oder unten zeigen, sonst der linkeste Anschluss; ohne
+ * Anschluss 0 (Einfügepunkt).
  */
-export function columnOffset(placements: Iterable<Pick<Placement, 'pos' | 'rot' | 'mirror' | 'symbol'>>, symbols: ReadonlyMap<string, Pick<SymbolDef, 'pins'>>): number {
-  let vertical = Infinity, any = Infinity;
-  for (const p of placements) for (const pin of symbols.get(p.symbol)?.pins ?? []) {
-    const x = p.pos[0] + transform([pin.x, pin.y], p.rot, p.mirror)[0];
-    const dir = transformDir(pin.dir, p.rot, p.mirror);
-    any = Math.min(any, x);
-    if (dir === 'up' || dir === 'down') vertical = Math.min(vertical, x);
+export function columnOffset(placements: Iterable<Pick<Placement, 'pos' | 'rot' | 'mirror' | 'symbol'>>, symbols: ReadonlyMap<string, Pick<SymbolDef, 'pins' | 'pathX'>>): number {
+  let path = Infinity, box = Infinity, vertical = Infinity, any = Infinity;
+  for (const p of placements) {
+    const symbol = symbols.get(p.symbol);
+    if (symbol?.pathX !== undefined) {
+      const x = p.pos[0] + transform([symbol.pathX, 0], p.rot, p.mirror)[0];
+      if (isBlockBox(p.symbol)) box = Math.min(box, x); else path = Math.min(path, x);
+    }
+    for (const pin of symbol?.pins ?? []) {
+      const x = p.pos[0] + transform([pin.x, pin.y], p.rot, p.mirror)[0];
+      const dir = transformDir(pin.dir, p.rot, p.mirror);
+      any = Math.min(any, x);
+      if (dir === 'up' || dir === 'down') vertical = Math.min(vertical, x);
+    }
   }
-  return [vertical, any].find(Number.isFinite) ?? 0;
+  return [path, box, vertical, any].find(Number.isFinite) ?? 0;
 }
 
 /**

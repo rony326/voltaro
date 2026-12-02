@@ -2,13 +2,14 @@ import type * as Y from 'yjs';
 import { z } from 'zod';
 import { combine, run, type AppliedCommand, type CommandContext } from './commands';
 import { DEVICE_DATA, point, rotation, TAP_STYLES, TERMINAL_KINDS } from './entities';
-import { add, snapPoint, type Pt } from './geometry';
+import { add, snap, snapPoint, type Pt } from './geometry';
 import { newId, type Id } from './ids';
 import type { MvValue } from './mv';
-import { byAge, endpointKey, LABEL_FIELD, LABEL_KEY, readDevices, readPage, type Device, type Endpoint, type PageModel } from './page';
+import { byAge, columnOffset, endpointKey, LABEL_FIELD, LABEL_KEY, readDevices, readPage, type Device, type Endpoint, type PageModel, type Placement } from './page';
 import { namingFor, RUNNING, suggestTag, takenTags } from './naming';
 import { isBlockBox, freezeSymbol, keyFunction, readSymbols, symbolFunction, symbolKey, symbolSchema, type SymbolDef } from './symbols';
 import { createTerminal, readTerminals, type Terminal } from './terminals';
+import { blockGroups, blockPathX } from './terminal-blocks';
 import { contactDigits, contactNames, contactOrdinal, nextOrdinal } from './contacts';
 
 /** Ausschnitt einer Seite: für Kopieren, Einfügen und Makros. */
@@ -18,6 +19,8 @@ export const fragmentSchema = z.object({
   /** Angaben je Betriebsmittel des Ausschnitts. */
   data: z.record(z.string(), z.record(z.string(), z.string().max(200))).optional(),
   symbols: z.array(symbolSchema).max(200),
+  /** x-Stelle, die «Spalte mittig» in die Pfadmitte legt. */
+  pathX: z.number().int().multipleOf(250).optional(),
   placements: z.array(z.object({ ref, pos: point, rot: rotation, mirror: z.boolean(), symbol: z.string().max(120), device: ref.optional(), potential: z.uuid().optional(), pins: z.record(z.string().max(40), z.string().max(200)).optional(),
     /** Klemmenart; fehlt sie, entsteht eine gewöhnliche Klemme. */
     terminalKind: z.enum(TERMINAL_KINDS).optional(),
@@ -67,8 +70,10 @@ export function extractFragment(model: PageModel, symbols: Map<string, SymbolDef
     const entries = Object.entries(device?.data ?? {}).map(([f, v]) => [f, v.value]);
     return entries.length ? [[p.deviceId!, Object.fromEntries(entries) as Record<string, string>]] : [];
   }));
+  const pathX = fragmentPathX(placements.map((p) => ({ ...p, pos: rel(p.pos) })), symbols, (p) => (p.terminalId ? terminals?.get(p.terminalId)?.number.value : undefined));
   return {
     ...(Object.keys(data).length ? { data } : {}),
+    ...(pathX !== undefined ? { pathX } : {}),
     symbols: [...used].flatMap((k) => symbols.get(k) ?? []),
     placements: placements.map((p) => ({ ref: p.id, pos: rel(p.pos), rot: p.rot, mirror: p.mirror, symbol: p.symbol, ...(p.deviceId ? { device: p.deviceId } : {}), ...(p.potentialId ? { potential: p.potentialId } : {}),
       ...(copiedPins(p).length ? { pins: Object.fromEntries(copiedPins(p)) } : {}),
@@ -83,6 +88,22 @@ export function extractFragment(model: PageModel, symbols: Map<string, SymbolDef
     connections: connections.map((c) => ({ a: c.a, b: c.b, via: c.via.map(rel), color: c.color, crossSection: c.crossSection, ...(c.potentialId ? { potential: c.potentialId } : {}), ...(c.lineColor ? { lineColor: c.lineColor } : {}), ...(c.colorId ? { colorId: c.colorId } : {}), ...(c.join ? { join: c.join } : {}) })),
     texts: texts.map((t) => ({ pos: rel(t.pos), text: t.text, size: t.size })),
   };
+}
+
+/**
+ * Pfadmitte eines Ausschnitts, damit eine Kopie so einrastet wie das Original: das linkeste `pathX` der Darstellungen, die
+ * keine Klemmenkästchen sind; sonst die Pfadmitte des Blocks (aus den Namen) mit dem linkesten Kästchen; sonst keine.
+ * Ein einzelnes Symbol erhält keine: Das Platzierwerkzeug dreht es vor dem Absetzen, und `columnOffset` folgt der Drehung.
+ */
+function fragmentPathX(placements: Placement[], symbols: Map<string, SymbolDef>, number: (p: Placement) => string | undefined): number | undefined {
+  if (placements.length === 1 && !isBlockBox(placements[0]!.symbol)) return undefined;
+  const own = placements.filter((p) => !isBlockBox(p.symbol) && symbols.get(p.symbol)?.pathX !== undefined);
+  if (own.length) return snap(columnOffset(own, symbols));
+  const boxes = placements.filter((p) => isBlockBox(p.symbol));
+  const group = blockGroups(boxes, (p) => p.deviceId, (p) => p.pos).sort((a, b) => a[0]!.pos[0] - b[0]!.pos[0] || a[0]!.pos[1] - b[0]!.pos[1])[0];
+  const names = group?.map(number);
+  if (!group || !names?.every((n) => n !== undefined)) return undefined;
+  return snap(group[0]!.pos[0] + blockPathX(names));
 }
 
 /** Kennbuchstabe eines Symbols, je Projekt übersteuerbar. */

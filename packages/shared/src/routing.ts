@@ -4,7 +4,7 @@
  * und Rahmen entlang, mit wenigen Knicken. Gleiche Eingaben geben immer denselben Weg.
  */
 import { GRID } from './entities';
-import { eq, simplify, type Dir, type Pt } from './geometry';
+import { eq, route, simplify, type Dir, type Pt } from './geometry';
 import type { Id } from './ids';
 import { textWidth } from './layout';
 import { connectionRoute, resolveEndpoint, type PageModel, type Placement } from './page';
@@ -131,7 +131,10 @@ class Grid {
       for (let y = cy1; y <= cy2; y++) this.box.fill(1, y * this.w + cx1, cx2 >= cx1 ? y * this.w + cx2 + 1 : y * this.w + cx1);
     }
     const own = (p: Pt) => ends.some((e) => eq(e.at, p));
-    for (const p of field.points) { const i = this.index(p); if (i >= 0 && !own(p)) this.point[i] = 1; }
+    // Am anderen Ende eines Stücks, das an einem eigenen Ende beginnt, darf abgebogen werden: Zwei Leitungen am selben
+    // Anschluss teilen ihr erstes Stück, die Szene schlauft die zweite durch.
+    const shared: Pt[] = field.segments.flatMap(([a, b]) => (own(a) ? [b] : own(b) ? [a] : []));
+    for (const p of field.points) { const i = this.index(p); if (i >= 0 && !own(p) && !shared.some((q) => eq(q, p))) this.point[i] = 1; }
     for (const [a, b] of field.segments) {
       // Die Leitungen an den eigenen Enden: Ihr erstes Stück darf mitlaufen (Durchschlaufen zeichnet die Szene).
       if (own(a) || own(b)) continue;
@@ -145,6 +148,8 @@ class Grid {
         for (let y = lo(Math.min(a[1], b[1]), y0); y <= hi(Math.max(a[1], b[1]), y0, this.h); y++) this.vMark[y * this.w + x] = 1;
       }
     }
+    // Am geteilten Eckpunkt darf abgebogen werden; die Marken der Nachbarzellen verhindern das Mitlaufen.
+    for (const p of shared) { const i = this.index(p); if (i >= 0) { this.hMark[i] = 0; this.vMark[i] = 0; } }
     // Eigene Enden und der Weg aus dem eigenen Symbol hinaus in Anschlussrichtung sind frei.
     for (const e of ends) {
       let i = this.index(e.at);
@@ -287,12 +292,16 @@ function leg(field: RouteField, s: RouteEnd, t: RouteEnd): Pt[] | null {
 }
 
 /**
- * Weg von `a` nach `b` über die Zwischenpunkte `via`, mit Ecken als Punkten (erster und letzter sind die Enden).
+ * Weg von `a` nach `b` über die Zwischenpunkte `via`, mit Ecken als Punkten (erster und letzter sind die Enden). Genügt
+ * die einfache Führung (`route`) den Regeln, ist sie der Weg; sonst wird gesucht.
  * `null`, wenn kein Weg besteht oder ein Ende nicht im Raster liegt; dann gilt die einfache Führung (`route`).
  */
 export function findRoute(field: RouteField, a: RouteEnd, b: RouteEnd, via: Pt[] = []): Pt[] | null {
   const stops: RouteEnd[] = [a, ...via.map((at) => ({ at, dir: null })), b];
   if (!stops.every((s) => onGrid(s.at))) return null;
+  // Genügt die einfache Führung den Regeln, bleibt sie: gewohntes Bild, gesucht wird nur, wo sie stört.
+  const simple = route(a.at, a.dir, b.at, b.dir, via);
+  if (routeAllowed(field, simple, a, b)) return simple;
   const out: Pt[] = [];
   for (let i = 1; i < stops.length; i++) {
     const part = leg(field, stops[i - 1]!, stops[i]!);
@@ -320,4 +329,13 @@ export function routeAllowed(field: RouteField, path: Pt[], a: RouteEnd, b: Rout
     }
   }
   return b.dir === null || d === (dirIndex(b.dir) + 2) % 4;
+}
+
+/**
+ * Zwischenpunkte, die eine Leitung für den Weg `path` speichert: die gesetzten (`via`), wenn die einfache Führung über
+ * sie schon genau diesen Weg ergibt, sonst die Ecken des Wegs. So bleiben gewohnt geführte Leitungen ohne Punkte.
+ */
+export function routedVia(a: RouteEnd, b: RouteEnd, via: Pt[], path: Pt[]): Pt[] {
+  const simple = route(a.at, a.dir, b.at, b.dir, via);
+  return simple.length === path.length && simple.every((p, i) => eq(p, path[i]!)) ? via : path.slice(1, -1);
 }

@@ -327,9 +327,8 @@ export function planPoles(
   if (!pairs.length) return { pairs: [], missing: missing.map(plain) };
   let [refFrom, refTo] = pairs[0]!;
   const end = (c: Candidate): RouteEnd => ({ at: c.at, dir: c.dir });
-  const found = field ? findRoute(field, end(refFrom), end(refTo), via) : null;
-  let path = cleaned(found ?? route(refFrom.at, refFrom.dir, refTo.at, refTo.dir, via));
-  let adjusted = !!found;
+  let path = cleaned(route(refFrom.at, refFrom.dir, refTo.at, refTo.dir, via));
+  let adjusted = false;
   // Ein Weg, der auf der Schiene entlangliefe, beginnt am Abzweig: Die Leitung läge sonst auf der Schiene.
   const alongRail = (c: Candidate, next: Pt | undefined): Candidate => {
     const r = c.target.type === 'rail' ? model.rails.get(c.target.rail) : undefined;
@@ -337,8 +336,14 @@ export function planPoles(
     return { ...c, target: { ...c.target, x: next[0] }, at: [next[0], r.y] };
   };
   [refFrom, refTo] = [alongRail(refFrom, path.length > 2 ? path[1] : undefined), alongRail(refTo, path.length > 2 ? path.at(-2) : undefined)];
-  if (refFrom !== pairs[0]![0] || refTo !== pairs[0]![1]) adjusted = true;
-  if (refFrom !== pairs[0]![0] || refTo !== pairs[0]![1]) path = cleaned(route(refFrom.at, refFrom.dir, refTo.at, refTo.dir, path.slice(1, -1)));
+  adjusted = refFrom !== pairs[0]![0] || refTo !== pairs[0]![1];
+  if (adjusted) path = cleaned(route(refFrom.at, refFrom.dir, refTo.at, refTo.dir, path.slice(1, -1)));
+  // Erst nach dem Nachrücken der Abgriffe prüfen: Die gewohnte Führung bleibt, wo sie den Regeln genügt.
+  let found: Pt[] | null = null;
+  if (field) {
+    found = routeAllowed(field, path, end(refFrom), end(refTo)) ? path : findRoute(field, end(refFrom), end(refTo), via);
+    if (found && found !== path) { path = cleaned(found); adjusted = true; }
+  }
   const lost: Candidate[] = [];
   const others: PolePair[] = [];
   /** Enden je Paar in `others`, für die Prüfung der parallelen Wege. */

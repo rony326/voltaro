@@ -122,6 +122,17 @@ describe('Wegsuche', () => {
     for (const tag of tags) { expect(tag).toBeDefined(); expect(hits(second, tag)).toBe(false); expect(hits(first, tag)).toBe(false); }
   });
 
+  it('behält die einfache Führung, wenn sie den Regeln genügt', () => {
+    const t = setup();
+    t.put(power, 5000, 15000);
+    const mini = t.put(miniserver, 25000, 13000), below = t.put(power, 5000, 30000);
+    // Miniserver unten (LAN) an Netzteil weiter unten (L1): Die Z-Form mit dem Querstück auf halber Höhe ist frei.
+    const [top, c] = [t.end(mini, 'LAN'), t.end(below, 'L1')];
+    const simple = S.route(top.at, top.dir, c.at, c.dir);
+    expect([simple.length, S.routeAllowed(t.field(), simple, top, c)]).toEqual([4, true]);
+    expect(S.findRoute(t.field(), top, c)).toEqual(simple);
+  });
+
   it('gibt immer denselben Weg, folgt Zwischenpunkten und meldet null, wenn nichts geht', () => {
     const t = setup();
     const psu = t.put(power, 5000, 15000), mini = t.put(miniserver, 25000, 13000);

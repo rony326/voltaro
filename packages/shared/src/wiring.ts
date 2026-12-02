@@ -6,7 +6,7 @@ import { readIndex } from './index-doc';
 import { autoPotential, endPotentials, endRole, poleRole } from './multipole';
 import { canConnect, connectionRoute, endpointKey, LABEL_FIELD, LABEL_KEY, LABEL_STEP, MAX_WIRES, pinSlot, pinWires, readPage, resolveEndpoint, type Connection, type Endpoint, type PageModel } from './page';
 import { shiftedRails } from './rails';
-import { findRoute, withPaths, type RouteEnd, type Routing } from './routing';
+import { findRoute, routedVia, withPaths, type RouteEnd, type Routing } from './routing';
 import { isBlockBox, type SymbolDef } from './symbols';
 import type { Terminal } from './terminals';
 
@@ -214,7 +214,10 @@ function routeEnds(model: PageModel, symbols: Map<string, SymbolDef>, c: Connect
   return a && b ? [{ at: a.pos, dir: a.dir }, { at: b.pos, dir: b.dir }] : null;
 }
 
-/** Sucht die Wege der Leitungen `ids` neu, eine nach der anderen; die gefundenen sind für die nächsten Hindernis. */
+/**
+ * Sucht die Wege der Leitungen `ids` neu, eine nach der anderen; die gefundenen sind für die nächsten Hindernis.
+ * Liefert je Leitung die zu speichernden Zwischenpunkte (`routedVia`), `null` ohne Weg.
+ */
 function searchRoutes(model: PageModel, routing: Routing, ids: Id[]): Map<Id, Pt[] | null> {
   let field = routing.field(model, new Set(ids));
   const out = new Map<Id, Pt[] | null>();
@@ -223,7 +226,7 @@ function searchRoutes(model: PageModel, routing: Routing, ids: Id[]): Map<Id, Pt
     const ends = c && routeEnds(model, routing.symbols, c);
     if (!c || !ends) continue;
     const path = findRoute(field, ...ends);
-    out.set(id, path);
+    out.set(id, path ? routedVia(...ends, [], path) : null);
     field = withPaths(field, [path ?? connectionRoute(model, routing.symbols, { ...c, via: [] })!]);
   }
   return out;
@@ -253,7 +256,7 @@ function rerouted(doc: Y.Doc, ctx: CommandContext, before: PageModel, routing: R
   if (!stale.length) return applied;
   const paths = searchRoutes(after, routing, stale);
   const again = run(doc, ctx, applied.label, (r) => {
-    for (const [id, path] of paths) r.plain('connections', id, 'via', path ? path.slice(1, -1) : []);
+    for (const [id, via] of paths) r.plain('connections', id, 'via', via ?? []);
   });
   return combine(applied.label, applied, again);
 }
@@ -365,10 +368,10 @@ export function resetRoute(doc: Y.Doc, ctx: CommandContext, connectionIds: Id[],
   return run(doc, ctx, 'Verlauf zurücksetzen', (r) => {
     for (const id of ids) {
       const c = model.connections.get(id)!;
-      const path = paths.get(id);
-      const via = path ? path.slice(1, -1) : [];
+      const found = paths.get(id);
+      const via = found ?? [];
       if (!eqPath(c.via, via)) r.plain('connections', id, 'via', via);
-      const routed = path ? 'auto' : null;
+      const routed = found ? 'auto' : null;
       if ((c.routed ?? null) !== routed) r.plain('connections', id, 'routed', routed);
     }
   });

@@ -55,7 +55,7 @@ export function QuickMenu({ session, snap, state, placementId, at, focusPurpose,
   if (!device) return null;
   const handle = state.deviceHandle(device.id);
   const readOnly = snap.readOnly;
-  const field = (f: string) => <MvField key={`${device.id}${f}`} session={session} handle={handle} peers={handle.peers} issues={state.issues} readOnly={readOnly} kind="devices" id={device.id} field={f}
+  const field = (f: string) => <MvField key={`${device.id}${f}`} session={session} handle={handle} peers={handle.peers} issues={state.issues} readOnly={readOnly} kind="devices" id={device.id} field={f} compact
     {...(f === 'rating' && options ? { suggestions: options } : {})} {...(f === 'purpose' ? { label: T.quickPurpose } : {})} value={(f === 'tag' ? device.tag : device.data?.[f as 'rating' | 'purpose']) ?? EMPTY_MV} />;
   const setRating = (v: string) => session.run(() => setValue(handle.doc, session.ctx, { kind: 'devices', id: device.id, field: 'rating' }, v));
   const rating = device.data?.rating?.value ?? '';

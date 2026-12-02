@@ -13,9 +13,11 @@ interface Props {
   /** Pflichtwert: Eine leere Eingabe wird verworfen. */
   required?: boolean;
   maxLength?: number;
+  /** Schnellfenster: Die Statuszeile (Vorschlag oder fixiert) entfällt, Hinweise und Konflikte bleiben. */
+  compact?: boolean;
 }
 
-export function MvField({ session, handle, peers, issues, readOnly, kind, id, field, value, label, suggestions, bare, required, maxLength = 200 }: Props) {
+export function MvField({ session, handle, peers, issues, readOnly, kind, id, field, value, label, suggestions, bare, required, maxLength = 200, compact }: Props) {
   const listId = useId();
   // Entwurf samt Ausgangswert: So fällt auf, wenn jemand den Wert während der Eingabe ändert.
   const [draft, setDraft] = useState<{ text: string; base: string } | null>(null);
@@ -44,7 +46,7 @@ export function MvField({ session, handle, peers, issues, readOnly, kind, id, fi
           onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { setDraft(null); handle.present('editing', null); } }} />
       </label>
       {suggestions ? <datalist id={listId}>{suggestions.map((s) => <option key={s} value={s} />)}</datalist>
-        : bare ? null : value.mode === 'manual'
+        : bare || compact ? null : value.mode === 'manual'
           ? <span className="pin" title={T.pinned}>● {T.pinned}{!readOnly && field !== 'name' && !value.conflict && <button onClick={() => session.run(() => unlockValue(doc, session.ctx, target))}>{T.unlock}</button>}</span>
           : <span className="muted">{T.automatic}</span>}
       {other && <p className="hint" style={{ borderColor: other.color }}>{T.editing(other.name)}</p>}

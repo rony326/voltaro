@@ -42,3 +42,22 @@ test('Schnellfenster nach dem Setzen: Fokus Funktion, C13, nächstes Symbol, Esc
   await expect(canvas(page)).toContainText('C13');
   await expect(canvas(page)).toContainText('Steckdosen Küche');
 });
+
+test('Schnellfenster zeigt keine Statuszeilen, die Eigenschaften schon', async ({ open }) => {
+  const { admin: { page } } = await sheet(open, []);
+  await page.getByLabel('Symbol suchen').fill('Leitungsschutzschalter 1');
+  await page.getByLabel('Symbol suchen').press('Enter');
+  await click(page, 100, 60);
+  const menu = page.getByRole('dialog', { name: 'Schnellfenster' });
+  await menu.getByLabel('Funktion', { exact: true }).fill('Steckdosen Küche');
+  await menu.getByLabel('Funktion', { exact: true }).press('Enter');
+  await expect(menu.getByLabel('Funktion', { exact: true })).toHaveValue('Steckdosen Küche');
+  await expect(menu).not.toContainText('Automatischer Vorschlag');
+  await expect(menu).not.toContainText('Von Hand gesetzt');
+  await expect(menu.getByRole('button', { name: 'Fixierung aufheben' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  await click(page, 100, 60); // Symbol wählen
+  await expect(page.getByRole('region', { name: 'Eigenschaften' }).getByRole('button', { name: 'Fixierung aufheben' }).first()).toBeVisible();
+});

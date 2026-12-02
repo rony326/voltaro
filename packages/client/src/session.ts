@@ -331,6 +331,11 @@ export class ProjectSession extends Store {
     this.warning = null;
     this.attempt(() => this.history.push(command(), merge));
   }
+  /** Esc im Feld: nimmt die Übernahmen mit diesem Schlüssel zurück, ohne Wiederholen-Eintrag. */
+  revert(merge: string): void {
+    if (this.snapshot.readOnly) return;
+    this.attempt(() => this.history.revert(merge));
+  }
   /** Löschen ohne Rückfrage: Danach wird angeboten, es rückgängig zu machen. */
   remove(text: string, command: () => AppliedCommand): void {
     const before = this.history.next('undo');

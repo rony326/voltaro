@@ -12,10 +12,7 @@ export function liveStep(state: LiveState, event: LiveEvent, opts: { required?: 
   switch (event.type) {
     case 'focus': return { state: { start: event.value, draft: null, committed: null } };
     case 'input': return { state: { ...state, draft: event.text } };
-    case 'escape': {
-      const next = { ...state, draft: null, committed: null };
-      return state.committed !== null && state.committed !== state.start ? { state: next, commit: state.start, revert: true } : { state: next, revert: true };
-    }
+    case 'escape': return { state: { ...state, draft: null, committed: null }, ...(state.committed !== null ? { revert: true } : {}) };
     default: {
       if (state.draft === null) return { state };
       const text = state.draft.trim();
@@ -33,6 +30,8 @@ interface Options {
   required?: boolean | undefined;
   /** `merge` ist je Betreten neu: Alle Übernahmen eines Tippvorgangs ergeben einen Rückgängig-Schritt. */
   onCommit: (text: string, merge: string) => void;
+  /** Esc nach Übernahmen: nimmt alle Übernahmen dieses Schlüssels zurück (kein Wert, der erneut gesetzt wird). */
+  onRevert: (merge: string) => void;
   /** Pause in ms; 0 schaltet die Übernahme nach Pause ab (nur Enter und Verlassen). */
   delay?: number;
   /** Wird mit `true` beim Betreten und mit `false` beim Verlassen, Escape oder Abbau gerufen. */
@@ -40,13 +39,13 @@ interface Options {
 }
 
 /** Textfeld, das nach einer Tipp-Pause übernimmt. Ist der Wert inzwischen fremd geändert, übernimmt es nichts selbst. */
-export function useLiveText({ value, required, onCommit, delay = 400, onEditing }: Options) {
+export function useLiveText({ value, required, onCommit, onRevert, delay = 400, onEditing }: Options) {
   const [draft, setDraft] = useState<string | null>(null);
   const state = useRef<LiveState>({ start: value, draft: null, committed: null });
   const key = useRef('');
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const latest = useRef({ onCommit, onEditing, value, required });
-  latest.current = { onCommit, onEditing, value, required };
+  const latest = useRef({ onCommit, onRevert, onEditing, value, required });
+  latest.current = { onCommit, onRevert, onEditing, value, required };
   // Wert zum Zeitpunkt der eigenen Übernahme: Bis die Anzeige ihn kennt, gilt er nicht als fremde Änderung.
   const stale = useRef<string | null>(null);
   if (stale.current !== null && value !== stale.current) stale.current = null;
@@ -59,7 +58,8 @@ export function useLiveText({ value, required, onCommit, delay = 400, onEditing 
     const skip = event.type === 'escape' && foreign();
     const r = liveStep(state.current, event, { required: latest.current.required });
     state.current = r.state;
-    if (r.commit !== undefined && !skip) { key.current ||= newKey(); stale.current = latest.current.value; latest.current.onCommit(r.commit, key.current); }
+    if (r.revert && !skip && key.current) { stale.current = latest.current.value; latest.current.onRevert(key.current); }
+    if (r.commit !== undefined) { key.current ||= newKey(); stale.current = latest.current.value; latest.current.onCommit(r.commit, key.current); }
     return true;
   };
   const stopEditing = () => { if (editing.current) { editing.current = false; latest.current.onEditing?.(false); } };

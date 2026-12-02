@@ -26,7 +26,7 @@ export function MvField({ session, handle, peers, issues, readOnly, kind, id, fi
   const key = `${id}:${field}`;
   const set = (text: string, merge?: string, why?: string) => { if (!required || text.trim()) session.run(() => setValue(doc, session.ctx, target, text.trim(), why), merge); };
   // Übernimmt nach einer Tipp-Pause; Tabellenzellen (`bare`) nur mit Enter oder beim Verlassen.
-  const live = useLiveText({ value: value.value, required, delay: bare ? 0 : 400, onCommit: (text, merge) => set(text, merge), onEditing: (on) => { if (!readOnly) handle.present('editing', on ? key : null); } });
+  const live = useLiveText({ value: value.value, required, delay: bare ? 0 : 400, onCommit: (text, merge) => set(text, merge), onRevert: (merge) => session.revert(merge), onEditing: (on) => { if (!readOnly) handle.present('editing', on ? key : null); } });
   const { changed } = live;
   const other = peers.find((p) => p.editing === key);
   const duplicate = issues.find((i) => i.code === 'duplicate' && i.id === id && i.field === field && !i.overridden);

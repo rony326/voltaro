@@ -138,6 +138,19 @@ test('Text im Schnellfenster erscheint nach der Tipp-Pause ohne Enter, ein Rück
   await expect(canvas(page)).not.toContainText('Steckdosen');
 });
 
+test('Esc im Schnellfenster nach der Pause: ein Rückgängig nimmt das Symbol zurück, kein leerer Schritt', async ({ open }) => {
+  const { admin: { page } } = await sheet(open, []);
+  const menu = await placeWithMenu(page);
+  await menu.getByLabel('Funktion', { exact: true }).pressSequentially('Steckdosen', { delay: 30 });
+  await page.waitForTimeout(800);
+  await expect(canvas(page)).toContainText('Steckdosen');
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  await expect(canvas(page)).not.toContainText('Steckdosen');
+  await page.keyboard.press('Control+z');
+  await expect(elements(page, 'placement')).toHaveCount(0);
+});
+
 test('Text im Schnellfenster geht beim sofortigen Schliessen nicht verloren', async ({ open }) => {
   const { admin: { page } } = await sheet(open, []);
   const menu = await placeWithMenu(page);
@@ -163,6 +176,7 @@ test('Eigenschaften: Esc stellt das Kennzeichen her, Rückgängig landet nicht a
   await expect(canvas(page)).toContainText('X9');
   await tag.press('Escape');
   await expect(tag).toHaveValue(old);
+  await expect(tag.locator('xpath=ancestor::div[contains(@class,"field")]')).toContainText('Automatischer Vorschlag'); // bleibt automatisch
   await expect(canvas(page)).not.toContainText('X9');
   await canvas(page).focus();
   await page.keyboard.press('Control+z');
@@ -186,6 +200,7 @@ test('Fremde Änderung während des Tippens: kein Überschreiben, Hinweis «inzw
   await fb.fill('+B');
   await fb.press('Enter');
   await expect(fb).toHaveValue('+B');
+  await expect(tree(a).getByText('+B')).toBeVisible(); // bei A angekommen
   await fa.pressSequentially('2', { delay: 30 });
   await page_wait(a);
   await expect(a.getByText('Inzwischen geändert auf «+B».')).toBeVisible();

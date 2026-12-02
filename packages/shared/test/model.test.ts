@@ -149,24 +149,37 @@ describe('Undo je Benutzer', () => {
       expect(tagOf(a, loc).value).toBe('A');
       expect(h.canUndo).toBe(true);
     });
-    it('entfernt den Schritt, wenn der Endwert dem Ausgangswert gleicht', () => {
+    it('revert stellt einen automatischen Wert samt Modus her und lässt keinen Schritt zurück', () => {
       const { a, loc } = pair();
       const h = new S.CommandHistory(A);
-      const name = S.setValue(a, A, { kind: 'locations', id: loc, field: 'name' }, 'Vorher');
-      h.push(name);
-      h.push(tag(a, loc, '+S2'), 'k'); h.push(tag(a, loc, '+S1'), 'k');
-      expect(tagOf(a, loc).value).toBe('+S1');
-      h.undo(); // nimmt die frühere Änderung zurück, nicht einen leeren Schritt
+      h.push(S.setValue(a, A, { kind: 'locations', id: loc, field: 'name' }, 'Vorher'));
+      S.unlockValue(a, A, { kind: 'locations', id: loc, field: 'tag' });
+      expect(tagOf(a, loc)).toMatchObject({ value: '+S1', mode: 'auto' });
+      h.push(tag(a, loc, '+X'), 'k'); h.push(tag(a, loc, '+X9'), 'k');
+      expect(h.revert('k')).toBe(true);
+      expect(tagOf(a, loc)).toMatchObject({ value: '+S1', mode: 'auto', conflict: false });
+      expect(h.canRedo).toBe(false);
+      h.undo(); // nimmt die frühere Änderung zurück
       expect(h.canUndo).toBe(false);
-      expect(tagOf(a, loc).value).toBe('+S1');
     });
-    it('entfernt auch bei einfachen Feldern den Schritt mit gleichem Endwert', () => {
+    it('revert ohne gleichen Schlüssel oder nach Undo tut nichts', () => {
       const { a, loc } = pair();
       const h = new S.CommandHistory(A);
-      const page = S.createPage(a, A, { locationId: loc, name: 'p' }).id;
-      const note = (v: string) => S.setPlain(a, A, { kind: 'pages', id: page, field: 'note' }, v);
-      h.push(note('')); h.push(note('a'), 'n'); h.push(note(''), 'n');
-      expect(h.canUndo).toBe(true);
+      h.push(tag(a, loc, '+S2'), 'k');
+      expect(h.revert('anders')).toBe(false);
+      h.undo();
+      expect(h.revert('k')).toBe(false);
+    });
+    it('revert in einem leeren flachen Feld entfernt es und lässt keinen Schritt zurück', () => {
+      const { a, loc } = pair();
+      const h = new S.CommandHistory(A);
+      h.push(S.setValue(a, A, { kind: 'locations', id: loc, field: 'name' }, 'Vorher'));
+      const dev = S.createDevice(a, A, '-K1');
+      const purpose = (v: string) => S.setValue(a, A, { kind: 'devices', id: dev.id, field: 'purpose' }, v);
+      h.push(purpose('Kü'), 'k'); h.push(purpose('Küche'), 'k');
+      expect(h.revert('k')).toBe(true);
+      expect(S.resolveMv(S.mvSource(S.entityMap(a, 'devices').get(dev.id) as Y.Map<unknown>, 'devices', 'purpose')).value).toBe('');
+      expect(h.canRedo).toBe(false);
       h.undo();
       expect(h.canUndo).toBe(false);
     });

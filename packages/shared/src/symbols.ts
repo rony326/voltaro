@@ -68,7 +68,7 @@ const FUNCTIONS: Record<string, SymbolFunction> = {
   'basis:kanalkontakt': 'contact',
   // Weitere Kontaktarten (Paket 3 der Symbolergänzung).
   'basis:schliesser-voreilend': 'contact', 'basis:oeffner-nacheilend': 'contact', 'basis:wechsler-ansprech': 'contact', 'basis:wechsler-rueckfall': 'contact',
-  'basis:wischer': 'contact', 'basis:thermokontakt-oe': 'contact',
+  'basis:wischer': 'contact', 'basis:ueberlast-oe': 'contact', 'basis:ueberlast-s': 'contact', 'basis:relais-remanenz': 'coil',
 };
 /**
  * Funktion eines Symbols allein aus seinem Schlüssel: eigene Symbole tragen sie im Bibliotheksteil

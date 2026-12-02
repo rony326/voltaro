@@ -93,6 +93,8 @@ const breakBladeX = (x: number, y: number) => x + 1.6 - (1.6 * (y + 2.8)) / 4.8;
 const BLADES = {
   make: { draw: makeContact, y: 0.2, at: bladeX },
   break: { draw: breakContact, y: 0, at: breakBladeX },
+  // Wechsler wie `basis:wechsler`; erst beim Zeichnen aufgelöst, weil die Hilfsfunktionen weiter unten stehen.
+  change: { draw: () => changeover(), y: 0, at: (_x: number, y: number) => changeBlade(y) },
 } as const;
 /**
  * Betätigung links, mit gestrichelter Wirklinie ab x = from (Standard −4,6 mm) zum Schaltstück; `rest` zeichnet eine
@@ -199,6 +201,27 @@ const delayedBreak = (id: string, name: string, kind: 'on' | 'off') =>
 /** Schaltstück des Wechslers auf der Höhe y. */
 const changeBlade = (y: number) => -0.8 + ((y + 2.8) / 4.8) * 0.8;
 const changeover = (): Shape[] => [L(-2.5, -H, -2.5, -2, 0, -2), L(2.5, -H, 2.5, -2), L(-0.8, -2.8, 0, 2, 0, H)];
+/**
+ * Wahlschalter mit Mittelstellung (z. B. «1 0 2», «H 0 A»), nach S2 im TBZ-Schema des Auftraggebers: Zuleitung 11 von
+ * oben, das Schaltstück hängt in Stellung 0 frei zwischen den Festkontakten 12 (links, erste Stellung) und 14 (rechts,
+ * dritte Stellung). Die Stellungsanzeige sitzt auf der Wirklinie. Rastend zeichnet die Betätigung ihre Rastung (Zacken
+ * bzw. Welle beim Schloss), tastend nicht.
+ */
+function selector(id: string, name: string, kind: 'dreh' | 'schluessel', rest: boolean, labels: [string, string, string]): SymbolDef {
+  const y = -2, at = -2;
+  const drive = kind === 'dreh' ? [...turnDrive(y), ...(rest ? [L(-3.8, y, -3.2, y + 1, -2.6, y)] : [])] : lockDrive(rest)(y);
+  const from = kind === 'schluessel' && !rest ? -6.2 : -4.6;
+  const indicator: Shape[] = [
+    T(at - 1.2, -3.9, labels[0], 1.5), T(at, -3.9, labels[1], 1.5), T(at + 1.2, -3.9, labels[2], 1.5),
+    D(at - 1, -3.4, at, y), L(at, -3.4, at, y - 0.5), D(at + 1, -3.4, at, y),
+    { t: 'line', closed: true, fill: true, pts: [p(at, y), p(at - 0.25, y - 0.5), p(at + 0.25, y - 0.5)] },
+  ];
+  return fresh(sym(id, name, 'Taster und Schalter', 'S', [up('11', 0, true), down('12', -2.5, true), down('14', 2.5, true)], [
+    L(0, -H, 0, 1), L(-1.2, 1.5, -2.5, 1.5, -2.5, H), L(1.2, 1.5, 2.5, 1.5, 2.5, H), D(from, y, 0, y), ...drive, ...indicator,
+  ], kind === 'dreh' ? -6 : -8.5));
+}
+/** Anschlüsse des Wechslers: 12 links oben, 14 rechts oben, 11 unten. */
+const CHANGE_PINS = () => [up('12', -2.5), up('14', 2.5), down('11', 0)];
 /** Wechsler mit Verzögerung; Anschlüsse 15/16/18 wie die übrigen verzögerten Kontakte (17/18, 25/26). */
 const delayedChange = (id: string, name: string, kind: 'on' | 'off') =>
   fresh(sym(id, name, 'Kontakte', 'K', [up('16', -2.5), up('18', 2.5), down('15', 0)], [...changeover(), ...delay(kind, changeBlade)], -7.5));
@@ -208,10 +231,19 @@ function bladeMark(ax: number, ay: number, bx: number, by: number): Shape {
   return L(cx + uy * 0.6, cy - ux * 0.6, cx - uy * 0.6, cy + ux * 0.6);
 }
 /** Betätigung eines Sensorschalters links, mit gestrichelter Wirklinie zum Schliesser. */
-const sensorSwitch = (id: string, name: string, drive: Shape[]) =>
-  fresh(sym(id, name, 'Sensoren', 'B', [up('13'), down('14')], [...makeContact(0), D(-4.6, 0.2, makeBlade(0.2), 0.2), ...drive], -8));
-/** Kästchen der Sensorbetätigung, 2,6 mm, rechte Kante an der Wirklinie. */
-const senseBox = (): Shape => R(-7.2, -1.1, 2.6, 2.6);
+const sensorSwitch = (id: string, name: string, drive: Shape[], tagX = -8) =>
+  fresh(sym(id, name, 'Sensoren', 'B', [up('13'), down('14')], [...makeContact(0), D(-4.6, 0.2, makeBlade(0.2), 0.2), ...drive], tagX));
+/** Kästchen eines Wächters (Druck, Temperatur, Strömung) mit der Grösse und «>», rechte Kante an der Wirklinie. */
+const watchBox = (text: string): Shape[] => [R(-8.2, -1.1, 3.6, 2.6), T(-6.4, 0.9, text, 1.8)];
+/** Rechteckhöcker des Überlastrelais-Kontakts auf Höhe y, durchgezogen bis zum Schaltstück bei bx. */
+const overloadBump = (y: number, bx: number): Shape => L(-5.6, y, -4.6, y, -4.6, y - 1, -3.4, y - 1, -3.4, y, bx, y);
+/** Schwimmer nach TBZ-Schema: kleiner Kreis, kurz und durchgezogen am Schaltstück. */
+const float = (y: number, bx: number): Shape[] => [C(-3.2, y, 0.8), L(-2.4, y, bx, y)];
+/** Näherungsschalter: Raute mit senkrechtem Strich, wahlweise mit Magnet (Klammer) davor. */
+const proximity = (magnet: boolean): Shape[] => [
+  { t: 'line', closed: true, pts: [p(-6.6, 0.2), p(-5.6, -0.8), p(-4.6, 0.2), p(-5.6, 1.2)] }, L(-5.6, -0.8, -5.6, 1.2),
+  ...(magnet ? [{ ...(R(-8, -0.8, 0.6, 2) as Extract<Shape, { t: 'line' }>), fill: true }] : []),
+];
 
 /**
  * Kästchen eines Klemmenblocks: 5 × 5 mm, Anschluss 1 (intern) oben, 2 (extern) unten, ohne Zuleitung; auf der Pfadmitte. Das Kennzeichen
@@ -259,6 +291,8 @@ export const LIBRARY: SymbolDef[] = [
   bump(sym('relais-rueckfall', 'Relais rückfallverzögert', 'Schütze und Relais', 'K', coilPins(), [...coil(), filled(-7)], -8)),
   bump(sym('relais-ansprech-rueckfall', 'Relais ansprech- und rückfallverzögert', 'Schütze und Relais', 'K', coilPins(), [...coil(), filled(-10), ...crossed(-7)], -11)),
   bump(sym('schrittschalter', 'Schrittschalter (Stromstossrelais)', 'Schütze und Relais', 'K', coilPins(), [...coil(), ...pulse(-7)], -8)),
+  // Remanenzrelais: Zusatzfeld mit Schrägstrich (Tabellenbuch des Auftraggebers).
+  fresh(sym('relais-remanenz', 'Remanenzrelais', 'Schütze und Relais', 'K', coilPins(), [...coil(), field(-7), L(-7, 2.5, -4, -2.5)], -8)),
   bump(v2(sym('hauptkontakte-3p', 'Hauptkontakte 3-polig', 'Kontakte', 'Q', polePins(three), [...poles(3, makeContact), ...poles(3, (x) => [A(x, -2.6, 0.6, -90, 90)]), ...link(3)], -8.5))),
   bump(v2(sym('hauptschalter-3p', 'Hauptschalter 3-polig', 'Taster und Schalter', 'Q', polePins(three), [
     ...poles(3, (x) => [...makeContact(x), C(x, -2.4, 0.4)]), D(-P - 4, 0.2, P - 1, 0.2), L(-P - 4, -1.8, -P - 4, 2.2), L(-P - 5, -1.8, -P - 3, -1.8),
@@ -280,12 +314,12 @@ export const LIBRARY: SymbolDef[] = [
   delayedChange('wechsler-rueckfall', 'Wechsler rückfallverzögert', 'off'),
   // Wischkontakt: Schaltstück mit kurzem Haken am freien Ende, schliesst nur kurz beim Ansprechen.
   fresh(sym('wischer', 'Wischkontakt', 'Kontakte', 'K', [up('13'), down('14')], [...makeContact(0), L(-2, -1.5, -2.9, -1.0, -2.6, -0.3)])),
-  // Thermokontakt (z. B. Wicklungsschutz): Öffner mit Bimetall an der Wirklinie, 95/96; Schutz F nach IEC 81346-2:2019.
-  fresh(sym('thermokontakt-oe', 'Thermokontakt Öffner', 'Kontakte', 'F', [up('95'), down('96')], [
-    ...breakContact(0), D(-4.6, 0, breakBlade(0), 0), L(-4.6, -1.8, -4.6, -0.8, -5.8, -0.8, -5.8, 0.8, -4.6, 0.8, -4.6, 1.8),
-  ], -6.5)),
-  bump(sym('taster-s', 'Taster Schliesser', 'Taster und Schalter', 'S', [up('13'), down('14')], [...makeContact(0), D(-5, 0.2, -1.1, 0.2), L(-5, -1.5, -5, 1.9)], -6.5)),
-  bump(sym('taster-oe', 'Taster Öffner', 'Taster und Schalter', 'S', [up('21'), down('22')], [...breakContact(0), D(-5, 0, 0.6, 0), L(-5, -1.8, -5, 1.8)], -6.5)),
+  // Kontakt des Überlastrelais nach TBZ-Schema: Rechteckhöcker durchgezogen am Schaltstück; Schutz F, Funktion contact.
+  fresh(sym('ueberlast-oe', 'Überlastrelais-Kontakt Öffner', 'Kontakte', 'F', [up('95'), down('96')], [...breakContact(0), overloadBump(0, breakBlade(0))], -6.5)),
+  fresh(sym('ueberlast-s', 'Überlastrelais-Kontakt Schliesser', 'Kontakte', 'F', [up('97'), down('98')], [...makeContact(0), overloadBump(0.2, makeBlade(0.2))], -6.5)),
+  // Taster: Betätigung durch Drücken («E»), nach Tabellenbuch und MEZ-Karte des Auftraggebers (02.12.2026).
+  redraw(bump(sym('taster-s', 'Taster Schliesser', 'Taster und Schalter', 'S', [up('13'), down('14')], [...makeContact(0), D(-5, 0.2, -1.1, 0.2), L(-4.4, -1.5, -5, -1.5, -5, 1.9, -4.4, 1.9)], -6.5))),
+  redraw(bump(sym('taster-oe', 'Taster Öffner', 'Taster und Schalter', 'S', [up('21'), down('22')], [...breakContact(0), D(-5, 0, 0.6, 0), L(-4.4, -1.8, -5, -1.8, -5, 1.8, -4.4, 1.8)], -6.5))),
   bump(sym('schalter', 'Schalter rastend', 'Taster und Schalter', 'S', [up('13'), down('14')], [...makeContact(0), D(-5, 0.2, -1.1, 0.2), L(-5, -1.5, -5, 1.9), L(-4, 0.2, -3.4, 1.2, -2.8, 0.2)], -6.5)),
   fresh(sym('notaus-oe', 'Not-Halt Öffner', 'Taster und Schalter', 'S', [up('11'), down('12')], actuated('break', mushroom, true), -7)),
   fresh(sym('notaus-s', 'Not-Halt Schliesser', 'Taster und Schalter', 'S', [up('13'), down('14')], actuated('make', mushroom, true), -7)),
@@ -296,6 +330,20 @@ export const LIBRARY: SymbolDef[] = [
   fresh(sym('drehschalter', 'Drehschalter', 'Taster und Schalter', 'S', [up('13'), down('14')], actuated('make', turnDrive, true), -6)),
   fresh(sym('schluesseltaster', 'Schlüsseltaster', 'Taster und Schalter', 'S', [up('13'), down('14')], actuated('make', lockDrive(false), false, -6.2), -8.5)),
   fresh(sym('drehtaster', 'Drehtaster', 'Taster und Schalter', 'S', [up('13'), down('14')], actuated('make', turnDrive), -6)),
+  // Dieselben Betätigungen mit Wechselkontakt 11/12/14 (Auftraggeber 02.12.2026).
+  fresh(sym('schluesselschalter-w', 'Schlüsselschalter mit Wechsler', 'Taster und Schalter', 'S', CHANGE_PINS(), actuated('change', lockDrive(true)), -8.5)),
+  fresh(sym('schluesseltaster-w', 'Schlüsseltaster mit Wechsler', 'Taster und Schalter', 'S', CHANGE_PINS(), actuated('change', lockDrive(false), false, -6.2), -8.5)),
+  fresh(sym('drehschalter-w', 'Drehschalter mit Wechsler', 'Taster und Schalter', 'S', CHANGE_PINS(), actuated('change', turnDrive, true), -6)),
+  fresh(sym('drehtaster-w', 'Drehtaster mit Wechsler', 'Taster und Schalter', 'S', CHANGE_PINS(), actuated('change', turnDrive), -6)),
+  // Drei Stellungen, rastend (Schalter) und tastend (Taster), Auftraggeber 02.12.2026.
+  selector('drehschalter-102', 'Drehschalter 1-0-2', 'dreh', true, ['1', '0', '2']),
+  selector('drehschalter-h0a', 'Drehschalter Hand-0-Auto', 'dreh', true, ['H', '0', 'A']),
+  selector('drehtaster-102', 'Drehtaster 1-0-2', 'dreh', false, ['1', '0', '2']),
+  selector('drehtaster-h0a', 'Drehtaster Hand-0-Auto', 'dreh', false, ['H', '0', 'A']),
+  selector('schluesselschalter-102', 'Schlüsselschalter 1-0-2', 'schluessel', true, ['1', '0', '2']),
+  selector('schluesselschalter-h0a', 'Schlüsselschalter Hand-0-Auto', 'schluessel', true, ['H', '0', 'A']),
+  selector('schluesseltaster-102', 'Schlüsseltaster 1-0-2', 'schluessel', false, ['1', '0', '2']),
+  selector('schluesseltaster-h0a', 'Schlüsseltaster Hand-0-Auto', 'schluessel', false, ['H', '0', 'A']),
   bump(sym('klemme', 'Klemme', 'Klemmen und Stecker', 'X', [top('1', 0, -2.5), bottom('2', 0, 2.5)], [L(0, -2.5, 0, -1), C(0, 0, 1), L(0, 1, 0, 2.5)], -2)),
   bump(sym('steckverbinder', 'Steckverbinder', 'Klemmen und Stecker', 'X', [up('1'), down('2')], [L(0, -H, 0, -1.5), A(0, 0, 1.5, 180, 360), L(0, 0, 0, H), C(0, 0, 0.5, true)])),
   networkSwitch(5),
@@ -336,11 +384,15 @@ export const LIBRARY: SymbolDef[] = [
   bump(sym('sensor-3l', 'Sensor 3-Leiter', 'Sensoren', 'B', [top('BN', 0, -7.5, true), bottom('BU', 0, 7.5, true), bottom('BK', P, 7.5, true)], [
     L(0, -7.5, 0, -5), R(-2.5, -5, 10, 10), L(2.5, -2.5, 5, 0, 2.5, 2.5, 0, 0, 2.5, -2.5), L(0, 5, 0, 7.5), L(P, 5, P, 7.5),
   ], -4.5)),
-  sensorSwitch('druckschalter-s', 'Druckschalter', [senseBox(), T(-5.9, 0.9, 'p', 2)]),
-  sensorSwitch('temperaturschalter-s', 'Temperaturschalter', [senseBox(), T(-5.9, 0.9, 'θ', 2)]),
-  // Schwimmer: Kreis auf der Wasserlinie.
-  sensorSwitch('schwimmerschalter-s', 'Schwimmerschalter', [C(-5.6, 0.2, 0.9), L(-7.2, 1.1, -4, 1.1)]),
-  sensorSwitch('stroemungsschalter-s', 'Strömungsschalter', [senseBox(), L(-6.8, 0.2, -5.6, 0.2), { t: 'line', closed: true, fill: true, pts: [p(-5, 0.2), p(-5.7, -0.25), p(-5.7, 0.65)] }]),
+  // Wächter nach Tabellenbuch des Auftraggebers: Grösse mit «>» im Kästchen.
+  sensorSwitch('druckwaechter', 'Druckwächter', watchBox('p>'), -9),
+  sensorSwitch('temperaturwaechter', 'Temperaturwächter', watchBox('ϑ>'), -9),
+  sensorSwitch('stroemungswaechter', 'Strömungswächter', watchBox('v>'), -9),
+  // Schwimmerschalter nach TBZ-Schema, Schliesser und Öffner.
+  fresh(sym('schwimmerschalter-s', 'Schwimmerschalter Schliesser', 'Sensoren', 'B', [up('13'), down('14')], [...makeContact(0), ...float(0.2, makeBlade(0.2))], -5)),
+  fresh(sym('schwimmerschalter-oe', 'Schwimmerschalter Öffner', 'Sensoren', 'B', [up('21'), down('22')], [...breakContact(0), ...float(0, breakBlade(0))], -5)),
+  sensorSwitch('naeherungsschalter', 'Näherungsschalter', proximity(false)),
+  sensorSwitch('naeherungsschalter-magnet', 'Näherungsschalter magnetisch', proximity(true), -9),
   bump(sym('abbruch', 'Abbruchstelle', 'Verweise', '', [bottom('1', 0, 2.5, true)], [L(0, 2.5, 0, -1), L(-1.5, -1, 0, -3.5, 1.5, -1, -1.5, -1)])),
   bump(sym('pe', 'Schutzleiter PE', 'Potenziale und Erdung', '', [top('PE', 0, -5, true)], [L(0, -5, 0, -1), C(0, 1.5, 3), L(-2, -0.5, 2, -0.5), L(0, -1, 0, -0.5), L(-1.3, 1, 1.3, 1), L(-0.6, 2.5, 0.6, 2.5)])),
   bump(sym('erde', 'Erdung', 'Potenziale und Erdung', '', [top('E', 0, -5, true)], [L(0, -5, 0, 0), L(-3, 0, 3, 0), L(-2, 1.2, 2, 1.2), L(-1, 2.4, 1, 2.4)])),

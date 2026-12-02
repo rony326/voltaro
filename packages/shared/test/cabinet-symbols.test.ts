@@ -58,3 +58,44 @@ describe('Symbole für den Schaltschrank', () => {
     expect(labels('sicherung')).toEqual(['1P', '1P+N', '3P']);
   });
 });
+
+describe('Dreh- und Schlüsselschalter bzw. -taster mit Wechselkontakt', () => {
+  it.each([['drehschalter-w', 'drehschalter'], ['drehtaster-w', 'drehtaster'], ['schluesselschalter-w', 'schluesselschalter'], ['schluesseltaster-w', 'schluesseltaster']])(
+    '%s: Anschlüsse wie der Wechsler, Betätigung wie %s', (id, like) => {
+      const s = lib(id)!;
+      expect(s, id).toBeDefined();
+      expect([s.category, s.letter, s.version, s.pathX, s.review]).toEqual(['Taster und Schalter', 'S', 1, 0, 'unverified']);
+      expect(s.pins.map((p) => [p.name, p.x, p.y, p.dir])).toEqual(lib('wechsler')!.pins.map((p) => [p.name, p.x, p.y, p.dir]));
+      expect(s.tagAt!.at[0]).toBeLessThan(Math.min(...xs(s)) - 50);
+      // Gleiche Betätigung: gleich viele Teile links von x = −4 mm wie das Symbol mit Schliesser.
+      const left = (d: S.SymbolDef) => d.geometry.filter((g) => (g.t === 'line' ? Math.min(...g.pts.map((p) => p[0])) : g.t === 'circle' ? g.c[0] : 0) < -400).length;
+      expect(left(s)).toBe(left(lib(like)!));
+    });
+});
+
+describe('Dreh- und Schlüsselschalter bzw. -taster mit drei Stellungen', () => {
+  const VARIANTS = ['dreh', 'schluessel'].flatMap((d) => ['schalter', 'taster'].flatMap((k) => ['102', 'h0a'].map((pos) => `${d}${k}-${pos}`)));
+  const texts = (id: string) => lib(id)!.geometry.flatMap((g) => (g.t === 'text' ? [g.text] : []));
+
+  it('gibt es achtfach: Dreh/Schlüssel × rastend/tastend × 1-0-2/Hand-0-Auto', () => {
+    expect(VARIANTS.map((id) => lib(id) !== undefined)).toEqual(VARIANTS.map(() => true));
+  });
+
+  it.each(VARIANTS)('%s: Wahlschalter mit Mittelstellung nach S2 (TBZ): Zuleitung 11 oben, 12 links (Stellung 1/H), 14 rechts (Stellung 2/A)', (id) => {
+    const s = lib(id)!;
+    expect([s.category, s.letter, s.version, s.pathX, s.review]).toEqual(['Taster und Schalter', 'S', 1, 0, 'unverified']);
+    expect(s.pins.map((p) => [p.name, p.x, p.y, p.dir])).toEqual([['11', 0, -500, 'up'], ['12', -250, 500, 'down'], ['14', 250, 500, 'down']]);
+    expect(texts(id)).toEqual(id.endsWith('102') ? ['1', '0', '2'] : ['H', '0', 'A']);
+    expect(s.tagAt!.at[0]).toBeLessThan(Math.min(...xs(s)) - 50);
+    expect(Math.max(...s.geometry.flatMap((g) => (g.t === 'line' ? g.pts.map((p) => Math.abs(p[1])) : [])))).toBeLessThanOrEqual(500);
+    // In Stellung 0 berührt das Schaltstück keinen der beiden Festkontakte.
+    const blade = s.geometry.find((g) => g.t === 'line' && !g.dash && g.pts[0]![0] === 0 && g.pts[0]![1] === -500)!;
+    expect(blade.t === 'line' && blade.pts.at(-1)![1]).toBeLessThan(150);
+  });
+
+  it('rastend hat einen Rastzacken mehr als tastend', () => {
+    const lines = (id: string) => lib(id)!.geometry.filter((g) => g.t === 'line' && !g.dash).length;
+    for (const d of ['dreh', 'schluessel']) for (const pos of ['102', 'h0a'])
+      expect(lines(`${d}schalter-${pos}`)).toBe(lines(`${d}taster-${pos}`) + 1);
+  });
+});

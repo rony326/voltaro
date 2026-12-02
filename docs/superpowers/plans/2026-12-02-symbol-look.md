@@ -31,7 +31,7 @@
 
 ---
 
-### Aufgabe 1: Feld `pathX`, Schemaversion 10, Bestandsabbild
+### Task 1: Feld `pathX`, Schemaversion 10, Bestandsabbild
 
 **Dateien:**
 - Ändern: `packages/shared/src/symbols.ts` (`symbolSchema`), `packages/shared/src/fragment.ts` (`fragmentSchema`), `packages/shared/src/index-doc.ts:6`, `packages/shared/src/project-file.ts` (`MIGRATIONS`), `docs/symbolformat.md`, `PLAN.md` §9.1
@@ -65,7 +65,7 @@ it('nimmt pathX an, nur ganzzahlig im Raster', () => {
 - [ ] **Schritt 5:** Test → PASS; `npm run check && npm test` grün.
 - [ ] **Schritt 6:** Commit «Führe die Pfadmitte im Symbolformat ein».
 
-### Aufgabe 2: «Spalte mittig» nach `pathX`
+### Task 2: «Spalte mittig» nach `pathX`
 
 **Dateien:**
 - Ändern: `packages/shared/src/page.ts:320-336` (`columnOffset`), `packages/client/src/editor/Canvas.tsx:106`
@@ -97,7 +97,7 @@ it('richtet Symbole ohne pathX wie bisher am linkesten Anschluss aus', () => {
 - [ ] **Schritt 4:** Tests → PASS; `npm run check && npm test` grün (bestehende Erwartungen zu `fi-4p`/`motor-3ph` gelten bis Aufgabe 3 weiter).
 - [ ] **Schritt 5:** Commit «Richte Spalte mittig nach der Pfadmitte des Symbols aus».
 
-### Aufgabe 3: Stilmodul und Schaltglieder der Grundbibliothek
+### Task 3: Stilmodul und Schaltglieder der Grundbibliothek
 
 **Dateien:**
 - Erstellen: `packages/shared/src/symbol-style.ts`
@@ -136,7 +136,7 @@ it('legt Pole auf die festen Plätze', () => {
 - [ ] **Schritt 4:** Tests → PASS; bestehende Tests mit alten Koordinaten nachführen (nur Lagen, keine Verhaltensänderung); `npm run check && npm test` grün.
 - [ ] **Schritt 5:** Commit «Zeichne die Schaltglieder kompakt und mittig».
 
-### Aufgabe 4: Übrige Grundsymbole
+### Task 4: Übrige Grundsymbole
 
 **Dateien:** `packages/shared/src/library.ts`; Test `symbol-look.test.ts`
 
@@ -150,7 +150,7 @@ Betrifft: `motorschutz-3p`, `motor-3ph`, `motor-3ph-6`, `motor-1ph`, `frequenzum
 - [ ] **Schritt 4:** → PASS; `npm run check && npm test` grün.
 - [ ] **Schritt 5:** Commit «Zeichne die übrigen Grundsymbole kompakt und mittig».
 
-### Aufgabe 5: Klemmenblöcke
+### Task 5: Klemmenblöcke
 
 **Dateien:** `packages/shared/src/library.ts` (`BLOCK_BOX`), `packages/shared/src/terminal-blocks.ts` (`blockFragment`); Test `packages/shared/test/terminal-blocks.test.ts` (bestehend, sonst neu)
 
@@ -176,7 +176,7 @@ it('zeichnet das Kästchen 5 × 5 mm', () => {
 - [ ] **Schritt 4:** → PASS; `npm run check && npm test` grün.
 - [ ] **Schritt 5:** Commit «Zeichne Klemmenblöcke kompakt und mittig».
 
-### Aufgabe 6: Gerätekästen
+### Task 6: Gerätekästen
 
 **Dateien:** `packages/shared/src/device-box.ts`, `vendor-power.ts`, `vendor-waveshare.ts`, `vendor-siemens.ts`, `vendor.ts` (KNX), `vendor-wago.ts` (nur Schemasymbole), `vendor-dmx4all.ts`, `vendor-loxone.ts`; Tests `device-box.test.ts` (Fixture `device-box-before.json` neu erzeugen), `symbol-look.test.ts`
 
@@ -190,7 +190,7 @@ it('zeichnet das Kästchen 5 × 5 mm', () => {
 - [ ] **Schritt 4:** → PASS; `npm run check && npm test` grün; `npx tsx scripts/make-large.ts` Laufzeit wie vorher.
 - [ ] **Schritt 5:** Commit «Zeichne Gerätekästen kompakt und mittig».
 
-### Aufgabe 7: Beispielprojekt, Doku, Abnahme
+### Task 7: Beispielprojekt, Doku, Abnahme
 
 **Dateien:** `scripts/make-example.ts`, `examples/beispiel.voltaro`, `docs/benutzerhandbuch.md` (Abschnitt «Spalte mittig»), `docs/symbolformat.md` (Grundbibliothek, Gerätekasten), `PLAN.md` §9 und §13 (Entscheide vom 02.12.2026), Abnahmebild unter `docs/superpowers/specs/2026-12-02-symbol-look.png`
 

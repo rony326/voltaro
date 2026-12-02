@@ -65,7 +65,7 @@ export function createJunction(doc: Y.Doc, ctx: CommandContext, pos: Pt, railId?
 
 export interface RailSet { id: string; name: string; entries: RailEntry[]; builtIn: boolean }
 /** Senkrechter Abstand der Schienen eines Satzes. */
-export const RAIL_PITCH = 750;
+export const RAIL_PITCH = 500;
 /** Seitlicher Abstand zum Rand der Zeichenfläche, damit der Verweistext neben dem Pfeil Platz hat. */
 const RAIL_INSET = 1500;
 

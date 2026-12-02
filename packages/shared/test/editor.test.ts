@@ -515,7 +515,7 @@ describe('Einrasten auf die Felder', () => {
       expect(pinAt('fi-4p', '1')[0]).toBe(7750);
       expect(pinAt('motor-3ph', 'U1')[0]).toBe(7750);
       expect(origin('fi-4p')).toEqual([7750, 7750]);
-      expect(origin('motor-3ph')).toEqual([8500, 7750]);
+      expect(origin('motor-3ph')).toEqual([8250, 7750]);
     });
 
     it('beachtet Drehung und Spiegelung', () => {
@@ -543,14 +543,14 @@ describe('Einrasten auf die Felder', () => {
     it('nimmt bei mehreren Darstellungen den linkesten solchen Anschluss', () => {
       const symbols = new Map(['fi-4p', 'motor-3ph'].map((id) => [S.symbolKey(lib(id)), lib(id)]));
       const at = (id: string, x: number) => ({ pos: [x, 0] as S.Pt, rot: 0 as const, mirror: false, symbol: S.symbolKey(lib(id)) });
-      expect(S.columnOffset([at('fi-4p', 2000), at('motor-3ph', 1000)], symbols)).toBe(250);
+      expect(S.columnOffset([at('fi-4p', 2000), at('motor-3ph', 1000)], symbols)).toBe(500);
       expect(S.columnOffset([at('fi-4p', 0), at('motor-3ph', 3000)], symbols)).toBe(0);
     });
 
     it('hält die Anschlüsse im Raster und lässt «Zeile mittig» und das Raster beim Ursprung', () => {
       expect(origin('motor-3ph', 0, false, { row: true, column: false })).toEqual([6000, 7750]);
       expect(origin('motor-3ph', 0, false, { row: false, column: false })).toEqual([6000, 9750]);
-      expect(origin('motor-3ph', 0, false, { row: false, column: true })).toEqual([8500, 9750]);
+      expect(origin('motor-3ph', 0, false, { row: false, column: true })).toEqual([8250, 9750]);
       // Auch ein Anschluss neben dem Raster verschiebt den Nullpunkt nicht aus dem Raster.
       expect(S.snapToField([6100, 9800], 'A3L', 10, 6, both, 130)[0] % S.GRID).toBe(0);
     });

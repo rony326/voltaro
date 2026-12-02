@@ -311,9 +311,9 @@ export function planPoles(
     const fromStart = pairs.map(([f]) => dot(sub(f.at, refFrom.at), first));
     const fromEnd = pairs.map(([, t]) => dot(sub(t.at, refTo.at), last));
     const distinct = (d: number[]) => new Set(d).size === d.length;
-    // Abgriffe an Schienen passen sich an; den Versatz geben Geräte und Klemmen vor.
+    // Abgriffe an Schienen passen sich an; den Versatz geben Geräte und Klemmen vor, sonst der Polabstand von 5 mm.
     const choices = rail(refFrom) && !rail(refTo) ? [fromEnd, fromStart] : [fromStart, fromEnd];
-    const offsets = choices.find(distinct) ?? pairs.map((_, i) => i * 3 * GRID);
+    const offsets = choices.find(distinct) ?? pairs.map((_, i) => i * 2 * GRID);
     const corner = (j: number, d: number): Vec => {
       const [n1, n2] = [normal(dirs[j]!), normal(dirs[j + 1]!)];
       return [d * (n1[0] + n2[0]), d * (n1[1] + n2[1])];

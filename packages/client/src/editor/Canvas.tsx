@@ -1,9 +1,9 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   symbolFunction, blockMembers, removeWithBlocks as sharedRemoveWithBlocks, placementTag, placementRating, coilRefAt, coreLabel, sheetImages, add,
-  branchShapes, lineDash, placeRailSet, railSets, railBounds, railSetY, RAIL_PITCH, resizeRail, railShift, applySegmentMove, connectionRoute,
-  connectionShapes, createText, drawingArea, extractFragment, GRID, insertFragment, junctionDegrees, junctionShapes, moveElements, columnOffset,
-  symbolKey, moveLabel, orientElements, placeLabel, placementShapes, railShapes, route, segmentAt, segmentMove, moveSegment, SHEETS, sheetShapes,
+  branchShapes, lineDash, placeRailSet, railBounds, railSetY, RAIL_PITCH, resizeRail, railShift, applySegmentMove, connectionRoute,
+  connectionShapes, createText, drawingArea, GRID, insertFragment, junctionDegrees, junctionShapes, moveElements, columnOffset,
+  symbolKey, moveLabel, placeLabel, placementShapes, railShapes, route, segmentAt, segmentMove, moveSegment, SHEETS, sheetShapes,
   snap as toGrid, snapPoint, snapToField, T, transform, UNKNOWN_SYMBOL, readWireCodes, wireCodes, wireLooks, wireRoutes, wireStyles, type Fragment,
   type Id, type Pt, type Rot, type Shape, type TitleInfo,
 } from '@voltaro/shared';
@@ -15,11 +15,11 @@ import { pinch, type Fingers, type View } from './pinch';
 import type { PageState } from './usePage';
 import { useViewport } from './useViewport';
 import { useWireTool } from './useWireTool';
+import { useEditorKeys } from './useEditorKeys';
 import { bounds, CLICK, LABEL_DRAG, shifted, toStep, type Anchor, type FieldSnap, type Gesture } from './gestures';
 
 export type { FieldSnap };
 
-let clipboard: Fragment | null = null;
 
 export interface Navigation {
   jump: (pageId: Id, element: Id) => void;
@@ -104,7 +104,6 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
   /** Wege, wie sie gezeichnet sind. */
   const routes = useMemo(() => wireRoutes(shown, symbols, potentials), [shown, symbols, potentials]);
 
-  const terminals = snap.project.terminals;
   const { wire, setWire, routing, targetAt, blocked, finishWire, hover, hoverFull, previewPath, polePaths, missing, skipped, fullAt } =
     useWireTool({ session, snap, state, handle, cursor, live, paths: routes.paths });
 
@@ -289,44 +288,7 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
     }
   };
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLElement && e.target.closest('input, textarea, select, dialog')) return;
-      if (e.code === 'Space') { space.current = e.type === 'keydown'; if (e.target === host.current) e.preventDefault(); return; }
-      if (e.type !== 'keydown') return;
-      const key = e.key.toLowerCase();
-      const command = e.ctrlKey || e.metaKey;
-      const ids = [...selection];
-      const done = () => e.preventDefault();
-      if (key === 'escape') { done(); if (nav.picking) nav.cancelPick(); else if (wire) setWire(null); else if (tool.name !== 'select') setTool({ name: 'select' }); else select([]); }
-      else if (command && key === 'c' && ids.length) { done(); clipboard = extractFragment(model, symbols, ids, devices, terminals); }
-      else if (command && key === 'v' && clipboard && !snap.readOnly) { done(); setRotation(0); setTool({ name: 'place', fragment: clipboard, label: T.paste }); }
-      else if (command && key === 'a') { done(); select([...model.placements.keys(), ...model.connections.keys(), ...model.junctions.keys(), ...model.texts.keys(), ...model.rails.keys()]); }
-      else if (command || e.altKey) return;
-      else if (key === 'f') { done(); adjusted.current = false; fit(size.w, size.h); }
-      else if (snap.readOnly) return;
-      else if (key === 'w') { done(); if (tool.name !== 'wire') setTool({ name: 'wire', poles: null }); }
-      else if (key === 's') { done(); setWire(null); if (tool.name !== 'rail') setTool({ name: 'rail', entries: railSets(snap.index)[0]!.entries }); }
-      else if (tool.name === 'wire' && /^[0-5]$/.test(key)) { done(); setTool({ name: 'wire', poles: Number(key) || null }); }
-      else if (key === 't') { done(); setTool({ name: 'text' }); }
-      else if (key === 'v') { done(); setWire(null); setTool({ name: 'select' }); }
-      else if (key === 'r' || key === 'x') {
-        done();
-        if (tool.name === 'place') setRotation((r) => ((r + 90) % 360) as Rot);
-        else if (ids.length) session.run(() => orientElements(handle.doc, session.ctx, ids, key === 'r' ? 'rotate' : 'mirror', routing));
-      } else if ((key === 'delete' || key === 'backspace') && ids.length) { done(); session.run(() => removeWithBlocks(ids)); }
-      else if (key === 'enter' && wire) { done(); finishWire({ type: 'free', point: snapPoint(cursor) }, snapPoint(cursor)); }
-      else if (key.startsWith('arrow') && ids.length) {
-        done();
-        const d: Record<string, Pt> = { arrowleft: [-GRID, 0], arrowright: [GRID, 0], arrowup: [0, -GRID], arrowdown: [0, GRID] };
-        const delta: Pt = [d[key]![0], railDy(ids, d[key]![1])];
-        if (delta[0] !== 0 || delta[1] !== 0) session.run(() => moveElements(handle.doc, session.ctx, ids, delta, routing));
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    window.addEventListener('keyup', onKey);
-    return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onKey); };
-  });
+  useEditorKeys({ session, snap, state, nav, host, space, adjusted, fit, size, wire, setWire, finishWire, cursor, routing, setRotation, removeWithBlocks, railDy });
 
   const sheet = SHEETS[page.format];
   const crossing = tool.name !== 'select' || ((gesture?.type === 'move' || gesture?.type === 'segment') && !!gesture.moved);

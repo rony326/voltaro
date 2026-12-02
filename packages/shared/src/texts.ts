@@ -136,7 +136,7 @@ export const T = {
   table: 'Tabelle', search: 'Suchen', replaceWith: 'Ersetzen durch', replacePreview: 'Ersetzen: Vorschau', csvExport: 'CSV exportieren', csvImport: 'CSV einlesen', csvProtect: 'Formelschutz',
   csvRawWarning: 'Ohne Formelschutz führen Tabellenprogramme Werte, die mit = + - oder @ beginnen, als Formel aus.', unknownRows: (n: number) => `${n} ${n === 1 ? 'Zeile passt' : 'Zeilen passen'} zu keinem Objekt und ${n === 1 ? 'wird' : 'werden'} nicht übernommen.`,
   field: 'Feld', value: 'Wert', context: 'Zusammenhang', numbering: 'Nummerierung', numberFormat: 'Format', numberStart: 'Startwert', numberHint: 'Platzhalter: {page} Seite, {path} Pfad, {letter} Kennbuchstabe, {n} laufend. Der Kennbuchstabe und eine der anderen Angaben sind nötig.', projectSetting: 'wie Projekt', invalidFormat: 'Format unvollständig, nicht übernommen.',
-  channel: 'Kanal', chooseChannel: 'Kanal wählen', channelConflict: 'Kanal im Konflikt: neu wählen',
+  channel: 'Kanal', chooseChannel: 'Kanal wählen', noChannel: 'Kein Kanal', channelConflict: 'Kanal im Konflikt: neu wählen',
   channelOption: (label: string, kind: string, usedAt?: string) => `${label} · ${kind}${usedAt ? ` (belegt ${usedAt})` : ''}`,
   channelKinds: { relay: 'Relaisausgang', input: 'Digitaleingang', analogIn: 'Analogeingang', analogOut: 'Analogausgang', dimmer: 'Dimmerkanal', dmx: 'DMX-Kanal' },
   noChannels: 'Das Betriebsmittel hat keine Kanäle. Unter «Betriebsmittel» ein Gerät mit Kanälen wählen, etwa einen Loxone Miniserver.',

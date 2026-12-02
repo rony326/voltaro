@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import {
   assignContactNames, assignToDevice, deviceChoices, combine, computeNets, CORE_COLORS, createDevice, planContactRenumber, extractFragment, KIND_NAMES, namingFor, orientElements, pathAt, resetLabels, resetRoute, saveMacro, setPlain, suggestTag, symbolLetter, T, takenTags,
   EMPTY_MV, blockMembers, isBlockBox, removeWithBlocks, DEVICE_DATA, setValue, symbolFunction, TAP_STYLES, type Connection, type EntityKind, type Id,
-  channelOf, channelSource, channelsOf, isChannelContactKey, keyOfChannel, setChannel, usedChannels,
+  channelOf, channelSource, channelsOf, clearChannel, isChannelContactKey, keyOfChannel, setChannel, usedChannels,
 } from '@voltaro/shared';
 import { MvField } from '../MvField';
 import type { ProjectSession, Snapshot } from '../session';
@@ -38,8 +38,11 @@ function ChannelSelect({ session, snap, state, id }: { session: ProjectSession; 
   const conflict = Object.values(placement.pinNames ?? {}).some((v) => v.conflict);
   return <>
     <label className="plain">{T.channel}<select aria-label={T.channel} value={current?.id ?? ''} disabled={snap.readOnly}
-      onChange={(e) => { const c = channels.find((x) => x.id === e.target.value); if (c) session.run(() => setChannel(state.handle.doc, session.ctx, id, c)); }}>
-      {!current && <option value="" disabled>{T.chooseChannel}</option>}
+      onChange={(e) => {
+        const c = channels.find((x) => x.id === e.target.value);
+        session.run(() => (c ? setChannel(state.handle.doc, session.ctx, id, c) : clearChannel(state.handle.doc, session.ctx, id)));
+      }}>
+      <option value="">{current ? T.noChannel : T.chooseChannel}</option>
       {channels.map((c) => { const at = used.get(keyOfChannel(c)); return <option key={c.id} value={c.id}>{T.channelOption(c.label, T.channelKinds[c.kind], at && snap.project.refText(state.page.id, at))}</option>; })}
     </select></label>
     {conflict && <p className="hint" data-testid="channel-conflict">{T.channelConflict}</p>}

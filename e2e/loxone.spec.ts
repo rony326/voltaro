@@ -34,4 +34,8 @@ test('Loxone-Kanal einem Kontakt im Strompfad zuordnen: Spiegel am Gerät, Rück
   await page.keyboard.press('Escape');
   await notes(page).filter({ hasText: /^Q1\.1\/Q1\.2/ }).click();
   await expect(page.getByLabel('Kanal', { exact: true })).toHaveValue('Q1');
+  // «Kein Kanal» setzt den Kontakt auf «?» zurück, der Spiegel zeigt «?».
+  await page.getByLabel('Kanal', { exact: true }).selectOption({ label: 'Kein Kanal' });
+  await expect(page.getByLabel('Kanal', { exact: true })).toHaveValue('');
+  await expect.poll(() => noteTexts(page)).toEqual(expect.arrayContaining([expect.stringMatching(/^\?  1\.\d+$/)]));
 });

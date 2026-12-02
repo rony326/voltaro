@@ -3,7 +3,7 @@ import { run, type AppliedCommand, type CommandContext } from './commands';
 import type { Id } from './ids';
 import { flatEntries, resolveMv, type MvValue } from './mv';
 import type { Located, Project } from './refs';
-import type { SymbolDef } from './symbols';
+import { isChannelCarrier, type SymbolDef } from './symbols';
 
 /**
  * Kanäle eines Geräts (Loxone, später DMX4ALL) und ihre Zuordnung zu Kanalkontakten im Strompfad.
@@ -54,7 +54,8 @@ const byNumber = (a: string, b: string) => (/\d/.test(a) && /\d/.test(b) ? a.loc
 
 /** Kanäle eines Gerätesymbols, nach Art (Relais, Eingänge, Analog, Dimmer) und Nummer geordnet. */
 export function channelsOf(symbol: SymbolDef | undefined): Channel[] {
-  if (!symbol) return [];
+  // Nur Kanalträger: Ein anderes Gerät mit Namen wie Q1.1 (Siemens LOGO!) hätte keinen Spiegel und keinen Rückverweis.
+  if (!symbol || !isChannelCarrier(symbol.id)) return [];
   const names = new Set(symbol.pins.map((p) => p.name));
   const found = new Map<string, Channel>();
   for (const c of SPECIAL[symbol.id] ?? []) if (c.pins.every((n) => names.has(n))) found.set(c.id, { ...c, pins: [...c.pins] });
@@ -102,9 +103,9 @@ export function usedChannels(project: Project, deviceId: Id, except: Id): Map<st
   return result;
 }
 
-/** Erstes Symbol des Geräts mit Kanälen (der Gerätekasten). */
+/** Erster Kanalträger des Geräts mit Kanälen (der Gerätekasten). */
 export function channelSource(project: Project, deviceId: Id): Located | undefined {
-  return (project.byDevice.get(deviceId) ?? []).find((l) => channelsOf(l.symbol).length > 0);
+  return (project.byDevice.get(deviceId) ?? []).find((l) => isChannelCarrier(l.placement.s) && channelsOf(l.symbol).length > 0);
 }
 
 /**
@@ -119,5 +120,15 @@ export function setChannel(pageDoc: Y.Doc, ctx: CommandContext, placementId: Id,
       if (!current.conflict && current.candidates.length && current.value === name && current.mode === 'manual') continue;
       r.mv('placements', placementId, `pin:${pin}`, r.entry(name, 'manual'));
     }
+  });
+}
+
+/**
+ * «Kein Kanal»: entfernt die Anschlussnamen des Kanalkontakts, er zeigt wieder «?». Ein Schritt, Undo stellt die vorige
+ * Wahl wieder her. Ohne Wahl schreibt der Befehl nichts.
+ */
+export function clearChannel(pageDoc: Y.Doc, ctx: CommandContext, placementId: Id): AppliedCommand {
+  return run(pageDoc, ctx, 'Kanal entfernen', (r) => {
+    for (const pin of ['1', '2']) r.clearFlat('placements', placementId, `pin:${pin}`);
   });
 }

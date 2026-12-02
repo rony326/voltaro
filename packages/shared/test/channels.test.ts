@@ -196,3 +196,62 @@ describe('Kanalkontakt im Strompfad', () => {
     expect(names(p, b, contact)).toEqual(['Q1.1', 'Q1.2']);
   });
 });
+
+describe('Befunde zum Kanalkontakt', () => {
+  const logo = () => S.SIEMENS_LIBRARY.find((s) => s.id === 'siemens:logo-12-24rce')!;
+  it('Geräte ohne Kanalträger bieten keine Kanäle an, auch mit Namen wie Q1.1 oder I1', () => {
+    expect(S.channelsOf(logo())).toEqual([]);
+    const p = plant();
+    const a = p.page(p.s1, '1');
+    const box = S.insertFragment(a.target, A, S.symbolFragment(logo()), [20000, 10000]).ids[0]!;
+    const contact = a.place('kanalkontakt', 60, 60);
+    S.assignToDevice(a.doc, A, p.project(), contact, deviceOf(a, box), p.s1.id);
+    expect(S.channelSource(p.project(), deviceOf(a, box))).toBeUndefined();
+  });
+  it('«kein Kanal» setzt die Anschlüsse auf «?» zurück; Undo stellt die Wahl wieder her, auch die erste', () => {
+    const p = plant();
+    const a = p.page(p.s1, '1');
+    const box = placeLoxone(a, 'miniserver', 200, 100);
+    const contact = a.place('kanalkontakt', 60, 60);
+    S.assignToDevice(a.doc, A, p.project(), contact, deviceOf(a, box), p.s1.id);
+    const history = new S.CommandHistory(A);
+    history.push(S.setChannel(a.doc, A, contact, channel('miniserver', 'Q1')));
+    history.push(S.clearChannel(a.doc, A, contact));
+    expect(names(p, a, contact)).toEqual(['?', '?']);
+    expect(S.channelOf(S.channelsOf(lox('miniserver')), a.model().placements.get(contact)!)).toBeUndefined();
+    expect(p.texts(box)).toEqual(['?  1.2']);
+    // Ohne Wahl schreibt «kein Kanal» nichts.
+    expect(S.clearChannel(a.doc, A, contact).changes).toEqual([]);
+    history.undo();
+    expect(names(p, a, contact)).toEqual(['Q1.1', 'Q1.2']);
+    history.undo();
+    expect(names(p, a, contact)).toEqual(['?', '?']);
+    expect(a.model().placements.get(contact)!.pinNames ?? {}).toEqual({});
+  });
+  it('gewöhnlicher Kontakt mit den Namen eines Kanals und Kanalkontakt auf demselben Kanal sind ein Doppel', () => {
+    const p = plant();
+    const a = p.page(p.s1, '1');
+    const box = placeLoxone(a, 'miniserver', 200, 100);
+    const k = deviceOf(a, box);
+    const [contact, make] = [a.place('kanalkontakt', 60, 60), a.place('schliesser', 100, 60)];
+    S.assignToDevice(a.doc, A, p.project(), contact, k, p.s1.id);
+    S.assignToDevice(a.doc, A, p.project(), make, k, p.s1.id);
+    S.setChannel(a.doc, A, contact, channel('miniserver', 'Q1'));
+    expect(p.codes('contact-duplicate')).toEqual([]);
+    S.setValue(a.doc, A, { kind: 'placements', id: make, field: 'pin:13' }, 'Q1.1');
+    S.setValue(a.doc, A, { kind: 'placements', id: make, field: 'pin:14' }, 'Q1.2');
+    expect(p.codes('contact-duplicate')).toHaveLength(1);
+    expect(p.codes('contact-duplicate')[0]!.values[1]).toBe('Q1.1/Q1.2');
+    // Ein Kanal mit einer Klemme gegen einen gleich benannten Anschluss.
+    S.setChannel(a.doc, A, contact, channel('miniserver', 'I2'));
+    expect(p.codes('contact-duplicate')).toEqual([]);
+    S.setValue(a.doc, A, { kind: 'placements', id: make, field: 'pin:14' }, 'I2');
+    expect(p.codes('contact-duplicate')).toHaveLength(1);
+    // Zwei gewöhnliche Kontakte melden weiterhin die einzelnen Nummern.
+    S.setChannel(a.doc, A, contact, channel('miniserver', 'Q5'));
+    const other = a.place('schliesser', 140, 60);
+    S.assignToDevice(a.doc, A, p.project(), other, k, p.s1.id);
+    S.setValue(a.doc, A, { kind: 'placements', id: other, field: 'pin:13' }, 'Q1.1');
+    expect(p.codes('contact-duplicate')[0]!.values[1]).toBe('Q1.1');
+  });
+});

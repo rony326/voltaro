@@ -78,8 +78,9 @@ const group = (category: string, arrow: string, specs: Spec[]): SymbolDef[] => s
       contactsBetween: [...top.names, ...bottom.names].some((n) => /^Q\d+\.1$/.test(n)),
     }),
     // Version 1 waren Platzhalter, Version 2 die abgelesenen Anschlüsse, Version 3 das Aussehen nach Muster bei
-    // gleichen Anschlüssen, Version 4 dieselbe Zeichnung mit Pfadmitte. Projekte behalten ihre eingefrorenen Symbole.
-    version: 4,
+    // gleichen Anschlüssen, Version 4 dieselbe Zeichnung mit Pfadmitte, Version 5 alle Kästen 40 mm hoch (Anschlüsse
+    // oben und unten verschoben). Projekte behalten ihre eingefrorenen Symbole.
+    version: 5,
   };
 });
 

@@ -65,7 +65,7 @@ describe('Gerätekasten und Herstellerbibliotheken', () => {
     for (const s of S.LOXONE_LIBRARY) {
       expect(s.source, s.id).toMatch(/^Datenblatt [\d, ]+/);
       expect(s.source, s.id).toMatch(/nicht gegengeprüft|ohne Anschlussangaben, ungeprüft/);
-      expect(s.version, s.id).toBe(4);
+      expect(s.version, s.id).toBe(5);
       if (s.pins.length === 0) expect(s.source, s.id).toContain('ohne Anschlussangaben');
     }
     // Jede Artikelnummer gehört zu genau einem Symbol.

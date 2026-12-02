@@ -55,6 +55,7 @@ const PATTERN = {
   /** Halbe Balkendicke und Überstand über die äusseren Anschlüsse. */ bar: 60, barOver: 215,
   /** Platz, den Anschlussnamen und Gruppen oben und unten belegen. */ busyTop: 900, busyBottom: 800,
   arrowSize: 340, arrowHalf: 300, tagSize: 300, nameSize: 170,
+  /** Höhe jedes Kastens, auch ohne Schliesser-Zeichen. */ height: 4000,
 };
 
 /** Masse der einfachen Variante (kompakter Look) in 1/100 mm, gemessen vom Rand nach innen. */
@@ -211,16 +212,15 @@ function simpleBox(input: BoxInput, sides: Sides, ids: Record<Side, string[]>): 
   return { geometry, pins, tagAt: { at: [x0 - 100, y0 + 300], anchor: 'end' }, pathX: 0 };
 }
 
-/** Zeichnung nach dem Loxone-Muster; unverändert seit Version 3 der Loxone-Symbole, Pfadmitte in der Kastenmitte. */
+/** Zeichnung nach dem Loxone-Muster (seit Version 3 der Loxone-Symbole), seit Version 5 alle Kästen 40 mm hoch. */
 function patternBox(input: BoxInput, groups: BoxGroup[], sides: Sides, ids: Record<Side, string[]>): Drawn {
   /** Breite des Pfeilschilds samt Rand. */
   const arrowWidth = input.arrow === undefined ? 0 : Math.ceil((400 + textWidth(input.arrow.slice(0, 40), PATTERN.arrowSize) + 350) / 50) * 50;
   const slots = Math.max(sides.top.length, sides.bottom.length);
-  const contacts = !!input.contactsBetween && [sides.top, sides.bottom].some((names) => names.some((n, i) => isPair(n, names[i + 1])));
   // Anschlüsse ab 5 mm im 5-mm-Raster, mindestens 25 mm, das Pfeilschild passt hinein.
   const width = Math.ceil(Math.max(slots * PITCH + PITCH, 2500, arrowWidth + GRID) / PITCH) * PITCH;
-  // 32,5 mm, mit Schliesser-Zeichen 40 mm.
-  const height = Math.max(contacts ? 4000 : 3250, Math.max(sides.left.length, sides.right.length) * PITCH + 2 * PATTERN.busyTop);
+  // Einheitlich 40 mm (Platz für Schliesser-Zeichen), damit Kästen nebeneinander bündig stehen (Auftraggeber, 02.12.2026).
+  const height = Math.max(PATTERN.height, Math.max(sides.left.length, sides.right.length) * PITCH + 2 * PATTERN.busyTop);
   const [x, y] = [-up(width / 2), -up(height / 2)];
   const name = input.name.slice(0, 100);
   const geometry: Shape[] = [

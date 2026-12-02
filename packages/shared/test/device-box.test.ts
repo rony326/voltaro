@@ -85,12 +85,19 @@ describe('Gerätekasten nach Muster', () => {
     const link = ['+24V', 'GND', 'BU', 'WH'];
     expect(layout('miniserver')).toEqual({ size: [95, 40], top: at([...link, 'GN', 'WH', ...numbered('I', 8), ...numbered('AI', 4)]), bottom: at(['LAN', ...pairs(1, 8)]) });
     expect(layout('relay-extension')).toEqual({ size: [85, 40], top: at(pairs(1, 8)), bottom: at([...link, ...pairs(9, 6)]) });
-    expect(layout('knx-extension')).toEqual({ size: [25, 32.5], top: at(['KNX+', 'KNX-'], 10), bottom: at(link) });
-    expect(layout('dali-extension')).toEqual({ size: [25, 32.5], top: at(['DA +', 'DA -'], 10), bottom: at(link) });
-    expect(layout('1-wire-extension')).toEqual({ size: [25, 32.5], top: at(['DQ', 'GND', 'VDD'], 7.5), bottom: at(link) });
-    expect(layout('modbus-extension')).toEqual({ size: [25, 32.5], top: at(['B', 'GND', 'A'], 7.5), bottom: at(link) });
-    expect(layout('di-extension')).toEqual({ size: [105, 32.5], top: at(numbered('I', 20)), bottom: at(link) });
-    expect(layout('nano-2-relay-tree')).toEqual({ size: [25, 32.5], top: at(['24V', 'GND', 'Tree +', 'Tree -']), bottom: at(['UP', 'COMMON', 'DOWN'], 7.5) });
+    expect(layout('knx-extension')).toEqual({ size: [25, 40], top: at(['KNX+', 'KNX-'], 10), bottom: at(link) });
+    expect(layout('dali-extension')).toEqual({ size: [25, 40], top: at(['DA +', 'DA -'], 10), bottom: at(link) });
+    expect(layout('1-wire-extension')).toEqual({ size: [25, 40], top: at(['DQ', 'GND', 'VDD'], 7.5), bottom: at(link) });
+    expect(layout('modbus-extension')).toEqual({ size: [25, 40], top: at(['B', 'GND', 'A'], 7.5), bottom: at(link) });
+    expect(layout('di-extension')).toEqual({ size: [105, 40], top: at(numbered('I', 20)), bottom: at(link) });
+    expect(layout('nano-2-relay-tree')).toEqual({ size: [25, 40], top: at(['24V', 'GND', 'Tree +', 'Tree -']), bottom: at(['UP', 'COMMON', 'DOWN'], 7.5) });
+  });
+
+  it('zeichnet alle Loxone-Kästen gleich hoch (40 mm, Oberkante −20 mm), Version 5', () => {
+    for (const s of S.LOXONE_LIBRARY) {
+      const ys = lines(s)[0]!.pts.map((p) => p[1]);
+      expect([Math.min(...ys), Math.max(...ys), s.version], s.id).toEqual([-2000, 2000, 5]);
+    }
   });
 
   it('nimmt die Farben aus dem Muster', () => {
@@ -100,7 +107,7 @@ describe('Gerätekasten nach Muster', () => {
   it('zeichnet jedes Loxone-Gerät gestrichelt, mit Pfeilschild, Kennzeichen links oben und bleibt ungeprüft', () => {
     for (const s of S.LOXONE_LIBRARY) {
       expect(S.symbolSchema.safeParse(s).error, s.id).toBeUndefined();
-      expect([s.review, s.version], s.id).toEqual(['unverified', 4]);
+      expect([s.review, s.version], s.id).toEqual(['unverified', 5]);
       const frame = lines(s)[0]!;
       expect([frame.closed, frame.dash], s.id).toEqual([true, true]);
       const left = Math.min(...frame.pts.map((p) => p[0])), top = Math.min(...frame.pts.map((p) => p[1]));

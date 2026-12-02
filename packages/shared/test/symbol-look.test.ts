@@ -122,7 +122,7 @@ describe('Gerätekästen kompakt und mittig', () => {
     for (const s of boxes) {
       const was = before[s.id]!;
       expect(was, s.id).toBeDefined();
-      expect([s.pathX !== undefined && s.pathX % 250 === 0, s.version], s.id).toEqual([true, was.version + (s.id.startsWith('loxone:') ? 1 : 2)]);
+      expect([s.pathX !== undefined && s.pathX % 250 === 0, s.version], s.id).toEqual([true, was.version + 2]);
       expect(s.pins.map((p) => p.id), s.id).toEqual(was.pins);
       expect(s.pins.filter((p) => p.x % 250 !== 0 || p.y % 250 !== 0), s.id).toEqual([]);
       const spots = s.pins.map((p) => `${p.dir}@${p.x},${p.y}`);
@@ -184,10 +184,14 @@ describe('Gerätekästen kompakt und mittig', () => {
     }
   });
 
-  it('Loxone: Zeichnung und Anschlüsse wie im Abbild, nur Pfadmitte und Version neu', () => {
+  it('Loxone: Anschlüsse wie im Abbild, seit Version 5 bei niedrigeren Kästen oben 2,5 mm höher und unten 5 mm tiefer', () => {
     for (const s of S.LOXONE_LIBRARY) {
-      expect(hash(s), s.id).toBe(before[s.id]!.geometry);
-      expect(s.pins.map((p) => [p.id, p.name, p.x, p.y, p.dir]), s.id).toEqual(BOX.loxoneLookPins[s.id]);
+      const old = BOX.loxoneLookPins[s.id]!;
+      // Bisher 40 mm hoch (Kästen mit Schliesser-Zeichen): unverändert, sonst 32,5 mm hoch (−1750 bis +1500).
+      const tall = old.some(([, , , y, dir]) => dir === 'up' ? y === -2250 : dir === 'down' && y === 2250);
+      const shift = (y: number, dir: string) => (tall ? y : dir === 'up' ? y - 250 : dir === 'down' ? y + 500 : y);
+      expect(s.pins.map((p) => [p.id, p.name, p.x, p.y, p.dir]), s.id).toEqual(old.map(([id, name, x, y, dir]) => [id, name, x, shift(y, dir), dir]));
+      if (tall) expect(hash(s), s.id).toBe(before[s.id]!.geometry);
     }
   });
 
@@ -203,7 +207,7 @@ describe('Gerätekästen kompakt und mittig', () => {
       expect(Math.abs(s.pathX! - centre), s.id).toBeLessThanOrEqual(250);
       // Bei Gleichstand die linke Stelle.
       if (row.length && Math.abs(s.pathX! - centre) === 250) expect(s.pathX, s.id).toBeLessThan(centre);
-      expect(s.version, s.id).toBe(4);
+      expect(s.version, s.id).toBe(5);
     }
   });
 

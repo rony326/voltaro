@@ -6,12 +6,12 @@ import type { PageState } from './usePage';
 const NOTHING: AppliedCommand = { label: '', changes: [] };
 
 /** Eingabe mit Entwurf; `onSave` liefert einen Fehlertext oder `null`. */
-function NameInput({ label, value, readOnly, onSave }: { label: string; value: string; readOnly: boolean; onSave: (value: string) => string | null }) {
+function NameInput({ label, value, readOnly, onSave, placeholder }: { label: string; value: string; readOnly: boolean; onSave: (value: string) => string | null; placeholder?: string | undefined }) {
   const [draft, setDraft] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const commit = () => { if (draft !== null && draft !== value) setError(onSave(draft.trim())); setDraft(null); };
   return <>
-    <input aria-label={label} value={draft ?? value} readOnly={readOnly} maxLength={200} aria-invalid={error !== null} onChange={(e) => { setDraft(e.target.value); setError(null); }}
+    <input aria-label={label} value={draft ?? value} placeholder={placeholder} readOnly={readOnly} maxLength={200} aria-invalid={error !== null} onChange={(e) => { setDraft(e.target.value); setError(null); }}
       onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { setDraft(null); setError(null); } }} />
     {error && <span className="hint" role="alert">{error}</span>}
   </>;
@@ -44,7 +44,8 @@ export function BlockEditor({ session, snap, state, boxId }: { session: ProjectS
   return (
     <section className="block-edit" aria-label={T.blockEdit}>
       <label className="plain">{T.blockStripTag}<NameInput label={T.blockStripTag} value={strip?.tag.value ?? ''} readOnly={readOnly} onSave={setStrip('tag')} /></label>
-      <label className="plain">{T.blockPurpose}<NameInput label={T.blockPurpose} value={strip?.data?.purpose?.value ?? ''} readOnly={readOnly} onSave={setStrip('purpose')} /></label>
+      <label className="plain">{T.blockPurpose}<NameInput label={T.blockPurpose} value={strip?.data?.purpose?.value ?? ''} readOnly={readOnly} onSave={setStrip('purpose')}
+        placeholder={snap.project.blockPurpose(row.flatMap((q) => (q.terminalId ? [q.terminalId] : []))) || undefined} /></label>
       {!readOnly && <button onClick={() => insert(row[0]!.id, 'before')}>{T.blockFirst}</button>}
       <ol className="block-rows">
         {row.map((q, i) => (

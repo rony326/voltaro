@@ -77,6 +77,8 @@ export interface Project {
    * (`derived`). Mehrere verschiedene in Blattreihenfolge, mit « / » getrennt.
    */
   terminalPurpose: (terminalId: Id) => { text: string; derived: boolean };
+  /** Übernommener Zweck eines Klemmenblocks: die Zwecke seiner Klemmen in Reihenfolge, gleiche einmal, mit « / » getrennt. */
+  blockPurpose: (terminalIds: Id[]) => string;
   /** Stellen eines Potenzials in Blattreihenfolge, je Element einmal. */
   potentialUses: (potentialId: Id) => PotentialUse[];
   /**

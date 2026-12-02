@@ -9,7 +9,7 @@ import type { RailViews } from './rails';
 import type { WireViews } from './wires';
 import { parseRef, wireKey, type Annotation, type Located, type Project } from './types';
 
-export function annotationViews(v: ViewContext, { railTargets }: RailViews, { goalLabel, terminalPurpose }: WireViews): Project['annotations'] {
+export function annotationViews(v: ViewContext, { railTargets }: RailViews, { goalLabel, terminalPurpose, blockPurpose }: WireViews): Project['annotations'] {
   const { pages, index, devices, where, fn, incoming, refText, byDeviceGet, pinName, endName } = v;
   // Klemme und Ader am Ziel, damit der Verweis im Einzeldruck eines Schranks verständlich bleibt.
   const targetDetail = (target: Located, fromPage: Id) => {
@@ -79,7 +79,7 @@ export function annotationViews(v: ViewContext, { railTargets }: RailViews, { go
       const { text } = terminalPurpose(l.placement.t);
       if (text) annotate('purpose', [300, 80], text, 'info', { rotate: true });
     }
-    // Klemmenblock: Kennzeichen links vom ersten Kästchen, Zweck der Leiste mittig darunter.
+    // Klemmenblock: Kennzeichen links vom ersten Kästchen, Zweck der Leiste mittig darunter; ohne eigenen der übernommene der Kästchen.
     if (isBlockBox(l.placement.s) && l.placement.d) {
       const mates = (byDeviceGet(l.placement.d) ?? []).filter((x) => x.pageId === l.pageId && isBlockBox(x.placement.s));
       const group = blockGroups(mates, () => 0, (x): Pt => [x.placement.x, x.placement.y]).find((g) => g.includes(l));
@@ -88,7 +88,7 @@ export function annotationViews(v: ViewContext, { railTargets }: RailViews, { go
         const [first, last] = [l.placement, group.at(-1)!.placement];
         const text = (at: Pt, value: string, key: string, size: number, anchor: 'end' | 'middle'): Annotation => ({ kind: 'info', key, shape: { t: 'text', at, text: value, size, anchor } });
         if (strip?.tag.value) list.push(text([first.x - 400, first.y + 100], strip.tag.value, 'tag', 300, 'end'));
-        const purpose = strip?.data?.purpose?.value?.trim();
+        const purpose = strip?.data?.purpose?.value?.trim() || blockPurpose(group.flatMap((x) => (x.placement.t ? [x.placement.t] : [])));
         // Grundlinie 4,25 mm unter dem Kästchen: Kästchen mit Anschlüssen bei ±5 mm (alt) sind 7,5 mm hoch, mit ±2,5 mm 5 mm.
         const reach = Math.max(0, ...(l.symbol?.pins ?? []).map((p) => Math.abs(p.y)));
         const below = (reach > 250 ? 375 : 250) + 425;

@@ -17,6 +17,7 @@ Eine Klemme, die an einem LS hängt, trägt dessen Verwendungszweck («Steckdose
 ## Anzeige
 
 - **Schema:** bei einer einzelnen Klemme rechts neben ihr als verschiebbare Beschriftung (Schlüssel `purpose`). Kästchen eines Klemmenblocks zeigen ihn im Schema nicht (5 mm breit, kein Platz); dort nur im Klemmenplan und in den Eigenschaften.
+- **Klemmenblock** (Ergänzung vom 02.12.2026): Ist der Verwendungszweck der Leiste leer, steht an seiner Stelle, mittig unter dem Block, der Zweck seiner Kästchen (jeweils eigener Text oder abgeleiteter, in Kästchenreihenfolge, gleiche einmal, mit « / » getrennt; Kästchen ohne Zweck zählen nicht). Ein eigener Text der Leiste übersteuert. Im Feld «Verwendungszweck» der Blockeigenschaften erscheint der übernommene Text als Platzhalter.
 - **Klemmenplan:** neue Spalte «Zweck» am Ende; dafür werden «Externes Ziel» und «Internes Ziel» je 2 cm schmaler.
 - **Eigenschaften der Klemme:** Feld «Verwendungszweck», leer mit dem abgeleiteten Text als Platzhalter.
 - **Schnellsuche:** findet Klemmen auch nach ihrem Zweck.

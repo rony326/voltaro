@@ -139,3 +139,32 @@ describe('Verwendungszweck im Klemmenplan', () => {
     expect(head.at[0]).toBeLessThan(41000);
   });
 });
+
+describe('Zweck unter dem Klemmenblock', () => {
+  it('übernimmt den Zweck der Kästchen, wenn die Leiste keinen eigenen hat; ein eigener Text übersteuert', () => {
+    const p = plant(), page = p.page(p.s1, '1');
+    const device = (id: string) => page.model().placements.get(id)!.deviceId!;
+    const [a, b] = [page.place('ls-1p', 50, 50), page.place('ls-1p', 100, 50)];
+    S.setValue(p.s1.doc, A, { kind: 'devices', id: device(a), field: 'purpose' }, 'Licht Allgemein');
+    S.setValue(p.s1.doc, A, { kind: 'devices', id: device(b), field: 'purpose' }, 'Licht Korridor');
+    S.insertFragment(page.target, A, S.blockFragment(['L1', 'L2', 'N', 'PE'], '', false), [30000, 20000]);
+    const boxes = [...page.model().placements.values()].filter((q) => S.isBlockBox(q.symbol)).sort((x, y) => x.pos[0] - y.pos[0]);
+    const shown = () => boxes.flatMap((q) => (p.project().annotations.get(q.id) ?? []).filter((n) => n.key === 'purpose').map((n) => n.shape.text));
+    expect(shown()).toEqual([]);
+    page.wire(a, '2', boxes[0]!.id, '1');
+    page.wire(a, '2', boxes[2]!.id, '1');
+    expect(shown()).toEqual(['Licht Allgemein']);
+    page.wire(b, '2', boxes[1]!.id, '1');
+    expect(shown()).toEqual(['Licht Allgemein / Licht Korridor']);
+    expect(p.project().blockPurpose(boxes.map((q) => q.terminalId!))).toBe('Licht Allgemein / Licht Korridor');
+    // Steht dort, wo der Zweck der Leiste stünde: mittig unter dem Block.
+    const strip = boxes[0]!.deviceId!;
+    const at = () => p.project().annotations.get(boxes[0]!.id)!.find((n) => n.key === 'purpose')!.shape.at;
+    const derivedAt = at();
+    S.setValue(p.s1.doc, A, { kind: 'devices', id: strip, field: 'purpose' }, 'Abgänge');
+    expect(shown()).toEqual(['Abgänge']);
+    expect(at()).toEqual(derivedAt);
+    S.setValue(p.s1.doc, A, { kind: 'devices', id: strip, field: 'purpose' }, '');
+    expect(shown()).toEqual(['Licht Allgemein / Licht Korridor']);
+  });
+});

@@ -294,3 +294,60 @@ describe('Verschiebbare Beschriftungen', () => {
     });
   });
 });
+
+describe('Funktion (Verwendungszweck) am Blatt', () => {
+  const set = (p: ReturnType<typeof plant>, page: ReturnType<ReturnType<typeof plant>['page']>, id: string, field: 'rating' | 'purpose', value: string) =>
+    S.setValue(p.s1.doc, A, { kind: 'devices', id: page.model().placements.get(id)!.deviceId!, field }, value);
+  const draw = (p: ReturnType<typeof plant>, page: ReturnType<ReturnType<typeof plant>['page']>, id: string) => {
+    const pl = page.model().placements.get(id)!;
+    const devices = new Map([...S.readDevices(p.s1.doc), ...S.readDevices(p.s2.doc)]);
+    return S.placementShapes(pl, S.readSymbols(p.index).get(pl.symbol), S.placementTag(pl, devices), S.placementRating(pl, devices), undefined, S.placementPurpose(pl, devices));
+  };
+  const fresh = () => { const p = plant(), page = p.page(p.s1, '1'); return { p, page, s: page.place('schalter', 90, 60) }; };
+
+  it('steht genau RATING_GAP unter der Kenndaten-Zeile, gleiche Lage und Schrift', () => {
+    const { p, page, s } = fresh();
+    set(p, page, s, 'rating', 'C13');
+    set(p, page, s, 'purpose', '  Steckdosen Küche ');
+    const shapes = draw(p, page, s), rating = labelled(shapes, 'rating')!, purpose = labelled(shapes, 'purpose')!;
+    expect(purpose).toMatchObject({ text: 'Steckdosen Küche', size: rating.size, anchor: rating.anchor });
+    expect(purpose.at).toEqual([rating.at[0], rating.at[1] + S.RATING_GAP]);
+  });
+  it('ohne Kenndaten direkt unter dem Kennzeichen; ohne Wert nichts', () => {
+    const { p, page, s } = fresh();
+    expect(labelled(draw(p, page, s), 'purpose')).toBeUndefined();
+    set(p, page, s, 'purpose', 'Licht');
+    const shapes = draw(p, page, s), tag = labelled(shapes, 'tag')!;
+    expect(labelled(shapes, 'purpose')!.at).toEqual([tag.at[0], tag.at[1] + S.RATING_GAP]);
+  });
+  it('steht unter der letzten Zeile mehrzeiliger Kenndaten', () => {
+    const { p, page, s } = fresh();
+    set(p, page, s, 'rating', '40 A / 30 mA / Typ A');
+    set(p, page, s, 'purpose', 'Bad');
+    const shapes = draw(p, page, s), last = texts(shapes).filter((t) => t.label === 'rating').at(-1)!;
+    expect(labelled(shapes, 'purpose')!.at).toEqual([last.at[0], last.at[1] + S.RATING_GAP]);
+  });
+  it('Klemmen zeigen keine Funktion', () => {
+    const p = plant(), page = p.page(p.s1, '1');
+    const t = page.place('klemme', 90, 60);
+    const pl = page.model().placements.get(t)!;
+    expect(pl.terminalId).toBeTruthy();
+    expect(labelled(S.placementShapes(pl, S.readSymbols(p.index).get(pl.symbol), '-X1:1', '', undefined, 'Bad'), 'purpose')).toBeUndefined();
+  });
+  it('Verschieben des Schlüssels purpose wirkt nur auf diese Zeile', () => {
+    const { p, page, s } = fresh();
+    set(p, page, s, 'rating', 'C13');
+    set(p, page, s, 'purpose', 'Bad');
+    const before = draw(p, page, s);
+    S.moveLabel(page.doc, A, s, 'purpose', [300, 400]);
+    const after = draw(p, page, s);
+    expect(labelled(after, 'purpose')!.at).toEqual([labelled(before, 'purpose')!.at[0] + 300, labelled(before, 'purpose')!.at[1] + 400]);
+    expect(labelled(after, 'rating')!.at).toEqual(labelled(before, 'rating')!.at);
+    expect(labelled(after, 'tag')!.at).toEqual(labelled(before, 'tag')!.at);
+  });
+  it('steht in der Seitenzeichnung (Bildschirm = PDF)', () => {
+    const { p, page, s } = fresh();
+    set(p, page, s, 'purpose', 'Bad');
+    expect(labelled(sheet(p, page), 'purpose')?.text).toBe('Bad');
+  });
+});

@@ -34,7 +34,7 @@ export interface RouteEnd { at: Pt; dir: Dir | null }
  */
 export interface Routing { symbols: Map<string, SymbolDef>; field: (model: PageModel, skip: ReadonlySet<Id>) => RouteField }
 /** Kennzeichen und Kenndaten einer Darstellung, wie gezeichnet. */
-export type RouteLabels = (p: Placement) => { tag: string; rating: string };
+export type RouteLabels = (p: Placement) => { tag: string; rating: string; purpose?: string };
 
 /** Zuschlag je Knick und je Kreuzung, in Rasterschritten. */
 const BEND = 4, CROSS = 3;
@@ -75,8 +75,8 @@ export function routeField(model: PageModel, symbols: Map<string, SymbolDef>, la
   const boxes: Box[] = [], segments: Segment[] = [], points: Pt[] = [];
   for (const p of model.placements.values()) {
     const symbol = symbols.get(p.symbol);
-    const { tag, rating } = labels?.(p) ?? { tag: '', rating: '' };
-    const shapes = placementShapes(p, symbol, tag, rating);
+    const { tag, rating, purpose } = labels?.(p) ?? { tag: '', rating: '', purpose: '' };
+    const shapes = placementShapes(p, symbol, tag, rating, undefined, purpose ?? '');
     // Beschriftungen (mit Schlüssel) je für sich, damit zwischen Kennzeichen und Symbol Platz bleibt.
     const body = shapesBox(shapes.filter((s) => s.t !== 'text' || !s.label));
     if (body) boxes.push(body);

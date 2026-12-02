@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  symbolFunction, blockMembers, removeWithBlocks as sharedRemoveWithBlocks, placementTag, placementRating, coilRefAt, coreLabel, sheetImages, add, branchShapes, connect, connectPoles, defaultPolesBetween, asPinTarget, canConnect, lineDash, placeRailSet, planPoles, poles, railSets, railBounds, railSetY, RAIL_PITCH, resizeRail, railShift, fullEnds, applySegmentMove, skippedPoles, connectionRoute, connectionShapes, createText, drawingArea, extractFragment, GRID, insertFragment, junctionDegrees, junctionShapes, moveElements, nearestOnPolyline,
+  symbolFunction, blockMembers, removeWithBlocks as sharedRemoveWithBlocks, placementTag, placementRating, placementPurpose, coilRefAt, coreLabel, sheetImages, add, branchShapes, connect, connectPoles, defaultPolesBetween, asPinTarget, canConnect, lineDash, placeRailSet, planPoles, poles, railSets, railBounds, railSetY, RAIL_PITCH, resizeRail, railShift, fullEnds, applySegmentMove, skippedPoles, connectionRoute, connectionShapes, createText, drawingArea, extractFragment, GRID, insertFragment, junctionDegrees, junctionShapes, moveElements, nearestOnPolyline,
   findRoute, routedVia, type RouteEnd, LABEL_STEP, columnOffset, symbolKey, moveLabel, orientElements, placeLabel, placementShapes, railShapes, resolveEndpoint, route, segmentAt, segmentMove, moveSegment, SHEETS, sheetShapes, snap as toGrid, snapPoint, snapToField, T, transform, UNKNOWN_SYMBOL, readWireCodes, wireCodes, wireLooks, wireRoutes, wireStyles,
   type Fragment, type Id, type PageModel, type PolePlan, type Pt, type Rot, type Shape, type TitleInfo, type WireTarget,
 } from '@voltaro/shared';
@@ -625,7 +625,7 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
         <g className="branches"><Shapes shapes={branches} /></g>
         {[...shown.placements.values()].map((p) => {
           const symbol = symbols.get(p.symbol);
-          const shapes = placementShapes(p, symbol, placementTag(p, devices, snap.project.terminals), placementRating(p, devices), coilRefAt(snap.project.annotations.get(p.id)));
+          const shapes = placementShapes(p, symbol, placementTag(p, devices, snap.project.terminals), placementRating(p, devices), coilRefAt(snap.project.annotations.get(p.id)), placementPurpose(p, devices));
           return <Element key={p.id} id={p.id} kind="placement" shapes={shapes} selected={selection.has(p.id)} peer={marks.get(p.id)} hit={null} box={bounds((symbol ?? UNKNOWN_SYMBOL).geometry.length ? placementShapes(p, symbol, '') : shapes)} />;
         })}
         {[...shown.texts.values()].map((t) => <Element key={t.id} id={t.id} kind="text" shapes={[{ t: 'text', at: t.pos, text: t.text, size: t.size, anchor: 'start' }]} selected={selection.has(t.id)} peer={marks.get(t.id)} hit={null} box={[t.pos[0] - 50, t.pos[1] - t.size, Math.max(500, t.text.length * t.size * 0.55), t.size * 1.3]} />)}

@@ -89,7 +89,7 @@ export function ratingLines(rating: string): string[] {
 }
 
 /** Symbol samt Anschlussbezeichnungen und Kennzeichen; diese tragen ihren Schlüssel und folgen ihrer Verschiebung. */
-export function placementShapes(p: Placement, symbol: SymbolDef | undefined, tag: string, rating = '', clear?: Pt): Shape[] {
+export function placementShapes(p: Placement, symbol: SymbolDef | undefined, tag: string, rating = '', clear?: Pt, purpose = ''): Shape[] {
   const s = symbol ?? UNKNOWN_SYMBOL;
   // Texte der Symbolzeichnung (etwa im Gerätekasten) sind keine Beschriftungen und bleiben fest.
   const shapes = s.geometry.map((g) => transformShape(g, p, s.pinLabels === 'none'));
@@ -108,7 +108,11 @@ export function placementShapes(p: Placement, symbol: SymbolDef | undefined, tag
     // Kenndaten stehen in Blattrichtung unter dem unverschobenen Kennzeichen, gleiche Schrift, eigene Verschiebung.
     // `clear`: unverschobene Lage des Rückverweises am Kontakt; die Kenndaten rücken darunter.
     // Jede Zeile trägt den Schlüssel `rating`, die Verschiebung gilt für alle gemeinsam.
-    if (rating && !p.terminalId) ratingLines(rating).forEach((text, i) => shapes.push(placeLabel({ ...shape, at: [shape.at[0], Math.max(shape.at[1], clear?.[1] ?? shape.at[1]) + (i + 1) * RATING_GAP], text }, 'rating', p)));
+    const base = Math.max(shape.at[1], clear?.[1] ?? shape.at[1]);
+    const lines = rating && !p.terminalId ? ratingLines(rating) : [];
+    lines.forEach((text, i) => shapes.push(placeLabel({ ...shape, at: [shape.at[0], base + (i + 1) * RATING_GAP], text }, 'rating', p)));
+    // Die Funktion (Verwendungszweck) steht eine Zeile tiefer, eigene Verschiebung (`purpose`), eine Zeile.
+    if (purpose && !p.terminalId) shapes.push(placeLabel({ ...shape, at: [shape.at[0], base + (lines.length + 1) * RATING_GAP], text: purpose }, 'purpose', p));
   }
   return shapes;
 }
@@ -527,6 +531,11 @@ export function placementRating(p: Placement, devices: Map<Id, Device>): string 
   return p.deviceId && !p.terminalId ? devices.get(p.deviceId)?.data?.rating?.value?.trim() ?? '' : '';
 }
 
+/** Verwendungszweck («Funktion») des Betriebsmittels einer Darstellung; leer ohne Betriebsmittel, Wert oder bei Klemmen. */
+export function placementPurpose(p: Placement, devices: Map<Id, Device>): string {
+  return p.deviceId && !p.terminalId ? devices.get(p.deviceId)?.data?.purpose?.value?.trim() ?? '' : '';
+}
+
 /** Kennzeichen an einem Symbol: `-K1`, bei Klemmen `-X1:3`. */
 export function placementTag(p: Placement, devices: Map<Id, Device>, terminals?: Map<Id, Terminal>): string {
   if (!p.deviceId) return '';
@@ -616,7 +625,7 @@ export function pageShapes({ model, symbols, devices, format, paths, title, rows
   shapes.push(...branches);
   for (const j of model.junctions.values()) if (!taken.has(j.pos.join())) shapes.push(...junctionShapes(model, potentials, j, false, wireColors));
   for (const p of model.placements.values()) {
-    shapes.push(...placementShapes(p, symbols.get(p.symbol), placementTag(p, devices, terminals), placementRating(p, devices), coilRefAt(annotations?.get(p.id))));
+    shapes.push(...placementShapes(p, symbols.get(p.symbol), placementTag(p, devices, terminals), placementRating(p, devices), coilRefAt(annotations?.get(p.id)), placementPurpose(p, devices)));
     for (const a of annotations?.get(p.id) ?? []) shapes.push(placeLabel(a.shape, a.key, p));
   }
   for (const t of model.texts.values()) shapes.push({ t: 'text', at: t.pos, text: t.text, size: t.size, anchor: 'start' });

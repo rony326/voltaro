@@ -38,6 +38,7 @@ test('Schnellfenster nach dem Setzen: Fokus Funktion, C13, nächstes Symbol, Esc
   await page.keyboard.press('Escape'); // beendet das Setzen
   await click(page, 40, 160);
   await expect(elements(page, 'placement')).toHaveCount(3);
-  // Die Kenndaten des ersten LS stehen am Blatt; die Funktion steht nicht im Bild, sondern im Betriebsmittel.
+  // Kenndaten und Funktion des ersten LS stehen am Blatt.
   await expect(canvas(page)).toContainText('C13');
+  await expect(canvas(page)).toContainText('Steckdosen Küche');
 });

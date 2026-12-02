@@ -154,6 +154,10 @@ test('Eigenschaften: Esc stellt das Kennzeichen her, Rückgängig landet nicht a
   await click(page, 100, 60);
   const tag = page.getByRole('region', { name: 'Eigenschaften' }).getByLabel('Betriebsmittelkennzeichen', { exact: true });
   const old = await tag.inputValue();
+  const purpose = page.getByRole('region', { name: 'Eigenschaften' }).getByLabel('Verwendungszweck', { exact: true });
+  await purpose.fill('Früher');
+  await purpose.press('Enter'); // frühere, andere Änderung
+  await expect(canvas(page)).toContainText('Früher');
   await tag.pressSequentially('X9', { delay: 30 });
   await page.waitForTimeout(800);
   await expect(canvas(page)).toContainText('X9');
@@ -163,6 +167,30 @@ test('Eigenschaften: Esc stellt das Kennzeichen her, Rückgängig landet nicht a
   await canvas(page).focus();
   await page.keyboard.press('Control+z');
   await expect(tag).toHaveValue(old); // kein Zwischenstand
+  await expect(purpose).toHaveValue(''); // der erste Schritt nimmt die frühere Änderung zurück, keinen leeren Schritt
+  await expect(canvas(page)).not.toContainText('Früher');
+});
+
+test('Fremde Änderung während des Tippens: kein Überschreiben, Hinweis «inzwischen geändert»', async ({ open }) => {
+  const t = await team(open, ['editor']);
+  await addCabinet(t.admin.page);
+  const a = t.admin.page, b = t.members[0]!.page;
+  await tree(a).locator('.node.locations .label').first().click();
+  await tree(b).locator('.node.locations .label').first().click();
+  const fa = a.getByRole('region', { name: 'Eigenschaften' }).getByLabel('Kennzeichen', { exact: true });
+  const fb = b.getByRole('region', { name: 'Eigenschaften' }).getByLabel('Kennzeichen', { exact: true });
+  await fa.fill('');
+  await fa.pressSequentially('+A1', { delay: 30 });
+  await page_wait(a);
+  await expect(fb).toHaveValue('+A1'); // erste Übernahme kam an
+  await fb.fill('+B');
+  await fb.press('Enter');
+  await expect(fb).toHaveValue('+B');
+  await fa.pressSequentially('2', { delay: 30 });
+  await page_wait(a);
+  await expect(a.getByText('Inzwischen geändert auf «+B».')).toBeVisible();
+  await expect(fb).toHaveValue('+B'); // nichts überschrieben
+  await expect(tree(b).getByText('+B')).toBeVisible();
 });
 
 test('Freier Text: Änderung ohne Enter erscheint nach der Pause am Blatt', async ({ open }) => {
@@ -178,3 +206,5 @@ test('Freier Text: Änderung ohne Enter erscheint nach der Pause am Blatt', asyn
   await page.waitForTimeout(800);
   await expect(canvas(page)).toContainText('Halle zwei');
 });
+
+const page_wait = (p: Parameters<typeof click>[0]) => p.waitForTimeout(800);

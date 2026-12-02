@@ -149,12 +149,26 @@ describe('Undo je Benutzer', () => {
       expect(tagOf(a, loc).value).toBe('A');
       expect(h.canUndo).toBe(true);
     });
-    it('lässt bei gleichem Endwert den Ausgangswert stehen, ohne etwas zu überspringen', () => {
+    it('entfernt den Schritt, wenn der Endwert dem Ausgangswert gleicht', () => {
       const { a, loc } = pair();
       const h = new S.CommandHistory(A);
+      const name = S.setValue(a, A, { kind: 'locations', id: loc, field: 'name' }, 'Vorher');
+      h.push(name);
       h.push(tag(a, loc, '+S2'), 'k'); h.push(tag(a, loc, '+S1'), 'k');
-      expect(h.undo()!.skipped).toBe(0);
-      expect(tagOf(a, loc)).toMatchObject({ value: '+S1', conflict: false });
+      expect(tagOf(a, loc).value).toBe('+S1');
+      h.undo(); // nimmt die frühere Änderung zurück, nicht einen leeren Schritt
+      expect(h.canUndo).toBe(false);
+      expect(tagOf(a, loc).value).toBe('+S1');
+    });
+    it('entfernt auch bei einfachen Feldern den Schritt mit gleichem Endwert', () => {
+      const { a, loc } = pair();
+      const h = new S.CommandHistory(A);
+      const page = S.createPage(a, A, { locationId: loc, name: 'p' }).id;
+      const note = (v: string) => S.setPlain(a, A, { kind: 'pages', id: page, field: 'note' }, v);
+      h.push(note('')); h.push(note('a'), 'n'); h.push(note(''), 'n');
+      expect(h.canUndo).toBe(true);
+      h.undo();
+      expect(h.canUndo).toBe(false);
     });
     it('verschmilzt auch einfache Felder', () => {
       const { a, loc } = pair();

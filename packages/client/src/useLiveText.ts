@@ -47,16 +47,19 @@ export function useLiveText({ value, required, onCommit, delay = 400, onEditing 
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const latest = useRef({ onCommit, onEditing, value, required });
   latest.current = { onCommit, onEditing, value, required };
+  // Wert zum Zeitpunkt der eigenen Übernahme: Bis die Anzeige ihn kennt, gilt er nicht als fremde Änderung.
+  const stale = useRef<string | null>(null);
+  if (stale.current !== null && value !== stale.current) stale.current = null;
   const editing = useRef(false);
 
-  const foreign = () => state.current.draft !== null && (state.current.committed ?? state.current.start) !== latest.current.value && state.current.draft !== latest.current.value;
+  const foreign = () => stale.current === null && state.current.draft !== null && (state.current.committed ?? state.current.start) !== latest.current.value && state.current.draft !== latest.current.value;
   const apply = (event: LiveEvent): boolean => {
     clearTimeout(timer.current);
     if (event.type !== 'escape' && event.type !== 'input' && event.type !== 'focus' && foreign()) return false;
     const skip = event.type === 'escape' && foreign();
     const r = liveStep(state.current, event, { required: latest.current.required });
     state.current = r.state;
-    if (r.commit !== undefined && !skip) { key.current ||= newKey(); latest.current.onCommit(r.commit, key.current); }
+    if (r.commit !== undefined && !skip) { key.current ||= newKey(); stale.current = latest.current.value; latest.current.onCommit(r.commit, key.current); }
     return true;
   };
   const stopEditing = () => { if (editing.current) { editing.current = false; latest.current.onEditing?.(false); } };

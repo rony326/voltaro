@@ -336,9 +336,14 @@ export class CommandHistory {
     if (merge !== undefined && merge === this.mergeKey && top && top.changes.length === 1 && last && command.changes.length === 1
       && last.doc === next.doc && last.type === next.type && (last.type === 'mv' || last.type === 'plain')
       && next.type === last.type && last.kind === next.kind && last.id === next.id && last.field === next.field) {
-      top.changes[0] = { ...last, after: next.after } as Change;
+      const merged = { ...last, after: next.after } as Change;
+      top.changes[0] = merged;
       top.label = command.label;
       this.redoStack = [];
+      // Endet die Eingabe wieder beim Ausgangswert (etwa Esc), bleibt kein Schritt zurück, der nichts ändert.
+      const unchanged = merged.type === 'plain' ? same(merged.before, merged.after)
+        : merged.type === 'mv' && !!merged.after && resolveMv(merged.before).candidates[0]?.v === merged.after.v;
+      if (unchanged) { this.undoStack.pop(); this.mergeKey = undefined; }
       return;
     }
     this.undoStack.push(command);

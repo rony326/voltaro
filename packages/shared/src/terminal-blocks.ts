@@ -34,7 +34,7 @@ const kindOf = (name: string): TerminalKind => (name.toUpperCase() === 'N' ? 'n'
 /** Pfadmitte des Blocks: `L1`–`L3` am Platz des ersten Namens, `L` auf der Mitte, sonst die Mitte der Reihe auf dem Raster 250. */
 function blockPathX(names: string[]): number {
   const first = names[0];
-  if (first === 'L1' || first === 'L2' || first === 'L3') return -SLOT_3PH[first];
+  if (first === 'L1' || first === 'L2' || first === 'L3') return -SLOT_3PH[first] || 0; // L2 ergäbe sonst -0.
   if (first === 'L') return 0;
   return Math.round(((names.length - 1) * BLOCK_PITCH) / 2 / 250) * 250;
 }

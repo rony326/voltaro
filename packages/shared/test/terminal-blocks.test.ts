@@ -15,13 +15,19 @@ function setup() {
 
 describe('Klemmenblock: Pfadmitte', () => {
   it.each([
-    ['L1 L2 L3 N PE', 500], ['L1 L2 L3 PE', 500], ['L N PE', 0], ['N PE', 250], ['1 2 3', 500], ['1 2 3 4', 750],
+    ['L1 L2 L3 N PE', 500], ['L1 L2 L3 PE', 500], ['L N PE', 0], ['N PE', 250], ['1 2 3', 500], ['1 2 3 4', 750], ['L2 L3', 0], ['L3', -500],
   ])('Block «%s» legt pathX %i', (text, x) => {
     expect(S.blockFragment(text.split(' '), '', false).pathX).toBe(x);
   });
   it('zeichnet das Kästchen 5 × 5 mm', () => {
     expect(S.BLOCK_BOX.version).toBe(2);
     expect(S.BLOCK_BOX.pins.map((p) => p.y)).toEqual([-250, 250]);
+  });
+  it('erkennt alte und neue Kästchen als Block', () => {
+    expect(S.isBlockBox('basis:klemmenkasten@1')).toBe(true);
+    expect(S.isBlockBox('basis:klemmenkasten@2')).toBe(true);
+    expect(S.isBlockBox(S.symbolKey(S.BLOCK_BOX))).toBe(true);
+    expect(S.isBlockBox('basis:klemme@1')).toBe(false);
   });
 });
 
@@ -139,9 +145,19 @@ describe('Klemmenblock: Anzeige', () => {
     const project = s.p.project();
     const [first, second] = s.placed();
     const note = (id: string) => (project.annotations.get(id) ?? []).map((a) => [a.key, a.shape.text, a.shape.anchor, a.shape.at[0] - 10000, a.shape.at[1] - 10000] as const);
-    expect(note(first!.id)).toEqual([['tag', '-12X3', 'end', -400, 100], ['purpose', 'Kombi Dämpfer', 'middle', 500, 800]]);
+    expect(note(first!.id)).toEqual([['tag', '-12X3', 'end', -400, 100], ['purpose', 'Kombi Dämpfer', 'middle', 500, 675]]);
     expect(note(second!.id)).toEqual([]);
     expect(S.LABEL_KEY.test('purpose')).toBe(true);
+  });
+  it('Zweck unter alten Kästchen (7,5 mm hoch) bleibt, wo er war', () => {
+    const s = setup();
+    const fresh = S.blockFragment(['1', '2'], 'Alt', false);
+    const old: S.SymbolDef = { ...S.BLOCK_BOX, version: 1, pins: S.BLOCK_BOX.pins.map((p) => ({ ...p, y: p.y * 2 })) };
+    s.insert(['1', '2'], 'Alt', [10000, 10000], false, { ...fresh, symbols: [old], placements: fresh.placements.map((q) => ({ ...q, symbol: S.symbolKey(old) })) });
+    const [first] = s.placed();
+    expect(first!.symbol).toBe('basis:klemmenkasten@1');
+    const purpose = (s.p.project().annotations.get(first!.id) ?? []).find((a) => a.key === 'purpose');
+    expect(purpose?.shape.at[1]).toBe(10000 + 800);
   });
   it('das Kästchen zeigt die Nummer, ein langer Name wird kleiner und zuletzt gekürzt', () => {
     const s = setup();

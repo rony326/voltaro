@@ -77,3 +77,29 @@ describe('Ausführungen', () => {
     expect(at('ls-3p')).toBeLessThan(at('ls-3p-nt'));
   });
 });
+
+describe('Schaltschloss und Fehlerstromauslöser', () => {
+  type Line = Extract<S.SymbolShape, { t: 'line' }>;
+  const open = (id: string) => lib(id).geometry.filter((g): g is Line => g.t === 'line' && !g.dash && !g.closed);
+  const head = (id: string) => lib(id).geometry.find((g): g is Line => g.t === 'line' && !!g.closed && !!g.fill)!;
+  // Pfeilschaft: Linie mit zwei Punkten, die am Schaltstück beginnt und nach links unten läuft.
+  const shaft = (id: string) => open(id).find((g) => g.pts.length === 2 && g.pts[1]![0] < g.pts[0]![0] && g.pts[1]![1] > g.pts[0]![1] && g.pts[0]![1] > 0)!;
+  const dir = (a: number[], b: number[]): [number, number] => { const dx = b[0]! - a[0]!, dy = b[1]! - a[1]!, n = Math.hypot(dx, dy); return [dx / n, dy / n]; };
+
+  it.each(['ls-1p', 'fils-2p', 'ls-3x1p'])('%s: die Rechteckwelle des Schaltschlosses läuft parallel zum Pfeil', (id) => {
+    const wave = open(id).find((g) => g.pts.length > 4)!;
+    const [wx, wy] = dir(wave.pts[0]!, wave.pts.at(-1)!);
+    const s = shaft(id), [ax, ay] = dir(s.pts[0]!, s.pts[1]!);
+    expect(Math.abs(wx * ay - wy * ax)).toBeLessThan(0.02);
+  });
+
+  it.each(['fi-2p', 'fi-4p', 'fils-2p', 'fils-4p'])('%s: der Querstrich berührt die Pfeilspitze nicht (mindestens 0,4 mm)', (id) => {
+    const tip = head(id).pts[0]!;
+    const bar = open(id).filter((g) => g.pts.length === 2).map((g) => g.pts).find((pts) => {
+      const [bx, by] = dir(pts[0]!, pts[1]!), s = shaft(id), [ax, ay] = dir(s.pts[0]!, s.pts[1]!);
+      return Math.abs(bx * ax + by * ay) < 0.02; // senkrecht zum Pfeil
+    })!;
+    const mid = [(bar[0]![0] + bar[1]![0]) / 2, (bar[0]![1] + bar[1]![1]) / 2];
+    expect(Math.hypot(mid[0]! - tip[0], mid[1]! - tip[1])).toBeGreaterThanOrEqual(40);
+  });
+});

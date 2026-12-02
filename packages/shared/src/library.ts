@@ -54,14 +54,22 @@ const polePins = (names: [string, string][]) => {
  */
 /** x des Schaltstücks von `makeContact(x)` auf Höhe y. */
 const bladeX = (x: number, y: number) => x - 2 + (2 * (y + 1.5)) / 3.5;
-/** Schaltschloss: abgestufte Klinke links am oberen Teil des Schaltstücks. */
-const latch = (x: number): Shape => {
-  const a = bladeX(x, -0.5);
-  return L(a, -0.5, a - 0.6, -0.5, a - 0.6, -0.1, a - 1.1, -0.1, a - 1.1, -0.5, a - 1.5, -0.5, a - 1.5, 0.3, a - 1.9, 0.6);
-};
 /** Richtung des Auslösepfeils (Einheitsvektor nach links unten) und seine Spitze. */
 const TRIP = (() => { const dx = -2.3, dy = 1.2, n = Math.hypot(dx, dy); return { ux: dx / n, uy: dy / n, y: 0.8, len: n }; })();
 const tripTip = (x: number): [number, number] => [bladeX(x, TRIP.y) + TRIP.ux * TRIP.len, TRIP.y + TRIP.uy * TRIP.len];
+/**
+ * Schaltschloss: Rechteckwelle parallel zum Auslösepfeil, ab dem oberen Teil des Schaltstücks. Je Schritt 0,4 mm entlang
+ * des Pfeils, die Zacken 0,4 mm hoch zur Oberseite.
+ */
+const latch = (x: number): Shape => {
+  const ax = bladeX(x, -0.5), ay = -0.5, step = 0.4, rise = 0.4, ux = TRIP.ux, uy = TRIP.uy, nx = -TRIP.uy, ny = TRIP.ux;
+  // Folge in Pfeilrichtung (u) und quer dazu nach oben (n): flach, hoch, flach, runter, flach, hoch, flach, runter, flach.
+  const moves: [number, number][] = [[1, 0], [0, 1], [1, 0], [0, -1], [1, 0], [0, 1], [1, 0], [0, -1], [1, 0]];
+  const pts = [ax, ay];
+  let px = ax, py = ay;
+  for (const [along, up] of moves) { px += ux * along * step + nx * up * rise; py += uy * along * step + ny * up * rise; pts.push(px, py); }
+  return L(...pts);
+};
 /** Auslösepfeil vom unteren Teil des Schaltstücks schräg nach links unten, mit gefüllter Spitze. */
 const tripArrow = (x: number): Shape[] => {
   const [tx, ty] = tripTip(x), head = 0.8, half = 0.3;
@@ -69,9 +77,9 @@ const tripArrow = (x: number): Shape[] => {
   const tip: Shape = { t: 'line', closed: true, fill: true, pts: [p(tx, ty), p(bx + nx * half, by + ny * half), p(bx - nx * half, by - ny * half)] };
   return [L(bladeX(x, TRIP.y), TRIP.y, bx, by), tip];
 };
-/** Fehlerstromauslöser: Querstrich an der Pfeilspitze, senkrecht zum Pfeil, mit kurzem Schwanz in Pfeilrichtung. */
+/** Fehlerstromauslöser: Querstrich 0,5 mm vor der Pfeilspitze, senkrecht zum Pfeil, mit kurzem Schwanz in Pfeilrichtung. */
 const rcd = (x: number): Shape[] => {
-  const [tx, ty] = tripTip(x), cx = tx + TRIP.ux * 0.15, cy = ty + TRIP.uy * 0.15, nx = -TRIP.uy, ny = TRIP.ux, half = 0.6;
+  const [tx, ty] = tripTip(x), cx = tx + TRIP.ux * 0.5, cy = ty + TRIP.uy * 0.5, nx = -TRIP.uy, ny = TRIP.ux, half = 0.6;
   return [L(cx + nx * half, cy + ny * half, cx - nx * half, cy - ny * half), L(cx, cy, cx + TRIP.ux, cy + TRIP.uy)];
 };
 /** Erster Pol eines Schutzorgans: Schliesser, Auslösepfeil, wahlweise Schaltschloss (LS) und Fehlerstromauslöser (FI). */

@@ -162,3 +162,34 @@ Hilfsfunktionen (`sheet`, `click`, `elements`) aus `e2e/editor.ts` bzw. wie in `
 git add packages/client e2e/editor.ts e2e/bedienung.spec.ts
 git commit -m "Öffne das Schnellfenster nach dem Setzen eines Symbols"
 ```
+
+### Task 3: Funktion am Blatt (Nachtrag)
+
+**Files:**
+- Modify: `packages/shared/src/scene.ts:92-113` (`placementShapes`) und deren Aufrufer, der heute `rating` liefert (um Zeile 527, gleiche Stelle für den Verwendungszweck)
+- Test: bestehende Scene-Tests in `packages/shared/test` (passende Datei suchen, z. B. `labels.test.ts`), `e2e/bedienung.spec.ts`
+
+**Interfaces:**
+- Produces: `placementShapes(p, symbol, tag, rating = '', clear?, purpose = '')` – neuer letzter Parameter.
+
+Regeln: Verwendungszweck (getrimmt) als **eine** Textzeile, Schlüssel `purpose` (in `LABEL_KEY` schon erlaubt), gleiche Schrift und Ausrichtung wie die Kenndaten, `RATING_GAP` unter der letzten Kenndaten-Zeile; ohne Kenndaten `RATING_GAP` unter dem Kennzeichen (unter Beachtung von `clear` wie die Kenndaten). Nicht bei `p.terminalId`, nicht im Klemmenblock-Kästchen, nur wenn ein Kennzeichen gezeichnet wird.
+
+- [ ] **Step 1: Tests**: (a) LS mit Kenndaten «C13» und Zweck «Steckdosen Küche»: Text «Steckdosen Küche» mit `label: 'purpose'` liegt genau `RATING_GAP` unter der Kenndaten-Zeile, gleiche x-Lage und Grösse; (b) ohne Kenndaten: `RATING_GAP` unter dem Kennzeichen; (c) zweizeilige Kenndaten (FI «40 A / 30 mA / Typ A»): unter der letzten Zeile; (d) Klemme mit Zweck: kein `purpose`-Text; (e) Verschiebung des Schlüssels `purpose` über `p.labels` wirkt nur auf diese Zeile.
+- [ ] **Step 2: RED** – Test laufen lassen, schlägt fehl.
+- [ ] **Step 3: Umsetzen**; Aufrufer gibt `devices.get(p.deviceId)?.data?.purpose?.value?.trim() ?? ''` mit (wie die Kenndaten).
+- [ ] **Step 4: e2e** – in `e2e/bedienung.spec.ts` wieder prüfen, dass «Steckdosen Küche» am Blatt steht (nach Enter bzw. Verlassen des Felds).
+- [ ] **Step 5: Prüfen** – `npm run check && npm test`, e2e `bedienung.spec.ts` und `phase5.spec.ts`; schlägt ein Bild- oder PDF-Vergleich wegen des neuen Texts fehl, nur anpassen, wenn der Unterschied genau der Verwendungszweck ist (im Bericht festhalten). Beispielprojekt mit `npx tsx scripts/make-example.ts` neu erzeugen, falls sich Tests darauf beziehen.
+- [ ] **Step 6: Commit** – «Zeichne den Verwendungszweck unter den Kenndaten».
+
+### Task 4: Schnellfenster ohne Statuszeilen (Nachtrag)
+
+**Files:**
+- Modify: `packages/client/src/MvField.tsx` (neue Eigenschaft), `packages/client/src/editor/QuickMenu.tsx`
+- Test: `e2e/phase5.spec.ts` oder `e2e/bedienung.spec.ts`
+
+**Interfaces:**
+- Produces: `MvField` Eigenschaft `compact?: boolean` – unterdrückt nur die Statuszeile (Automatischer Vorschlag / Von Hand gesetzt und fixiert mit «Fixierung aufheben»); Beschriftung, Hinweise zu gleichzeitiger Bearbeitung, «inzwischen geändert», Konflikt und doppeltem Kennzeichen bleiben.
+
+- [ ] **Step 1: e2e-Test**: im Schnellfenster nach Eingabe der Funktion weder «Automatischer Vorschlag» noch «Fixierung aufheben» sichtbar; in den Eigenschaften (Region «Eigenschaften») weiterhin «Fixierung aufheben» beim Verwendungszweck.
+- [ ] **Step 2: RED**, **Step 3: umsetzen** (`compact` in allen drei Feldern des Schnellfensters), **Step 4: GREEN** mit `npm run check && npm test` und dem e2e.
+- [ ] **Step 5: Commit** – «Lasse im Schnellfenster die Statuszeilen der Felder weg».

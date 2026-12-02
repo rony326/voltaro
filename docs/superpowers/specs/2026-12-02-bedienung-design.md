@@ -127,3 +127,15 @@ Neu:
 
 Genaue Masse und Abstände, Wortlaut der Hinweise innerhalb der Vorgaben, Aufbau der Komponenten, wie das
 Zusammenfassen im Verlauf technisch gelöst wird, solange Rückgängig ein Schritt je Eingabe bleibt.
+
+## Nachtrag Paket 1 (02.12.2026, vom Auftraggeber mit «Ja und ja» entschieden)
+
+- **Funktion am Blatt:** Die Annahme oben («Verwendungszweck steht schon heute am Blatt») war falsch; gezeichnet
+  wurden nur Kennzeichen und Kenndaten. Neu steht der Verwendungszweck (Anzeige «Funktion») am Blatt und im PDF unter
+  den Kenndaten (ohne Kenndaten direkt unter dem Kennzeichen), gleiche Schrift, eigener Beschriftungsschlüssel
+  `purpose`, verschiebbar wie die Kenndaten. Nicht bei Klemmen und Klemmenblock-Kästchen. Bestehende Projekte mit
+  ausgefülltem Verwendungszweck zeigen ihn danach ebenfalls. Damit entfällt für diesen Punkt das Nicht-Ziel «keine
+  Änderung am PDF».
+- **Schnellfenster ohne Statuszeilen:** Die Zeilen «Automatischer Vorschlag» bzw. «Von Hand gesetzt und fixiert /
+  Fixierung aufheben» entfallen im Schnellfenster; Hinweise zu Konflikten, gleichzeitiger Bearbeitung und doppelten
+  Kennzeichen bleiben. In den Eigenschaften bleibt alles wie bisher.

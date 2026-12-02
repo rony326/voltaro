@@ -17,11 +17,12 @@ export type WireTarget =
   /** Abgriff an einer Schiene; `x` wird aufs Raster gesetzt. */
   | { type: 'rail'; rail: Id; x: number };
 
-function createConnection(r: Recorder, a: Endpoint, b: Endpoint, via: Pt[], from?: Connection, core?: Id | null, potentialId?: Id): Id {
+function createConnection(r: Recorder, a: Endpoint, b: Endpoint, via: Pt[], from?: Connection, core?: Id | null, potentialId?: Id, routed = false): Id {
   const number = from ? { value: from.number.value, mode: from.number.mode } : { value: '', mode: 'auto' as const };
   return r.create('connections', {
     a, b, via, color: from?.color ?? '', crossSection: from?.crossSection ?? '', splitFrom: from?.id, potentialId: from?.potentialId ?? potentialId, coreId: core ?? undefined,
     lineColor: from?.lineColor ?? undefined, colorId: from?.colorId ?? undefined, join: from?.join ?? undefined, origin: from ? (from.origin ?? from.id) : undefined,
+    routed: (from ? from.routed === 'auto' : routed) ? 'auto' : undefined,
   }, { number });
 }
 
@@ -71,9 +72,10 @@ export function fullEnds(model: PageModel, symbols: Map<string, SymbolDef>, from
  * Zieht eine Verbindung. `null`, wenn nichts Sinnvolles entsteht (gleicher Endpunkt, schon vorhanden, Ziel weg) oder
  * ein Anschluss schon `MAX_WIRES` Leiter trägt; dann ändert sich nichts.
  * Mit `link` erhält eine Leitung an N oder PE dieses Potenzial; ein dafür angelegtes Potenzial gehört zum selben Rückgängig-Schritt.
+ * `routed`: Die Zwischenpunkte stammen aus der Wegsuche (`routing.ts`); die Leitung erhält den Merker `auto`.
  */
 export function connect(
-  doc: Y.Doc, ctx: CommandContext, symbols: Map<string, SymbolDef>, from: WireTarget, to: WireTarget, via: Pt[] = [], link?: WireLink,
+  doc: Y.Doc, ctx: CommandContext, symbols: Map<string, SymbolDef>, from: WireTarget, to: WireTarget, via: Pt[] = [], link?: WireLink, opts: { routed?: boolean } = {},
 ): { applied: AppliedCommand; end: Endpoint } | null {
   const model = readPage(doc);
   const snapped = (t: WireTarget): WireTarget => (t.type === 'rail' ? { ...t, x: snap(t.x) } : t);
@@ -138,7 +140,7 @@ export function connect(
         return known(t);
       };
       const a = resolve(from), b = resolve(to);
-      if (a && b && endpointKey(a) !== endpointKey(b)) { createConnection(r, a, b, via, undefined, undefined, potential?.id); end = b; }
+      if (a && b && endpointKey(a) !== endpointKey(b)) { createConnection(r, a, b, via, undefined, undefined, potential?.id, !!opts.routed); end = b; }
     });
   } catch (error) {
     // Kein Potenzial ohne Leitung stehen lassen.

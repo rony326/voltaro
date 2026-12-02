@@ -2,7 +2,7 @@
 import type { Id } from '../ids';
 import type { ViewContext } from './context';
 import type { RailViews } from './rails';
-import { parseRef, wireKey, type CoreEnd, type CoreUse, type Located, type Project, type WireEnd, type WireGoal } from './types';
+import { parseRef, wireKey, type CoreEnd, type CoreUse, type Located, type PotentialUse, type Project, type WireEnd, type WireGoal } from './types';
 
 export function wireViews(v: ViewContext, { railTargets }: RailViews) {
   const { pages, ordered, where, fn, incoming, qualify, refText, endName } = v;
@@ -52,7 +52,27 @@ export function wireViews(v: ViewContext, { railTargets }: RailViews) {
     }
     return [...ends.values()];
   };
-  return { wiresAt, coreUses, behind, goalLabel, coreEnds };
+  let potentials: Map<Id, PotentialUse[]> | null = null;
+  /** Aus Schienen und Netzen der Seitenauszüge, in Blattreihenfolge; je Element nur die erste Nennung. */
+  const potentialUses = (potentialId: Id): PotentialUse[] => {
+    if (!potentials) {
+      potentials = new Map();
+      const kinds = ['placements', 'connections', 'rails'] as const;
+      const add = (potential: Id, use: PotentialUse) => {
+        const list = potentials!.get(potential) ?? [];
+        if (!list.some((u) => u.id === use.id)) list.push(use);
+        potentials!.set(potential, list);
+      };
+      for (const pageId of ordered) {
+        const { extract } = pages.get(pageId)!;
+        // Schienen auch ohne Abgriff (sie stehen nur in `r`), danach die Netze.
+        for (const [id, potential] of extract.r) add(potential, { pageId, kind: 'rails', id });
+        for (const [, entries] of extract.n) for (const [potential, id, source] of entries) add(potential, { pageId, kind: kinds[source] ?? 'placements', id });
+      }
+    }
+    return potentials.get(potentialId) ?? [];
+  };
+  return { wiresAt, coreUses, behind, goalLabel, coreEnds, potentialUses };
 }
 
 export type WireViews = ReturnType<typeof wireViews>;

@@ -57,17 +57,13 @@ const bladeX = (x: number, y: number) => x - 2 + (2 * (y + 1.5)) / 3.5;
 /** Richtung des Auslösepfeils (Einheitsvektor nach links unten) und seine Spitze. */
 const TRIP = (() => { const dx = -2.3, dy = 1.2, n = Math.hypot(dx, dy); return { ux: dx / n, uy: dy / n, y: 0.8, len: n }; })();
 const tripTip = (x: number): [number, number] => [bladeX(x, TRIP.y) + TRIP.ux * TRIP.len, TRIP.y + TRIP.uy * TRIP.len];
-/**
- * Schaltschloss: Rechteckwelle parallel zum Auslösepfeil, ab dem oberen Teil des Schaltstücks. Je Schritt 0,4 mm entlang
- * des Pfeils, die Zacken 0,4 mm hoch zur Oberseite.
- */
+/** Schaltschloss: Linie parallel zum Auslösepfeil mit einem Höcker zur Oberseite, ab dem oberen Teil des Schaltstücks. */
 const latch = (x: number): Shape => {
-  const ax = bladeX(x, -0.5), ay = -0.5, step = 0.4, rise = 0.4, ux = TRIP.ux, uy = TRIP.uy, nx = -TRIP.uy, ny = TRIP.ux;
-  // Folge in Pfeilrichtung (u) und quer dazu nach oben (n): flach, hoch, flach, runter, flach, hoch, flach, runter, flach.
-  const moves: [number, number][] = [[1, 0], [0, 1], [1, 0], [0, -1], [1, 0], [0, 1], [1, 0], [0, -1], [1, 0]];
-  const pts = [ax, ay];
-  let px = ax, py = ay;
-  for (const [along, up] of moves) { px += ux * along * step + nx * up * rise; py += uy * along * step + ny * up * rise; pts.push(px, py); }
+  const ux = TRIP.ux, uy = TRIP.uy, nx = -TRIP.uy, ny = TRIP.ux;
+  // Schritte entlang des Pfeils (u) und quer dazu nach oben (n), in mm: flach, hoch, flach, runter, flach.
+  const moves: [number, number][] = [[0.6, 0], [0, 0.6], [0.7, 0], [0, -0.6], [0.7, 0]];
+  const pts = [bladeX(x, -0.5), -0.5];
+  for (const [along, up] of moves) pts.push(pts.at(-2)! + ux * along + nx * up, pts.at(-1)! + uy * along + ny * up);
   return L(...pts);
 };
 /** Auslösepfeil vom unteren Teil des Schaltstücks schräg nach links unten, mit gefüllter Spitze. */

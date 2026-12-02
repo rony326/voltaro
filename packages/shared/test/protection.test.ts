@@ -91,6 +91,7 @@ describe('Schaltschloss und Fehlerstromauslöser', () => {
     const [wx, wy] = dir(wave.pts[0]!, wave.pts.at(-1)!);
     const s = shaft(id), [ax, ay] = dir(s.pts[0]!, s.pts[1]!);
     expect(Math.abs(wx * ay - wy * ax)).toBeLessThan(0.02);
+    expect(wave.pts).toHaveLength(6); // ein Höcker: flach, hoch, flach, runter, flach
   });
 
   it.each(['fi-2p', 'fi-4p', 'fils-2p', 'fils-4p'])('%s: der Querstrich berührt die Pfeilspitze nicht (mindestens 0,4 mm)', (id) => {

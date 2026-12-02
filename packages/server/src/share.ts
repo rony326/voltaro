@@ -50,7 +50,10 @@ export class ShareService {
       .where('project_id', '=', link.project_id).where('location_id', '=', link.location_id).where('kind', '=', 'revision')
       .where('status', '=', 'approved').where('pdf', 'is not', null).orderBy('decided_at', 'desc').orderBy('id', 'desc').limit(1).executeTakeFirst();
     if (!revision?.pdf) return null;
+    // Gelöschter oder fehlender Schrank: wie widerrufen.
+    const locationName = await this.locationName(link.project_id, link.location_id);
+    if (locationName === null) return null;
     await this.db.updateTable('share_link').set({ last_used_at: new Date() }).where('id', '=', link.id).execute();
-    return { pdf: revision.pdf, label: revision.label, locationName: (await this.locationName(link.project_id, link.location_id)) ?? '' };
+    return { pdf: revision.pdf, label: revision.label, locationName };
   }
 }

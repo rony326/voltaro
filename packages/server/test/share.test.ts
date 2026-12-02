@@ -1,7 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 import * as S from '@voltaro/shared';
-import { Client, project, start, until, type Ctx } from './helpers';
+import { Writable } from 'node:stream';
+import { buildApp } from '../src/app';
+import { loadConfig } from '../src/config';
+import { Client, ORIGIN, project, start, until, type Ctx } from './helpers';
 
 let ctx: Ctx;
 beforeAll(async () => { ctx = await start(); });
@@ -165,4 +168,30 @@ describe('Freigabelink', () => {
       expect(statuses[60]).toBe(429);
     } finally { await own.stop(); }
   }, 30_000);
+
+  it('gelöschter Schrank ergibt 404', async () => {
+    const p = await plant();
+    const token = (await p.admin.req('POST', p.link(p.s1.id))).json.token as string;
+    await p.approve(p.s1.id, 'A');
+    expect((await fetchLink(token)).status).toBe(200);
+    const index = p.admin.open(p.id);
+    await until(() => index.state.synced);
+    S.deleteEntity(index.doc, cmd('a'), 'locations', p.s1.id);
+    await until(async () => S.readIndex(await ctx.app.collab.snapshot(S.indexDocName(p.id))).locations.get(p.s1.id)?.deleted === true);
+    expect((await fetchLink(token)).status).toBe(404);
+  });
+
+  it('schreibt das Token nicht ins Protokoll', async () => {
+    const lines: string[] = [];
+    const stream = new Writable({ write(chunk, _enc, done) { lines.push(String(chunk)); done(); } });
+    const config = loadConfig({ DATABASE_URL: ctx.databaseUrl, PUBLIC_ORIGIN: ORIGIN, COOKIE_SECURE: 'false', ARGON2_MEMORY_KIB: '8192', ARGON2_TIME_COST: '1', LOG_LEVEL: 'info' });
+    const app = await buildApp(config, ctx.db, { logStream: stream });
+    try {
+      const token = S.newId().replaceAll('-', '') + 'abcdefghijklmnopqrstuv';
+      await app.http.inject({ method: 'GET', url: `/s/${token}?x=1` });
+      const log = lines.join('');
+      expect(log).toContain('/s/***');
+      expect(log).not.toContain(token);
+    } finally { await app.close(); }
+  });
 });

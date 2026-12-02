@@ -62,6 +62,7 @@ const pinSize = (name: string) => (name.length <= 4 ? 140 : name.length === 5 ? 
 
 /** Rechteck mit frei benannten Anschlüssen; die Namen stehen innen am jeweiligen Rand. */
 export function deviceBox(input: BoxInput): SymbolDef {
+  if (input.groups !== undefined && input.bars !== undefined) throw new Error(`${input.id}: groups und bars schliessen sich aus`);
   const sides = { top: input.top ?? [], bottom: input.bottom ?? [], left: input.left ?? [], right: input.right ?? [] };
   const pattern = input.groups !== undefined;
   const longest = (names: string[]) => Math.max(0, ...names.map((n) => textWidth(n, SIZE)));

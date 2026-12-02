@@ -281,28 +281,49 @@ describe('DMX4ALL-Kanäle aus den Anschlüssen', () => {
     expect(list('dmx-led-dimmer-cc1')).toEqual(['OUT:dimmer:OUT-/OUT+']);
     expect(list('artnet-led-dimmer-4-mk2')).toEqual(range('OUT', 4).map((o) => `${o}:dimmer:${o}`));
     expect(list('artnet-led-dimmer-6')).toEqual([...range('IN', 2).map((i) => `${i}:input:${i}`), ...range('OUT', 6).map((o) => `${o}:dimmer:${o}`)]);
-    expect(list('dmx-led-dimmer-4')).toEqual(['W', 'B', 'G', 'R'].map((c) => `${c}:dimmer:${c} (-)`));
-    expect(list('dmx-led-dimmer-maxirgb-rdm')).toEqual(['B', 'G', 'R'].map((c) => `${c}:dimmer:${c} (-)`));
+    // Farbkanäle in der Reihenfolge R, G, B, W, auch wenn das Gerät sie anders anordnet.
+    expect(list('dmx-led-dimmer-4')).toEqual(['R', 'G', 'B', 'W'].map((c) => `${c}:dimmer:${c} (-)`));
+    expect(list('dmx-led-dimmer-maxirgb-rdm')).toEqual(['R', 'G', 'B'].map((c) => `${c}:dimmer:${c} (-)`));
     expect(list('dmx-led-dimmer-bb4-mk2')).toEqual(range('LED', 4).map((l) => `${l}:dimmer:${l}+/${l}-`));
     expect(list('dmx-led-dimmer-xs3')).toEqual(range('OUT', 3).map((o) => `${o}:dimmer:${o}`));
     expect(list('dmx-pwm-8')).toEqual([...range('PWM', 6), 'PWM8'].map((o) => `${o}:dimmer:${o}`));
     const rgb = of('dmx-led-dimmer-16xrgb');
     expect(rgb.filter((c) => c.kind === 'dimmer')).toHaveLength(48);
-    expect(rgb.filter((c) => c.kind === 'dmx').map((c) => c.label)).toEqual(['IN', 'OUT']);
+    // Haupt-DMX (IN, OUT) des Dimmers ist kein Kanal.
+    expect(rgb.filter((c) => c.kind === 'dmx')).toEqual([]);
     expect(rgb.slice(0, 4).map((c) => `${c.label}:${c.kind}:${c.pins.join('/')}`)).toEqual(['1 R:dimmer:1 R', '1 G:dimmer:1 G', '1 B:dimmer:1 B', '2 R:dimmer:2 R']);
   });
   it('DMX-Gruppen und Eingänge', () => {
-    const groups = (names: string[]) => names.map((g) => `${g}:dmx:${g} DMX-/${g} DMX+`);
+    const groups = (names: string[]) => names.map((g) => `${g}:dmx:${g} DMX+/${g} DMX-`);
     expect(list('dmx-splitter-6')).toEqual([`IN:dmx:IN DMX+/IN DMX-`, `THRU:dmx:THRU DMX+/THRU DMX-`, ...groups(range('OUT', 6))]);
     expect(list('dmx-splitter-4-rdm')).toEqual([`IN:dmx:IN DMX+/IN DMX-`, ...groups(range('OUT', 4))]);
     expect(list('artnet-player-x8')).toEqual([...range('IN', 8).map((i) => `${i}:input:${i}`), 'DMX1:dmx:DMX1 DMX+/DMX1 DMX-', 'DMX2:dmx:DMX2 DMX+/DMX2 DMX-']);
-    expect(list('dmx-merger-mk3-2in-1out')).toEqual(['DMX OUT:dmx:DMX OUT-/DMX OUT+', 'DMX1:dmx:DMX1-/DMX1+', 'DMX2:dmx:DMX2-/DMX2+']);
-    expect(list('dmx-twinpoe-ap-rdm')).toEqual(['DMX1:dmx:DMX1+/DMX1-', 'DMX2:dmx:DMX2+/DMX2-']);
+    expect(list('dmx-merger-mk3-2in-1out')).toEqual(['DMX OUT:dmx:DMX OUT+/DMX OUT-', 'DMX1:dmx:DMX1+/DMX1-', 'DMX2:dmx:DMX2+/DMX2-']);
+    // Haupt-DMX der Anschlussdose: keine Kanäle.
+    expect(of('dmx-twinpoe-ap-rdm')).toEqual([]);
     expect(of('artnet-dmx-mux24').map((c) => c.label)).toEqual(range('IN', 24));
     expect(list('dmx-stepper-rdm')).toEqual(['IN1:input:IN1', 'IN2:input:IN2']);
   });
   it('ohne Kanäle: Haupt-DMX, Versorgung, Pixel, Demux, DSI/DALI, Servo', () => {
     for (const t of ['dmx-universal-demux', 'dmx-dsi-dali-interface-8', 'dmx-servo-control-2', 'artnet-pixxcontrol-px2', 'dmx-stage-profi-1-1-rdm', 'dcf77-key', 'dmx-adressmodul-mit-led-display']) expect(of(t), t).toEqual([]);
+  });
+  it('jeder DMX4ALL-LED-Dimmer mit Ausgängen OUTn bietet sie als Dimmerkanäle an', () => {
+    const dimmers = S.DMX4ALL_LIBRARY.filter((s) => /led-dimmer/.test(s.id));
+    expect(dimmers.length).toBeGreaterThan(10);
+    for (const s of dimmers) {
+      const outs = [...new Set(s.pins.map((p) => /^(OUT\d*)(?: ?[+-])?$/.exec(p.name)?.[1]).filter((n): n is string => !!n))];
+      const channels = S.channelsOf(s).filter((c) => c.kind === 'dimmer').map((c) => c.label);
+      for (const o of outs) expect(channels, `${s.id} ${o}`).toContain(o);
+    }
+  });
+  it('Splitter: Spiegel nennt DMX+ vor DMX-', () => {
+    const p = plant();
+    const a = p.page(p.s1, '1'), b = p.page(p.s1, '2');
+    const box = S.insertFragment(a.target, A, S.symbolFragment(dmx('dmx-splitter-6')), [20000, 10000]).ids[0]!;
+    const contact = b.place('kanalkontakt', 130, 60);
+    S.assignToDevice(b.doc, A, p.project(), contact, deviceOf(a, box), p.s1.id);
+    S.setChannel(b.doc, A, contact, of('dmx-splitter-6').find((c) => c.label === 'OUT1')!);
+    expect(p.texts(box)).toEqual(['OUT1 DMX+/OUT1 DMX-  2.3']);
   });
   it('DMX4ALL-Kästen führen wie eine Spule, auch Version 1', () => {
     expect(S.isChannelCarrier('dmx4all:dmx-relais-8-inrush@2')).toBe(true);

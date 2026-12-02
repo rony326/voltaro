@@ -35,7 +35,14 @@ const LOXONE: Rule[] = [
 
 /** DMX4ALL: Ausgänge `OUTn` sind an LED-Dimmern Dimmerkanäle, an den 0-10-V-Schnittstellen Analogausgänge, sonst keine Kanäle. */
 const ANALOG_OUT = new Set(['dmx4all:dmx-analog-0-10v-8-kanal', 'dmx4all:dmx-analog-0-10v-1-kanal']);
-const outKind = (s: SymbolDef): ChannelKind | null => (s.category === 'DMX4ALL LED-Dimmer' ? 'dimmer' : ANALOG_OUT.has(s.id) ? 'analogOut' : null);
+const isLedDimmer = (s: SymbolDef) => s.category === 'DMX4ALL LED-Dimmer' || /led-dimmer/.test(s.id);
+const outKind = (s: SymbolDef): ChannelKind | null => (isLedDimmer(s) ? 'dimmer' : ANALOG_OUT.has(s.id) ? 'analogOut' : null);
+/**
+ * DMX-Gruppen sind nur an Splittern, Mergern und Playern Kanäle (eigene Linien); der Haupt-DMX anderer Geräte
+ * (Ein- und Ausgang des 16xRGB, Anschlussdose TwinPOE) nicht.
+ */
+const DMX_GROUP_CATEGORIES = new Set(['DMX4ALL Splitter und Merger', 'DMX4ALL Player und Zubehör']);
+const dmxKind = (s: SymbolDef): ChannelKind | null => (DMX_GROUP_CATEGORIES.has(s.category) ? 'dmx' : null);
 
 /**
  * Namensregeln für Anschlüsse der DMX4ALL-Kästen (`vendor-dmx4all.ts`). Haupt-DMX, Versorgung, Pixel-, Servo- und
@@ -53,8 +60,8 @@ const DMX4ALL: Rule[] = [
   { pattern: /^([RGBW]) \(-\)$/, kind: () => 'dimmer' },
   { pattern: /^(\d+ [RGB])$/, kind: () => 'dimmer' },
   // DMX-Gruppen mit eigenem Vorsatz (IN, THRU, OUT1, DMX1 …).
-  { pattern: /^(\S+) DMX[+-]$/, kind: () => 'dmx' },
-  { pattern: /^(DMX\d+|DMX OUT) ?[+-]$/, kind: () => 'dmx' },
+  { pattern: /^(\S+) DMX[+-]$/, kind: dmxKind },
+  { pattern: /^(DMX\d+|DMX OUT) ?[+-]$/, kind: dmxKind },
 ];
 
 const RULES: Record<string, Rule[]> = { loxone: LOXONE, dmx4all: DMX4ALL };
@@ -83,6 +90,8 @@ const SPECIAL: Record<string, Channel[]> = {
 
 /** Unnummerierte Kanäle (UP, DOWN, IN, THRU) vor den nummerierten, diese nach ihrer ersten Zahl; sonst wie am Gerät. */
 const number = (id: string) => { const m = /\d+/.exec(id); return m ? Number(m[0]) : -1; };
+/** Farbkanäle in der Reihenfolge R, G, B, W (auch «1 R», «1 G» …); andere bleiben, wie sie am Gerät stehen. */
+const colour = (id: string) => { const m = /(?:^|\s)([RGBW])$/.exec(id); return m ? 'RGBW'.indexOf(m[1]!) : -1; };
 
 /** Kanäle eines Gerätesymbols, nach Art (Relais, Eingänge, Analog, Dimmer, DMX) und Nummer geordnet. */
 export function channelsOf(symbol: SymbolDef | undefined): Channel[] {
@@ -105,7 +114,9 @@ export function channelsOf(symbol: SymbolDef | undefined): Channel[] {
       break;
     }
   }
-  return [...found.values()].sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) || number(a.id) - number(b.id));
+  // DMX-Paare mit + auf Anschluss 1 und - auf Anschluss 2, wie am Gerät meist beschriftet.
+  for (const c of found.values()) if (c.kind === 'dmx') c.pins.sort((x, y) => Number(x.endsWith('-')) - Number(y.endsWith('-')));
+  return [...found.values()].sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) || number(a.id) - number(b.id) || colour(a.id) - colour(b.id));
 }
 
 /** Anschlussnamen des Kanalkontakts: zwei Klemmen auf `1` und `2`, ein einzelner Anschluss nur auf `1`. */

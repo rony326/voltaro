@@ -7,7 +7,7 @@ import * as S from '../src';
 const BEFORE = JSON.parse(fs.readFileSync(new URL('./fixtures/device-box-before.json', import.meta.url), 'utf8')) as {
   loxonePins: Record<string, [string, string, number, number, string][]>;
   otherBoxes: Record<string, string>;
-  /** Anschlüsse der DMX4ALL-Kästen vor den Gruppen (Version 1, Commit 281321d). */
+  /** Anschlüsse der DMX4ALL-Kästen vor den Gruppen (Version 1, Commit e3e7973). */
   dmx4allPins: Record<string, [string, string, number, number, string][]>;
 };
 const digest = (v: unknown) => createHash('sha256').update(JSON.stringify(v)).digest('hex').slice(0, 16);
@@ -283,5 +283,7 @@ describe('DMX4ALL: einfache Variante mit Gruppen', () => {
     expect(Math.min(...b!.pts.map((p) => p[0]))).toBe(grouped.pins[0]!.x - 215);
     expect(texts(grouped).find((t) => t.text === 'Bus')!.at[0]).toBe((grouped.pins[0]!.x + grouped.pins[1]!.x) / 2);
     expect(texts(grouped).some((t) => t.text === 'Seite')).toBe(false);
+    // Muster und einfache Variante zugleich sind ein Fehler.
+    expect(() => S.deviceBox({ ...input, groups: [], bars: [] })).toThrow(/groups.*bars/);
   });
 });

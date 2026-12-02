@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   symbolFunction, blockMembers, removeWithBlocks as sharedRemoveWithBlocks, placementTag, placementRating, coilRefAt, coreLabel, sheetImages, add, branchShapes, connect, connectPoles, defaultPolesBetween, asPinTarget, canConnect, lineDash, placeRailSet, planPoles, poles, railSets, railBounds, railSetY, RAIL_PITCH, resizeRail, railShift, fullEnds, applySegmentMove, skippedPoles, connectionRoute, connectionShapes, createText, drawingArea, extractFragment, GRID, insertFragment, junctionDegrees, junctionShapes, moveElements, nearestOnPolyline,
   findRoute, routedVia, type RouteEnd, columnOffset, symbolKey, moveLabel, orientElements, placeLabel, placementShapes, railShapes, resolveEndpoint, route, segmentAt, segmentMove, moveSegment, SHEETS, sheetShapes, snap as toGrid, snapPoint, snapToField, T, transform, UNKNOWN_SYMBOL, readWireCodes, wireCodes, wireLooks, wireRoutes, wireStyles,
@@ -8,9 +8,10 @@ import type { ProjectSession, Snapshot } from '../session';
 import { Element, Shapes } from './elements';
 import { RatingMenu } from './RatingMenu';
 import { noteUsed } from './palette-state';
-import { pinch, wheelScale, type Fingers, type View } from './pinch';
+import { pinch, type Fingers, type View } from './pinch';
 import type { PageState } from './usePage';
 import { pageRouting } from './routing';
+import { useViewport } from './useViewport';
 import { bounds, CLICK, LABEL_DRAG, segments, shifted, toStep, type Anchor, type FieldSnap, type Gesture } from './gestures';
 
 export type { FieldSnap };
@@ -29,11 +30,7 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
   const { page, handle, location, model, symbols, devices, selection, select, tool, setTool, peers } = state;
   const host = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
-  const [size, setSize] = useState({ w: 800, h: 600 });
-  const [view, setView] = useState<View>({ x: 0, y: 0, scale: 0.02 });
-  // Während einer Geste gilt `live`; die viewBox wird erst danach gesetzt (CSS-Transform ist flüssiger).
-  const live = useRef(view);
-  const commitTimer = useRef(0);
+  const { size, view, live, adjusted, apply, preview, fit, world } = useViewport(host, svg, page.format);
   const [gesture, setGesture] = useState<Gesture | null>(null);
   const gestureRef = useRef<Gesture | null>(null);
   const [cursor, setCursor] = useState<Pt>([0, 0]);
@@ -79,62 +76,6 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
     group.children[1]!.setAttribute('transform', `translate(0 ${y})`);
   };
   useLayoutEffect(drawCross);
-  /** Solange nicht selbst verschoben oder gezoomt wurde, bleibt das ganze Blatt eingepasst. */
-  const adjusted = useRef(false);
-
-  const apply = useCallback((next: View) => {
-    live.current = next;
-    clearTimeout(commitTimer.current);
-    setView(next);
-    if (svg.current) svg.current.style.transform = '';
-  }, []);
-  const preview = useCallback((next: View, committed: View) => {
-    live.current = next;
-    const f = next.scale / committed.scale;
-    if (svg.current) svg.current.style.transform = `translate(${(committed.x - next.x) * next.scale}px, ${(committed.y - next.y) * next.scale}px) scale(${f})`;
-    clearTimeout(commitTimer.current);
-    commitTimer.current = window.setTimeout(() => apply(live.current), 150);
-  }, [apply]);
-  useLayoutEffect(() => { if (svg.current) svg.current.style.transform = ''; }, [view]);
-
-  const fit = useCallback((w: number, h: number) => {
-    const sheet = SHEETS[page.format];
-    const scale = Math.min((w - 20) / sheet.width, (h - 20) / sheet.height);
-    apply({ scale, x: (sheet.width - w / scale) / 2, y: (sheet.height - h / scale) / 2 });
-  }, [page.format, apply]);
-
-  useLayoutEffect(() => {
-    const el = host.current!;
-    adjusted.current = false;
-    const measure = () => { setSize({ w: el.clientWidth, h: el.clientHeight }); if (!adjusted.current) fit(el.clientWidth, el.clientHeight); };
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    measure();
-    return () => observer.disconnect();
-  }, [fit]);
-
-  useEffect(() => {
-    const el = host.current!;
-    const onWheel = (e: WheelEvent) => {
-      e.preventDefault();
-      adjusted.current = true;
-      const box = el.getBoundingClientRect();
-      const [sx, sy] = [e.clientX - box.left, e.clientY - box.top];
-      const v = live.current;
-      // Das Spreizen auf dem Trackpad kommt als Strg + Rad in kleinen Schritten.
-      const scale = wheelScale(v.scale, e.deltaY, e.ctrlKey);
-      preview({ scale, x: v.x + sx / v.scale - sx / scale, y: v.y + sy / v.scale - sy / scale }, view);
-    };
-    el.addEventListener('wheel', onWheel, { passive: false });
-    return () => el.removeEventListener('wheel', onWheel);
-  }, [view, preview]);
-
-  const world = (e: { clientX: number; clientY: number }): Pt => {
-    const box = host.current!.getBoundingClientRect();
-    const v = live.current;
-    return [Math.round(v.x + (e.clientX - box.left) / v.scale), Math.round(v.y + (e.clientY - box.top) / v.scale)];
-  };
-
   /** Was das Ziehen des Teilstücks ändert; `null`, wenn nichts oder der Weg inzwischen ein anderer ist. */
   const dragged = (g: Extract<Gesture, { type: 'segment' }>) => {
     const c = model.connections.get(g.id);

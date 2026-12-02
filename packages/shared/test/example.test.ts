@@ -64,3 +64,10 @@ it('das Beispielprojekt ordnet Relaisausgang Q1 des Miniservers einem Kanalkonta
   expect(texts(server.placement.id)).toEqual([expect.stringMatching(/^Q1\.1\/Q1\.2 {2}2\.\d+$/)]);
   expect(texts(contact.id)).toEqual([expect.stringMatching(/^\(5\.\d+\)$/)]);
 });
+
+it('das Beispielprojekt verwendet die aktuelle Fassung jedes Grundsymbols', () => {
+  const { docs } = S.readProjectFile(new Uint8Array(fs.readFileSync('examples/beispiel.voltaro')));
+  const current = new Map(S.LIBRARY.map((s) => [s.id, s.version]));
+  const stale = [...S.readSymbols(docs.index).values()].filter((s) => current.has(s.id) && current.get(s.id) !== s.version).map((s) => `${s.id}@${s.version}`);
+  expect(stale).toEqual([]);
+});

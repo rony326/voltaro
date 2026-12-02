@@ -75,17 +75,31 @@ function blockName(p: Pick<Placement, 'pos'>, name: string): Text {
 /** Längste Zeile der Kenndaten beim Umbruch nach Wörtern. */
 export const RATING_LINE = 12;
 
-/** Kenndaten in Zeilen: bei « / » je Teil eine Zeile, sonst Umbruch nach Wörtern (zu lange Wörter bleiben ganz). */
-export function ratingLines(rating: string): string[] {
-  const parts = rating.split(/\s+\/\s+/).map((x) => x.trim()).filter(Boolean);
-  if (parts.length > 1) return parts;
+/** Umbruch nach Wörtern auf höchstens `max` Zeichen je Zeile (zu lange Wörter bleiben ganz). */
+export function wrapWords(text: string, max = RATING_LINE): string[] {
   const lines: string[] = [];
-  for (const word of rating.split(/\s+/).filter(Boolean)) {
+  for (const word of text.split(/\s+/).filter(Boolean)) {
     const last = lines.length - 1;
-    if (last >= 0 && lines[last]!.length + 1 + word.length <= RATING_LINE) lines[last] += ` ${word}`;
+    if (last >= 0 && lines[last]!.length + 1 + word.length <= max) lines[last] += ` ${word}`;
     else lines.push(word);
   }
   return lines;
+}
+
+/** Kenndaten in Zeilen: bei « / » je Teil eine Zeile, sonst Umbruch nach Wörtern (zu lange Wörter bleiben ganz). */
+export function ratingLines(rating: string): string[] {
+  const parts = rating.split(/\s+\/\s+/).map((x) => x.trim()).filter(Boolean);
+  return parts.length > 1 ? parts : wrapWords(rating);
+}
+
+/** Höchste Zeilenzahl der Funktion am Blatt. */
+export const PURPOSE_LINES = 3;
+
+/** Funktion in Zeilen wie die Kenndaten; mehr als `PURPOSE_LINES` Zeilen werden gekürzt, die letzte endet mit «…». */
+export function purposeLines(purpose: string): string[] {
+  const lines = wrapWords(purpose);
+  if (lines.length <= PURPOSE_LINES) return lines;
+  return [...lines.slice(0, PURPOSE_LINES - 1), `${lines[PURPOSE_LINES - 1]}…`];
 }
 
 /** Symbol samt Anschlussbezeichnungen und Kennzeichen; diese tragen ihren Schlüssel und folgen ihrer Verschiebung. */
@@ -111,8 +125,9 @@ export function placementShapes(p: Placement, symbol: SymbolDef | undefined, tag
     const base = Math.max(shape.at[1], clear?.[1] ?? shape.at[1]);
     const lines = rating && !p.terminalId ? ratingLines(rating) : [];
     lines.forEach((text, i) => shapes.push(placeLabel({ ...shape, at: [shape.at[0], base + (i + 1) * RATING_GAP], text }, 'rating', p)));
-    // Die Funktion (Verwendungszweck) steht eine Zeile tiefer, eigene Verschiebung (`purpose`), eine Zeile.
-    if (purpose && !p.terminalId) shapes.push(placeLabel({ ...shape, at: [shape.at[0], base + (lines.length + 1) * RATING_GAP], text: purpose }, 'purpose', p));
+    // Die Funktion (Verwendungszweck) steht darunter, umgebrochen wie die Kenndaten (höchstens drei Zeilen); alle Zeilen tragen `purpose`.
+    const why = purpose && !p.terminalId ? purposeLines(purpose) : [];
+    why.forEach((text, i) => shapes.push(placeLabel({ ...shape, at: [shape.at[0], base + (lines.length + i + 1) * RATING_GAP], text }, 'purpose', p)));
   }
   return shapes;
 }

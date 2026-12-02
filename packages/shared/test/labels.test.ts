@@ -310,8 +310,33 @@ describe('Funktion (Verwendungszweck) am Blatt', () => {
     set(p, page, s, 'rating', 'C13');
     set(p, page, s, 'purpose', '  Steckdosen Küche ');
     const shapes = draw(p, page, s), rating = labelled(shapes, 'rating')!, purpose = labelled(shapes, 'purpose')!;
-    expect(purpose).toMatchObject({ text: 'Steckdosen Küche', size: rating.size, anchor: rating.anchor });
+    expect(purpose).toMatchObject({ text: 'Steckdosen', size: rating.size, anchor: rating.anchor });
     expect(purpose.at).toEqual([rating.at[0], rating.at[1] + S.RATING_GAP]);
+  });
+  const purposeLines = (shapes: S.Shape[]) => texts(shapes).filter((t) => t.label === 'purpose');
+  it('lange Funktion bricht wie die Kenndaten nach Wörtern um, Zeilen RATING_GAP auseinander', () => {
+    const { p, page, s } = fresh();
+    set(p, page, s, 'rating', 'C13');
+    set(p, page, s, 'purpose', 'Steckdosen Küche Ost');
+    const shapes = draw(p, page, s), lines = purposeLines(shapes), rating = labelled(shapes, 'rating')!;
+    expect(lines.map((l) => l.text)).toEqual(['Steckdosen', 'Küche Ost']);
+    expect(lines[0]!.at[1]).toBe(rating.at[1] + S.RATING_GAP);
+    expect(lines[1]!.at[1]).toBe(lines[0]!.at[1] + S.RATING_GAP);
+  });
+  it('mehr als drei Zeilen: die dritte endet mit «…»', () => {
+    const { p, page, s } = fresh();
+    set(p, page, s, 'purpose', 'Steckdosen Küche Ost Wohnzimmer Nord Flur Keller');
+    const lines = purposeLines(draw(p, page, s));
+    expect(lines).toHaveLength(3);
+    expect(lines.map((l) => l.text)).toEqual(['Steckdosen', 'Küche Ost', 'Wohnzimmer…']);
+  });
+  it('alle Zeilen der Funktion wandern gemeinsam', () => {
+    const { p, page, s } = fresh();
+    set(p, page, s, 'purpose', 'Steckdosen Küche Ost');
+    const before = purposeLines(draw(p, page, s));
+    S.moveLabel(page.doc, A, s, 'purpose', [300, 200]);
+    const after = purposeLines(draw(p, page, s));
+    after.forEach((l, i) => expect(l.at).toEqual([before[i]!.at[0] + 300, before[i]!.at[1] + 200]));
   });
   it('ohne Kenndaten direkt unter dem Kennzeichen; ohne Wert nichts', () => {
     const { p, page, s } = fresh();

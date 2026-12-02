@@ -44,6 +44,10 @@ export async function place(page: Page, search: string, x: number, y: number) {
   const before = await elements(page, 'placement').count();
   await click(page, x, y);
   await expect(elements(page, 'placement')).toHaveCount(before + 1);
+  // Betriebsmittel öffnen das Schnellfenster und bleiben gewählt: das erste Escape schliesst es,
+  // das zweite beendet das Werkzeug, das dritte hebt die Auswahl auf.
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
 }
 export async function wire(page: Page, from: [number, number], to: [number, number]) {

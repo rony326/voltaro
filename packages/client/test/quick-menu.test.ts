@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { chipRow, quickTarget } from '../src/editor/quick-menu';
+import { chipRow, quickTarget, shouldOpenAfterInsert } from '../src/editor/quick-menu';
 
 it('quickTarget: nur Platzierungen mit vorhandenem Betriebsmittel, keine Klemmen', () => {
   const has = (id: string) => id === 'd1';
@@ -17,4 +17,12 @@ it('chipRow: höchstens sieben, gewählter Wert immer sichtbar, Hinweis auf weit
   expect(chipRow(o, 'C20')).toEqual({ chips: ['C20', ...o.slice(0, 6)], more: true });
   expect(chipRow(['B10', 'B13'], 'Sonder')).toEqual({ chips: ['Sonder', 'B10', 'B13'], more: false });
   expect(chipRow(undefined, '')).toEqual({ chips: [], more: false });
+});
+
+it('shouldOpenAfterInsert: nur ein einzelnes Betriebsmittel, nicht bei Leserecht', () => {
+  expect(shouldOpenAfterInsert({ placements: [{ deviceId: 'd' }] }, false)).toBe(true);
+  expect(shouldOpenAfterInsert({ placements: [{ deviceId: 'd' }] }, true)).toBe(false);
+  expect(shouldOpenAfterInsert({ placements: [{ deviceId: 'd' }, { deviceId: 'e' }] }, false)).toBe(false);
+  expect(shouldOpenAfterInsert({ placements: [{ deviceId: 'd', terminalId: 't' }] }, false)).toBe(false);
+  expect(shouldOpenAfterInsert({ placements: [{}] }, false)).toBe(false);
 });

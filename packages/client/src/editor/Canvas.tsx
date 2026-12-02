@@ -7,7 +7,7 @@ import {
 import type { ProjectSession, Snapshot } from '../session';
 import { Element, Shapes } from './elements';
 import { QuickMenu } from './QuickMenu';
-import { quickTarget } from './quick-menu';
+import { quickTarget, shouldOpenAfterInsert } from './quick-menu';
 import { noteUsed } from './palette-state';
 import { pinch, wheelScale, type Fingers, type View } from './pinch';
 import type { PageState } from './usePage';
@@ -95,7 +95,20 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
   const touches = useRef(new Map<number, Pt>());
   const pinching = useRef<{ view: View; from: Fingers } | null>(null);
   /** Schnellfenster per Rechtsklick: Darstellung und Bildschirmposition. */
-  const [menu, setMenu] = useState<{ id: Id; at: [number, number] } | null>(null);
+  const [menu, setMenu] = useState<{ id: Id; at: [number, number]; fresh?: boolean } | null>(null);
+  /** Frisch gesetztes Symbol: Ids des Einfügens und Bildschirmposition des Klicks, bis es im Modell steht. */
+  const [fresh, setFresh] = useState<{ ids: Id[]; at: [number, number] } | null>(null);
+  useEffect(() => {
+    if (!fresh) return;
+    const placed = fresh.ids.map((id) => model.placements.get(id)).find((p) => p);
+    if (!placed) return;
+    // Betriebsmittel und Darstellung liegen in verschiedenen Dokumenten: warten, bis das Betriebsmittel da ist.
+    if (placed.deviceId && !devices.has(placed.deviceId)) return;
+    setFresh(null);
+    if (!shouldOpenAfterInsert({ placements: [placed] }, snap.readOnly) || !quickTarget(placed, (d) => devices.has(d))) return;
+    select([placed.id]);
+    setMenu({ id: placed.id, at: fresh.at, fresh: true });
+  }, [fresh, model, devices, snap.readOnly]); // eslint-disable-line react-hooks/exhaustive-deps
   const contextMenu = (e: React.MouseEvent) => {
     const id = (e.target as Element_).closest('[data-kind="placement"]')?.getAttribute('data-id');
     const p = id ? model.placements.get(id) : undefined;
@@ -321,7 +334,14 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
       if (hit && hit !== nav.picking.placementId && symbolFunction(symbols.get(model.placements.get(hit)!.symbol)) === 'link') nav.pick(page.id, hit);
       return;
     }
-    if (tool.name === 'place' && ghost) { if (insert(ghost, spot(at)) && tool.symbolId) noteUsed(tool.symbolId); return; }
+    if (tool.name === 'place' && ghost) {
+      const made = insert(ghost, spot(at));
+      if (made && tool.symbolId) noteUsed(tool.symbolId);
+      // Ein einzelnes Betriebsmittel öffnet das Schnellfenster neben dem Klick; ein Klick bei offenem Fenster schliesst es und setzt weiter.
+      setMenu(null);
+      setFresh(made && ghost.placements.length === 1 ? { ids: made.ids, at: [e.clientX + 48, e.clientY - 24] } : null);
+      return;
+    }
     if (tool.name === 'rail') {
       const made = session.insert(() => placeRailSet({ indexDoc: session.doc, pageDoc: handle.doc, format: page.format }, session.ctx, tool.entries, railTop(tool.entries.length, at[1])));
       if (made) select(made.ids);
@@ -664,7 +684,7 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
         {skipped.length > 0 && <p>{T.polesSkipped}</p>}
       </div>}
     </div>
-    {menu && <QuickMenu session={session} snap={snap} state={state} placementId={menu.id} at={menu.at} focusPurpose={false} onClose={() => setMenu(null)} onAll={() => document.querySelector('[aria-label="Eigenschaften"]')?.scrollIntoView()} />}
+    {menu && <QuickMenu session={session} snap={snap} state={state} placementId={menu.id} at={menu.at} focusPurpose={menu.fresh === true} onClose={() => setMenu(null)} onAll={() => document.querySelector('[aria-label="Eigenschaften"]')?.scrollIntoView()} />}
     </>
   );
 }

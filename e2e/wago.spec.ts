@@ -18,6 +18,7 @@ test('Baugruppe aus Fronten: Module stossen bündig aneinander und gehören zum 
     await click(page, x, y);
     await expect(elements(page, 'placement')).toHaveCount(before + 1);
     await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape'); // erst das Schnellfenster, dann das Werkzeug
   };
   await put(0, 300, 100);
   await put(1, 100, 80);

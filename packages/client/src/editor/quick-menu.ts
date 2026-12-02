@@ -11,3 +11,9 @@ export function chipRow(options: string[] | undefined, value: string, max = 7): 
   const rest = options.filter((o) => o !== value);
   return { chips: [value, ...rest.slice(0, max - 1)], more: rest.length > max - 1 };
 }
+
+/** Öffnet das Schnellfenster nach dem Setzen? Nur bei einer einzelnen Platzierung mit Betriebsmittel, keine Klemme, nie bei Leserecht. Geprüft wird die eingefügte Platzierung, denn das Betriebsmittel entsteht erst beim Einfügen. */
+export function shouldOpenAfterInsert(fragment: { placements: { deviceId?: string | null; terminalId?: unknown }[] }, readOnly: boolean): boolean {
+  const [only] = fragment.placements;
+  return !readOnly && fragment.placements.length === 1 && !!only?.deviceId && !only.terminalId;
+}

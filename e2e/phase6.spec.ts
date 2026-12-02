@@ -129,6 +129,8 @@ test('Gerätekasten mit eigenen Anschlüssen aus der Palette', async ({ open }) 
   await expect(form).toHaveCount(0);
   await click(page, 150, 120);
   await page.keyboard.press('Escape');
+  // Das Schnellfenster fängt das erste Escape ab, das zweite beendet das Werkzeug.
+  await page.keyboard.press('Escape');
   await expect(canvas(page).getByText('Steuergerät')).toBeVisible();
   for (const pin of ['L', 'N', 'Q3']) await expect(canvas(page).locator('[data-kind="placement"]').getByText(pin, { exact: true })).toBeVisible();
 });

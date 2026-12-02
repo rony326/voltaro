@@ -527,6 +527,8 @@ test('Zeile und Spalte mittig: Platzieren, Verschieben und gemerkter Schalter', 
   await expect(lines.nth(1)).toHaveAttribute('transform', 'translate(0 16250)');
   await click(page, 215, 150);
   await page.keyboard.press('Escape');
+  // Das Schnellfenster fängt das erste Escape ab, das zweite beendet das Werkzeug.
+  await page.keyboard.press('Escape');
   await expect.poll(() => centres(page)).toEqual(['140,77.5', '235,162.5', '60,77.5']);
 
   // Ein Klick, auch mit leichtem Zittern, verschiebt nichts.

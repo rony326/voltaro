@@ -113,6 +113,8 @@ test('Ausführung wählen: wird gemerkt, der Meldekontakt bleibt, die Suche zeig
   await expect(palette(page).getByLabel('Meldekontakt', { exact: true })).toBeChecked();
   await click(page, 200, 100);
   await page.keyboard.press('Escape');
+  // Das Schnellfenster fängt das erste Escape ab, das zweite beendet das Werkzeug.
+  await page.keyboard.press('Escape');
   await expect(canvas(page).getByText('14', { exact: true })).toBeVisible();
   await page.getByLabel('Symbol suchen').fill('schutzschalter 3');
   await expect(entry('Leitungsschutzschalter 3-polig mit Neutralleitertrenner')).toBeVisible();

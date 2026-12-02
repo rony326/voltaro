@@ -24,9 +24,9 @@ Verworfen: B (kleine Lese-Seite mit Revisionsstand; mehr Aufwand), C (Projektlin
 - Zugriffe werden gezählt (letzter Abruf), nicht personenbezogen protokolliert.
 
 ## Umsetzung
-- Tabelle `share_link` (location_id, project_id, token_hash, created_by, created_at, revoked_at, last_used_at), Migration, Eintrag in `deploy/restore.sh` (Zählung).
+- Tabelle `share_link` (location_id, project_id, token (Klartext), created_by, created_at, revoked_at, last_used_at), Migration, Eintrag in `deploy/restore.sh` (Zählung).
 - Route `GET /s/:token` (öffentlich, ausserhalb von `/api`), Verwaltung unter `/api/projects/:id/locations/:locationId/share-link` (POST, DELETE, GET Status). Alle Routen in `server/test/matrix.test.ts`, Rollentests inkl. «ohne Anmeldung nur `/s`».
-- Client: im Freigabebereich des Schranks Knopf «Link für Vorort-Ansicht» (Ausstellen, Kopieren, QR anzeigen, Widerrufen).
+- Client: im Freigabebereich des Schranks Knopf «Link für Vor-Ort-Ansicht» (Ausstellen, Kopieren, QR anzeigen, Widerrufen).
 - QR-Code: kleine MIT-Bibliothek, vorher in `PLAN.md` ergänzen; Module als Vektorfläche auf dem Deckblatt (`documentation.ts`, Option `qr`). Texte zentral in `shared`.
 - PDF der Freigabe wird bereits gespeichert; das Deckblatt enthält den QR nur, wenn beim Erzeugen ein Link besteht (Link vor der Freigabe ausstellen).
 

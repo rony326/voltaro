@@ -45,7 +45,7 @@ export function QuickMenu({ session, snap, state, placementId, at, focusPurpose,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); close.current(); } };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && !(e.target instanceof HTMLInputElement && box.current?.contains(e.target))) { e.stopPropagation(); close.current(); } };
     const away = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) close.current(); };
     window.addEventListener('keydown', key, true);
     window.addEventListener('pointerdown', away, true);
@@ -65,7 +65,8 @@ export function QuickMenu({ session, snap, state, placementId, at, focusPurpose,
   const hasMore = !!options && options.some((o) => !chips.includes(o));
   const symbolName = state.symbols.get(placement?.symbol ?? '')?.name;
   return (
-    <div ref={box} className="quick-menu" role="dialog" tabIndex={-1} aria-label={T.quickMenu} style={{ left: pos[0], top: pos[1] }} onContextMenu={(e) => e.preventDefault()}>
+    <div ref={box} className="quick-menu" role="dialog" tabIndex={-1} aria-label={T.quickMenu} style={{ left: pos[0], top: pos[1] }} onContextMenu={(e) => e.preventDefault()}
+      onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); close.current(); } }}>
       <h3><strong>{snap.project.designation(device.id)}</strong> {symbolName && <span className="muted">{symbolName}</span>}</h3>
       {field('tag')}
       {options && chips.length > 0 && <div className="quick-chips" role="group" aria-label={FIELD_NAMES.rating}>

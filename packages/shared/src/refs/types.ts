@@ -72,6 +72,11 @@ export interface Project {
   coreUse: (coreId: Id) => CoreUse[];
   /** Anschlüsse, an denen eine Ader aufgelegt ist. */
   coreEnds: (coreId: Id) => CoreEnd[];
+  /**
+   * Verwendungszweck einer Klemme: der eigene, sonst der des Schutzorgans, an dem sie über die Leitung hängt
+   * (`derived`). Mehrere verschiedene in Blattreihenfolge, mit « / » getrennt.
+   */
+  terminalPurpose: (terminalId: Id) => { text: string; derived: boolean };
   /** Stellen eines Potenzials in Blattreihenfolge, je Element einmal. */
   potentialUses: (potentialId: Id) => PotentialUse[];
   /**

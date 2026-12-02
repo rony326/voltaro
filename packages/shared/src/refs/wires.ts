@@ -5,7 +5,7 @@ import type { RailViews } from './rails';
 import { parseRef, wireKey, type CoreEnd, type CoreUse, type Located, type PotentialUse, type Project, type WireEnd, type WireGoal } from './types';
 
 export function wireViews(v: ViewContext, { railTargets }: RailViews) {
-  const { pages, ordered, where, fn, incoming, qualify, refText, endName } = v;
+  const { pages, ordered, where, fn, incoming, qualify, refText, endName, terminals, devices, byDeviceGet, position } = v;
   const wiresAt = (l: Located, pin: string): WireEnd[] => {
     const entry = pages.get(l.pageId)!;
     return (entry.wires.get(wireKey(l.placement.id, pin)) ?? []).map((w) =>
@@ -72,7 +72,45 @@ export function wireViews(v: ViewContext, { railTargets }: RailViews) {
     }
     return potentials.get(potentialId) ?? [];
   };
-  return { wiresAt, coreUses, behind, goalLabel, coreEnds, potentialUses };
+  /**
+   * Schutzorgane, an denen eine Klemme über die Leitung hängt: über Verbindungspunkte (wie im Seitenauszug), durch
+   * weitere Klemmen und verknüpfte Abbruchstellen, nicht durch Schienen und andere Geräte. Je Weg das erste.
+   */
+  const purposeCache = new Map<Id, string>();
+  const derivedPurpose = (terminalId: Id): string => {
+    const cached = purposeCache.get(terminalId);
+    if (cached !== undefined) return cached;
+    const terminal = terminals.get(terminalId);
+    const queue = terminal ? (byDeviceGet(terminal.stripId) ?? []).filter((l) => l.placement.t === terminalId) : [];
+    const seen = new Set<Id>();
+    const found: Located[] = [];
+    const visit = (l: Located) => { if (!seen.has(l.placement.id)) queue.push(l); };
+    while (queue.length) {
+      const l = queue.shift()!;
+      if (seen.has(l.placement.id)) continue;
+      seen.add(l.placement.id);
+      if (fn(l) === 'link') {
+        const ref = parseRef(l.placement.r ?? '');
+        const linked = ref.type === 'link' ? where.get(ref.placementId) : undefined;
+        for (const other of [...(linked ? [linked] : []), ...(incoming(l.placement.id) ?? [])]) if (fn(other) === 'link') visit(other);
+      }
+      for (const pin of l.symbol?.pins ?? []) for (const w of wiresAt(l, pin.id)) {
+        const far = w.far;
+        if (!far || seen.has(far.placement.id)) continue;
+        if (far.symbol?.category === 'Schutzorgane') { seen.add(far.placement.id); found.push(far); }
+        else if (fn(far) === 'terminal' || fn(far) === 'link') visit(far);
+      }
+    }
+    const texts = [...new Set(found.sort(position).map((l) => devices.get(l.placement.d ?? '')?.data?.purpose?.value.trim() ?? '').filter(Boolean))];
+    const text = texts.join(' / ');
+    purposeCache.set(terminalId, text);
+    return text;
+  };
+  const terminalPurpose = (terminalId: Id) => {
+    const own = terminals.get(terminalId)?.purpose.value.trim() ?? '';
+    return own ? { text: own, derived: false } : { text: derivedPurpose(terminalId), derived: true };
+  };
+  return { wiresAt, coreUses, behind, goalLabel, coreEnds, potentialUses, terminalPurpose };
 }
 
 export type WireViews = ReturnType<typeof wireViews>;

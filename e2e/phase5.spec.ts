@@ -196,10 +196,12 @@ test('Projektdaten, Logo, Schriftfeld, Revision und vollständige Schrankdokumen
   await page.getByRole('button', { name: 'Drucken / PDF' }).click();
   await dialog.getByLabel('Ausgewählte Schränke').check();
   const pages = await pdfTexts(page, () => dialog.getByRole('link', { name: 'PDF erstellen' }).click());
-  // Deckblatt, Verzeichnis, Revisionen, Stromlaufplan, Sicherungslegende, Stückliste, Farben.
-  expect(pages).toHaveLength(7);
-  expect(pages[3]).toContain('-1F3');
-  expect(pages[4]).toContain('Sicherungslegende');
+  // Deckblatt, Verzeichnis, Revisionen, Symbolverzeichnis, Stromlaufplan, Sicherungslegende, Stückliste, Farben.
+  expect(pages).toHaveLength(8);
+  expect(pages[3]).toContain('Symbolverzeichnis');
+  expect(pages[3]).toContain('Sicherung|');
+  expect(pages[4]).toContain('-1F3');
+  expect(pages[5]).toContain('Sicherungslegende');
   expect(pages[0]).toContain('Werk 2');
   expect(pages[1]).toContain('Inhaltsverzeichnis');
   expect(pages[2]).toContain('Erstausgabe');
@@ -207,6 +209,7 @@ test('Projektdaten, Logo, Schriftfeld, Revision und vollständige Schrankdokumen
   expect(pages.at(-1)).toContain('WS-DBL');
   for (const t of pages) expect(t).toContain('Muster AG');
   await expect(dialog.getByLabel('Farben')).toBeChecked();
+  await expect(dialog.getByLabel('Symbolverzeichnis')).toBeChecked();
   await dialog.getByLabel('Stückliste').uncheck();
   await dialog.getByLabel('Gesamte Anlage').check();
   const all = await pdfTexts(page, () => dialog.getByRole('link', { name: 'PDF erstellen' }).click());

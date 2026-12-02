@@ -164,6 +164,7 @@ Unter «Projektdaten», Abschnitt **Farben** (nur im Bereich «Ganzes Projekt»)
 
 - «Projektdaten»: Angaben für Deckblatt und Schriftfeld, Logo, Revisionen, Farbtabelle, Schriftfeldvorlage.
 - Der Standort eines Schranks steht in der Schriftfeldvorlage als `{building}`, `{section}` und `{room}` zur Verfügung. Das Deckblatt des Schranks führt ausgefüllte Angaben auf.
+- **Symbolverzeichnis:** Beim Drucken je Schrank ein Blatt «Symbolverzeichnis» (Nummer Y1, Y2 …) nach den Revisionen, vor den Stromlaufplänen: jedes in diesem Schrank gezeichnete Symbol einmal als Zeichnung mit Name, Kennbuchstabe und Gruppe, sortiert nach Gruppe und Name. Grosse Symbole sind verkleinert, die Zeichnung ist nicht masshaltig; bei Gerätekästen und Herstellersymbolen stehen keine Anschlussnamen. Ohne Symbole entfällt das Blatt; im Drucken-Dialog lässt es sich abwählen.
 - «Legenden»: Schrank und Legende wählen, Angaben direkt in der Tabelle ergänzen, Spalten anpassen, als PDF oder CSV ausgeben.
 - «Listen»: Stückliste und Kabelliste.
 - Das Blatt **Farben** führt in der Dokumentation jedes Schranks alle Einträge der Farbtabelle mit Kürzel, Farbmuster und Nutzung (Blätter F1, F2, …, nach der Stückliste). Bei leerer Tabelle entfällt es; schwarzweiss steht anstelle des Musters das Kürzel.

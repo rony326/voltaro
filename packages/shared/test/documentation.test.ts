@@ -163,20 +163,20 @@ describe('Zusammenstellung', () => {
     p.setting('rev:2', { location: p.s2.id, index: 'B', date: '1.12.2026', text: 'NURS2', by: 'BK' });
     return { p, a, b, c };
   };
-  it('ordnet je Schrank Deckblatt, Verzeichnis, Revisionen, Pläne, Klemmenplan, Legende, Listen mit eigener Blattfolge', () => {
+  it('ordnet je Schrank Deckblatt, Verzeichnis, Revisionen, Symbole, Pläne, Klemmenplan, Legende, Listen mit eigener Blattfolge', () => {
     const { p } = full();
     const sheets = S.buildDocumentation(p.context(), { locations: [p.s1.id] });
-    expect(sheets.map((s) => s.part)).toEqual(['cover', 'toc', 'revisions', 'schematics', 'schematics', 'terminals', 'legends', 'parts']);
+    expect(sheets.map((s) => s.part)).toEqual(['cover', 'toc', 'revisions', 'symbols', 'schematics', 'schematics', 'terminals', 'legends', 'parts']);
     expect(new Set(sheets.map((s) => s.section))).toEqual(new Set(['=A1+S1 Schrank +S1']));
-    expect(texts(sheets[0]!)).toEqual(expect.arrayContaining(['Förderanlage', '1 / 8']));
-    expect(texts(sheets[3]!)).toEqual(expect.arrayContaining(['Blatt 1', '4 / 8']));
+    expect(texts(sheets[0]!)).toEqual(expect.arrayContaining(['Förderanlage', '1 / 9']));
+    expect(texts(sheets[4]!)).toEqual(expect.arrayContaining(['Blatt 1', '5 / 9']));
     // Das Verzeichnis nennt die Blattfolge, auf der jedes Blatt steht.
     const toc = texts(sheets[1]!);
     const at = toc.indexOf('Einspeisung');
-    expect(toc.slice(at - 2, at)).toEqual(['4', '1']);
+    expect(toc.slice(at - 2, at)).toEqual(['5', '1']);
     expect(sheets.flatMap(texts)).not.toContain('NURS2');
     // Der Verweis in den anderen Schrank ist auch allein verständlich.
-    expect(texts(sheets[3]!).some((t) => t.startsWith('→ +S2/1.'))).toBe(true);
+    expect(texts(sheets[4]!).some((t) => t.startsWith('→ +S2/1.'))).toBe(true);
   });
   it('Tabellenblätter haben keine Zeilen A–F; der Klemmenplan folgt dem Verweisformat', () => {
     const { p } = full();
@@ -324,5 +324,129 @@ describe('Blatt «Farben»', () => {
     expect(sheets.length).toBeGreaterThan(1);
     expect(sheets.map((s) => s.number)).toEqual(sheets.map((_, i) => `F${i + 1}`));
     expect(sheets.flatMap(samples)).toHaveLength(80);
+  });
+});
+
+describe('Blatt «Symbolverzeichnis»', () => {
+  const legend = (p: ReturnType<typeof plant>, cabinet = p.s1) => S.symbolLegend(p.context(), cabinet.id);
+  const names = (p: ReturnType<typeof plant>, cabinet = p.s1) => legend(p, cabinet).rows.map((r) => r.cells[1]);
+  const symbolSheets = (p: ReturnType<typeof plant>, options: S.DocOptions = {}) => S.buildDocumentation(p.context(), { locations: [p.s1.id], ...options }).filter((s) => s.part === 'symbols');
+
+  it('listet die Symbole des Schranks einmal, nach Gruppe und Name, mit Kennbuchstabe', () => {
+    const p = plant();
+    const a = p.page(p.s1, '1'), b = p.page(p.s1, '2'), c = p.page(p.s2, '1');
+    a.place('ls-1p', 60, 60); a.place('ls-1p', 100, 60); b.place('schliesser', 60, 60); b.place('klemme', 100, 100); b.place('erde', 60, 120);
+    c.place('hauptkontakte-3p', 60, 60);
+    const table = legend(p);
+    expect(table.columns.map((x) => x.label)).toEqual(['Symbol', 'Name', 'Kennbuchstabe', 'Gruppe']);
+    const found = table.rows.map((r) => [r.cells[1], r.cells[2], r.cells[3]]);
+    expect(found).toEqual([...found].sort((x, y) => x[2]!.localeCompare(y[2]!, 'de-CH') || x[0]!.localeCompare(y[0]!, 'de-CH')));
+    expect(found).toEqual(expect.arrayContaining([['Leitungsschutzschalter 1-polig', 'F', 'Schutzorgane'], ['Schliesser', 'K', 'Kontakte'], ['Klemme', 'X', 'Klemmen und Stecker']]));
+    expect(names(p).filter((n) => n === 'Leitungsschutzschalter 1-polig')).toHaveLength(1);
+    expect(names(p)).not.toContain('Hauptkontakte 3-polig');
+    expect(names(p, p.s2)).toEqual(['Hauptkontakte 3-polig']);
+    expect(table.rows.every((r) => r.symbol?.cell === 0 && r.symbol.shapes.length > 0 && r.cells[0] === '')).toBe(true);
+  });
+  it('lässt den Kennbuchstaben leer, wo das Symbol keinen hat, und folgt der Übersteuerung des Projekts', () => {
+    const p = plant();
+    const a = p.page(p.s1, '1');
+    a.place('ls-1p', 60, 60); a.place('erde', 100, 60);
+    expect(legend(p).rows.map((r) => r.cells[2])).toContain('');
+    p.setting('letter:basis:ls-1p', 'FC');
+    expect(legend(p).rows.find((r) => r.cells[1] === 'Leitungsschutzschalter 1-polig')!.cells[2]).toBe('FC');
+  });
+  it('zeigt eine Gerätekasten-Zeichnung ohne Anschlussnamen', () => {
+    const p = plant();
+    const box = S.deviceBox({ id: 'kasten:x', name: 'Mein Gerät', category: 'Gerätekasten', letter: 'K', top: ['L', 'N'], bottom: ['A', 'B'] });
+    S.insertFragment(p.page(p.s1, '1').target, A, S.symbolFragment(box), [6000, 6000]);
+    const row = legend(p).rows[0]!;
+    expect(row.cells.slice(1)).toEqual(['Mein Gerät', 'K', 'Gerätekasten']);
+    expect(row.symbol!.shapes.flatMap((s) => (s.t === 'text' ? [s.text] : []))).toEqual([]);
+  });
+
+  describe('Zeichnung', () => {
+    const box = { x: 1000, y: 2000, w: 4000, h: 1400 };
+    const inside = (shapes: S.Shape[]) => { const b = S.shapeBounds(shapes)!; return b[0] >= box.x - 1 && b[1] >= box.y - 1 && b[2] <= box.x + box.w + 1 && b[3] <= box.y + box.h + 1; };
+    it('verkleinert Grosses samt Schrift, ohne das Seitenverhältnis zu ändern', () => {
+      const big = S.LIBRARY.find((s) => s.id === 'basis:motorschutz-3p')!.geometry;
+      const [x1, y1, x2, y2] = S.shapeBounds(big)!;
+      const fitted = S.fitShapes(big, box);
+      const [fx1, fy1, fx2, fy2] = S.shapeBounds(fitted)!;
+      expect(inside(fitted)).toBe(true);
+      expect((fx2 - fx1) / (fy2 - fy1)).toBeCloseTo((x2 - x1) / (y2 - y1), 1);
+      expect(fy2 - fy1).toBeLessThanOrEqual(box.h + 1);
+      const text = (g: S.Shape[]) => g.flatMap((s) => (s.t === 'text' ? [s.size] : []))[0]!;
+      expect(text(fitted)).toBeLessThan(text(big));
+    });
+    it('vergrössert Kleines nie und stellt es mittig', () => {
+      const small = S.LIBRARY.find((s) => s.id === 'basis:klemme')!.geometry;
+      const [x1, , x2] = S.shapeBounds(small)!;
+      const fitted = S.fitShapes(small, box);
+      const [fx1, fy1, fx2, fy2] = S.shapeBounds(fitted)!;
+      expect(fx2 - fx1).toBeCloseTo(x2 - x1, 0);
+      expect((fx1 + fx2) / 2).toBeCloseTo(box.x + box.w / 2, 0);
+      expect((fy1 + fy2) / 2).toBeCloseTo(box.y + box.h / 2, 0);
+    });
+    it('verträgt Formen ohne Ausdehnung und leere Listen', () => {
+      expect(S.shapeBounds([])).toBeNull();
+      expect(S.fitShapes([], box)).toEqual([]);
+      const dot: S.Shape[] = [{ t: 'circle', c: [5, 5], r: 1 }];
+      expect(inside(S.fitShapes(dot, box))).toBe(true);
+    });
+    it('liegt im Blatt innerhalb der Symbolspalte', () => {
+      const p = plant();
+      const a = p.page(p.s1, '1');
+      a.place('ls-3p', 60, 60); a.place('motorschutz-3p', 100, 60);
+      const [sheet] = symbolSheets(p);
+      const drawn = sheet!.draw().shapes;
+      const columnRight = drawn.filter((s) => s.t === 'line' && s.pts.length === 2 && s.pts[0]![0] === s.pts[1]![0] && s.w === 15).map((s) => (s.t === 'line' ? s.pts[0]![0] : 0)).sort((x, y) => x - y)[0]!;
+      const left = S.FRAME.left;
+      const symbolShapes = drawn.filter((s) => s.t === 'line' && s.w !== 15 && s.w !== 50 && s.pts.every((pt) => pt[0] > left && pt[0] < columnRight));
+      expect(symbolShapes.length).toBeGreaterThan(0);
+    });
+  });
+
+  describe('Teil der Dokumentation', () => {
+    it('steht nach den Revisionen, vor den Stromlaufplänen, und im Inhaltsverzeichnis', () => {
+      expect(S.DOC_PARTS.slice(2, 5)).toEqual(['revisions', 'symbols', 'schematics']);
+      expect(S.PART_NAMES.symbols).toBe('Symbolverzeichnis');
+      const p = plant();
+      p.page(p.s1, '1').place('ls-1p', 60, 60);
+      const sheets = S.buildDocumentation(p.context(), { locations: [p.s1.id] });
+      const order = sheets.map((s) => s.part);
+      expect(order.indexOf('symbols')).toBe(order.indexOf('schematics') - 1);
+      const toc = texts(sheets.find((s) => s.part === 'toc')!);
+      expect(toc.filter((t) => t === 'Symbolverzeichnis')).toHaveLength(2);
+      expect(toc).toContain('Y1');
+    });
+    it('erscheint in jeder Schrankdokumentation mit deren Symbolen und lässt sich abwählen', () => {
+      const p = plant();
+      p.page(p.s1, '1').place('ls-1p', 60, 60);
+      p.page(p.s2, '1').place('schliesser', 60, 60);
+      const all = S.buildDocumentation(p.context()).filter((s) => s.part === 'symbols');
+      expect(all.map((s) => s.section)).toEqual(['=A1+S1 Schrank +S1', '=A1+S2 Schrank +S2']);
+      expect(all.map((s) => texts(s).includes('Schliesser'))).toEqual([false, true]);
+      expect(symbolSheets(p, { parts: ['symbols'] }).map((s) => s.number)).toEqual(['Y1']);
+      expect(symbolSheets(p, { parts: ['schematics'] })).toEqual([]);
+    });
+    it('entfällt ohne Symbole', () => {
+      const p = plant();
+      p.page(p.s1, '1');
+      expect(symbolSheets(p)).toEqual([]);
+    });
+    it('verteilt viele Symbole auf Blätter, ohne Zeilen zu verlieren, und jede Zeile ist hoch genug für die Zeichnung', () => {
+      const p = plant();
+      const a = p.page(p.s1, '1');
+      for (const s of S.LIBRARY.filter((x) => x.id !== 'basis:klemmenkasten')) S.insertFragment(a.target, A, S.symbolFragment(s), [6000, 6000]);
+      const table = legend(p);
+      expect(table.rows.length).toBe(S.LIBRARY.length);
+      const { pages } = S.paginateTable('A3L', table.columns, table.rows);
+      expect(pages.length).toBeGreaterThan(1);
+      expect(pages.flat().map((x) => x.row)).toEqual(table.rows);
+      expect(pages.flat().every((x) => x.height >= S.SYMBOL_ROW)).toBe(true);
+      const sheets = symbolSheets(p);
+      expect(sheets.map((s) => s.number)).toEqual(sheets.map((_, i) => `Y${i + 1}`));
+      expect(sheets.flatMap(texts).filter((t) => t === 'Schliesser')).toHaveLength(1);
+    });
   });
 });

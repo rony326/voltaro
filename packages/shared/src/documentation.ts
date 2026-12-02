@@ -1,21 +1,23 @@
 import type * as Y from 'yjs';
 import type { DeviceData, PageFormat } from './entities';
 import { buildTree, byOrder, type LocationNode, type PlantNode } from './index-doc';
+import type { Pt } from './geometry';
 import type { Id } from './ids';
 import { fitImage, textWidth, wrapText, type Image } from './layout';
 import { emptyPage, FRAME, pathCount, rowCount, SHEETS, type PageModel } from './page';
 import { FIELD_LABELS, fieldValues, LEGEND_FIELD_NAMES, legendColumns, readLegends, readLogo, readRevisions, SITE_LABELS, TITLE_HEIGHT, titleTemplate, type Legend, type Logo } from './project-data';
 import { refFormat, type Project, type ProjectDevice } from './refs';
 import { pageShapes, sheetImages, sheetShapes, type TitleInfo } from './scene';
+import { symbolLetter } from './fragment';
 import { entryLook, readWireCodes, sortedWireColors } from './wire-colors';
 import type { Shape, SymbolDef } from './symbols';
 import { terminalPlan, terminalPlanSheets } from './terminal-plan';
 import { T } from './texts';
 
-export const DOC_PARTS = ['cover', 'toc', 'revisions', 'schematics', 'terminals', 'legends', 'parts', 'colors', 'cables'] as const;
+export const DOC_PARTS = ['cover', 'toc', 'revisions', 'symbols', 'schematics', 'terminals', 'legends', 'parts', 'colors', 'cables'] as const;
 export type DocPart = (typeof DOC_PARTS)[number];
 export const PART_NAMES: Record<DocPart, string> = {
-  cover: 'Deckblatt', toc: 'Inhaltsverzeichnis', revisions: 'Revisionstabelle', schematics: 'Stromlaufpläne', terminals: 'Klemmenpläne', legends: 'Legenden', parts: 'Stückliste', colors: T.colorTable, cables: 'Kabelliste',
+  cover: 'Deckblatt', toc: 'Inhaltsverzeichnis', revisions: 'Revisionstabelle', symbols: 'Symbolverzeichnis', schematics: 'Stromlaufpläne', terminals: 'Klemmenpläne', legends: 'Legenden', parts: 'Stückliste', colors: T.colorTable, cables: 'Kabelliste',
 };
 
 export interface DocContext {
@@ -39,7 +41,11 @@ const natural = (a: string, b: string) => a.localeCompare(b, 'de-CH', { numeric:
 export interface Column { label: string; width: number }
 /** Farbmuster anstelle des Texts der Zelle `cell`, gezeichnet wie eine Leitung dieser Farbe. */
 export interface Swatch { cell: number; color: string; color2?: string }
-export interface TableRow { cells: string[]; to?: string; swatch?: Swatch }
+/** Zeichnung des Symbols in der Zelle `cell`, eingepasst in das Feld der Zelle (`fitShapes`). */
+export interface SymbolPicture { cell: number; shapes: Shape[] }
+export interface TableRow { cells: string[]; to?: string; swatch?: Swatch; symbol?: SymbolPicture }
+/** Mindesthöhe einer Zeile mit Symbolzeichnung in 1/100 mm. */
+export const SYMBOL_ROW = 1700;
 const TEXT = 250, LINE = 340, PAD = 130;
 
 /** Verteilt Zeilen mit Umbruch auf Blätter. Die Spaltenbreiten werden auf die Blattbreite gestreckt. */
@@ -52,12 +58,44 @@ export function paginateTable(format: PageFormat, columns: Column[], rows: Table
   let used = 0;
   for (const row of rows) {
     const lines = row.cells.map((cell, i) => wrapText(cell, widths[i]! - 2 * PAD, TEXT));
-    const height = Math.max(1, ...lines.map((l) => l.length)) * LINE + PAD;
+    const height = Math.max(Math.max(1, ...lines.map((l) => l.length)) * LINE + PAD, row.symbol ? SYMBOL_ROW : 0);
     if (used + height > available && pages.at(-1)!.length) { pages.push([]); used = 0; }
     pages.at(-1)!.push({ row, lines, height });
     used += height;
   }
   return { widths, pages };
+}
+
+/** Umschliessendes Rechteck `[x1, y1, x2, y2]`; Schrift nach ihrer geschätzten Breite. `null` ohne Formen. */
+export function shapeBounds(shapes: Shape[]): [number, number, number, number] | null {
+  const pts = shapes.flatMap((s): Pt[] => {
+    if (s.t === 'line') return s.pts;
+    if (s.t === 'text') {
+      const width = textWidth(s.text, s.size);
+      if (s.vertical) return [[s.at[0] - s.size, s.at[1] - width], [s.at[0], s.at[1]]];
+      const left = s.anchor === 'start' ? s.at[0] : s.anchor === 'end' ? s.at[0] - width : s.at[0] - width / 2;
+      return [[left, s.at[1] - s.size], [left + width, s.at[1]]];
+    }
+    return [[s.c[0] - s.r, s.c[1] - s.r], [s.c[0] + s.r, s.c[1] + s.r]];
+  });
+  if (!pts.length) return null;
+  const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+}
+
+/** Passt Formen mittig in ein Feld ein: verkleinert, nie vergrössert, Seitenverhältnis bleibt. */
+export function fitShapes(shapes: Shape[], box: { x: number; y: number; w: number; h: number }): Shape[] {
+  const bounds = shapeBounds(shapes);
+  if (!bounds) return [];
+  const [x1, y1, x2, y2] = bounds;
+  const scale = Math.min(1, box.w / Math.max(1, x2 - x1), box.h / Math.max(1, y2 - y1));
+  const [cx, cy] = [(x1 + x2) / 2, (y1 + y2) / 2];
+  const move = ([x, y]: Pt): Pt => [Math.round(box.x + box.w / 2 + (x - cx) * scale), Math.round(box.y + box.h / 2 + (y - cy) * scale)];
+  return shapes.map((s): Shape => {
+    if (s.t === 'line') return { ...s, pts: s.pts.map(move), ...(s.w ? { w: Math.max(10, Math.round(s.w * scale)) } : {}) };
+    if (s.t === 'text') return { ...s, at: move(s.at), size: Math.max(50, Math.round(s.size * scale)) };
+    return { ...s, c: move(s.c), r: Math.max(1, Math.round(s.r * scale)) };
+  });
 }
 
 function drawTable(columns: Column[], widths: number[], chunk: ReturnType<typeof paginateTable>['pages'][number]): Shape[] {
@@ -78,7 +116,9 @@ function drawTable(columns: Column[], widths: number[], chunk: ReturnType<typeof
       if (row.swatch?.cell === i) {
         const { color, color2 } = row.swatch, middle = y + 220;
         shapes.push({ t: 'line', pts: [[starts[i]! + PAD, middle], [starts[i]! + widths[i]! - PAD, middle]], color, ...(color2 ? { color2 } : {}) });
-      } else cell.forEach((line, n) => shapes.push({ t: 'text', at: [starts[i]! + PAD, y + 300 + n * LINE], text: line, size: TEXT, anchor: 'start', ...(row.to ? { to: row.to } : {}) }));
+      } else if (row.symbol?.cell === i) {
+        shapes.push(...fitShapes(row.symbol.shapes, { x: starts[i]! + PAD, y: y + PAD, w: widths[i]! - 2 * PAD, h: height - 2 * PAD }));
+      } else cell.forEach((line, n) => shapes.push({ t: 'text', at: [starts[i]! + PAD, (row.symbol ? y + height / 2 + 90 - ((cell.length - 1) * LINE) / 2 : y + 300) + n * LINE], text: line, size: TEXT, anchor: 'start', ...(row.to ? { to: row.to } : {}) }));
     });
     y += height;
     shapes.push({ t: 'line', w: 15, pts: [[left, y], [right, y]] });
@@ -125,6 +165,22 @@ export function legendTable(context: DocContext, locationId: Id, legend: Legend)
     devices: chosen.map((d) => d.device.id),
     rows: chosen.map(({ device, symbol, ref }) => ({ cells: columns.map(({ field }) => (field === 'tag' ? device.tag.value : field === 'symbol' ? (symbol?.name ?? '') : field === 'pageRef' ? ref : data(device, field))) })),
   };
+}
+
+/** Symbole der Darstellungen in diesem Schrank, je Kennung einmal (neueste Fassung), nach Gruppe und Name. */
+export function symbolLegend(context: DocContext, locationId: Id): ListTable {
+  const chosen = new Map<string, SymbolDef>();
+  for (const l of context.project.placements.values()) {
+    if (l.locationId !== locationId || !l.symbol || l.symbol.id.startsWith('system:')) continue;
+    const known = chosen.get(l.symbol.id);
+    if (!known || known.version < l.symbol.version) chosen.set(l.symbol.id, l.symbol);
+  }
+  const rows = [...chosen.values()].sort((a, b) => a.category.localeCompare(b.category, 'de-CH') || natural(a.name, b.name)).map((s): TableRow => ({
+    cells: ['', s.name, symbolLetter(context.indexDoc, s), s.category],
+    // Wie in der Auswahl: Namen in Gerätekästen stehen an den Anschlüssen und wären verkleinert unlesbar.
+    symbol: { cell: 0, shapes: s.geometry.filter((g) => s.pinLabels !== 'none' || g.t !== 'text') },
+  }));
+  return { columns: [{ label: 'Symbol', width: 12 }, { label: 'Name', width: 46 }, { label: 'Kennbuchstabe', width: 14 }, { label: 'Gruppe', width: 28 }], rows };
 }
 
 export function cableList(context: DocContext, locationId: Id): ListTable {
@@ -244,6 +300,7 @@ export function buildDocumentation(context: DocContext, options: DocOptions = {}
         rows: revisions.map((r) => ({ cells: [r.index, r.date, r.text, r.by] })),
       }));
     }
+    if (parts.has('symbols')) { const table = symbolLegend(context, location.id); if (table.rows.length) content.push(...tableSheets('symbols', 'A3L', PART_NAMES.symbols, 'Y', table)); }
     if (parts.has('schematics')) for (const page of location.pages) {
       if (page.type !== 'schematic' || (options.pages && !options.pages.includes(page.id))) continue;
       const paths = pathCount(indexDoc, location, page.format), rows = rowCount(indexDoc, location, page.format);

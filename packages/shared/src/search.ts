@@ -64,8 +64,9 @@ export function searchProject(project: Project, query: string, options: { locati
     const drawn = project.byDevice.get(t.stripId)?.find((l) => l.placement.t === t.id);
     const strip = project.devices.get(t.stripId)?.tag.value ?? '?';
     if (!drawn) continue;
-    add(score(q, [`${strip}:${t.number.value}`, `${strip} ${t.number.value}`]), {
-      kind: 'terminal', text: `${strip}:${t.number.value}`, detail: '', where: `${locationTag(drawn.locationId)} / ${project.pageRef(drawn.pageId, drawn.path)}`,
+    const purpose = project.terminalPurpose(t.id).text;
+    add(score(q, [`${strip}:${t.number.value}`, `${strip} ${t.number.value}`, purpose]), {
+      kind: 'terminal', text: `${strip}:${t.number.value}`, detail: purpose, where: `${locationTag(drawn.locationId)} / ${project.pageRef(drawn.pageId, drawn.path)}`,
       target: element(drawn.pageId, drawn.placement.id),
     }, drawn.locationId, drawn.pageId);
   }

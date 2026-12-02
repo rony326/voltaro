@@ -9,7 +9,7 @@ import type { RailViews } from './rails';
 import type { WireViews } from './wires';
 import { parseRef, wireKey, type Annotation, type Located, type Project } from './types';
 
-export function annotationViews(v: ViewContext, { railTargets }: RailViews, { goalLabel }: WireViews): Project['annotations'] {
+export function annotationViews(v: ViewContext, { railTargets }: RailViews, { goalLabel, terminalPurpose }: WireViews): Project['annotations'] {
   const { pages, index, devices, where, fn, incoming, refText, byDeviceGet, pinName, endName } = v;
   // Klemme und Ader am Ziel, damit der Verweis im Einzeldruck eines Schranks verständlich bleibt.
   const targetDetail = (target: Located, fromPage: Id) => {
@@ -73,6 +73,11 @@ export function annotationViews(v: ViewContext, { railTargets }: RailViews, { go
         annotate(`mirror:${contact.placement.id}`, at, `${pins.length > 3 ? `${pins[0]}…${pins.at(-1)}` : pins.join('/')}  ${refText(l.pageId, contact)}`, 'ref', { anchor: 'end', jump: jumpTo(contact) });
       }
       else if (fn(l) === 'contact') annotate('coil', [-350, 300], `(${refText(l.pageId, coil)})`, 'ref', { anchor: 'end', jump: jumpTo(coil) });
+    }
+    // Einzelne Klemme: ihr Verwendungszweck rechts neben dem Klemmenkreis (Kästchen eines Blocks: kein Platz).
+    if (fn(l) === 'terminal' && l.placement.t && !isBlockBox(l.placement.s)) {
+      const { text } = terminalPurpose(l.placement.t);
+      if (text) annotate('purpose', [300, 80], text, 'info', { rotate: true });
     }
     // Klemmenblock: Kennzeichen links vom ersten Kästchen, Zweck der Leiste mittig darunter.
     if (isBlockBox(l.placement.s) && l.placement.d) {

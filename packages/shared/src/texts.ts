@@ -178,6 +178,7 @@ export const T = {
   poles: (n: number | null, auto: number | null) => (n === null ? `Pole: wie Gerät${auto ? ` (${auto})` : ''}` : `Pole: ${n}`),
   polesMissing: (n: number) => `${n} ${n === 1 ? 'Pol hat' : 'Pole haben'} kein Gegenstück (rot) und ${n === 1 ? 'wird' : 'werden'} nicht gezeichnet.`,
   polesSkipped: 'Phasen vor dem angeklickten Pol bleiben unverbunden (gestrichelt rot).',
+  terminalPurpose: 'Zweck', terminalOwnPurpose: 'Zweck der Klemme', terminalPurposeHint: 'Leer: Verwendungszweck des Schutzorgans, an dem die Klemme hängt.',
   searchHint: 'Kennzeichen, Klemme, Seite, Schrank, Potenzial oder Kabel', searchShortcut: 'Strg+K', searchEmpty: 'Nichts gefunden.',
   searchPages: (n: number) => (n === 1 ? '1 Seite' : `${n} Seiten`),
   searchKinds: { device: 'Betriebsmittel', terminal: 'Klemme', page: 'Seite', location: 'Schrank', potential: 'Potenzial', cable: 'Kabel' },

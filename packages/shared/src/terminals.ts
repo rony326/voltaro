@@ -6,11 +6,13 @@ import { byOrder, readEntities, readIndex } from './index-doc';
 import { newId, type Id } from './ids';
 import type { MvValue } from './mv';
 
-export interface Terminal { id: Id; stripId: Id; number: MvValue; order: string; kind: TerminalKind; level: number; reserve: boolean; bridge: string | null; deleted: boolean }
+export interface Terminal { id: Id; stripId: Id; number: MvValue;
+  /** Eigener Verwendungszweck; leer gilt der abgeleitete (`Project.terminalPurpose`). */
+  purpose: MvValue; order: string; kind: TerminalKind; level: number; reserve: boolean; bridge: string | null; deleted: boolean }
 
 export function readTerminals(doc: Y.Doc): Map<Id, Terminal> {
   return new Map(readEntities(doc, 'terminals', []).map(({ id, plain, mv }) => [id, {
-    id, stripId: plain.stripId as Id, number: mv('number'), order: plain.order as string, kind: plain.kind as TerminalKind,
+    id, stripId: plain.stripId as Id, number: mv('number'), purpose: mv('purpose'), order: plain.order as string, kind: plain.kind as TerminalKind,
     level: plain.level as number, reserve: plain.reserve as boolean, bridge: (plain.bridge as string | undefined) ?? null, deleted: plain.deletedAt != null,
   }]));
 }

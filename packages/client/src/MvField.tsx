@@ -16,9 +16,11 @@ interface Props {
   maxLength?: number;
   /** Schnellfenster: Die Statuszeile (Vorschlag oder fixiert) entfällt, Hinweise und Konflikte bleiben. */
   compact?: boolean;
+  /** Wird angezeigt, solange das Feld leer ist (etwa ein abgeleiteter Wert). */
+  placeholder?: string | undefined;
 }
 
-export function MvField({ session, handle, peers, issues, readOnly, kind, id, field, value, label, suggestions, bare, required, maxLength = 200, compact }: Props) {
+export function MvField({ session, handle, peers, issues, readOnly, kind, id, field, value, label, suggestions, bare, required, maxLength = 200, compact, placeholder }: Props) {
   const listId = useId();
   const [reason, setReason] = useState('');
   const doc: Y.Doc = handle.doc;
@@ -34,7 +36,7 @@ export function MvField({ session, handle, peers, issues, readOnly, kind, id, fi
   return (
     <div className="field">
       <label><span className={bare ? 'sr-only' : undefined}>{label ?? FIELD_NAMES[field] ?? field}</span>
-        <input {...live.bind} readOnly={readOnly} maxLength={maxLength} list={suggestions ? listId : undefined} />
+        <input {...live.bind} readOnly={readOnly} maxLength={maxLength} list={suggestions ? listId : undefined} placeholder={placeholder} />
       </label>
       {suggestions ? <datalist id={listId}>{suggestions.map((s) => <option key={s} value={s} />)}</datalist>
         : bare || compact ? null : value.mode === 'manual'

@@ -41,6 +41,8 @@ export function TerminalAssignment({ session, snap, state, id }: Props) {
         {!alive && <option value="">–</option>}{project.strip(strip.id).map((t) => <option key={t.id} value={t.id}>{t.number.value}{t.level ? ` (${T.level} ${t.level})` : ''}</option>)}
       </select></label>}
       {alive && <MvField key={alive.id} session={session} handle={session.open('loc', alive.locationId)} peers={session.open('loc', alive.locationId).peers} issues={project.issues} readOnly={snap.readOnly} kind="terminals" id={alive.id} field="number" value={alive.number} label={T.terminal + ' Nummer'} />}
+      {alive && <MvField key={`${alive.id}purpose`} session={session} handle={session.open('loc', alive.locationId)} peers={session.open('loc', alive.locationId).peers} issues={project.issues} readOnly={snap.readOnly} kind="terminals" id={alive.id} field="purpose"
+        value={alive.purpose.mode === 'manual' ? alive.purpose : { ...alive.purpose, value: '' }} label={T.terminalOwnPurpose} placeholder={project.terminalPurpose(alive.id).derived ? project.terminalPurpose(alive.id).text || T.terminalPurposeHint : undefined} />}
       {!snap.readOnly && <div className="actions">
         {strip && <button onClick={() => addTo(strip.id, strip.locationId)}>{T.addTerminal}</button>}
         <button onClick={addStrip}>{T.newStrip}</button>

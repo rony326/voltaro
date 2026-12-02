@@ -5,7 +5,7 @@ Wer vor Ort einen QR-Code im Verteiler scannt, bekommt das PDF der neuesten frei
 
 ## Ziele
 - Ein Link je Schrank, bleibt stabil und zeigt immer die neueste Freigabe (gedruckter Code veraltet nicht).
-- QR-Code auf dem Deckblatt der Schrankdokumentation, abschaltbar.
+- QR-Code auf dem Deckblatt der Schrankdokumentation, solange ein Link besteht (abschalten = Link widerrufen; kein eigener Schalter).
 
 ## Nicht-Ziele
 - Keine Lese-Seite, keine Projektübersicht, kein Link auf Entwürfe, Versionsstände oder den Editor.
@@ -15,7 +15,7 @@ Wer vor Ort einen QR-Code im Verteiler scannt, bekommt das PDF der neuesten frei
 Verworfen: B (kleine Lese-Seite mit Revisionsstand; mehr Aufwand), C (Projektlink; legt zu viel offen).
 
 ## Sicherheit (Sicherheitsfrage für PLAN §13)
-- Token: 32 Zufallsbytes, Base64url. In der Datenbank nur der SHA-256, nie das Token selbst. Das Token ist nur im Moment des Ausstellens sichtbar (Link und QR werden dann angezeigt/kopiert).
+- Token: 32 Zufallsbytes, Base64url, in der Datenbank gespeichert (Änderung gegenüber dem ersten Entwurf: nur ein Hash geht nicht, weil der Server den Link beim Freigeben ins Deckblatt drucken und Berechtigten erneut anzeigen muss). Das ist kein neues Risiko: dieselbe Datenbank enthält die freigegebenen PDFs selbst. Das Token erscheint nie in Protokollen und nur Bearbeitern und Admins in der Oberfläche.
 - Der Link liefert ausschliesslich das gespeicherte PDF der neuesten freigegebenen Revision des einen Schranks. Kein Pfad führt in Dokumente, Sync oder andere Routen.
 - Unbekannt, widerrufen, ersetzt oder noch keine Freigabe: dieselbe neutrale Antwort (404), damit man nichts erraten oder unterscheiden kann.
 - Eigene Begrenzung der Abrufe je IP und Minute; Antwort mit `Cache-Control: no-store`, `X-Robots-Tag: noindex`, `Content-Disposition` mit Schrank und Revision.

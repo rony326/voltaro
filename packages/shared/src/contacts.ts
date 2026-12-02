@@ -5,6 +5,7 @@ import type { Id } from './ids';
 import { flatEntries, resolveMv } from './mv';
 import { readPage, type PageModel } from './page';
 import type { Located, Project } from './refs';
+import { channelContactKey, channelKey, isChannelContactKey } from './channels';
 
 /**
  * Anschlussnummern der Hilfskontakte: Ordnungsziffer des Kontakts am Gerät, dahinter die Funktionsziffer des Symbols
@@ -103,16 +104,32 @@ export function planContactRenumber(project: Project, deviceId: Id): ContactRenu
   });
 }
 
-/** Doppelte Anschlussnummern je Gerät: gemeldet am ersten Kontakt in Blattreihenfolge, der eine Nummer wiederholt. */
+/**
+ * Doppelte Anschlussnummern je Gerät: gemeldet am ersten Kontakt in Blattreihenfolge, der eine Nummer wiederholt.
+ * Kanalkontakte zählen mit ihrem ganzen Kanal («Q1.1/Q1.2»): Ein Anschluss zweier Kanäle (COMMON) ist kein Doppel.
+ */
 export function contactDuplicates(contacts: Located[]): { at: Located; names: string[] } | null {
-  const seen = new Set<string>(), twice = new Set<string>();
+  // Einzelne Anschlussnamen gewöhnlicher Kontakte, gewählte Kanäle und die Namen gewöhnlicher Kontakte als ganzer Kanal.
+  const names = new Set<string>(), channels = new Set<string>(), wholes = new Set<string>(), twice = new Set<string>();
   let at: Located | undefined;
+  const hit = (n: string, l: Located) => { twice.add(n); at ??= l; };
   for (const l of contacts) {
-    const own = new Set(shownNames(l));
-    for (const n of own) if (seen.has(n)) { twice.add(n); at ??= l; }
-    for (const n of own) seen.add(n);
+    if (isChannelContactKey(l.placement.s)) {
+      const channel = channelContactKey(l);
+      if (!channel) continue;
+      // Auch ein gewöhnlicher Kontakt mit den Namen des Kanals (Q1.1/Q1.2 oder I2) belegt ihn.
+      if (channels.has(channel) || wholes.has(channel) || names.has(channel)) hit(channel, l);
+      channels.add(channel);
+      continue;
+    }
+    const own = new Set(shownNames(l)), whole = channelKey([...own]);
+    for (const n of own) if (names.has(n) || channels.has(n)) hit(n, l);
+    if (whole.includes('/') && channels.has(whole)) hit(whole, l);
+    for (const n of own) names.add(n);
+    wholes.add(whole);
   }
   return at ? { at, names: [...twice].sort((a, b) => a.localeCompare(b, 'de-CH', { numeric: true })) } : null;
 }
 
-export const isContact = (l: Located) => contactDigits(l.placement.s) !== null;
+/** Hilfskontakt oder Kanalkontakt: beide prüft die Doppelprüfung; nummeriert werden nur Hilfskontakte. */
+export const isContact = (l: Located) => contactDigits(l.placement.s) !== null || isChannelContactKey(l.placement.s);

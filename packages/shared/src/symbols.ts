@@ -1,25 +1,27 @@
 import { z } from 'zod';
 import type * as Y from 'yjs';
-import { coord, point } from './entities';
+import { COLOR_PATTERN, coord, point } from './entities';
 
 /** Symbolformat Version 1, dokumentiert in docs/symbolformat.md. Einheit 1/100 mm. */
 const anchor = z.enum(['start', 'middle', 'end']);
 const size = z.number().int().min(50).max(2000);
+/** Farbe `#rrggbb`; ohne Angabe schwarz, im Schwarzweiss-PDF immer schwarz. */
+const color = z.string().regex(COLOR_PATTERN).optional();
 export const shapeSchema = z.discriminatedUnion('t', [
-  z.object({ t: z.literal('line'), pts: z.array(point).min(2).max(500), closed: z.boolean().optional(), fill: z.boolean().optional(), w: size.or(z.number().int().min(10).max(49)).optional(), dash: z.boolean().optional() }),
-  z.object({ t: z.literal('circle'), c: point, r: z.number().int().min(1).max(100_000), fill: z.boolean().optional() }),
+  z.object({ t: z.literal('line'), pts: z.array(point).min(2).max(500), closed: z.boolean().optional(), fill: z.boolean().optional(), w: size.or(z.number().int().min(10).max(49)).optional(), dash: z.boolean().optional(), color }),
+  z.object({ t: z.literal('circle'), c: point, r: z.number().int().min(1).max(100_000), fill: z.boolean().optional(), color }),
   z.object({ t: z.literal('arc'), c: point, r: z.number().int().min(1).max(100_000), from: z.number(), to: z.number() }),
-  z.object({ t: z.literal('text'), at: point, text: z.string().max(200), size, anchor, vertical: z.boolean().optional(), /* Sprungziel im PDF */ to: z.string().max(80).optional() }),
+  z.object({ t: z.literal('text'), at: point, text: z.string().max(200), size, anchor, vertical: z.boolean().optional(), /* Sprungziel im PDF */ to: z.string().max(80).optional(), color }),
 ]);
 /** Form, wie sie ein Symbol speichert. */
 export type SymbolShape = z.infer<typeof shapeSchema>;
 type StoredLine = Extract<SymbolShape, { t: 'line' }>;
-/** Farbe `#rrggbb`, nur zur Laufzeit (Potenziale und Leitungen); ohne Angabe schwarz. */
-type Colored = { color?: string };
+/** Farbe `#rrggbb` zur Laufzeit (Potenziale und Leitungen); ohne Angabe schwarz. */
+type Colored = { color?: string | undefined };
 /**
- * Wie im Symbolformat; Linien dürfen zur Laufzeit zusätzlich strichpunktiert sein (Schienen, Leitungen), Linien,
- * Kreise und Texte farbig. Eine farbige Linie kann eine zweite Farbe tragen (`color2`): abwechselnde Abschnitte, bei
- * gestrichelten Linien abwechselnde Striche (`lineStrokes`). Das Symbolformat selbst kennt keine Farbe.
+ * Wie im Symbolformat; Linien dürfen zur Laufzeit zusätzlich strichpunktiert sein (Schienen, Leitungen). Linien,
+ * Kreise und Texte können farbig sein, im Symbol wie zur Laufzeit. Eine farbige Linie kann eine zweite Farbe tragen (`color2`): abwechselnde Abschnitte, bei
+ * gestrichelten Linien abwechselnde Striche (`lineStrokes`). Das Symbolformat kennt eine Farbe je Form, aber keine zweite.
  */
 export type Shape =
   | Extract<SymbolShape, { t: 'arc' }>
@@ -60,6 +62,8 @@ const FUNCTIONS: Record<string, SymbolFunction> = {
   'basis:schliesser-ansprech': 'contact', 'basis:schliesser-rueckfall': 'contact', 'basis:oeffner-ansprech': 'contact', 'basis:oeffner-rueckfall': 'contact',
   // Führen wie eine Spule die Hilfskontakte des Geräts im Kontaktspiegel.
   'basis:motorschutz-3p': 'coil', 'basis:ueberlastrelais-3p': 'coil',
+  // Kanal eines Gerätekastens im Strompfad (`channels.ts`).
+  'basis:kanalkontakt': 'contact',
 };
 /**
  * Funktion eines Symbols allein aus seinem Schlüssel: eigene Symbole tragen sie im Bibliotheksteil
@@ -68,8 +72,14 @@ const FUNCTIONS: Record<string, SymbolFunction> = {
 export function keyFunction(key: string): SymbolFunction {
   const id = key.split('@')[0]!;
   const suffix = /-(coil|contact|link|terminal|view):/.exec(id)?.[1] as SymbolFunction | undefined;
-  return FUNCTIONS[id] ?? suffix ?? 'other';
+  return FUNCTIONS[id] ?? suffix ?? (isChannelCarrier(id) ? 'coil' : 'other');
 }
+/**
+ * Gerätekästen, deren Kanäle sich Kanalkontakten zuordnen lassen (`channels.ts`). Sie führen wie eine Spule das Gerät an
+ * und tragen den Kontaktspiegel; Anschlussnummern 13/14 vergeben sie nur gewöhnlichen Hilfskontakten (`contacts.ts`).
+ */
+const CHANNEL_CARRIERS = ['loxone:', 'dmx4all:'];
+export const isChannelCarrier = (key: string): boolean => CHANNEL_CARRIERS.some((prefix) => key.startsWith(prefix));
 export const symbolFunction = (symbol: SymbolDef | undefined): SymbolFunction => (symbol ? keyFunction(symbol.id) : 'other');
 
 /** Kästchen eines Klemmenblocks (`terminal-blocks.ts`); eine Klemme wie `basis:klemme`, nur anders gezeichnet. */

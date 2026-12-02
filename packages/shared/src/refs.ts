@@ -8,7 +8,7 @@ import type { Id } from './ids';
 import { T } from './texts';
 import { schemeFor, suggestTag } from './naming';
 import { endpointKey, MAX_WIRES, pathAt, pathCount, type Connection, type Device, type Endpoint, type PageModel } from './page';
-import { isBlockBox, keyFunction, symbolFunction, type Shape, type SymbolDef, type SymbolFunction } from './symbols';
+import { isBlockBox, isChannelCarrier, keyFunction, symbolFunction, type Shape, type SymbolDef, type SymbolFunction } from './symbols';
 import type { Terminal } from './terminals';
 import { symbolLetter } from './fragment';
 import { blockGroups } from './terminal-blocks';
@@ -733,9 +733,13 @@ export class ProjectResolver {
       const group = l.placement.d ? byDeviceGet(l.placement.d) : undefined;
       const coil = group?.find((x) => fn(x) === 'coil');
       if (group && coil) {
+        // Ein Gerätekasten mit Kanälen trägt den Spiegel links, unter seinem Kennzeichen.
+        const tagAt = isChannelCarrier(l.placement.s) ? l.symbol?.tagAt?.at : undefined;
+        const at: Pt = tagAt ? [tagAt[0], tagAt[1] + 500] : [-150, 1100];
         if (coil.placement.id === l.placement.id) for (const contact of group.filter((x) => fn(x) === 'contact')) {
-          const pins = (contact.symbol?.pins ?? []).map((p) => pinName(contact, p.id));
-          annotate(`mirror:${contact.placement.id}`, [-150, 1100], `${pins.length > 3 ? `${pins[0]}…${pins.at(-1)}` : pins.join('/')}  ${refText(l.pageId, contact)}`, 'ref', { anchor: 'end', jump: jumpTo(contact) });
+          // Ein Kanal mit nur einem Anschluss hat einen leeren zweiten Namen.
+          const pins = [...new Set((contact.symbol?.pins ?? []).map((p) => pinName(contact, p.id)).filter(Boolean))];
+          annotate(`mirror:${contact.placement.id}`, at, `${pins.length > 3 ? `${pins[0]}…${pins.at(-1)}` : pins.join('/')}  ${refText(l.pageId, contact)}`, 'ref', { anchor: 'end', jump: jumpTo(contact) });
         }
         else if (fn(l) === 'contact') annotate('coil', [-350, 300], `(${refText(l.pageId, coil)})`, 'ref', { anchor: 'end', jump: jumpTo(coil) });
       }

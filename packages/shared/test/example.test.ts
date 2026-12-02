@@ -45,3 +45,22 @@ it('das Beispielprojekt zeigt die Vererbung der Aderfarben', () => {
   // Buskomponenten: zweifarbiger Eintrag für 0 V.
   expect(codes('Buskomponenten').includes('WS-DBL')).toBe(true);
 });
+
+it('das Beispielprojekt ordnet Relaisausgang Q1 des Miniservers einem Kanalkontakt im Strompfad zu', () => {
+  const { docs } = S.readProjectFile(new Uint8Array(fs.readFileSync('examples/beispiel.voltaro')));
+  const index = S.readIndex(docs.index);
+  expect(index.schemaVersion).toBe(S.SCHEMA_VERSION);
+  const symbols = S.readSymbols(docs.index);
+  expect([...symbols.keys()].filter((k) => k.startsWith('loxone:')).sort()).toEqual(['loxone:miniserver-compact@3', 'loxone:nano-di-tree@3', 'loxone:relay-extension@3']);
+  const devices = new Map([...docs.locations].flatMap(([locationId, d]) => [...S.readDevices(d)].map(([id, device]) => [id, { ...device, locationId }] as const)));
+  const terminals = new Map([...docs.locations].flatMap(([locationId, d]) => [...S.readTerminals(d)].map(([id, t]) => [id, { ...t, locationId }] as const)));
+  const project = S.resolveProject({ indexDoc: docs.index, index, symbols, devices, terminals, extracts: new Map([...docs.pages].map(([id, d]) => [id, S.extractPage(S.readPage(d))])) });
+  const pageOf = (name: string) => [...index.pages.values()].find((p) => p.name.value === name)!.id;
+  const contact = [...S.readPage(docs.pages.get(pageOf('Steuerung'))!).placements.values()].find((p) => S.isChannelContactKey(p.symbol))!;
+  expect(['1', '2'].map((pin) => contact.pinNames?.[pin]?.value)).toEqual(['Q1.1', 'Q1.2']);
+  const server = S.channelSource(project, contact.deviceId!)!;
+  expect([server.pageId, server.placement.s]).toEqual([pageOf('Buskomponenten'), 'loxone:miniserver-compact@3']);
+  const texts = (id: string) => (project.annotations.get(id) ?? []).map((a) => a.shape.text);
+  expect(texts(server.placement.id)).toEqual([expect.stringMatching(/^Q1\.1\/Q1\.2 {2}2\.\d+$/)]);
+  expect(texts(contact.id)).toEqual([expect.stringMatching(/^\(5\.\d+\)$/)]);
+});

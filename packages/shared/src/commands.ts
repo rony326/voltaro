@@ -77,7 +77,10 @@ export class Recorder {
     this.changes.push({ doc: this.doc, type: 'mv', kind, id, field, before, after: entry });
   }
 
-  /** Entfernt alle Einträge eines flach gespeicherten Felds; nur für die Umkehrung seines ersten Setzens. */
+  /**
+   * Entfernt alle Einträge eines flach gespeicherten Felds: für die Umkehrung seines ersten Setzens und «kein Kanal»
+   * (`channels.ts`), wo das Feld wieder den Namen aus dem Symbol zeigen soll.
+   */
   clearFlat(kind: EntityKind, id: Id, field: string): void {
     if (!isLazyField(kind, field)) throw new Error(`Kein flaches Feld: ${field}`);
     this.ctx.guard?.(this.doc, kind, id);
@@ -295,7 +298,9 @@ export function undoCommand(ctx: CommandContext, command: AppliedCommand): UndoR
           const previous = resolveMv(change.before).candidates[0];
           // Nur wenn der eigene Eintrag allein dasteht (oder das Feld noch fehlt). Der alte Wert wird als neuer Eintrag geschrieben.
           const own = change.after ? entries.length === 1 && entries[0]!.id === change.after.id : entries.length === 0;
-          if (own && previous) r.mv(change.kind, change.id, change.field, { ...previous, id: newId(), at: ctx.now(), by: ctx.userId });
+          // Ein geleertes Feld (`clearFlat`) erhält seinen Eintrag unverändert zurück: So findet ein späteres Undo des
+          // Befehls davor seinen eigenen Eintrag wieder.
+          if (own && previous) r.mv(change.kind, change.id, change.field, change.after === null ? previous : { ...previous, id: newId(), at: ctx.now(), by: ctx.userId });
           // Ein flaches Feld, das es vorher nicht gab, wird wieder entfernt.
           else if (own && change.after && change.before.length === 0 && isLazyField(change.kind, change.field)) r.clearFlat(change.kind, change.id, change.field);
           else skipped++;

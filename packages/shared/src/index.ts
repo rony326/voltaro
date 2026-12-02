@@ -19,6 +19,7 @@ export * from './terminal-blocks';
 export * from './naming';
 export * from './refs';
 export * from './contacts';
+export * from './channels';
 export * from './table';
 export * from './terminals';
 export * from './terminal-plan';

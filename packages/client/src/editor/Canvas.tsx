@@ -1,71 +1,27 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  symbolFunction, blockMembers, removeWithBlocks as sharedRemoveWithBlocks, placementTag, placementRating, placementPurpose, coilRefAt, coreLabel, sheetImages, add, branchShapes, connect, connectPoles, defaultPolesBetween, asPinTarget, canConnect, lineDash, placeRailSet, planPoles, poles, railSets, railBounds, railSetY, RAIL_PITCH, resizeRail, railShift, fullEnds, applySegmentMove, skippedPoles, connectionRoute, connectionShapes, createText, drawingArea, extractFragment, GRID, insertFragment, junctionDegrees, junctionShapes, moveElements, nearestOnPolyline,
-  findRoute, routedVia, type RouteEnd, LABEL_STEP, columnOffset, symbolKey, moveLabel, orientElements, placeLabel, placementShapes, railShapes, resolveEndpoint, route, segmentAt, segmentMove, moveSegment, SHEETS, sheetShapes, snap as toGrid, snapPoint, snapToField, T, transform, UNKNOWN_SYMBOL, readWireCodes, wireCodes, wireLooks, wireRoutes, wireStyles,
-  type Fragment, type Id, type PageModel, type PolePlan, type Pt, type Rot, type Shape, type TitleInfo, type WireTarget,
+  symbolFunction, blockMembers, removeWithBlocks as sharedRemoveWithBlocks, placementTag, placementRating, placementPurpose, coilRefAt, coreLabel, sheetImages, add,
+  branchShapes, lineDash, placeRailSet, railBounds, railSetY, RAIL_PITCH, resizeRail, railShift, applySegmentMove, connectionRoute,
+  connectionShapes, createText, drawingArea, GRID, insertFragment, junctionDegrees, junctionShapes, moveElements, columnOffset,
+  symbolKey, moveLabel, placeLabel, placementShapes, railShapes, route, segmentAt, segmentMove, moveSegment, SHEETS, sheetShapes,
+  snap as toGrid, snapPoint, snapToField, T, transform, UNKNOWN_SYMBOL, readWireCodes, wireCodes, wireLooks, wireRoutes, wireStyles, type Fragment,
+  type Id, type Pt, type Rot, type Shape, type TitleInfo,
 } from '@voltaro/shared';
 import type { ProjectSession, Snapshot } from '../session';
 import { Element, Shapes } from './elements';
 import { QuickMenu } from './QuickMenu';
 import { quickTarget, shouldOpenAfterInsert } from './quick-menu';
 import { noteUsed } from './palette-state';
-import { pinch, wheelScale, type Fingers, type View } from './pinch';
+import { pinch, type Fingers, type View } from './pinch';
 import type { PageState } from './usePage';
-import { pageRouting } from './routing';
+import { useViewport } from './useViewport';
+import { useWireTool } from './useWireTool';
+import { useEditorKeys } from './useEditorKeys';
+import { PeerOverlay, PoleHints, WireOverlay } from './Overlay';
+import { bounds, CLICK, LABEL_DRAG, shifted, toStep, type Anchor, type FieldSnap, type Gesture } from './gestures';
 
-type Gesture =
-  | { type: 'pan'; screen: Pt; view: View }
-  | { type: 'move'; screen: Pt; start: Pt; delta: Pt; ids: Id[]; anchor: Anchor | null; moved?: boolean }
-  /** Ein Teilstück quer ziehen. `path`: der Weg beim Anfassen, in dem `segment` zählt; `axis`: die Richtung des Ziehens. */
-  | { type: 'segment'; id: Id; segment: number; path: string; axis: 0 | 1; screen: Pt; start: Pt; offset: number; moved?: boolean }
-  | { type: 'box'; start: Pt; end: Pt; add: boolean }
-  /** Eine Beschriftung ziehen: `base` ist ihre Verschiebung beim Anfassen, `offset` die neue. Ein Klick springt bei Verweisen (`jump`). */
-  | { type: 'label'; id: Id; key: string; screen: Pt; start: Pt; base: Pt; offset: Pt; moved?: boolean; jump?: { pageId: Id; placementId: Id } }
-  | { type: 'resize'; id: Id; end: 'x1' | 'x2'; x: number };
+export type { FieldSnap };
 
-/** Welche Richtungen beim Platzieren und Verschieben auf die Feldmitte rasten. */
-export interface FieldSnap { row: boolean; column: boolean }
-/**
- * Lage des gegriffenen Elements; ein Abgriff einer Schiene behält deren Höhe (`row: false`). `offset`: Abstand des
- * Anschlusses, den «Spalte mittig» einrastet, rechts vom Einfügepunkt.
- */
-interface Anchor { pos: Pt; row: boolean; offset: number }
-
-let clipboard: Fragment | null = null;
-
-/** Bis zu so vielen Bildpunkten Bewegung bleibt ein Druck ein Klick (Leitungsteilstück, Einrasten auf Felder). */
-const CLICK = 4;
-/** Eine Beschriftung wird erst ab so vielen Bildpunkten gezogen; davor ist es ein Klick. */
-const LABEL_DRAG = 3;
-const toStep = (n: number) => Math.round(n / LABEL_STEP) * LABEL_STEP + 0;
-
-/**
- * Verschiebt eine Vorschau lokal; ins Dokument geschrieben wird erst beim Loslassen. Wie `moveElements`: Schienen nur
- * senkrecht, Abgriffe in der Höhe ihrer Schiene, waagrecht nur, wenn sie selbst ausgewählt sind.
- */
-export function shifted(model: PageModel, ids: Set<Id>, delta: Pt): PageModel {
-  const move = <E extends { id: Id; pos: Pt }>(map: Map<Id, E>) => new Map([...map].map(([id, e]) => [id, ids.has(id) ? { ...e, pos: add(e.pos, delta) } : e]));
-  const rails = new Map([...model.rails].map(([id, r]) => [id, ids.has(id) ? { ...r, y: r.y + delta[1] } : r]));
-  const junctions = new Map([...model.junctions].map(([id, j]) => {
-    const rail = j.railId ? rails.get(j.railId) : undefined;
-    if (!rail) return [id, ids.has(id) ? { ...j, pos: add(j.pos, delta) } : j];
-    return [id, { ...j, pos: [j.pos[0] + (ids.has(id) ? delta[0] : 0), rail.y] as Pt }];
-  }));
-  const connections = new Map([...model.connections].map(([id, c]) => {
-    const moving = [c.a, c.b].filter((e) => ids.has('junction' in e ? e.junction : e.placement)).length;
-    // Selbsttätig geführte Leitungen werden beim Loslassen neu gesucht; bis dahin die einfache Führung ohne Knicke.
-    if (moving === 1 && c.routed === 'auto') return [id, { ...c, via: [] }];
-    return [id, moving === 2 ? { ...c, via: c.via.map((p) => add(p, delta)) } : c];
-  }));
-  return { ...model, placements: move(model.placements), junctions, texts: move(model.texts), connections, rails };
-}
-
-function bounds(shapes: Shape[]): [number, number, number, number] {
-  const pts = shapes.flatMap((s): Pt[] => (s.t === 'line' ? s.pts : s.t === 'text' ? [] : [[s.c[0] - s.r, s.c[1] - s.r], [s.c[0] + s.r, s.c[1] + s.r]]));
-  const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
-  const x = Math.min(...xs) - 100, y = Math.min(...ys) - 100;
-  return [x, y, Math.max(...xs) - x + 100, Math.max(...ys) - y + 100];
-}
 
 export interface Navigation {
   jump: (pageId: Id, element: Id) => void;
@@ -79,16 +35,10 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
   const { page, handle, location, model, symbols, devices, selection, select, tool, setTool, peers } = state;
   const host = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
-  const [size, setSize] = useState({ w: 800, h: 600 });
-  const [view, setView] = useState<View>({ x: 0, y: 0, scale: 0.02 });
-  // Während einer Geste gilt `live`; die viewBox wird erst danach gesetzt (CSS-Transform ist flüssiger).
-  const live = useRef(view);
-  const commitTimer = useRef(0);
+  const { size, view, live, adjusted, apply, preview, fit, world } = useViewport(host, svg, page.format);
   const [gesture, setGesture] = useState<Gesture | null>(null);
   const gestureRef = useRef<Gesture | null>(null);
   const [cursor, setCursor] = useState<Pt>([0, 0]);
-  /** Begonnene Leitung; `refused`: Ein Abschluss scheiterte an einem vollen Anschluss. */
-  const [wire, setWire] = useState<{ from: WireTarget; at: Pt; via: Pt[]; refused?: boolean } | null>(null);
   const [rotation, setRotation] = useState<Rot>(0);
   const space = useRef(false);
   /** Aufliegende Finger (Bildschirmpunkte) und, solange zwei aufliegen, der Ausschnitt und die Lage beim Auflegen. */
@@ -142,62 +92,6 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
     group.children[1]!.setAttribute('transform', `translate(0 ${y})`);
   };
   useLayoutEffect(drawCross);
-  /** Solange nicht selbst verschoben oder gezoomt wurde, bleibt das ganze Blatt eingepasst. */
-  const adjusted = useRef(false);
-
-  const apply = useCallback((next: View) => {
-    live.current = next;
-    clearTimeout(commitTimer.current);
-    setView(next);
-    if (svg.current) svg.current.style.transform = '';
-  }, []);
-  const preview = useCallback((next: View, committed: View) => {
-    live.current = next;
-    const f = next.scale / committed.scale;
-    if (svg.current) svg.current.style.transform = `translate(${(committed.x - next.x) * next.scale}px, ${(committed.y - next.y) * next.scale}px) scale(${f})`;
-    clearTimeout(commitTimer.current);
-    commitTimer.current = window.setTimeout(() => apply(live.current), 150);
-  }, [apply]);
-  useLayoutEffect(() => { if (svg.current) svg.current.style.transform = ''; }, [view]);
-
-  const fit = useCallback((w: number, h: number) => {
-    const sheet = SHEETS[page.format];
-    const scale = Math.min((w - 20) / sheet.width, (h - 20) / sheet.height);
-    apply({ scale, x: (sheet.width - w / scale) / 2, y: (sheet.height - h / scale) / 2 });
-  }, [page.format, apply]);
-
-  useLayoutEffect(() => {
-    const el = host.current!;
-    adjusted.current = false;
-    const measure = () => { setSize({ w: el.clientWidth, h: el.clientHeight }); if (!adjusted.current) fit(el.clientWidth, el.clientHeight); };
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    measure();
-    return () => observer.disconnect();
-  }, [fit]);
-
-  useEffect(() => {
-    const el = host.current!;
-    const onWheel = (e: WheelEvent) => {
-      e.preventDefault();
-      adjusted.current = true;
-      const box = el.getBoundingClientRect();
-      const [sx, sy] = [e.clientX - box.left, e.clientY - box.top];
-      const v = live.current;
-      // Das Spreizen auf dem Trackpad kommt als Strg + Rad in kleinen Schritten.
-      const scale = wheelScale(v.scale, e.deltaY, e.ctrlKey);
-      preview({ scale, x: v.x + sx / v.scale - sx / scale, y: v.y + sy / v.scale - sy / scale }, view);
-    };
-    el.addEventListener('wheel', onWheel, { passive: false });
-    return () => el.removeEventListener('wheel', onWheel);
-  }, [view, preview]);
-
-  const world = (e: { clientX: number; clientY: number }): Pt => {
-    const box = host.current!.getBoundingClientRect();
-    const v = live.current;
-    return [Math.round(v.x + (e.clientX - box.left) / v.scale), Math.round(v.y + (e.clientY - box.top) / v.scale)];
-  };
-
   /** Was das Ziehen des Teilstücks ändert; `null`, wenn nichts oder der Weg inzwischen ein anderer ist. */
   const dragged = (g: Extract<Gesture, { type: 'segment' }>) => {
     const c = model.connections.get(g.id);
@@ -225,77 +119,8 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
   /** Wege, wie sie gezeichnet sind. */
   const routes = useMemo(() => wireRoutes(shown, symbols, potentials), [shown, symbols, potentials]);
 
-  /** Worauf eine Leitung an dieser Stelle trifft: ein Anschluss vor einem Punkt vor Leitung oder Schiene. */
-  const targetAt = (at: Pt): { target: WireTarget; at: Pt } => {
-    const tolerance = Math.max(160, 8 / live.current.scale);
-    const near = (p: Pt) => Math.hypot(p[0] - at[0], p[1] - at[1]);
-    let best: { target: WireTarget; at: Pt; d: number } | null = null;
-    const offer = (target: WireTarget, p: Pt, d = near(p)) => { if (d <= tolerance && (!best || d < best.d)) best = { target, at: p, d }; };
-    for (const p of model.placements.values()) for (const pin of symbols.get(p.symbol)?.pins ?? []) offer({ type: 'pin', placement: p.id, pin: pin.id }, resolveEndpoint(model, symbols, { placement: p.id, pin: pin.id })!.pos);
-    if (!best) for (const j of model.junctions.values()) offer({ type: 'junction', id: j.id }, j.pos);
-    if (!best) {
-      for (const c of model.connections.values()) {
-        const path = connectionRoute(model, symbols, c);
-        const hit = path && nearestOnPolyline(path, at);
-        if (!path || !hit) continue;
-        offer({ type: 'wire', connection: c.id, point: hit.point }, hit.point, hit.distance);
-        // Durchgeschlaufte Leitungen liegen neben ihrem Weg: Auch dort angefasst, wird auf dem Weg geteilt.
-        for (const [a, b] of segments(routes.paths.get(c.id) ?? [])) {
-          const seen = a[0] === b[0] || a[1] === b[1] ? nearestOnPolyline([a, b], at) : null;
-          const on = seen && seen.distance < hit.distance ? nearestOnPolyline(path, seen.point) : null;
-          if (seen && on) offer({ type: 'wire', connection: c.id, point: on.point }, on.point, seen.distance);
-        }
-      }
-      for (const r of model.rails.values()) {
-        const x = Math.min(r.x2, Math.max(r.x1, toGrid(at[0])));
-        if (at[0] >= r.x1 - tolerance && at[0] <= r.x2 + tolerance) offer({ type: 'rail', rail: r.id, x }, [x, r.y], Math.abs(at[1] - r.y) + Math.abs(at[0] - Math.min(r.x2, Math.max(r.x1, at[0]))));
-      }
-    }
-    const found = best as { target: WireTarget; at: Pt } | null;
-    return found ?? { target: { type: 'free', point: snapPoint(at) }, at: snapPoint(at) };
-  };
-
-  const terminals = snap.project.terminals;
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const routing = useMemo(() => pageRouting(state, terminals), [state.page, state.symbols, state.devices, terminals]);
-  /** Hindernisse der Seite, nur beim Verbinden berechnet. */
-  const field = useMemo(() => (tool.name === 'wire' ? routing.field(model, new Set()) : null), [tool.name, routing, model]);
-  /** Lage und Richtung eines Ziels für die Wegsuche. */
-  const routeEnd = (t: WireTarget, at: Pt): RouteEnd => {
-    const pin = t.type === 'pin' ? resolveEndpoint(model, symbols, t) : null;
-    return pin ? { at: pin.pos, dir: pin.dir } : { at: t.type === 'rail' ? [toGrid(t.x), model.rails.get(t.rail)?.y ?? at[1]] : at, dir: null };
-  };
-  /** Gesuchter Weg einer einpoligen Leitung; `null` = einfache Führung. */
-  const search = (from: WireTarget, fromAt: Pt, to: WireTarget, toAt: Pt, via: Pt[]) => (field ? findRoute(field, routeEnd(from, fromAt), routeEnd(to, toAt), via) : null);
-  /** Polzahl: gewählt, sonst aus beiden Zielen (`defaultPolesBetween`). */
-  const poleCount = (from: WireTarget, to: WireTarget | null) =>
-    (tool.name === 'wire' && tool.poles) || defaultPolesBetween(model, symbols, from, to);
-  const plan = (from: WireTarget, to: WireTarget, via: Pt[]): PolePlan | null => {
-    const count = poleCount(from, to);
-    return count > 1 && to.type !== 'free' ? planPoles(model, symbols, snap.index, terminals, from, to, count, via, field ?? undefined) : null;
-  };
-
-  /** Der Anschluss unter dem Ziel trägt schon so viele Leiter, wie er aufnimmt. */
-  const full = (t: WireTarget) => !canConnect(model, asPinTarget(model, symbols, t));
-  /** Von hier lässt sich keine Leitung beginnen: Mehrpolig genügt ein freier Pol. */
-  const blocked = (from: WireTarget) => {
-    const count = poleCount(from, null);
-    return count > 1 ? poles(model, symbols, snap.index, terminals, from, count).every((p) => full(p.target)) : full(from);
-  };
-
-  const finishWire = (to: WireTarget, toAt: Pt) => {
-    if (!wire) return;
-    const link = { indexDoc: session.doc, terminals };
-    const planned = plan(wire.from, to, wire.via);
-    // Wegen voller Anschlüsse ginge nichts: Die begonnene Leitung bleibt am Zeiger.
-    if (planned ? !planned.pairs.length && planned.missing.some((p) => full(p.target)) : fullEnds(model, symbols, wire.from, to).length) { setWire({ ...wire, refused: true }); return; }
-    if (planned) session.run(() => connectPoles(handle.doc, session.ctx, symbols, planned, link) ?? { label: '', changes: [] });
-    else {
-      const path = search(wire.from, wire.at, to, toAt, wire.via);
-      session.insert(() => connect(handle.doc, session.ctx, symbols, wire.from, to, path ? routedVia(routeEnd(wire.from, wire.at), routeEnd(to, toAt), wire.via, path) : wire.via, link, { routed: !!path }) ?? { applied: { label: '', changes: [] } });
-    }
-    setWire(null);
-  };
+  const { wire, setWire, routing, targetAt, blocked, finishWire, hover, hoverFull, previewPath, polePaths, missing, skipped, fullAt } =
+    useWireTool({ session, snap, state, handle, cursor, live, paths: routes.paths });
 
   const removeWithBlocks = (ids: Id[]) => sharedRemoveWithBlocks({ pageDoc: handle.doc, locationDoc: location.doc, locationId: page.locationId }, session.ctx, ids, (s) => snap.project.byDevice.get(s));
   const insert = (fragment: Fragment, at: Pt) => session.insert(() => insertFragment({ indexDoc: session.doc, locationDoc: location.doc, pageDoc: handle.doc, locationId: page.locationId, pageId: page.id }, session.ctx, fragment, at));
@@ -485,45 +310,7 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
     }
   };
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLElement && e.target.closest('input, textarea, select, dialog')) return;
-      if (e.code === 'Space') { space.current = e.type === 'keydown'; if (e.target === host.current) e.preventDefault(); return; }
-      if (e.type !== 'keydown') return;
-      const key = e.key.toLowerCase();
-      const command = e.ctrlKey || e.metaKey;
-      const ids = [...selection];
-      const done = () => e.preventDefault();
-      if (key === 'escape') { done(); if (nav.picking) nav.cancelPick(); else if (wire) setWire(null); else if (tool.name !== 'select') setTool({ name: 'select' }); else select([]); }
-      else if (command && key === 'c' && ids.length) { done(); clipboard = extractFragment(model, symbols, ids, devices, terminals); }
-      else if (command && key === 'v' && clipboard && !snap.readOnly) { done(); setRotation(0); setTool({ name: 'place', fragment: clipboard, label: T.paste }); }
-      else if (command && key === 'a') { done(); select([...model.placements.keys(), ...model.connections.keys(), ...model.junctions.keys(), ...model.texts.keys(), ...model.rails.keys()]); }
-      else if (command || e.altKey) return;
-      else if (key === 'f') { done(); adjusted.current = false; fit(size.w, size.h); }
-      else if (snap.readOnly) return;
-      else if (key === 'w') { done(); if (tool.name !== 'wire') setTool({ name: 'wire', poles: null }); }
-      else if (key === 's') { done(); setWire(null); if (tool.name !== 'rail') setTool({ name: 'rail', entries: railSets(snap.index)[0]!.entries }); }
-      else if (tool.name === 'wire' && /^[0-5]$/.test(key)) { done(); setTool({ name: 'wire', poles: Number(key) || null }); }
-      else if (key === 't') { done(); setTool({ name: 'text' }); }
-      else if (key === 'v') { done(); setWire(null); setTool({ name: 'select' }); }
-      else if (key === 'r' || key === 'x') {
-        done();
-        if (tool.name === 'place') setRotation((r) => ((r + 90) % 360) as Rot);
-        else if (ids.length) session.run(() => orientElements(handle.doc, session.ctx, ids, key === 'r' ? 'rotate' : 'mirror', routing));
-      } else if ((key === 'delete' || key === 'backspace') && ids.length) { done(); session.run(() => removeWithBlocks(ids)); }
-      else if (key === 'enter' && wire) { done(); finishWire({ type: 'free', point: snapPoint(cursor) }, snapPoint(cursor)); }
-      else if (key.startsWith('arrow') && ids.length) {
-        done();
-        const d: Record<string, Pt> = { arrowleft: [-GRID, 0], arrowright: [GRID, 0], arrowup: [0, -GRID], arrowdown: [0, GRID] };
-        const delta: Pt = [d[key]![0], railDy(ids, d[key]![1])];
-        if (delta[0] !== 0 || delta[1] !== 0) session.run(() => moveElements(handle.doc, session.ctx, ids, delta, routing));
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    window.addEventListener('keyup', onKey);
-    return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onKey); };
-  });
-  useEffect(() => { if (tool.name !== 'wire') setWire(null); }, [tool.name]);
+  useEditorKeys({ session, snap, state, nav, host, space, adjusted, fit, size, wire, setWire, finishWire, cursor, routing, setRotation, removeWithBlocks, railDy });
 
   const sheet = SHEETS[page.format];
   const crossing = tool.name !== 'select' || ((gesture?.type === 'move' || gesture?.type === 'segment') && !!gesture.moved);
@@ -555,30 +342,6 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
     return path ? [[id, path[Math.floor(path.length / 2)]!]] : [];
   });
   const area = drawingArea(page.format);
-  const hover = tool.name === 'wire' ? targetAt(cursor) : null;
-  // Mehrpolige Vorschau: alle Leitungen, Pole ohne Gegenstück rot, übersprungene Phasen gestrichelt rot.
-  const dirOf = (t: WireTarget) => (t.type === 'pin' ? resolveEndpoint(model, symbols, t)?.dir ?? null : null);
-  // Gesucht wird nur, wenn sich Leitung, Ziel oder Hindernisse ändern, nicht bei jeder Mausbewegung.
-  const previewKey = wire && hover ? JSON.stringify([wire.from, wire.at, wire.via, hover.target, hover.at, tool.name === 'wire' && tool.poles]) : '';
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const planned = useMemo(() => (wire && hover ? plan(wire.from, hover.target, wire.via) : null), [previewKey, field]);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const previewPath = useMemo(() => (wire && hover && !planned ? search(wire.from, wire.at, hover.target, hover.at, wire.via) ?? route(wire.at, dirOf(wire.from), hover.at, dirOf(hover.target), wire.via) : null), [previewKey, field, planned]);
-  // Fehlende Schienenpole stehen in der Spalte des ersten Paars, nicht an der ursprünglich angeklickten Stelle.
-  const head = planned?.pairs[0];
-  const railX = head ? (head.from.target.type === 'rail' ? head.from.at[0] : head.to.target.type === 'rail' ? head.to.at[0] : null) : null;
-  const missing = (planned?.missing ?? []).filter((pole) => !full(pole.target)).map((pole): Pt => (pole.target.type === 'rail' && railX !== null ? [railX, pole.at[1]] : pole.at));
-  // Volle Anschlüsse unter dem Zeiger und in der Vorschau, jeder einmal.
-  const hoverFull = !!hover && full(hover.target);
-  // Enden, an denen die begonnene Leitung scheitert. Mehrpolig über freier Fläche (Zwischenpunkte) erst nach einem
-  // abgewiesenen Abschluss: Mit einem Ziel entstehen die freien Pole.
-  const rejected = wire && hover && !planned && (wire.refused || hover.target.type !== 'free' || poleCount(wire.from, null) === 1)
-    ? fullEnds(model, symbols, wire.from, hover.target).map((end) => (end === 'from' ? wire.at : hover.at)) : [];
-  const fullAt = [...new Map([...(hoverFull ? [hover.at] : []), ...rejected, ...(planned?.missing ?? []).filter((p) => full(p.target)).map((p) => p.at)].map((p) => [p.join(), p])).values()];
-  const autoPoles = tool.name === 'wire' && hover ? poleCount(wire?.from ?? hover.target, wire ? hover.target : null) : null;
-  const { setAutoPoles } = state;
-  useEffect(() => { setAutoPoles(autoPoles); }, [autoPoles, setAutoPoles]);
-  const skipped = planned?.missing.length ? [...skippedPoles(model, symbols, snap.index, terminals, wire!.from), ...skippedPoles(model, symbols, snap.index, terminals, hover!.target)] : [];
   const branches = useMemo(() => branchShapes(shown, symbols, looks, routes), [shown, symbols, looks, routes]);
   const branchAt = new Set(branches.flatMap((b) => (b.t === 'circle' ? [b.c.join()] : [])));
   const railGhost = tool.name === 'rail' ? tool.entries.flatMap((e, i): Shape[] => {
@@ -652,41 +415,20 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
         </g>
         <g className="overlay">
           {crossing && <g ref={cross} className="crosshair" data-testid="crosshair"><line y2={sheet.height} /><line x2={sheet.width} /></g>}
-          {previewPath && <polyline className="preview" data-testid="wire-preview" points={previewPath.map((p) => p.join(',')).join(' ')} />}
-          {planned?.pairs.map((pair, i) => <polyline key={i} className="preview" data-testid="pole-preview" points={route(pair.from.at, dirOf(pair.from.target), pair.to.at, dirOf(pair.to.target), pair.via).map((p) => p.join(',')).join(' ')} />)}
-          {missing.map((at, i) => <circle key={i} className="pole-missing" data-testid="pole-missing" cx={at[0]} cy={at[1]} r={180} />)}
-          {skipped.map((pole, i) => <circle key={i} className="pole-skipped" data-testid="pole-skipped" cx={pole.at[0]} cy={pole.at[1]} r={180} />)}
-          {fullAt.map(([x, y], i) => (
-            <g key={i} className="pin-full" data-testid="pin-full">
-              <circle cx={x} cy={y} r={180} />
-              {i === 0 && <text x={x + 300} y={y - 250} fontSize={13 / view.scale}>{T.pinFull}</text>}
-            </g>))}
+          <WireOverlay previewPath={previewPath} polePaths={polePaths} missing={missing} skipped={skipped} fullAt={fullAt} snapAt={hover && hover.target.type !== 'free' && !hoverFull ? hover.at : null} scale={view.scale} />
           {railGhost && <g className="ghost"><Shapes shapes={railGhost} /></g>}
-          {hover && hover.target.type !== 'free' && !hoverFull && <circle className="snap" cx={hover.at[0]} cy={hover.at[1]} r={150} />}
           {ghostShapes && <g className="ghost"><Shapes shapes={ghostShapes} /></g>}
           {resizable && (['x1', 'x2'] as const).map((end) => (
             <rect key={end} className="rail-end" data-testid="rail-end" aria-label={T.railEnd} x={resizable[end] - grip / 2} y={resizable.y - grip / 2} width={grip} height={grip}
               onPointerDown={(e) => { if (e.button !== 0) return; e.stopPropagation(); host.current!.focus(); start({ type: 'resize', id: resizable.id, end, x: resizable[end] }, e); }} />))}
           {gesture?.type === 'box' && <rect className="box" x={Math.min(gesture.start[0], gesture.end[0])} y={Math.min(gesture.start[1], gesture.end[1])} width={Math.abs(gesture.end[0] - gesture.start[0])} height={Math.abs(gesture.end[1] - gesture.start[1])} />}
-          {peers.map((peer) => peer.drag && peer.selected?.map((id) => {
-            const el = model.placements.get(id) ?? model.texts.get(id);
-            return el && <rect key={`${peer.clientId}${id}`} className="peer-mark" x={el.pos[0] + peer.drag![0] - 500} y={el.pos[1] + peer.drag![1] - 750} width={1000} height={1500} style={{ stroke: peer.color }} />;
-          }))}
-          {peers.map((peer) => peer.cursor && (
-            <g key={peer.clientId} className="cursor" data-testid={`cursor-${peer.name}`} transform={`translate(${peer.cursor[0]} ${peer.cursor[1]}) scale(${1 / view.scale})`} style={{ color: peer.color }}>
-              <path d="M0 0L0 15L4 11L10 11Z" fill="currentColor" stroke="white" strokeWidth="1" />
-              <text x="10" y="24" fontSize="12" fill="currentColor" stroke="none">{peer.name}</text>
-            </g>))}
+          <PeerOverlay peers={peers} model={model} scale={view.scale} />
         </g>
       </svg>
-      {(missing.length > 0 || skipped.length > 0) && <div className="pole-hints" data-testid="pole-hints" role="status">
-        {missing.length > 0 && <p>{T.polesMissing(missing.length)}</p>}
-        {skipped.length > 0 && <p>{T.polesSkipped}</p>}
-      </div>}
+      <PoleHints missing={missing.length} skipped={skipped.length} />
     </div>
     {menu && <QuickMenu session={session} snap={snap} state={state} placementId={menu.id} at={menu.at} focusPurpose={menu.fresh === true} onClose={() => setMenu(null)} onAll={() => document.querySelector(`[aria-label="${T.properties}"]`)?.scrollIntoView()} />}
     </>
   );
 }
 type Element_ = globalThis.Element;
-const segments = (path: Pt[]) => path.slice(1).map((b, i) => [path[i]!, b] as const);

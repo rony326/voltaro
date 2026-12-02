@@ -1,0 +1,103 @@
+/** Beschriftungen einer Auswertung (Teil von `refs.ts`): Verweistexte, Kontaktspiegel, Rückverweise, Klemmenblöcke. */
+import { contactDigits } from '../contacts';
+import { transform, type Pt } from '../geometry';
+import type { Id } from '../ids';
+import { isBlockBox, isChannelCarrier } from '../symbols';
+import { blockGroups } from '../terminal-blocks';
+import type { ViewContext } from './context';
+import type { RailViews } from './rails';
+import type { WireViews } from './wires';
+import { parseRef, wireKey, type Annotation, type Located, type Project } from './types';
+
+export function annotationViews(v: ViewContext, { railTargets }: RailViews, { goalLabel }: WireViews): Project['annotations'] {
+  const { pages, index, devices, where, fn, incoming, refText, byDeviceGet, pinName, endName } = v;
+  // Klemme und Ader am Ziel, damit der Verweis im Einzeldruck eines Schranks verständlich bleibt.
+  const targetDetail = (target: Located, fromPage: Id) => {
+    const parts: string[] = [];
+    const entry = pages.get(target.pageId)!;
+    for (const pin of target.symbol?.pins ?? []) for (const w of entry.wires.get(wireKey(target.placement.id, pin.id)) ?? []) {
+      const far = entry.list[w.to];
+      if (far?.placement.d) parts.push(endName(far, w.toPin));
+      if (w.to === -2) for (const goal of railTargets(target, pin.id, w.toPin)) {
+        if (!('at' in goal)) parts.push(goalLabel(fromPage, goal));
+        else if (goal.at.placement.d) parts.push(endName(goal.at, goal.pin));
+      }
+      if (w.n) parts.push(`Ader ${w.n}`);
+      const core = index.cores.get(w.core);
+      if (core && !core.deleted) parts.push(`${index.cables.get(core.cableId)?.tag.value ?? '?'}/${core.name.value}`);
+    }
+    return [...new Set(parts)].join(' ');
+  };
+  const annotationCache = new Map<Id, Annotation[] | undefined>();
+  const annotationsOf = (l: Located): Annotation[] => {
+    const list: Annotation[] = [];
+    const annotate = (key: string, offset: Pt, text: string, kind: Annotation['kind'], options: { anchor?: 'start' | 'end'; rotate?: boolean; jump?: Annotation['jump'] } = {}) => {
+      const [dx, dy] = options.rotate ? transform(offset, l.placement.rot as 0, l.placement.mirror) : offset;
+      // Mehrere Zeilen desselben Ankers stehen untereinander.
+      const row = list.filter((a) => a.shape.anchor === (options.anchor ?? 'start')).length;
+      list.push({ kind, key, ...(options.jump ? { jump: options.jump } : {}), shape: { t: 'text', at: [l.placement.x + dx, l.placement.y + dy + row * 300], text, size: 220, anchor: options.anchor ?? 'start', ...(options.jump ? { to: options.jump.pageId } : {}) } });
+    };
+    /** Beschriftung einer Abbruchstelle: zeigt der Pfeil nach oben oder unten, läuft sie in einer Spalte mit. */
+    const annotateLink = (key: string, text: string, kind: Annotation['kind'], jump?: Annotation['jump']) => {
+      if (l.placement.rot === 90 || l.placement.rot === 270) { annotate(key, [250, -250], text, kind, { rotate: true, ...(jump ? { jump } : {}) }); return; }
+      const up = l.placement.rot === 0;
+      const used = list.reduce((sum, a) => sum + (a.shape.vertical ? a.shape.text.length * 125 + 200 : 0), 0);
+      list.push({ kind, key, ...(jump ? { jump } : {}), shape: { t: 'text', at: [l.placement.x + 80, l.placement.y + (up ? -1 : 1) * (450 + used)], text, size: 220, anchor: up ? 'start' : 'end', vertical: true, ...(jump ? { to: jump.pageId } : {}) } });
+    };
+    const jumpTo = (t: Located) => ({ pageId: t.pageId, placementId: t.placement.id });
+    const ref = parseRef(l.placement.r ?? '');
+    if (fn(l) === 'link') {
+      const name = l.placement.p ? index.potentials.get(l.placement.p) : undefined;
+      if (name && !name.deleted) annotateLink('potential', name.name.value, 'info');
+      const target = ref.type === 'link' ? where.get(ref.placementId) : undefined;
+      const targets = [...(target ? [target] : []), ...(incoming(l.placement.id) ?? []).filter((s) => s.placement.id !== target?.placement.id)];
+      for (const t of targets) annotateLink(`ref:${t.placement.id}`, `→ ${refText(l.pageId, t)}${t.locationId !== l.locationId ? ` ${targetDetail(t, l.pageId)}`.trimEnd() : ''}`, 'ref', jumpTo(t));
+    }
+    if (ref.type === 'text') {
+      const note = `→ ${ref.text} (ungeprüft)`;
+      if (fn(l) === 'link') annotateLink('note', note, 'unchecked'); else annotate('note', [250, 500], note, 'unchecked');
+    }
+    // Kontaktspiegel unter der Spule, Rückverweis am Kontakt.
+    const group = l.placement.d ? byDeviceGet(l.placement.d) : undefined;
+    const coil = group?.find((x) => fn(x) === 'coil');
+    if (group && coil) {
+      // Ein Gerätekasten mit Kanälen trägt den Spiegel links, unter seinem Kennzeichen.
+      const tagAt = isChannelCarrier(l.placement.s) ? l.symbol?.tagAt?.at : undefined;
+      const at: Pt = tagAt ? [tagAt[0], tagAt[1] + 500] : [-150, 1100];
+      if (coil.placement.id === l.placement.id) for (const contact of group.filter((x) => fn(x) === 'contact')) {
+        // Ein Kanal mit nur einem Anschluss hat einen leeren zweiten Namen.
+        // Hilfskontakte nach Funktionsziffer (Wechsler 11/12/14), sonst in der Reihenfolge der Symbolanschlüsse.
+        const digits = contactDigits(contact.placement.s);
+        const order = digits ? Object.keys(digits).sort((x, y) => digits[x]! - digits[y]!) : (contact.symbol?.pins ?? []).map((p) => p.id);
+        const pins = [...new Set(order.map((id) => pinName(contact, id)).filter(Boolean))];
+        annotate(`mirror:${contact.placement.id}`, at, `${pins.length > 3 ? `${pins[0]}…${pins.at(-1)}` : pins.join('/')}  ${refText(l.pageId, contact)}`, 'ref', { anchor: 'end', jump: jumpTo(contact) });
+      }
+      else if (fn(l) === 'contact') annotate('coil', [-350, 300], `(${refText(l.pageId, coil)})`, 'ref', { anchor: 'end', jump: jumpTo(coil) });
+    }
+    // Klemmenblock: Kennzeichen links vom ersten Kästchen, Zweck der Leiste mittig darunter.
+    if (isBlockBox(l.placement.s) && l.placement.d) {
+      const mates = (byDeviceGet(l.placement.d) ?? []).filter((x) => x.pageId === l.pageId && isBlockBox(x.placement.s));
+      const group = blockGroups(mates, () => 0, (x): Pt => [x.placement.x, x.placement.y]).find((g) => g.includes(l));
+      if (group && group[0] === l) {
+        const strip = devices.get(l.placement.d);
+        const [first, last] = [l.placement, group.at(-1)!.placement];
+        const text = (at: Pt, value: string, key: string, size: number, anchor: 'end' | 'middle'): Annotation => ({ kind: 'info', key, shape: { t: 'text', at, text: value, size, anchor } });
+        if (strip?.tag.value) list.push(text([first.x - 400, first.y + 100], strip.tag.value, 'tag', 300, 'end'));
+        const purpose = strip?.data?.purpose?.value?.trim();
+        // Grundlinie 4,25 mm unter dem Kästchen: Kästchen mit Anschlüssen bei ±5 mm (alt) sind 7,5 mm hoch, mit ±2,5 mm 5 mm.
+        const reach = Math.max(0, ...(l.symbol?.pins ?? []).map((p) => Math.abs(p.y)));
+        const below = (reach > 250 ? 375 : 250) + 425;
+        if (purpose) list.push(text([(first.x + last.x) / 2, Math.max(...group.map((x) => x.placement.y)) + below], purpose, 'purpose', 220, 'middle'));
+      }
+    }
+    return list;
+  };
+  const annotations: Project['annotations'] = {
+    get: (id) => {
+      if (!annotationCache.has(id)) { const l = where.get(id); const list = l ? annotationsOf(l) : []; annotationCache.set(id, list.length ? list : undefined); }
+      return annotationCache.get(id);
+    },
+    values: () => [...where.keys()].flatMap((id) => { const list = annotations.get(id); return list ? [list] : []; }),
+  };
+  return annotations;
+}

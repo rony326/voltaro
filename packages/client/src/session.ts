@@ -324,11 +324,17 @@ export class ProjectSession extends Store {
   /** Hinweis, der die nächste Änderung überdauert. */
   warn(text: string): void { this.warning = text; this.refresh(); }
 
-  run(command: () => AppliedCommand): void {
+  /** Mit `merge` werden aufeinanderfolgende Übernahmen desselben Felds ein Rückgängig-Schritt. */
+  run(command: () => AppliedCommand, merge?: string): void {
     if (this.snapshot.readOnly) return;
     this.notice = this.warning;
     this.warning = null;
-    this.attempt(() => this.history.push(command()));
+    this.attempt(() => this.history.push(command(), merge));
+  }
+  /** Esc im Feld: nimmt die Übernahmen mit diesem Schlüssel zurück, ohne Wiederholen-Eintrag. */
+  revert(merge: string): void {
+    if (this.snapshot.readOnly) return;
+    this.attempt(() => this.history.revert(merge));
   }
   /** Löschen ohne Rückfrage: Danach wird angeboten, es rückgängig zu machen. */
   remove(text: string, command: () => AppliedCommand): void {

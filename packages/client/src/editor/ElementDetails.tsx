@@ -15,14 +15,14 @@ import { ColorSelect } from '../WireColors';
 import { PotentialSelect, References } from './References';
 import type { PageState } from './usePage';
 import { pageRouting } from './routing';
+import { useLiveText } from '../useLiveText';
 
 /** So viele Betriebsmittel lassen sich in einer Auswahlliste überblicken; der Rest über die Suche. */
 const DEVICE_LIMIT = 100;
 
-function PlainInput({ label, value, readOnly, onSave }: { label: string; value: string; readOnly: boolean; onSave: (v: string) => void }) {
-  const [draft, setDraft] = useState<string | null>(null);
-  return <label className="plain">{label}<input value={draft ?? value} readOnly={readOnly} maxLength={200} onChange={(e) => setDraft(e.target.value)}
-    onBlur={() => { if (draft !== null && draft !== value) onSave(draft); setDraft(null); }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} /></label>;
+function PlainInput({ label, value, readOnly, onSave, onRevert, maxLength = 200 }: { label: string; value: string; readOnly: boolean; onSave: (v: string, merge: string) => void; onRevert: (merge: string) => void; maxLength?: number }) {
+  const live = useLiveText({ value, onCommit: onSave, onRevert });
+  return <label className="plain">{label}<input {...live.bind} readOnly={readOnly} maxLength={maxLength} /></label>;
 }
 
 /**
@@ -61,7 +61,7 @@ export function ElementDetails({ session, snap, state, nav }: { session: Project
   const ids = [...selection];
   const id = ids[0]!;
   const others = peers.filter((p) => p.selected?.some((s) => selection.has(s)));
-  const set = (kind: EntityKind, field: string, value: unknown) => session.run(() => setPlain(handle.doc, session.ctx, { kind, id, field }, value));
+  const set = (kind: EntityKind, field: string, value: unknown, merge?: string) => session.run(() => setPlain(handle.doc, session.ctx, { kind, id, field }, value), merge);
   const tagOf = (placement: Id) => { const p = model.placements.get(placement); return (p?.deviceId && devices.get(p.deviceId)?.tag.value) || '?'; };
   const placement = ids.length === 1 ? model.placements.get(id) : undefined;
   const connection: Connection | undefined = ids.length === 1 ? model.connections.get(id) : undefined;
@@ -160,7 +160,7 @@ export function ElementDetails({ session, snap, state, nav }: { session: Project
         <label className="plain">{T.coreColor}<select value={connection.color} disabled={readOnly} onChange={(e) => set('connections', 'color', e.target.value)}>
           <option value="">–</option>{[...new Set([...CORE_COLORS, connection.color].filter(Boolean))].map((c) => <option key={c}>{c}</option>)}
         </select></label>
-        <PlainInput key={`q${id}`} label={T.crossSection} value={connection.crossSection} readOnly={readOnly} onSave={(v) => set('connections', 'crossSection', v.trim().slice(0, 20))} />
+        <PlainInput key={`q${id}`} label={T.crossSection} value={connection.crossSection} readOnly={readOnly} maxLength={20} onRevert={(m) => session.revert(m)} onSave={(v, m) => set('connections', 'crossSection', v, m)} />
         <CoreSelect session={session} snap={snap} state={state} id={id} />
         <ColorSelect session={session} snap={snap} doc={handle.doc} target={{ kind: 'connections', id, freeField: 'lineColor' }} label={T.lineColor} colorId={connection.colorId ?? null} free={connection.lineColor ?? null} />
         <PotentialSelect session={session} snap={snap} state={state} kind="connections" id={id} value={connection.potentialId ?? null} />
@@ -173,7 +173,7 @@ export function ElementDetails({ session, snap, state, nav }: { session: Project
         <p className="muted">{T.net}: {netText(nets.find((n) => n.connections.includes(id))?.pins ?? []) || '–'}</p>
       </>}
       {rail && <RailDetails session={session} snap={snap} state={state} id={id} />}
-      {text && <PlainInput key={id} label={KIND_NAMES.texts} value={text.text} readOnly={readOnly} onSave={(v) => set('texts', 'text', v)} />}
+      {text && <PlainInput key={id} label={KIND_NAMES.texts} value={text.text} readOnly={readOnly} onRevert={(m) => session.revert(m)} onSave={(v, m) => set('texts', 'text', v, m)} />}
       {!readOnly && ids.some((s) => model.placements.has(s)) && <details className="macro-save"><summary>{T.macro}</summary><form className="row" onSubmit={(e) => { e.preventDefault(); saveMacro(session.doc, name.trim(), extractFragment(model, symbols, ids, devices, snap.project.terminals)); setName(''); }}>
         <input aria-label={T.macroName} placeholder={T.macroName} required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
         <button>{T.saveMacro}</button>

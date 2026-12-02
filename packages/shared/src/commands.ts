@@ -269,7 +269,7 @@ export function setSetting(doc: Y.Doc, ctx: CommandContext, key: string, value: 
  * Kehrt einen Befehl um. Ein Feld wird nur zurückgesetzt, wenn es noch den eigenen Wert enthält.
  * Fremde Änderungen bleiben stehen und werden als `skipped` gezählt.
  */
-export function undoCommand(ctx: CommandContext, command: AppliedCommand): UndoResult {
+export function undoCommand(ctx: CommandContext, command: AppliedCommand, keepIds = false): UndoResult {
   let skipped = 0;
   const undone: Change[] = [];
   // Zusammenhängende Änderungen desselben Dokuments in einer Transaktion, in umgekehrter Reihenfolge.
@@ -300,7 +300,7 @@ export function undoCommand(ctx: CommandContext, command: AppliedCommand): UndoR
           const own = change.after ? entries.length === 1 && entries[0]!.id === change.after.id : entries.length === 0;
           // Ein geleertes Feld (`clearFlat`) erhält seinen Eintrag unverändert zurück: So findet ein späteres Undo des
           // Befehls davor seinen eigenen Eintrag wieder.
-          if (own && previous) r.mv(change.kind, change.id, change.field, change.after === null ? previous : { ...previous, id: newId(), at: ctx.now(), by: ctx.userId });
+          if (own && previous) r.mv(change.kind, change.id, change.field, change.after === null || keepIds ? previous : { ...previous, id: newId(), at: ctx.now(), by: ctx.userId });
           // Ein flaches Feld, das es vorher nicht gab, wird wieder entfernt.
           else if (own && change.after && change.before.length === 0 && isLazyField(change.kind, change.field)) r.clearFlat(change.kind, change.id, change.field);
           else skipped++;
@@ -319,11 +319,44 @@ export class CommandHistory {
   private redoStack: AppliedCommand[] = [];
   constructor(private readonly ctx: CommandContext, private readonly limit = 200) {}
 
-  push(command: AppliedCommand): void {
+  /** Schlüssel des obersten Eintrags, solange weitere Übernahmen desselben Felds ihn fortschreiben dürfen. */
+  private mergeKey: string | undefined;
+
+  /**
+   * Mit `merge` verschmelzen aufeinanderfolgende Übernahmen eines Felds zu einem Schritt: Gleicher Schlüssel, nichts
+   * dazwischen (auch kein Undo/Redo) und beide Befehle ändern genau dasselbe Mehrwert- oder einfache Feld.
+   * Der Eintrag behält `before` der ersten und übernimmt `after` der letzten Änderung. Mehrwertänderungen werden nicht
+   * aneinandergehängt, denn `undoCommand` schreibt den alten Wert als neuen Eintrag und prüft den letzten Eintrag.
+   */
+  push(command: AppliedCommand, merge?: string): void {
     if (command.changes.length === 0) return;
+    const top = this.undoStack.at(-1);
+    const last = top?.changes[0];
+    const next = command.changes[0]!;
+    if (merge !== undefined && merge === this.mergeKey && top && top.changes.length === 1 && last && command.changes.length === 1
+      && last.doc === next.doc && last.type === next.type && (last.type === 'mv' || last.type === 'plain')
+      && next.type === last.type && last.kind === next.kind && last.id === next.id && last.field === next.field) {
+      top.changes[0] = { ...last, after: next.after } as Change;
+      top.label = command.label;
+      this.redoStack = [];
+      return;
+    }
     this.undoStack.push(command);
+    this.mergeKey = merge;
     if (this.undoStack.length > this.limit) this.undoStack.shift();
     this.redoStack = [];
+  }
+  /**
+   * Nimmt die zusammengefassten Übernahmen mit diesem Schlüssel zurück (Esc im Feld), ohne Wiederholen-Eintrag.
+   * Der alte Eintrag kommt mit seiner Kennung zurück, ein früheres Rückgängig findet ihn wieder.
+   * Wurde das Feld inzwischen fremd geändert, bleibt alles stehen. Liefert, ob etwas zurückgenommen wurde.
+   */
+  revert(merge: string): boolean {
+    const top = this.undoStack.at(-1);
+    if (!top || merge !== this.mergeKey) return false;
+    this.undoStack.pop();
+    this.mergeKey = undefined;
+    return undoCommand(this.ctx, top, true).skipped === 0;
   }
   get canUndo() { return this.undoStack.length > 0; }
   get canRedo() { return this.redoStack.length > 0; }
@@ -335,6 +368,7 @@ export class CommandHistory {
   private step(from: AppliedCommand[], to: AppliedCommand[]): UndoResult | null {
     const command = from.pop();
     if (!command) return null;
+    this.mergeKey = undefined;
     const result = undoCommand(this.ctx, command);
     if (result.applied.changes.length > 0) to.push(result.applied);
     return result;

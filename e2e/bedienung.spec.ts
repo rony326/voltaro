@@ -1,5 +1,5 @@
 import { addCabinet, expect, team, test, tree } from './helpers';
-import { at, canvas, click, elements, openPage } from './editor';
+import { at, canvas, click, elements, openPage, place } from './editor';
 
 type Open = Parameters<typeof team>[0];
 async function sheet(open: Open, roles: string[]) {
@@ -111,3 +111,115 @@ test('Schnellfenster bleibt in der Zeichenfläche, auch am rechten Rand', async 
   expect(win.x + win.width).toBeLessThanOrEqual(box.x + box.width);
   expect(win.y + win.height).toBeLessThanOrEqual(box.y + box.height);
 });
+
+async function placeWithMenu(page: Parameters<typeof click>[0]) {
+  await page.getByLabel('Symbol suchen').fill('Leitungsschutzschalter 1');
+  await page.getByLabel('Symbol suchen').press('Enter');
+  await click(page, 100, 60);
+  const menu = page.getByRole('dialog', { name: 'Schnellfenster' });
+  await expect(menu).toBeVisible();
+  return menu;
+}
+
+test('Text im Schnellfenster erscheint nach der Tipp-Pause ohne Enter, ein Rückgängig-Schritt', async ({ open }) => {
+  const { admin: { page } } = await sheet(open, []);
+  const menu = await placeWithMenu(page);
+  const purpose = menu.getByLabel('Funktion', { exact: true });
+  await purpose.pressSequentially('Steckdosen', { delay: 30 });
+  await page.waitForTimeout(800);
+  await purpose.pressSequentially(' Küche', { delay: 30 });
+  await page.waitForTimeout(800);
+  await expect(canvas(page)).toContainText('Steckdosen');
+  await expect(canvas(page)).toContainText('Küche');
+  await menu.getByRole('heading').click(); // Feld verlassen, Fenster bleibt
+  await canvas(page).focus();
+  await page.keyboard.press('Control+z');
+  await expect(purpose).toHaveValue('');
+  await expect(canvas(page)).not.toContainText('Steckdosen');
+});
+
+test('Esc im Schnellfenster nach der Pause: ein Rückgängig nimmt das Symbol zurück, kein leerer Schritt', async ({ open }) => {
+  const { admin: { page } } = await sheet(open, []);
+  const menu = await placeWithMenu(page);
+  await menu.getByLabel('Funktion', { exact: true }).pressSequentially('Steckdosen', { delay: 30 });
+  await page.waitForTimeout(800);
+  await expect(canvas(page)).toContainText('Steckdosen');
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  await expect(canvas(page)).not.toContainText('Steckdosen');
+  await page.keyboard.press('Control+z');
+  await expect(elements(page, 'placement')).toHaveCount(0);
+});
+
+test('Text im Schnellfenster geht beim sofortigen Schliessen nicht verloren', async ({ open }) => {
+  const { admin: { page } } = await sheet(open, []);
+  const menu = await placeWithMenu(page);
+  await menu.getByLabel('Funktion', { exact: true }).fill('Steckdosen Küche');
+  await click(page, 200, 150); // Klick ins Blatt neben dem Fenster: schliesst es sofort
+  await expect(menu).toHaveCount(1); // das neue Symbol öffnet sein eigenes Fenster
+  await expect(canvas(page)).toContainText('Steckdosen');
+  await expect(canvas(page)).toContainText('Küche');
+});
+
+test('Eigenschaften: Esc stellt das Kennzeichen her, Rückgängig landet nicht auf einem Zwischenstand', async ({ open }) => {
+  const { admin: { page } } = await sheet(open, []);
+  await place(page, 'Leitungsschutzschalter 1', 100, 60);
+  await click(page, 100, 60);
+  const tag = page.getByRole('region', { name: 'Eigenschaften' }).getByLabel('Betriebsmittelkennzeichen', { exact: true });
+  const old = await tag.inputValue();
+  const purpose = page.getByRole('region', { name: 'Eigenschaften' }).getByLabel('Verwendungszweck', { exact: true });
+  await purpose.fill('Früher');
+  await purpose.press('Enter'); // frühere, andere Änderung
+  await expect(canvas(page)).toContainText('Früher');
+  await tag.pressSequentially('X9', { delay: 30 });
+  await page.waitForTimeout(800);
+  await expect(canvas(page)).toContainText('X9');
+  await tag.press('Escape');
+  await expect(tag).toHaveValue(old);
+  await expect(tag.locator('xpath=ancestor::div[contains(@class,"field")]')).toContainText('Automatischer Vorschlag'); // bleibt automatisch
+  await expect(canvas(page)).not.toContainText('X9');
+  await canvas(page).focus();
+  await page.keyboard.press('Control+z');
+  await expect(tag).toHaveValue(old); // kein Zwischenstand
+  await expect(purpose).toHaveValue(''); // der erste Schritt nimmt die frühere Änderung zurück, keinen leeren Schritt
+  await expect(canvas(page)).not.toContainText('Früher');
+});
+
+test('Fremde Änderung während des Tippens: kein Überschreiben, Hinweis «inzwischen geändert»', async ({ open }) => {
+  const t = await team(open, ['editor']);
+  await addCabinet(t.admin.page);
+  const a = t.admin.page, b = t.members[0]!.page;
+  await tree(a).locator('.node.locations .label').first().click();
+  await tree(b).locator('.node.locations .label').first().click();
+  const fa = a.getByRole('region', { name: 'Eigenschaften' }).getByLabel('Kennzeichen', { exact: true });
+  const fb = b.getByRole('region', { name: 'Eigenschaften' }).getByLabel('Kennzeichen', { exact: true });
+  await fa.fill('');
+  await fa.pressSequentially('+A1', { delay: 30 });
+  await page_wait(a);
+  await expect(fb).toHaveValue('+A1'); // erste Übernahme kam an
+  await fb.fill('+B');
+  await fb.press('Enter');
+  await expect(fb).toHaveValue('+B');
+  await expect(tree(a).getByText('+B')).toBeVisible(); // bei A angekommen
+  await fa.pressSequentially('2', { delay: 30 });
+  await page_wait(a);
+  await expect(a.getByText('Inzwischen geändert auf «+B».')).toBeVisible();
+  await expect(fb).toHaveValue('+B'); // nichts überschrieben
+  await expect(tree(b).getByText('+B')).toBeVisible();
+});
+
+test('Freier Text: Änderung ohne Enter erscheint nach der Pause am Blatt', async ({ open }) => {
+  const { admin: { page } } = await sheet(open, []);
+  await canvas(page).focus();
+  await page.keyboard.press('t');
+  await click(page, 100, 60);
+  await expect(elements(page, 'text')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await click(page, 100, 60);
+  const field = page.getByRole('region', { name: 'Eigenschaften' }).getByLabel('Text', { exact: true });
+  await field.fill('Halle zwei');
+  await page.waitForTimeout(800);
+  await expect(canvas(page)).toContainText('Halle zwei');
+});
+
+const page_wait = (p: Parameters<typeof click>[0]) => p.waitForTimeout(800);

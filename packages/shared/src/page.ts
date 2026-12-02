@@ -318,19 +318,24 @@ export function rowMiddle(format: PageFormat, rows: number, y: number): number {
 }
 
 /**
- * Waagrechte Lage des Anschlusses, den «Spalte mittig» in die Spaltenmitte legt, gemessen wie die Lagen der
- * Darstellungen: der linkeste unter allen, die nach Drehung und Spiegelung nach oben oder unten zeigen, sonst der
- * linkeste Anschluss; ohne Anschluss 0 (Einfügepunkt).
+ * Waagrechte Lage, die «Spalte mittig» in die Spaltenmitte legt, gemessen wie die Lagen der Darstellungen: tragen
+ * Symbole ein `pathX`, gilt das linkeste davon (nach Drehung und Spiegelung); sonst der linkeste unter allen
+ * Anschlüssen, die nach Drehung und Spiegelung nach oben oder unten zeigen, sonst der linkeste Anschluss; ohne
+ * Anschluss 0 (Einfügepunkt).
  */
-export function columnOffset(placements: Iterable<Pick<Placement, 'pos' | 'rot' | 'mirror' | 'symbol'>>, symbols: ReadonlyMap<string, Pick<SymbolDef, 'pins'>>): number {
-  let vertical = Infinity, any = Infinity;
-  for (const p of placements) for (const pin of symbols.get(p.symbol)?.pins ?? []) {
-    const x = p.pos[0] + transform([pin.x, pin.y], p.rot, p.mirror)[0];
-    const dir = transformDir(pin.dir, p.rot, p.mirror);
-    any = Math.min(any, x);
-    if (dir === 'up' || dir === 'down') vertical = Math.min(vertical, x);
+export function columnOffset(placements: Iterable<Pick<Placement, 'pos' | 'rot' | 'mirror' | 'symbol'>>, symbols: ReadonlyMap<string, Pick<SymbolDef, 'pins' | 'pathX'>>): number {
+  let path = Infinity, vertical = Infinity, any = Infinity;
+  for (const p of placements) {
+    const symbol = symbols.get(p.symbol);
+    if (symbol?.pathX !== undefined) path = Math.min(path, p.pos[0] + transform([symbol.pathX, 0], p.rot, p.mirror)[0]);
+    for (const pin of symbol?.pins ?? []) {
+      const x = p.pos[0] + transform([pin.x, pin.y], p.rot, p.mirror)[0];
+      const dir = transformDir(pin.dir, p.rot, p.mirror);
+      any = Math.min(any, x);
+      if (dir === 'up' || dir === 'down') vertical = Math.min(vertical, x);
+    }
   }
-  return [vertical, any].find(Number.isFinite) ?? 0;
+  return [path, vertical, any].find(Number.isFinite) ?? 0;
 }
 
 /**

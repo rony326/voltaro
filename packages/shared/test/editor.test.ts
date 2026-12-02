@@ -540,6 +540,20 @@ describe('Einrasten auf die Felder', () => {
       expect(S.columnOffset([], new Map())).toBe(0);
     });
 
+    it('nimmt pathX vor den Anschlüssen', () => {
+      const sym = new Map([['s', { pathX: 0, pins: [-500, 0, 500, 1000].map((x, i) => ({ id: String(i), name: '', x, y: -500, dir: 'up' as const, required: false })) }]]);
+      const at = (rot: S.Rot, mirror: boolean) => [{ pos: [0, 0] as S.Pt, rot, mirror, symbol: 's' }];
+      expect(S.columnOffset(at(0, false), sym)).toBe(0);
+      expect(S.columnOffset(at(0, true), sym)).toBe(0);
+      expect(S.columnOffset(at(180, false), sym)).toBe(0);
+    });
+
+    it('richtet Symbole ohne pathX wie bisher am linkesten Anschluss aus', () => {
+      const sym = new Map([['s', { pins: [{ id: '1', name: '', x: 0, y: -750, dir: 'up' as const, required: false }, { id: '3', name: '', x: 500, y: -750, dir: 'up' as const, required: false }] }]]);
+      expect(S.columnOffset([{ pos: [0, 0] as S.Pt, rot: 0 as const, mirror: false, symbol: 's' }], sym)).toBe(0);
+      expect(S.columnOffset([{ pos: [0, 0] as S.Pt, rot: 0 as const, mirror: true, symbol: 's' }], sym)).toBe(-500);
+    });
+
     it('nimmt bei mehreren Darstellungen den linkesten solchen Anschluss', () => {
       const symbols = new Map(['fi-4p', 'motor-3ph'].map((id) => [S.symbolKey(lib(id)), lib(id)]));
       const at = (id: string, x: number) => ({ pos: [x, 0] as S.Pt, rot: 0 as const, mirror: false, symbol: S.symbolKey(lib(id)) });

@@ -12,7 +12,7 @@ import { isBlockBox, isChannelCarrier, keyFunction, symbolFunction, type Shape, 
 import type { Terminal } from './terminals';
 import { symbolLetter } from './fragment';
 import { blockGroups } from './terminal-blocks';
-import { contactDuplicates, isContact } from './contacts';
+import { contactDigits, contactDuplicates, isContact } from './contacts';
 import { channelsOf } from './channels';
 
 /** Wird erhöht, wenn sich der Aufbau der Auszüge ändert: Der Server baut sie dann neu. */
@@ -739,7 +739,10 @@ export class ProjectResolver {
         const at: Pt = tagAt ? [tagAt[0], tagAt[1] + 500] : [-150, 1100];
         if (coil.placement.id === l.placement.id) for (const contact of group.filter((x) => fn(x) === 'contact')) {
           // Ein Kanal mit nur einem Anschluss hat einen leeren zweiten Namen.
-          const pins = [...new Set((contact.symbol?.pins ?? []).map((p) => pinName(contact, p.id)).filter(Boolean))];
+          // Hilfskontakte nach Funktionsziffer (Wechsler 11/12/14), sonst in der Reihenfolge der Symbolanschlüsse.
+          const digits = contactDigits(contact.placement.s);
+          const order = digits ? Object.keys(digits).sort((x, y) => digits[x]! - digits[y]!) : (contact.symbol?.pins ?? []).map((p) => p.id);
+          const pins = [...new Set(order.map((id) => pinName(contact, id)).filter(Boolean))];
           annotate(`mirror:${contact.placement.id}`, at, `${pins.length > 3 ? `${pins[0]}…${pins.at(-1)}` : pins.join('/')}  ${refText(l.pageId, contact)}`, 'ref', { anchor: 'end', jump: jumpTo(contact) });
         }
         else if (fn(l) === 'contact') annotate('coil', [-350, 300], `(${refText(l.pageId, coil)})`, 'ref', { anchor: 'end', jump: jumpTo(coil) });

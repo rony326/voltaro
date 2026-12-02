@@ -434,7 +434,8 @@ describe('Kanalwahl an gewöhnlichen Kontakten', () => {
     const { p, b, box, k, contact } = setup(wago('750-514'), 'wechsler');
     S.setChannel(b.doc, A, contact, changeover[0]!);
     expect(names(p, b, contact)).toEqual(['12', '14', '11']);
-    expect(p.texts(box)).toEqual(['12/14/11  2.3']);
+    // Der Spiegel nennt die Klemmen in der Reihenfolge ihrer Funktionsziffern, nicht der Symbolanschlüsse.
+    expect(p.texts(box)).toEqual(['11/12/14  2.3']);
     // Ein Öffner auf demselben Wechsler ist ein Doppel, einer auf dem anderen nicht.
     const nc = b.place('oeffner', 200, 60);
     S.assignToDevice(b.doc, A, p.project(), nc, k, p.s1.id);

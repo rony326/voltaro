@@ -85,3 +85,21 @@ Neues Modul `shared/src/symbol-style.ts` mit allen Massen, damit alle Familien a
 - Loxone-Pfadmitte = Mitte des Kastens, nicht Mitte der Anschlussreihe (die Reihen beginnen nach Muster 5 mm vom Rand).
 - Einphasige Gerätekästen: `L` auf der Mitte, `N` +5, `PE` +10 mm (wie 1P+N, nicht auf den Drehstromplätzen).
 - Anschlussnamen werden weiterhin von der Szene gezeichnet; ihre Grösse bleibt.
+
+## Umgesetzt
+
+Umgesetzt am 02.12.2026 auf dem Zweig `symbol-look`. Während der Umsetzung entschieden (dem Auftraggeber bei der Abnahme zu zeigen):
+
+- **Gerätekästen, Reihe nur aus `N`/`PE` oder mit doppelten Namen:** steht mittig. Die festen Plätze gelten nur, wenn die Reihe aus verschiedenen Netzleiternamen mit mindestens einem Aussenleiter besteht; sonst läge kein Leiter auf der Pfadmitte (`N PE` dreiphasig auf +10/+15 mm) bzw. zwei Anschlüsse auf demselben Platz.
+- **Gerätekästen, seitliche Anschlüsse:** 2,5 mm vor dem Rand, der erste 7,5 mm unter der Oberkante, weitere je 5 mm darunter; der Kasten wächst dafür in Schritten von 5 mm (ein seitlicher Anschluss: 12,5 mm hoch).
+- **Überspannungsableiter:** PE mittig unter den Polen (wie bisher, auf 2,5-mm-Raster), nicht auf dem PE-Platz +15 mm.
+- **Motor dreiphasig:** PE als seitlicher Anschluss rechts bei x = +10 mm (nicht +15 mm), auf halber Höhe.
+- **Sensor (3-Leiter):** `BN` und `BU` auf der Pfadmitte (oben bzw. unten), `BK` bei +5 mm.
+- **Motor einphasig:** `U1` und `U2` bei 0 und +5 mm.
+- **Switch:** `+` und `−` bei 0 und +5 mm.
+- **Klemmenblock:** Ein Block mit `L2` zuerst ergab die Pfadmitte `-0`; jetzt 0. Die Grundlinie des Verwendungszwecks liegt unter dem 5-mm-Kästchen wie früher unter dem 7,5-mm-Kästchen 4,25 mm unter dem Kästchen; gesetzte Kästchen der Version 1 behalten ihre Lage.
+- **Loxone:** Kastenmitte auf das 2,5-mm-Raster gerundet; ergibt bei allen Geräten `pathX = 0`, Zeichnung unverändert (Version 4).
+
+Versionen: Grundbibliothek je Symbol `version + 1`, Klemmenkasten 2, Gerätekästen Weidmüller, Waveshare, Siemens, KNX, WAGO-Schema 2, DMX4ALL 3, Loxone 4; WAGO-Fronten unverändert.
+
+Abnahmebilder: `2026-12-02-symbol-look.png` (Schema vom Bildschirmfoto mit den neuen Symbolen) und `2026-12-02-symbol-look-symbole.png` (alle umgezeichneten Grundsymbole, rote Linie = Pfadmitte). Das Beispielprojekt ist mit den neuen Symbolen und mittigen Pfaden neu erzeugt.

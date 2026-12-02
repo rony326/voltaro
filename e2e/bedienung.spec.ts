@@ -1,5 +1,5 @@
 import { addCabinet, expect, team, test, tree } from './helpers';
-import { canvas, click, elements, openPage } from './editor';
+import { at, canvas, click, elements, openPage } from './editor';
 
 type Open = Parameters<typeof team>[0];
 async function sheet(open: Open, roles: string[]) {
@@ -25,9 +25,13 @@ test('Schnellfenster nach dem Setzen: Fokus Funktion, C13, nächstes Symbol, Esc
   await menu.getByRole('group', { name: 'Kenndaten' }).getByRole('button', { name: 'C13' }).click();
   await menu.getByLabel('Funktion', { exact: true }).fill('Steckdosen Küche');
   await menu.getByLabel('Funktion', { exact: true }).press('Enter');
-  await click(page, 40, 60); // nächster LS (links vom Fenster): altes Fenster zu, neues offen
+  await click(page, 160, 60); // nächster LS rechts vom ersten: das Fenster liegt darunter und verdeckt die Stelle nicht
   await expect(elements(page, 'placement')).toHaveCount(2);
   await expect(menu).toHaveCount(1);
+  // Das neue Fenster steht unterhalb des eben gesetzten Symbols und überdeckt es nicht.
+  const symbol = (await elements(page, 'placement').nth(1).boundingBox())!, win = (await menu.boundingBox())!;
+  expect(win.y).toBeGreaterThanOrEqual(symbol.y + symbol.height);
+  expect(win.x < symbol.x + symbol.width && symbol.x < win.x + win.width && win.y < symbol.y + symbol.height && symbol.y < win.y + win.height).toBe(false);
   await expect(menu.getByRole('heading')).toContainText('F');
   await expect(menu.getByRole('heading')).not.toHaveText(first);
   await page.keyboard.press('Escape'); // schliesst das Fenster
@@ -40,7 +44,8 @@ test('Schnellfenster nach dem Setzen: Fokus Funktion, C13, nächstes Symbol, Esc
   await expect(elements(page, 'placement')).toHaveCount(3);
   // Kenndaten und Funktion des ersten LS stehen am Blatt.
   await expect(canvas(page)).toContainText('C13');
-  await expect(canvas(page)).toContainText('Steckdosen Küche');
+  await expect(canvas(page)).toContainText('Steckdosen'); // bricht um: «Steckdosen» / «Küche»
+  await expect(canvas(page)).toContainText('Küche');
 });
 
 test('Schnellfenster zeigt keine Statuszeilen, die Eigenschaften schon', async ({ open }) => {
@@ -60,4 +65,31 @@ test('Schnellfenster zeigt keine Statuszeilen, die Eigenschaften schon', async (
   await expect(menu).toHaveCount(0);
   await click(page, 100, 60); // Symbol wählen
   await expect(page.getByRole('region', { name: 'Eigenschaften' }).getByRole('button', { name: 'Fixierung aufheben' }).first()).toBeVisible();
+});
+
+test('Schnellfenster bei Leserecht: per Rechtsklick nur zum Ansehen, nie automatisch', async ({ open }) => {
+  const { admin: { page: a }, members: [reader] } = await sheet(open, ['reader']);
+  const r = reader!.page;
+  await a.getByLabel('Symbol suchen').fill('Leitungsschutzschalter 1');
+  await a.getByLabel('Symbol suchen').press('Enter');
+  await click(a, 100, 60);
+  const menuA = a.getByRole('dialog', { name: 'Schnellfenster' });
+  await menuA.getByRole('group', { name: 'Kenndaten' }).getByRole('button', { name: 'C13' }).click();
+  await menuA.getByLabel('Funktion', { exact: true }).fill('Steckdosen Küche');
+  await menuA.getByLabel('Funktion', { exact: true }).press('Enter');
+  await a.keyboard.press('Escape');
+  await a.keyboard.press('Escape');
+  await a.keyboard.press('Escape');
+  await expect(elements(r, 'placement')).toHaveCount(1);
+  const menu = r.getByRole('dialog', { name: 'Schnellfenster' });
+  await expect(menu).toHaveCount(0); // beim Leser öffnet nichts von selbst
+  const p = await at(r, 100, 60);
+  await r.mouse.click(p.x, p.y, { button: 'right' });
+  await expect(menu).toBeVisible();
+  await expect(menu.getByLabel('Funktion', { exact: true })).toHaveValue('Steckdosen Küche');
+  for (const input of await menu.locator('input').all()) await expect(input).toHaveJSProperty('readOnly', true);
+  // Die Schaltfläche «…» klappt nur weitere Werte auf (zum Ansehen erlaubt); alle Wertschaltflächen sind gesperrt.
+  const chips = menu.getByRole('group', { name: 'Kenndaten' }).locator('button:not([aria-expanded])');
+  await expect(chips.first()).toBeVisible();
+  for (const chip of await chips.all()) await expect(chip).toBeDisabled();
 });

@@ -7,6 +7,7 @@ export * from './site-tree';
 export * from './geometry';
 export * from './symbol-families';
 export * from './symbols';
+export * from './symbol-style';
 export * from './library';
 export * from './page';
 export * from './wiring';

@@ -1,5 +1,6 @@
 import type { Pin, SymbolShape as Shape, SymbolDef } from './symbols';
 import type { Dir, Pt } from './geometry';
+import { POLE, SWITCH_PIN_Y } from './symbol-style';
 
 /**
  * Grundbibliothek, selbst gezeichnet nach allgemein gebräuchlicher Darstellung. Nichts stammt aus der
@@ -26,25 +27,40 @@ function sym(id: string, name: string, category: string, letter: string, pins: P
 }
 
 /** Polabstand mehrpoliger Geräte in mm, wie Klemmenblöcke und Schienensätze (`BLOCK_PITCH`, `RAIL_PITCH`). */
-const P = 5;
+const P = POLE / 100;
+/** Anschlusshöhe der Schaltglieder in mm (±5 mm). */
+const H = SWITCH_PIN_Y / 100;
 /** Neue Fassung eines Symbols, dessen Anschlüsse sich geändert haben (Polabstand 7,5 → 5 mm). */
 const v2 = (s: SymbolDef): SymbolDef => ({ ...s, version: 2 });
+/** Fassung im kompakten Look: nächste Version, Pfadmitte im Einfügepunkt. */
+const bump = (s: SymbolDef): SymbolDef => ({ ...s, version: s.version + 1, pathX: 0 });
+const up = (name: string, x = 0, required = false) => top(name, x, -H, required);
+const down = (name: string, x = 0, required = false) => bottom(name, x, H, required);
 
-/** Kontakt zwischen y=-7.5 und y=7.5 bei x. */
-const makeContact = (x: number): Shape[] => [L(x, -7.5, x, -2.5), L(x - 2.5, -2, x, 2.5, x, 7.5)];
-const breakContact = (x: number): Shape[] => [L(x, -7.5, x, -2.5, x + 2.5, -2.5), L(x + 2, -3.5, x, 2.5, x, 7.5)];
-const poles = (n: number, fn: (x: number) => Shape[]) => Array.from({ length: n }, (_, i) => fn(i * P)).flat();
-const polePins = (names: [string, string][]) => names.flatMap(([a, b], i) => [top(a, i * P, -7.5, true), bottom(b, i * P, 7.5, true)]);
-const breaker = (x: number): Shape[] => [...makeContact(x), L(x - 0.8, -3.3, x + 0.8, -1.7), L(x + 0.8, -3.3, x - 0.8, -1.7), R(x - 2.2, 3.2, 1.4, 2)];
-const link = (n: number, y = 0.3) => (n > 1 ? [D(-1.2, y, (n - 1) * P - 1.2, y)] : []);
-/** Neutralleitertrenner: von Hand geschaltet, ohne Verbindung zu den Polen. */
-const neutralLink = (x: number): Shape[] => [...makeContact(x), L(x - 1, -2.5, x + 1, -2.5), D(x - 1.2, 0.3, x + 3, 0.3), L(x + 3, -1, x + 3, 1.6)];
+/** Erster Pol auf seinem festen Platz: dreiphasig auf L1 (−5 mm), ein- und zweipolig auf der Mitte. */
+const firstPole = (n: number) => (n >= 3 ? -P : 0);
+/** Schliesser zwischen y=-5 und y=5 bei x: Festkontakt oben bis −2, Schaltstück von (x−2, −1,5) zum Anschluss unten. */
+const makeContact = (x: number): Shape[] => [L(x, -H, x, -2), L(x - 2, -1.5, x, 2, x, H)];
+const breakContact = (x: number): Shape[] => [L(x, -H, x, -2, x + 2, -2), L(x + 1.6, -2.8, x, 2, x, H)];
+const poles = (n: number, fn: (x: number) => Shape[], from = firstPole(n)) => Array.from({ length: n }, (_, i) => fn(from + i * P)).flat();
+const polePins = (names: [string, string][]) => {
+  const from = firstPole(names.length);
+  return names.flatMap(([a, b], i) => [up(a, from + i * P, true), down(b, from + i * P, true)]);
+};
+/** LS-Pol: Kreuz am Festkontakt, Auslöser-Kästchen links unten am Pol. */
+const breaker = (x: number): Shape[] => [...makeContact(x), L(x - 0.6, -2.6, x + 0.6, -1.4), L(x + 0.6, -2.6, x - 0.6, -1.4), R(x - 2.1, 2.6, 1.2, 1.6)];
+/** Wirkverbindung über n Pole, durch die Schaltstücke. */
+const link = (n: number, y = 0.2) => (n > 1 ? [D(firstPole(n) - 1, y, firstPole(n) + (n - 1) * P - 1, y)] : []);
+/** Neutralleitertrenner: Strich am Festkontakt, von Hand geschaltet, ohne Verbindung zu den Polen. */
+const neutralLink = (x: number): Shape[] => [...makeContact(x), L(x - 0.8, -2, x + 0.8, -2), D(x - 1, 0.2, x + 2.5, 0.2), L(x + 2.5, -1, x + 2.5, 1.4)];
 const NEUTRAL: [string, string] = ['N', 'N2'];
 const three: [string, string][] = [['1', '2'], ['3', '4'], ['5', '6']];
-/** Thermisches Element eines Pols. */
+/** Thermisches Element eines Pols, 4,5 mm hoch ab y. */
 const thermal = (x: number, y: number): Shape => L(x, y, x, y + 1, x + 2, y + 1, x + 2, y + 3.5, x, y + 3.5, x, y + 4.5);
-const coil = () => [L(0, -7.5, 0, -2.5), R(-4, -2.5, 8, 5), L(0, 2.5, 0, 7.5)];
-const coilPins = () => [top('A1', 0, -7.5, true), bottom('A2', 0, 7.5, true)];
+/** Summenstromwandler mit «IΔ» rechts des letzten Pols. */
+const residual = (x: number, last: number, r: number): Shape[] => [C(x, 3.5, r), T(last + 2.5, 4.2, 'IΔ', 2.2, 'start')];
+const coil = () => [L(0, -H, 0, -2.5), R(-4, -2.5, 8, 5), L(0, 2.5, 0, H)];
+const coilPins = () => [up('A1', 0, true), down('A2', 0, true)];
 /** Zusatzfelder links der Spule, 3 mm breit, mit linker Kante bei x. */
 const field = (x: number): Shape => R(x, -2.5, 3, 5);
 const crossed = (x: number): Shape[] => [field(x), L(x, -2.5, x + 3, 2.5), L(x, 2.5, x + 3, -2.5)];
@@ -56,7 +72,7 @@ const pulse = (x: number): Shape[] => [field(x), L(x + 0.4, 1.2, x + 1, 1.2, x +
  * Liegt über dem Rückverweis am Kontakt.
  */
 function delay(kind: 'on' | 'off', blade: (y: number) => number): Shape[] {
-  const y = -0.6, half = 0.4, r = 1.4, left = -5.6;
+  const y = -0.2, half = 0.4, r = 1.4, left = -5.4;
   const cx = kind === 'on' ? left + r : left;
   const reach = Math.sqrt(r * r - half * half);
   const end = kind === 'on' ? cx - reach : cx + reach;
@@ -65,11 +81,12 @@ function delay(kind: 'on' | 'off', blade: (y: number) => number): Shape[] {
     kind === 'on' ? A(cx, y, r, 90, 270) : A(cx, y, r, -90, 90),
   ];
 }
-/** Pole eines Überspannungsableiters ab x = 0; PE unten bei x = pe. */
+/** Pole eines Überspannungsableiters auf ihren Plätzen; PE unten bei x = pe, mittig unter den Polen. */
 const arrester = (n: number, pe: number): Shape[] => [
-  ...poles(n, (x) => [L(x, -7.5, x, -4), R(x - 1.5, -4, 3, 6), L(x - 2, 1.2, x + 2, -3.2), L(x, 2, x, 5)]), ...(n > 1 ? [L(0, 5, (n - 1) * P, 5)] : []), L(pe, 5, pe, 10),
+  ...poles(n, (x) => [L(x, -H, x, -3), R(x - 1.25, -3, 2.5, 4), L(x - 1.75, 0.5, x + 1.75, -2.5), L(x, 1, x, 2.5)]),
+  ...(n > 1 ? [L(firstPole(n), 2.5, firstPole(n) + (n - 1) * P, 2.5)] : []), L(pe, 2.5, pe, H),
 ];
-const arresterPins = (names: string[], pe: number): Pin[] => [...names.map((n, i) => top(n, i * P, -7.5, true)), bottom('PE', pe, 10, true)];
+const arresterPins = (names: string[], pe: number): Pin[] => [...names.map((n, i) => up(n, firstPole(names.length) + i * P, true)), down('PE', pe, true)];
 /**
  * Meldekontakt (Wechsler) bis x, mit Wirkverbindung ab from. Seine Anschlüsse zeigen nach rechts, damit mehrpoliges
  * Verbinden (gleiche Richtung) keine Phase auf ihn legt.
@@ -78,6 +95,12 @@ const signal = (from: number, x: number): Shape[] => [
   L(x, 0, x - 5, 0, x - 10, -2.5), L(x, -5, x - 9.5, -5, x - 9.5, -2.5), L(x, 5, x - 9.5, 5, x - 9.5, 2.5), D(from, -1.2, x - 7.5, -1.2),
 ];
 const signalPins = (x: number): Pin[] => [pin('11', x, 0, 'right'), pin('12', x, -5, 'right'), pin('14', x, 5, 'right')];
+/** Überspannungsableiter, wahlweise mit Meldekontakt rechts des letzten Pols. */
+function surge(id: string, name: string, phases: string[], pe: number, melde: boolean): SymbolDef {
+  const last = firstPole(phases.length) + (phases.length - 1) * P;
+  return bump(v2(sym(id, name, 'Schutzorgane', 'F', [...arresterPins(phases, pe), ...(melde ? signalPins(last + 17.5) : [])],
+    [...arrester(phases.length, pe), ...(melde ? signal(last + 3, last + 17.5) : [])], firstPole(phases.length) - 3.5)));
+}
 /** Netzwerk-Switch mit einem Anschluss je Port und Kleinspannung oben. */
 function networkSwitch(ports: number): SymbolDef {
   const first = -2.5 * (ports - 1), half = 2.5 * ports, xs = Array.from({ length: ports }, (_, i) => first + i * 5);
@@ -86,12 +109,12 @@ function networkSwitch(ports: number): SymbolDef {
   ], -half - 1);
 }
 /** Lage des beweglichen Schaltstücks auf der Höhe y. */
-const makeBlade = (y: number) => -2.5 + ((y + 2) / 4.5) * 2.5;
-const breakBlade = (y: number) => 2 - ((y + 3.5) / 6) * 2;
+const makeBlade = (y: number) => -2 + ((y + 1.5) / 3.5) * 2;
+const breakBlade = (y: number) => 1.6 - ((y + 2.8) / 4.8) * 1.6;
 const delayedMake = (id: string, name: string, kind: 'on' | 'off') =>
-  sym(id, name, 'Kontakte', 'K', [top('17'), bottom('18')], [...makeContact(0), ...delay(kind, makeBlade)], -6.5);
+  bump(sym(id, name, 'Kontakte', 'K', [up('17'), down('18')], [...makeContact(0), ...delay(kind, makeBlade)], -6.5));
 const delayedBreak = (id: string, name: string, kind: 'on' | 'off') =>
-  sym(id, name, 'Kontakte', 'K', [top('25'), bottom('26')], [...breakContact(0), ...delay(kind, breakBlade)], -6.5);
+  bump(sym(id, name, 'Kontakte', 'K', [up('25'), down('26')], [...breakContact(0), ...delay(kind, breakBlade)], -6.5));
 
 /**
  * Kästchen eines Klemmenblocks: 5 mm breit (Polabstand `P`), 7,5 mm hoch, Anschluss 1 (intern) oben, 2 (extern) unten. Das Kennzeichen
@@ -102,51 +125,55 @@ export const BLOCK_BOX: SymbolDef = sym('klemmenkasten', 'Klemmenkasten', 'Klemm
 delete BLOCK_BOX.tagAt;
 
 export const LIBRARY: SymbolDef[] = [
-  sym('ls-1p', 'Leitungsschutzschalter 1-polig', 'Schutzorgane', 'F', polePins([['1', '2']]), breaker(0)),
-  v2(sym('ls-3p', 'Leitungsschutzschalter 3-polig', 'Schutzorgane', 'F', polePins([['1', '2'], ['3', '4'], ['5', '6']]), [...poles(3, breaker), ...link(3)])),
-  v2(sym('ls-1p-nt', 'Leitungsschutzschalter 1-polig mit Neutralleitertrenner', 'Schutzorgane', 'F', polePins([['1', '2'], NEUTRAL]), [...breaker(0), ...neutralLink(P)])),
-  v2(sym('ls-3p-nt', 'Leitungsschutzschalter 3-polig mit Neutralleitertrenner', 'Schutzorgane', 'F', polePins([...three, NEUTRAL]), [...poles(3, breaker), ...link(3), ...neutralLink(3 * P)])),
-  v2(sym('fi-4p', 'FI-Schutzschalter 4-polig', 'Schutzorgane', 'F', polePins([['1', '2'], ['3', '4'], ['5', '6'], ['N', 'N2']]), [...poles(4, makeContact), ...link(4), C(1.5 * P, 4.5, 1.5), T(3 * P + 2.5, 5, 'IΔ', 2.5, 'start')])),
-  v2(sym('fi-2p', 'FI-Schutzschalter 2-polig', 'Schutzorgane', 'F', polePins([['1', '2'], NEUTRAL]), [...poles(2, makeContact), ...link(2), C(P / 2, 4.5, 1.5), T(P + 2.5, 5, 'IΔ', 2.5, 'start')])),
-  v2(sym('fils-2p', 'FI/LS-Schalter 2-polig', 'Schutzorgane', 'F', polePins([['1', '2'], ['N', 'N2']]), [...breaker(0), ...makeContact(P), ...link(2), C(P / 2, 5, 1.2), T(P + 2.5, 5, 'IΔ', 2.2, 'start')])),
-  v2(sym('fils-4p', 'FI/LS-Schalter 4-polig', 'Schutzorgane', 'F', polePins([...three, NEUTRAL]), [...poles(3, breaker), ...makeContact(3 * P), ...link(4), C(2.5 * P, 5, 1.2), T(3 * P + 2.5, 5, 'IΔ', 2.2, 'start')])),
-  sym('sicherung', 'Sicherung', 'Schutzorgane', 'F', polePins([['1', '2']]), [L(0, -7.5, 0, 7.5), R(-1.5, -4, 3, 8)]),
-  v2(sym('sicherung-3p', 'Sicherung 3-polig', 'Schutzorgane', 'F', polePins(three), poles(3, (x) => [L(x, -7.5, x, 7.5), R(x - 1.5, -4, 3, 8)]))),
-  v2(sym('ls-3x1p', 'Sicherungsgruppe 3 × LS 1-polig', 'Schutzorgane', 'F', polePins(three), poles(3, breaker))),
+  bump(sym('ls-1p', 'Leitungsschutzschalter 1-polig', 'Schutzorgane', 'F', polePins([['1', '2']]), breaker(0))),
+  bump(v2(sym('ls-3p', 'Leitungsschutzschalter 3-polig', 'Schutzorgane', 'F', polePins(three), [...poles(3, breaker), ...link(3)], -8.5))),
+  bump(v2(sym('ls-1p-nt', 'Leitungsschutzschalter 1-polig mit Neutralleitertrenner', 'Schutzorgane', 'F', polePins([['1', '2'], NEUTRAL]), [...breaker(0), ...neutralLink(P)]))),
+  bump(v2(sym('ls-3p-nt', 'Leitungsschutzschalter 3-polig mit Neutralleitertrenner', 'Schutzorgane', 'F', polePins([...three, NEUTRAL]), [...poles(3, breaker), ...link(3), ...neutralLink(2 * P)], -8.5))),
+  bump(v2(sym('fi-4p', 'FI-Schutzschalter 4-polig', 'Schutzorgane', 'F', polePins([...three, NEUTRAL]), [...poles(4, makeContact), ...link(4), ...residual(P / 2, 2 * P, 1.2)], -8.5))),
+  bump(v2(sym('fi-2p', 'FI-Schutzschalter 2-polig', 'Schutzorgane', 'F', polePins([['1', '2'], NEUTRAL]), [...poles(2, makeContact), ...link(2), ...residual(P / 2, P, 1.2)]))),
+  bump(v2(sym('fils-2p', 'FI/LS-Schalter 2-polig', 'Schutzorgane', 'F', polePins([['1', '2'], NEUTRAL]), [...breaker(0), ...makeContact(P), ...link(2), ...residual(P / 2, P, 1)]))),
+  bump(v2(sym('fils-4p', 'FI/LS-Schalter 4-polig', 'Schutzorgane', 'F', polePins([...three, NEUTRAL]), [...poles(3, breaker), ...makeContact(2 * P), ...link(4), ...residual(1.5 * P, 2 * P, 1)], -8.5))),
+  bump(sym('sicherung', 'Sicherung', 'Schutzorgane', 'F', polePins([['1', '2']]), [L(0, -H, 0, H), R(-1, -2.5, 2, 5)])),
+  bump(v2(sym('sicherung-3p', 'Sicherung 3-polig', 'Schutzorgane', 'F', polePins(three), poles(3, (x) => [L(x, -H, x, H), R(x - 1, -2.5, 2, 5)]), -8.5))),
+  bump(v2(sym('ls-3x1p', 'Sicherungsgruppe 3 × LS 1-polig', 'Schutzorgane', 'F', polePins(three), poles(3, breaker), -8.5))),
   v2(sym('motorschutz-3p', 'Motorschutzschalter 3-polig', 'Schutzorgane', 'Q', three.flatMap(([a, b], i) => [top(a, i * P, -10, true), bottom(b, i * P, 12.5, true)]), [
-    ...poles(3, (x) => [L(x, -10, x, -5), L(x - 2.5, -4.5, x, 0, x, 3), L(x - 0.8, -5.8, x + 0.8, -4.2), L(x + 0.8, -5.8, x - 0.8, -4.2), thermal(x, 3), L(x, 7.5, x, 12.5)]),
+    ...poles(3, (x) => [L(x, -10, x, -5), L(x - 2.5, -4.5, x, 0, x, 3), L(x - 0.8, -5.8, x + 0.8, -4.2), L(x + 0.8, -5.8, x - 0.8, -4.2), thermal(x, 3), L(x, 7.5, x, 12.5)], 0),
     D(-6, -2.2, 2 * P - 1.2, -2.2), L(-6, -4.2, -6, -0.2), R(-3, 3, 2 * P + 6, 5.5), T(2 * P + 4.5, 6.8, 'I>', 2.5, 'start'),
   ], -8)),
-  v2(sym('ueberlastrelais-3p', 'Überlastrelais 3-polig', 'Schutzorgane', 'F', polePins(three), [...poles(3, (x) => [L(x, -7.5, x, -2.5), thermal(x, -2.5), L(x, 2, x, 7.5)]), R(-3, -3.5, 2 * P + 6, 6.5)], -5)),
-  v2(sym('ueberspannung-4p', 'Überspannungsableiter 3P+N', 'Schutzorgane', 'F', arresterPins(['L1', 'L2', 'L3', 'N'], 1.5 * P), arrester(4, 1.5 * P), -5)),
-  v2(sym('ueberspannung-4p-melde', 'Überspannungsableiter 3P+N mit Meldekontakt', 'Schutzorgane', 'F', [...arresterPins(['L1', 'L2', 'L3', 'N'], 1.5 * P), ...signalPins(3 * P + 17.5)], [...arrester(4, 1.5 * P), ...signal(3 * P + 3, 3 * P + 17.5)], -5)),
-  v2(sym('ueberspannung-3p', 'Überspannungsableiter 3P', 'Schutzorgane', 'F', arresterPins(['L1', 'L2', 'L3'], P), arrester(3, P), -5)),
-  v2(sym('ueberspannung-3p-melde', 'Überspannungsableiter 3P mit Meldekontakt', 'Schutzorgane', 'F', [...arresterPins(['L1', 'L2', 'L3'], P), ...signalPins(2 * P + 17.5)], [...arrester(3, P), ...signal(2 * P + 3, 2 * P + 17.5)], -5)),
-  v2(sym('ueberspannung-1p', 'Überspannungsableiter 1P', 'Schutzorgane', 'F', arresterPins(['L'], 0), arrester(1, 0), -5)),
-  v2(sym('ueberspannung-1p-melde', 'Überspannungsableiter 1P mit Meldekontakt', 'Schutzorgane', 'F', [...arresterPins(['L'], 0), ...signalPins(17.5)], [...arrester(1, 0), ...signal(3, 17.5)], -5)),
-  v2(sym('ueberspannung-2p', 'Überspannungsableiter 1P+N', 'Schutzorgane', 'F', arresterPins(['L', 'N'], P / 2), arrester(2, P / 2), -5)),
-  v2(sym('ueberspannung-2p-melde', 'Überspannungsableiter 1P+N mit Meldekontakt', 'Schutzorgane', 'F', [...arresterPins(['L', 'N'], P / 2), ...signalPins(P + 17.5)], [...arrester(2, P / 2), ...signal(P + 3, P + 17.5)], -5)),
-  sym('schuetz-spule', 'Schützspule', 'Schütze und Relais', 'Q', [top('A1', 0, -7.5, true), bottom('A2', 0, 7.5, true)], coil(), -5),
-  sym('relais-spule', 'Relaisspule', 'Schütze und Relais', 'K', [top('A1', 0, -7.5, true), bottom('A2', 0, 7.5, true)], coil(), -5),
-  sym('relais-ansprech', 'Relais ansprechverzögert', 'Schütze und Relais', 'K', coilPins(), [...coil(), ...crossed(-7)], -8),
-  sym('relais-rueckfall', 'Relais rückfallverzögert', 'Schütze und Relais', 'K', coilPins(), [...coil(), filled(-7)], -8),
-  sym('relais-ansprech-rueckfall', 'Relais ansprech- und rückfallverzögert', 'Schütze und Relais', 'K', coilPins(), [...coil(), filled(-10), ...crossed(-7)], -11),
-  sym('schrittschalter', 'Schrittschalter (Stromstossrelais)', 'Schütze und Relais', 'K', coilPins(), [...coil(), ...pulse(-7)], -8),
-  v2(sym('hauptkontakte-3p', 'Hauptkontakte 3-polig', 'Kontakte', 'Q', polePins([['1', '2'], ['3', '4'], ['5', '6']]), [...poles(3, makeContact), ...poles(3, (x) => [A(x, -3.3, 0.8, -90, 90)]), ...link(3)])),
-  v2(sym('hauptschalter-3p', 'Hauptschalter 3-polig', 'Taster und Schalter', 'Q', polePins(three), [...poles(3, (x) => [...makeContact(x), C(x, -2.9, 0.4)]), D(-6, 0.3, 2 * P - 1.2, 0.3), L(-6, -2.2, -6, 2.8), L(-7.2, -2.2, -4.8, -2.2)], -9)),
-  sym('schliesser', 'Schliesser', 'Kontakte', 'K', [top('13'), bottom('14')], makeContact(0)),
+  bump(v2(sym('ueberlastrelais-3p', 'Überlastrelais 3-polig', 'Schutzorgane', 'F', polePins(three), [
+    ...poles(3, (x) => [L(x, -H, x, -2.5), thermal(x, -2.5), L(x, 2, x, H)]), R(-P - 3, -3.5, 2 * P + 6, 6.5),
+  ], -P - 4))),
+  surge('ueberspannung-4p', 'Überspannungsableiter 3P+N', ['L1', 'L2', 'L3', 'N'], P / 2, false),
+  surge('ueberspannung-4p-melde', 'Überspannungsableiter 3P+N mit Meldekontakt', ['L1', 'L2', 'L3', 'N'], P / 2, true),
+  surge('ueberspannung-3p', 'Überspannungsableiter 3P', ['L1', 'L2', 'L3'], 0, false),
+  surge('ueberspannung-3p-melde', 'Überspannungsableiter 3P mit Meldekontakt', ['L1', 'L2', 'L3'], 0, true),
+  surge('ueberspannung-1p', 'Überspannungsableiter 1P', ['L'], 0, false),
+  surge('ueberspannung-1p-melde', 'Überspannungsableiter 1P mit Meldekontakt', ['L'], 0, true),
+  surge('ueberspannung-2p', 'Überspannungsableiter 1P+N', ['L', 'N'], P / 2, false),
+  surge('ueberspannung-2p-melde', 'Überspannungsableiter 1P+N mit Meldekontakt', ['L', 'N'], P / 2, true),
+  bump(sym('schuetz-spule', 'Schützspule', 'Schütze und Relais', 'Q', coilPins(), coil(), -5)),
+  bump(sym('relais-spule', 'Relaisspule', 'Schütze und Relais', 'K', coilPins(), coil(), -5)),
+  bump(sym('relais-ansprech', 'Relais ansprechverzögert', 'Schütze und Relais', 'K', coilPins(), [...coil(), ...crossed(-7)], -8)),
+  bump(sym('relais-rueckfall', 'Relais rückfallverzögert', 'Schütze und Relais', 'K', coilPins(), [...coil(), filled(-7)], -8)),
+  bump(sym('relais-ansprech-rueckfall', 'Relais ansprech- und rückfallverzögert', 'Schütze und Relais', 'K', coilPins(), [...coil(), filled(-10), ...crossed(-7)], -11)),
+  bump(sym('schrittschalter', 'Schrittschalter (Stromstossrelais)', 'Schütze und Relais', 'K', coilPins(), [...coil(), ...pulse(-7)], -8)),
+  bump(v2(sym('hauptkontakte-3p', 'Hauptkontakte 3-polig', 'Kontakte', 'Q', polePins(three), [...poles(3, makeContact), ...poles(3, (x) => [A(x, -2.6, 0.6, -90, 90)]), ...link(3)], -8.5))),
+  bump(v2(sym('hauptschalter-3p', 'Hauptschalter 3-polig', 'Taster und Schalter', 'Q', polePins(three), [
+    ...poles(3, (x) => [...makeContact(x), C(x, -2.4, 0.4)]), D(-P - 4, 0.2, P - 1, 0.2), L(-P - 4, -1.8, -P - 4, 2.2), L(-P - 5, -1.8, -P - 3, -1.8),
+  ], -P - 6))),
+  bump(sym('schliesser', 'Schliesser', 'Kontakte', 'K', [up('13'), down('14')], makeContact(0))),
   // Kanal eines Geräts (Loxone-Relaisausgang, Eingang, Analog- oder Dimmerkanal) im Strompfad der Last. Die Namen setzt
   // die Wahl «Kanal» (`channels.ts`); «?» heisst: noch kein Kanal gewählt.
-  sym('kanalkontakt', 'Kanalkontakt', 'Kontakte', 'K', [{ ...top('1'), name: '?' }, { ...bottom('2'), name: '?' }], makeContact(0)),
-  sym('oeffner', 'Öffner', 'Kontakte', 'K', [top('21'), bottom('22')], breakContact(0)),
-  sym('wechsler', 'Wechsler', 'Kontakte', 'K', [top('12', -2.5), top('14', 2.5), bottom('11', 0)], [L(-2.5, -7.5, -2.5, -2.5, 0, -2.5), L(2.5, -7.5, 2.5, -2.5), L(-1, -3.5, 0, 2.5, 0, 7.5)], -5),
+  bump(sym('kanalkontakt', 'Kanalkontakt', 'Kontakte', 'K', [{ ...up('1'), name: '?' }, { ...down('2'), name: '?' }], makeContact(0))),
+  bump(sym('oeffner', 'Öffner', 'Kontakte', 'K', [up('21'), down('22')], breakContact(0))),
+  bump(sym('wechsler', 'Wechsler', 'Kontakte', 'K', [up('12', -2.5), up('14', 2.5), down('11', 0)], [L(-2.5, -H, -2.5, -2, 0, -2), L(2.5, -H, 2.5, -2), L(-0.8, -2.8, 0, 2, 0, H)], -5)),
   delayedMake('schliesser-ansprech', 'Schliesser ansprechverzögert', 'on'),
   delayedMake('schliesser-rueckfall', 'Schliesser rückfallverzögert', 'off'),
   delayedBreak('oeffner-ansprech', 'Öffner ansprechverzögert', 'on'),
   delayedBreak('oeffner-rueckfall', 'Öffner rückfallverzögert', 'off'),
-  sym('taster-s', 'Taster Schliesser', 'Taster und Schalter', 'S', [top('13'), bottom('14')], [...makeContact(0), D(-6, 0.3, -1.2, 0.3), L(-6, -1.5, -6, 2.1)], -8),
-  sym('taster-oe', 'Taster Öffner', 'Taster und Schalter', 'S', [top('21'), bottom('22')], [...breakContact(0), D(-6, 0, 0.5, 0), L(-6, -1.8, -6, 1.8)], -8),
-  sym('schalter', 'Schalter rastend', 'Taster und Schalter', 'S', [top('13'), bottom('14')], [...makeContact(0), D(-6, 0.3, -1.2, 0.3), L(-6, -1.5, -6, 2.1), L(-4.5, 0.3, -3.75, 1.5, -3, 0.3)], -8),
+  bump(sym('taster-s', 'Taster Schliesser', 'Taster und Schalter', 'S', [up('13'), down('14')], [...makeContact(0), D(-5, 0.2, -1.1, 0.2), L(-5, -1.5, -5, 1.9)], -6.5)),
+  bump(sym('taster-oe', 'Taster Öffner', 'Taster und Schalter', 'S', [up('21'), down('22')], [...breakContact(0), D(-5, 0, 0.6, 0), L(-5, -1.8, -5, 1.8)], -6.5)),
+  bump(sym('schalter', 'Schalter rastend', 'Taster und Schalter', 'S', [up('13'), down('14')], [...makeContact(0), D(-5, 0.2, -1.1, 0.2), L(-5, -1.5, -5, 1.9), L(-4, 0.2, -3.4, 1.2, -2.8, 0.2)], -6.5)),
   sym('klemme', 'Klemme', 'Klemmen und Stecker', 'X', [top('1', 0, -2.5), bottom('2', 0, 2.5)], [L(0, -2.5, 0, -1), C(0, 0, 1), L(0, 1, 0, 2.5)], -2),
   sym('steckverbinder', 'Steckverbinder', 'Klemmen und Stecker', 'X', [top('1', 0, -5), bottom('2', 0, 5)], [L(0, -5, 0, -1.5), A(0, 0, 1.5, 180, 360), L(0, 0, 0, 5), C(0, 0, 0.5, true)]),
   networkSwitch(5),

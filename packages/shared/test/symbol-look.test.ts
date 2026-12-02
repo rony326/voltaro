@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import * as S from '../src';
 
 describe('Pfadmitte, Schemaversion 10', () => {
@@ -16,5 +17,60 @@ describe('Pfadmitte, Schemaversion 10', () => {
     expect(S.symbolSchema.safeParse({ ...base, pathX: 500 }).success).toBe(true);
     expect(S.symbolSchema.safeParse({ ...base, pathX: 10.5 }).success).toBe(false);
     expect(S.symbolSchema.safeParse({ ...base, pathX: 100 }).success).toBe(false);
+  });
+});
+
+const before: Record<string, { version: number; pins: string[]; geometry: string }> = JSON.parse(fs.readFileSync(new URL('./fixtures/symbols-before-look.json', import.meta.url), 'utf8'));
+const hash = (s: S.SymbolDef) => createHash('sha1').update(JSON.stringify(s.geometry)).digest('hex');
+const basis = (id: string) => S.LIBRARY.find((x) => x.id === `basis:${id}`)!;
+
+describe('Stilmodul', () => {
+  it('legt Netzleiter auf feste Plätze', () => {
+    expect(S.slotRow(['L1', 'L2', 'L3', 'N', 'PE'])).toEqual([-500, 0, 500, 1000, 1500]);
+    expect(S.slotRow(['L', 'N', 'PE'])).toEqual([0, 500, 1000]);
+    expect(S.slotRow(['L1', 'N'])).toEqual([-500, 1000]);
+    expect(S.slotRow(['L', 'L1'])).toBeNull();
+    expect(S.slotRow(['1', '2'])).toBeNull();
+    expect(S.slotRow([])).toBeNull();
+  });
+});
+
+describe('Schaltglieder kompakt und mittig', () => {
+  const SWITCHING = ['ls-1p', 'ls-3p', 'ls-1p-nt', 'ls-3p-nt', 'fi-2p', 'fi-4p', 'fils-2p', 'fils-4p', 'sicherung', 'sicherung-3p', 'ls-3x1p', 'ueberlastrelais-3p',
+    'hauptkontakte-3p', 'hauptschalter-3p', 'schliesser', 'oeffner', 'wechsler', 'kanalkontakt', 'schuetz-spule', 'relais-spule', 'relais-ansprech', 'relais-rueckfall',
+    'relais-ansprech-rueckfall', 'schrittschalter', 'schliesser-ansprech', 'schliesser-rueckfall', 'oeffner-ansprech', 'oeffner-rueckfall', 'taster-s', 'taster-oe', 'schalter',
+    'ueberspannung-1p', 'ueberspannung-1p-melde', 'ueberspannung-2p', 'ueberspannung-2p-melde', 'ueberspannung-3p', 'ueberspannung-3p-melde', 'ueberspannung-4p', 'ueberspannung-4p-melde'];
+  it.each(SWITCHING)('%s: Pfadmitte, ±5 mm, neue Version, gleiche Kennungen', (id) => {
+    const s = basis(id);
+    expect(s.pathX).toBe(0);
+    expect(new Set(s.pins.filter((p) => p.dir === 'up' || p.dir === 'down').map((p) => Math.abs(p.y)))).toEqual(new Set([500]));
+    expect(s.pins.every((p) => p.x % 250 === 0 && p.y % 250 === 0)).toBe(true);
+    expect(s.version).toBe(before[s.id]!.version + 1);
+    expect(s.pins.map((p) => p.id)).toEqual(before[s.id]!.pins);
+    expect(hash(s)).not.toBe(before[s.id]!.geometry);
+  });
+
+  it('legt Pole auf die festen Plätze', () => {
+    const x = (id: string, pin: string) => basis(id).pins.find((p) => p.id === pin)!.x;
+    expect(['1', '3', '5'].map((p) => x('ls-3p', p))).toEqual([-500, 0, 500]);
+    expect(['1', '3', '5', 'N'].map((p) => x('ls-3p-nt', p))).toEqual([-500, 0, 500, 1000]);
+    expect(['1', '3', '5', 'N'].map((p) => x('fi-4p', p))).toEqual([-500, 0, 500, 1000]);
+    expect(['1', '3', '5', 'N'].map((p) => x('fils-4p', p))).toEqual([-500, 0, 500, 1000]);
+    expect(['1', 'N'].map((p) => x('fi-2p', p))).toEqual([0, 500]);
+    expect(['1', 'N'].map((p) => x('ls-1p-nt', p))).toEqual([0, 500]);
+    expect(['L1', 'L2', 'L3', 'N', 'PE'].map((p) => x('ueberspannung-4p', p))).toEqual([-500, 0, 500, 1000, 250]);
+    expect(['L1', 'L2', 'L3', 'PE'].map((p) => x('ueberspannung-3p', p))).toEqual([-500, 0, 500, 0]);
+    expect(['L', 'N', 'PE'].map((p) => x('ueberspannung-2p', p))).toEqual([0, 500, 250]);
+    expect(x('ls-1p', '1')).toBe(0);
+    expect(['11', '12', '14'].map((p) => x('ueberspannung-4p-melde', p))).toEqual([2750, 2750, 2750]);
+    expect(basis('ueberspannung-4p-melde').pins.filter((p) => ['11', '12', '14'].includes(p.id)).every((p) => p.dir === 'right')).toBe(true);
+  });
+
+  it('lässt Gerätesymbole und den Klemmenkasten für spätere Schritte unverändert', () => {
+    const later = ['motorschutz-3p', 'motor-3ph', 'motor-1ph', 'motor-3ph-6', 'frequenzumrichter', 'trafo', 'netzteil', 'meldeleuchte', 'sensor-3l', 'switch-5', 'switch-8',
+      'klemme', 'steckverbinder', 'abbruch', 'pe', 'erde', 'n'];
+    for (const s of [...later.map(basis), S.BLOCK_BOX]) {
+      expect([s.id, s.version, hash(s), s.pathX]).toEqual([s.id, before[s.id]!.version, before[s.id]!.geometry, undefined]);
+    }
   });
 });

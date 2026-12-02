@@ -23,7 +23,7 @@ describe('Polabstand 5 mm', () => {
   it.each(MULTIPOLE)('%s: Pole im Abstand eines Klemmenkästchens, neue Version', (id) => {
     const s = S.LIBRARY.find((x) => x.id === `basis:${id}`)!;
     expect(s).toBeDefined();
-    expect(s.version).toBe(2);
+    expect(s.version).toBeGreaterThanOrEqual(2);
     expect(gaps(s).length).toBeGreaterThan(0);
     expect(gaps(s).every((g) => g === S.BLOCK_PITCH), gaps(s).join()).toBe(true);
   });

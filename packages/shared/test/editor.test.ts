@@ -56,16 +56,16 @@ describe('Geometrie', () => {
 describe('Platzieren und Verdrahten', () => {
   it('schlägt Kennzeichen je Buchstabe vor, ohne Betriebsmittel bei Erdung, Buchstabe je Projekt änderbar', () => {
     const s = sheet();
-    const a = s.place('ls-1p', 5000, 5000), b = s.place('sicherung', 7000, 5000), pe = s.place('pe', 9000, 5000);
+    const a = s.place('ls-1p', 5000, 5250), b = s.place('sicherung', 7000, 5250), pe = s.place('pe', 9000, 5000);
     expect([s.tagOf(a), s.tagOf(b)]).toEqual(['-F1', '-F2']);
     expect(s.model().placements.get(pe)!.deviceId).toBeNull();
     expect(s.devices().values().next().value!.tag.mode).toBe('auto');
     S.setSetting(s.target.indexDoc, A, 'letter:basis:ls-1p', 'FC');
-    expect(s.tagOf(s.place('ls-1p', 11000, 5000))).toBe('-FC1');
+    expect(s.tagOf(s.place('ls-1p', 11000, 5250))).toBe('-FC1');
   });
   it('bildet eine Netzliste und behält Verbindungen beim Verschieben', () => {
     const s = sheet();
-    const f = s.place('ls-1p', 5000, 5000), k = s.place('schliesser', 5000, 10000);
+    const f = s.place('ls-1p', 5000, 5250), k = s.place('schliesser', 5000, 9750);
     s.wire(s.pin(f, '2'), s.pin(k, '13'));
     expect(S.computeNets(s.model(), s.symbols())).toEqual([{ pins: [{ placement: f, pin: '2' }, { placement: k, pin: '13' }], connections: [expect.any(String)] }]);
     S.moveElements(s.target.pageDoc, A, [k], [2500, 0]);
@@ -74,7 +74,7 @@ describe('Platzieren und Verdrahten', () => {
   });
   it('verhindert doppelte und sich selbst schliessende Verbindungen', () => {
     const s = sheet();
-    const f = s.place('ls-1p', 5000, 5000), k = s.place('schliesser', 5000, 10000);
+    const f = s.place('ls-1p', 5000, 5250), k = s.place('schliesser', 5000, 9750);
     expect(s.wire(s.pin(f, '2'), s.pin(f, '2'))).toBeNull();
     expect(s.wire(s.pin(f, '2'), s.pin(k, '13'))).not.toBeNull();
     expect(s.wire(s.pin(k, '13'), s.pin(f, '2'))).toBeNull();
@@ -83,7 +83,7 @@ describe('Platzieren und Verdrahten', () => {
   });
   it('setzt beim T-Abzweig einen Verbindungspunkt, übernimmt Aderdaten und lässt sich rückgängig machen', () => {
     const s = sheet();
-    const f = s.place('ls-1p', 5000, 5000), k = s.place('schliesser', 5000, 15000), lamp = s.place('meldeleuchte', 10000, 15000);
+    const f = s.place('ls-1p', 5000, 5250), k = s.place('schliesser', 5000, 14750), lamp = s.place('meldeleuchte', 10000, 15000);
     s.wire(s.pin(f, '2'), s.pin(k, '13'));
     const first = [...s.model().connections.values()][0]!;
     S.setPlain(s.target.pageDoc, A, { kind: 'connections', id: first.id, field: 'color' }, 'BK');
@@ -102,7 +102,7 @@ describe('Platzieren und Verdrahten', () => {
   });
   it('meldet gleichzeitiges Teilen derselben Leitung, einzelnes und nacheinander nicht', () => {
     const s = sheet();
-    const f = s.place('ls-1p', 5000, 5000), k = s.place('schliesser', 5000, 20000), x = s.place('klemme', 10000, 10000), y = s.place('klemme', 10000, 15000);
+    const f = s.place('ls-1p', 5000, 5250), k = s.place('schliesser', 5000, 19750), x = s.place('klemme', 10000, 10000), y = s.place('klemme', 10000, 15000);
     s.wire(s.pin(f, '2'), s.pin(k, '13'));
     const id = [...s.model().connections.keys()][0]!;
     const other = new Y.Doc();
@@ -114,7 +114,7 @@ describe('Platzieren und Verdrahten', () => {
     sync(s.target.pageDoc, other);
     expect(check()).toHaveLength(1);
     const s2 = sheet();
-    const [a, b, c, d] = [s2.place('ls-1p', 5000, 5000), s2.place('schliesser', 5000, 20000), s2.place('klemme', 10000, 10000), s2.place('klemme', 10000, 15000)];
+    const [a, b, c, d] = [s2.place('ls-1p', 5000, 5250), s2.place('schliesser', 5000, 19750), s2.place('klemme', 10000, 10000), s2.place('klemme', 10000, 15000)];
     s2.wire(s2.pin(a, '2'), s2.pin(b, '13'));
     s2.wire({ type: 'wire', connection: [...s2.model().connections.keys()][0]!, point: [5000, 10000] }, s2.pin(c, '1'));
     const lower = [...s2.model().connections.values()].find((w) => 'placement' in w.b && w.b.placement === b)!;
@@ -123,7 +123,7 @@ describe('Platzieren und Verdrahten', () => {
   });
   it('zeigt eine Verbindung ohne Ziel, wenn der Anschluss gleichzeitig gelöscht wurde', () => {
     const s = sheet();
-    const f = s.place('ls-1p', 5000, 5000), k = s.place('schliesser', 5000, 10000);
+    const f = s.place('ls-1p', 5000, 5250), k = s.place('schliesser', 5000, 9750);
     const other = new Y.Doc();
     sync(s.target.pageDoc, other);
     S.removeElements(other, B, [k]);
@@ -133,7 +133,7 @@ describe('Platzieren und Verdrahten', () => {
   });
   it('löscht angehängte Verbindungen und verwaiste Verbindungspunkte mit', () => {
     const s = sheet();
-    const f = s.place('ls-1p', 5000, 5000);
+    const f = s.place('ls-1p', 5000, 5250);
     s.wire(s.pin(f, '2'), { type: 'free', point: [5000, 10000] });
     expect(S.checkPage(s.model(), s.symbols(), s.devices(), new Map()).map((i) => i.code)).toEqual(['open-end']);
     S.removeElements(s.target.pageDoc, A, [f]);
@@ -141,7 +141,7 @@ describe('Platzieren und Verdrahten', () => {
   });
   it('dreht und spiegelt', () => {
     const s = sheet();
-    const f = s.place('ls-1p', 5000, 5000);
+    const f = s.place('ls-1p', 5000, 5250);
     S.orientElements(s.target.pageDoc, A, [f], 'rotate');
     S.orientElements(s.target.pageDoc, A, [f], 'mirror');
     expect(s.model().placements.get(f)).toMatchObject({ rot: 270, mirror: true });
@@ -165,7 +165,7 @@ describe('Platzieren und Verdrahten', () => {
 describe('Ausschnitte und Makros', () => {
   it('kopiert Teile samt Verbindungen, Abzweig und gemeinsamem Betriebsmittel mit neuen Kennzeichen', () => {
     const s = sheet();
-    const coil = s.place('schuetz-spule', 5000, 5000), contact = s.place('schliesser', 10000, 5000), lamp = s.place('meldeleuchte', 15000, 5000);
+    const coil = s.place('schuetz-spule', 5000, 5000), contact = s.place('schliesser', 10000, 4750), lamp = s.place('meldeleuchte', 15000, 5000);
     S.setPlain(s.target.pageDoc, A, { kind: 'placements', id: contact, field: 'deviceId' }, s.model().placements.get(coil)!.deviceId);
     s.wire(s.pin(coil, 'A2'), s.pin(contact, '14'));
     s.wire({ type: 'wire', connection: [...s.model().connections.keys()][0]!, point: [7500, 7000] }, s.pin(lamp, 'X2'));
@@ -211,7 +211,7 @@ describe('Projektdatei Version 2', () => {
   });
   it('übersteht den Rundlauf mit Seiten, Betriebsmitteln, Symbolen, Makros und Einstellungen', () => {
     const s = sheet();
-    const f = s.place('ls-1p', 5000, 5000);
+    const f = s.place('ls-1p', 5000, 5250);
     s.wire(s.pin(f, '2'), { type: 'free', point: [5000, 9000] });
     S.saveMacro(s.target.indexDoc, 'M', S.extractFragment(s.model(), s.symbols(), [f]));
     S.setSetting(s.target.indexDoc, A, 'pathsA3L', 8);
@@ -239,7 +239,7 @@ describe('Verbindungspunkte', () => {
   const dots = (s: ReturnType<typeof sheet>) => S.branchPoints(s.model(), s.symbols()).map((p) => p.join(',')).sort();
   it('markiert Verzweigungen ab einem Anschluss, nicht aber Ecken oder Kreuzungen fremder Netze', () => {
     const s = sheet();
-    const top = s.place('sicherung', 5000, 5000), under = s.place('schliesser', 5000, 15000), side = s.place('schliesser', 10000, 15000);
+    const top = s.place('sicherung', 5000, 5250), under = s.place('schliesser', 5000, 14750), side = s.place('schliesser', 10000, 14750);
     s.wire(s.pin(top, '2'), s.pin(under, '13'));
     expect(dots(s)).toEqual([]);
     s.wire(s.pin(top, '2'), s.pin(side, '13'));
@@ -259,7 +259,7 @@ describe('Teilstücke ziehen', () => {
   /** Zwei Anschlüsse mit Versatz: Weg unten – quer – unten. */
   function wired() {
     const s = sheet();
-    const f = s.place('ls-1p', 5000, 5000), k = s.place('schliesser', 10000, 15000);
+    const f = s.place('ls-1p', 5000, 5250), k = s.place('schliesser', 10000, 14750);
     s.wire(s.pin(f, '2'), s.pin(k, '13'));
     const id = [...s.model().connections.keys()][0]!;
     const connection = () => s.model().connections.get(id)!;
@@ -288,7 +288,7 @@ describe('Teilstücke ziehen', () => {
   });
   it('zieht eine gerade Leitung zu einem Bogen und wieder gerade', () => {
     const s = sheet();
-    const f = s.place('ls-1p', 5000, 5000), k = s.place('schliesser', 5000, 10000);
+    const f = s.place('ls-1p', 5000, 5250), k = s.place('schliesser', 5000, 9750);
     s.wire(s.pin(f, '2'), s.pin(k, '13'));
     const id = [...s.model().connections.keys()][0]!;
     const path = () => S.connectionRoute(s.model(), s.symbols(), s.model().connections.get(id)!)!;
@@ -299,7 +299,7 @@ describe('Teilstücke ziehen', () => {
   });
   it('legt ein Teilstück zwischen gleich gerichteten Anschlüssen gerade, statt wieder aussen herum zu führen', () => {
     const s = sheet();
-    const a = s.place('ls-1p', 5000, 5000), b = s.place('ls-1p', 10000, 5000);
+    const a = s.place('ls-1p', 5000, 5250), b = s.place('ls-1p', 10000, 5250);
     s.wire(s.pin(a, '2'), s.pin(b, '2'));
     const id = [...s.model().connections.keys()][0]!;
     const path = () => S.connectionRoute(s.model(), s.symbols(), s.model().connections.get(id)!)!;
@@ -309,7 +309,7 @@ describe('Teilstücke ziehen', () => {
   });
   it('verschiebt keine freien Verbindungspunkte', () => {
     const s = sheet();
-    const f = s.place('ls-1p', 5000, 5000);
+    const f = s.place('ls-1p', 5000, 5250);
     s.wire(s.pin(f, '2'), { type: 'free', point: [5000, 12000] });
     const id = [...s.model().connections.keys()][0]!;
     S.moveSegment(s.target.pageDoc, A, s.symbols(), id, 0, 1000);
@@ -365,7 +365,7 @@ describe('Teilstücke an Schienenabgriffen ziehen', () => {
     const potential = S.createPotential(s.target.indexDoc, A, 'L1').id;
     const rail = (y: number, x1 = 2000, x2 = 20000) => S.createRail(s.target.pageDoc, A, { potentialId: potential, y, x1, x2 }).id;
     const top = rail(12000);
-    const f = s.place('ls-1p', 5000, 5000);
+    const f = s.place('ls-1p', 5000, 5250);
     /** Neue Leitung; liefert ihre Kennung. */
     const wire = (from: S.WireTarget, to: S.WireTarget, via: S.Pt[] = []) => {
       const before = new Set(s.model().connections.keys());
@@ -426,7 +426,7 @@ describe('Teilstücke an Schienenabgriffen ziehen', () => {
   });
   it('weitere Leitungen am selben Abgriff bleiben angeschlossen und rechtwinklig, in einem Rückgängig-Schritt', () => {
     const s = railed();
-    const k = s.place('schliesser', 15000, 16000), g = s.place('schliesser', 10000, 18000), h = s.place('schliesser', 18000, 16000);
+    const k = s.place('schliesser', 15000, 15750), g = s.place('schliesser', 10000, 17750), h = s.place('schliesser', 18000, 15750);
     const dragged = s.wire(s.pin(s.f, '2'), s.onRail(10000), [[5000, 8000], [10000, 8000]]);
     const junction = s.tap(10000)!.id;
     const at: S.WireTarget = { type: 'junction', id: junction };
@@ -511,16 +511,18 @@ describe('Einrasten auf die Felder', () => {
       return S.add(origin(id, rot, mirror), S.transform([p.x, p.y], rot, mirror));
     };
 
-    it('stellt U1 eines Drehstrommotors unter den ersten Pol eines vierpoligen Schalters', () => {
-      expect(pinAt('fi-4p', '1')[0]).toBe(7750);
+    it('legt die Pfadmitte des vierpoligen Schalters und U1 eines Drehstrommotors (noch ohne pathX) in die Spaltenmitte', () => {
+      expect(pinAt('fi-4p', '3')[0]).toBe(7750);
+      expect(pinAt('fi-4p', '1')[0]).toBe(7250);
       expect(pinAt('motor-3ph', 'U1')[0]).toBe(7750);
       expect(origin('fi-4p')).toEqual([7750, 7750]);
       expect(origin('motor-3ph')).toEqual([8250, 7750]);
     });
 
     it('beachtet Drehung und Spiegelung', () => {
-      // Gespiegelt liegen N bzw. W1 links.
-      expect(pinAt('fi-4p', 'N', 0, true)[0]).toBe(7750);
+      // Gespiegelt liegen N bzw. W1 links; der Schalter bleibt mit seiner Pfadmitte in der Spalte.
+      expect(pinAt('fi-4p', '3', 0, true)[0]).toBe(7750);
+      expect(pinAt('fi-4p', 'N', 0, true)[0]).toBe(6750);
       expect(pinAt('motor-3ph', 'W1', 0, true)[0]).toBe(7750);
       // Um 180 Grad gedreht ebenso; PE zeigt dann nach links, zählt aber nicht.
       expect(pinAt('motor-3ph', 'W1', 180)[0]).toBe(7750);
@@ -548,17 +550,27 @@ describe('Einrasten auf die Felder', () => {
       expect(S.columnOffset(at(180, false), sym)).toBe(0);
     });
 
+    it('rechnet pathX mit Lage und Spiegelung um', () => {
+      const sym = new Map([['s', { pathX: 500, pins: [{ id: '1', name: '', x: 0, y: -500, dir: 'up' as const, required: false }] }]]);
+      expect(S.columnOffset([{ pos: [0, 0] as S.Pt, rot: 0 as const, mirror: true, symbol: 's' }], sym)).toBe(-500);
+      expect(S.columnOffset([{ pos: [1000, 0] as S.Pt, rot: 0 as const, mirror: false, symbol: 's' }], sym)).toBe(1500);
+    });
+
     it('richtet Symbole ohne pathX wie bisher am linkesten Anschluss aus', () => {
       const sym = new Map([['s', { pins: [{ id: '1', name: '', x: 0, y: -750, dir: 'up' as const, required: false }, { id: '3', name: '', x: 500, y: -750, dir: 'up' as const, required: false }] }]]);
       expect(S.columnOffset([{ pos: [0, 0] as S.Pt, rot: 0 as const, mirror: false, symbol: 's' }], sym)).toBe(0);
       expect(S.columnOffset([{ pos: [0, 0] as S.Pt, rot: 0 as const, mirror: true, symbol: 's' }], sym)).toBe(-500);
     });
 
-    it('nimmt bei mehreren Darstellungen den linkesten solchen Anschluss', () => {
-      const symbols = new Map(['fi-4p', 'motor-3ph'].map((id) => [S.symbolKey(lib(id)), lib(id)]));
-      const at = (id: string, x: number) => ({ pos: [x, 0] as S.Pt, rot: 0 as const, mirror: false, symbol: S.symbolKey(lib(id)) });
-      expect(S.columnOffset([at('fi-4p', 2000), at('motor-3ph', 1000)], symbols)).toBe(500);
-      expect(S.columnOffset([at('fi-4p', 0), at('motor-3ph', 3000)], symbols)).toBe(0);
+    it('nimmt bei mehreren Darstellungen den linkesten solchen Anschluss, eine Pfadmitte vorab', () => {
+      const pole = (x: number) => ({ id: String(x), name: '', x, y: -750, dir: 'up' as const, required: false });
+      const symbols = new Map<string, Pick<S.SymbolDef, 'pins' | 'pathX'>>([['a', { pins: [pole(0), pole(500)] }], ['b', { pins: [pole(-500), pole(0)] }], ...['fi-4p', 'motor-3ph'].map((id) => [S.symbolKey(lib(id)), lib(id)] as const)]);
+      const at = (symbol: string, x: number) => ({ pos: [x, 0] as S.Pt, rot: 0 as const, mirror: false, symbol });
+      expect(S.columnOffset([at('a', 2000), at('b', 1000)], symbols)).toBe(500);
+      expect(S.columnOffset([at('a', 0), at('b', 3000)], symbols)).toBe(0);
+      const key = (id: string) => S.symbolKey(lib(id));
+      expect(S.columnOffset([at(key('fi-4p'), 2000), at(key('motor-3ph'), 1000)], symbols)).toBe(2000);
+      expect(S.columnOffset([at(key('fi-4p'), 0), at(key('motor-3ph'), 3000)], symbols)).toBe(0);
     });
 
     it('hält die Anschlüsse im Raster und lässt «Zeile mittig» und das Raster beim Ursprung', () => {
@@ -592,10 +604,10 @@ describe('Abschlaufen an Anschlüssen', () => {
   /** Sicherung bei (100 mm, 50 mm); ihr Anschluss 2 liegt unten bei (10000, 5750). */
   function setup() {
     const s = sheet();
-    const f = s.place('sicherung', 10000, 5000);
+    const f = s.place('sicherung', 10000, 5250);
     /** Leitung vom Anschluss zu einem neuen Schliesser; liefert die neue Verbindung. */
     const to = (x: number, y = 10000) => {
-      const k = s.place('schliesser', x, y);
+      const k = s.place('schliesser', x, y - 250);
       if (S.canConnect(s.model(), s.pin(f, '2'))) return added(() => s.wire(s.pin(f, '2'), s.pin(k, '13')));
       // Mehr als zwei Leiter lassen sich nicht zeichnen, entstehen aber beim gleichzeitigen Arbeiten: Ende nachträglich umhängen.
       const spare = S.createJunction(s.target.pageDoc, A, [0, 0]).id;
@@ -713,7 +725,7 @@ describe('Abschlaufen an Anschlüssen', () => {
     const s = setup();
     s.to(12500);
     const drawn = (via: S.Pt[], x = 5000) => {
-      const k = s.place('schliesser', x, 10000);
+      const k = s.place('schliesser', x, 9750);
       const id = s.added(() => S.connect(s.target.pageDoc, A, s.symbols(), s.pin(s.f, '2'), s.pin(k, '13'), via));
       const path = s.paths().get(id)!, ends = [s.logical(id)[0], s.logical(id).at(-1)];
       S.removeElements(s.target.pageDoc, A, [id, k]);
@@ -732,7 +744,7 @@ describe('Abschlaufen an Anschlüssen', () => {
   it('läuft eine gerade Leitung an beiden Anschlüssen schräg, wenn an beiden schon eine hängt', () => {
     const s = setup();
     s.to(12500);
-    const k = s.place('schliesser', 10000, 15000), lamp = s.place('meldeleuchte', 5000, 20000);
+    const k = s.place('schliesser', 10000, 14750), lamp = s.place('meldeleuchte', 5000, 20000);
     s.wire(s.pin(k, '13'), s.pin(lamp, 'X1'));
     const straight = s.added(() => s.wire(s.pin(s.f, '2'), s.pin(k, '13')));
     const path = s.paths().get(straight)!;
@@ -743,7 +755,7 @@ describe('Abschlaufen an Anschlüssen', () => {
   it('läuft an beiden Anschlüssen schräg, wenn an beiden schon eine Leitung hängt', () => {
     const s = setup();
     s.to(12500);
-    const k = s.place('schliesser', 7500, 10000), lamp = s.place('meldeleuchte', 5000, 15000);
+    const k = s.place('schliesser', 7500, 9750), lamp = s.place('meldeleuchte', 5000, 15000);
     s.wire(s.pin(k, '13'), s.pin(lamp, 'X1'));
     const both = s.added(() => s.wire(s.pin(s.f, '2'), s.pin(k, '13')));
     expect(s.loops()[both]).toEqual(['a', 'b']);
@@ -808,9 +820,9 @@ describe('Abschlaufen neben fremden Netzen', () => {
       action();
       return [...s.model().connections.keys()].find((id) => !before.has(id))!;
     };
-    const fuse = (x: number, y = 5000) => s.place('sicherung', x, y);
+    const fuse = (x: number, y = 5000) => s.place('sicherung', x, y + 250);
     /** Leitung vom Anschluss 2 einer Sicherung zu einem neuen Schliesser bei (x, y). */
-    const to = (f: string, x: number, y = 15000) => { const k = s.place('schliesser', x, y); return added(() => s.wire(s.pin(f, '2'), s.pin(k, '13'))); };
+    const to = (f: string, x: number, y = 15000) => { const k = s.place('schliesser', x, y - 250); return added(() => s.wire(s.pin(f, '2'), s.pin(k, '13'))); };
     const potentials = () => S.readIndex(s.target.indexDoc).potentials;
     const paths = () => S.wirePaths(s.model(), s.symbols(), potentials());
     const logical = (id: string) => S.connectionRoute(s.model(), s.symbols(), s.model().connections.get(id)!)!;

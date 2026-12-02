@@ -227,7 +227,7 @@ describe('Mehrpolige Leitung', () => {
     const t = setup();
     const fi = t.page.place('fi-4p', 100, 100);
     const plan = t.plan(t.rail('L1', 5000), t.pin(fi, '1'), 4);
-    expect(plan.pairs.map((p) => p.from.at[0])).toEqual([10000, 10500, 11000, 11500]);
+    expect(plan.pairs.map((p) => p.from.at[0])).toEqual([9500, 10000, 10500, 11000]);
     expect(plan.pairs.every((p) => p.via.length === 0)).toBe(true);
   });
 

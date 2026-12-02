@@ -281,6 +281,23 @@ describe('Mehrpolige Leitung', () => {
     }
   });
 
+  it('defaultPolesBetween: Gerätekasten mit Leiteranschlüssen an Schienen verbindet alle Pole', () => {
+    const t = setup(['L1', 'L2', 'L3', 'N', 'PE']);
+    const def = S.POWER_LIBRARY.find((s) => s.name.startsWith('Weidmüller PRO TOP3 480W'))!;
+    const box = S.insertFragment(t.page.target, A, S.symbolFragment(def), [10000, 15000]).ids[0]!;
+    const k = t.page.place('klemme', 50, 150);
+    const id = (name: string) => def.pins.find((x) => x.name === name)!.id;
+    const d = (a: S.WireTarget, b: S.WireTarget | null) => S.defaultPolesBetween(t.page.model(), t.symbols(), a, b);
+    // An Schienen in beide Richtungen alle vier Leiter, wie beim Ziehen gezeichnet.
+    expect([d(t.pin(box, id('L1')), t.rail('L1', 9500)), d(t.rail('L1', 9500), t.pin(box, id('L1')))]).toEqual([4, 4]);
+    expect(t.names(t.plan(t.pin(box, id('L1')), t.rail('L1', 9500), 4))).toEqual(['L1>L1', 'L2>L2', 'L3>L3', 'PE>PE']);
+    // An eine Klemme, ohne Ziel, von der Gleichstromseite und an eine einzelne Schiene bleibt es eine Leitung.
+    expect([d(t.pin(box, id('L1')), t.pin(k, '1')), d(t.pin(box, id('L1')), null), d(t.pin(box, id('1+')), t.rail('L1', 9500))]).toEqual([1, 1, 1]);
+    const single = setup(['L1']);
+    const lone = S.insertFragment(single.page.target, A, S.symbolFragment(def), [10000, 15000]).ids[0]!;
+    expect(S.defaultPolesBetween(single.page.model(), single.symbols(), single.pin(lone, id('L1')), single.rail('L1', 9500))).toBe(1);
+  });
+
   it('defaultPoles: gleichnamige Leiteranschlüsse zählen nicht als Pole', () => {
     const t = setup([]);
     const def: S.SymbolDef = { ...S.LIBRARY.find((s) => s.id === 'basis:ueberspannung-2p')!, id: 'test:doppelt', pins: [

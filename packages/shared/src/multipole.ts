@@ -39,12 +39,42 @@ export function defaultPoles(model: PageModel, symbols: Map<string, SymbolDef>, 
   const within = (n: number) => n >= 2 && n <= MAX_POLES;
   const up = s.pins.filter((pin) => pin.dir === 'up').length, down = s.pins.filter((pin) => pin.dir === 'down').length;
   if (up === down && within(up)) return up;
-  // Nur Schutzorgane (Überspannungsableiter); Gerätekästen behalten die Vorgabe 1.
-  if (s.category !== 'Schutzorgane') return 1;
+  // Nur Schutzorgane (Überspannungsableiter); Gerätekästen behalten die Vorgabe 1 (siehe `defaultPolesBetween`).
+  return s.category === 'Schutzorgane' ? conductorSide(model, symbols, t) || 1 : 1;
+}
+
+/**
+ * Anzahl Anschlüsse auf der Seite des angeklickten, wenn sie alle verschiedene Leiter benennen (L1, L2, L3, N, PE …) und
+ * es 2 bis 5 sind; sonst 0.
+ */
+function conductorSide(model: PageModel, symbols: Map<string, SymbolDef>, t: WireTarget): number {
+  if (t.type !== 'pin') return 0;
+  const p = model.placements.get(t.placement);
+  const s = p && symbols.get(p.symbol);
+  if (!s || p.terminalId) return 0;
   const dir = s.pins.find((pin) => pin.id === t.pin)?.dir;
   const side = s.pins.filter((pin) => pin.dir === dir);
   const distinct = new Set(side.map((pin) => pin.name)).size === side.length;
-  return within(side.length) && distinct && side.every((pin) => conductor(pin.name)) ? side.length : 1;
+  return side.length >= 2 && side.length <= MAX_POLES && distinct && side.every((pin) => conductor(pin.name)) ? side.length : 0;
+}
+
+/** Anzahl Schienen, die an der Stelle des Ziels übereinanderliegen (Schiene oder Abgriff), sonst 0. */
+function railStack(model: PageModel, t: WireTarget): number {
+  const r = normalized(model, t);
+  return r.type === 'rail' && model.rails.has(r.rail) ? [...model.rails.values()].filter((x) => x.x1 <= r.x && r.x <= x.x2).length : 0;
+}
+
+/**
+ * Polzahl einer Leitung zwischen zwei Zielen, wenn keine gewählt ist: die grössere der beiden `defaultPoles`. Dazu
+ * verbindet ein Gerät (auch ein Gerätekasten), dessen angeklickte Seite nur aus verschiedenen Leiteranschlüssen besteht,
+ * mit mehreren übereinanderliegenden Schienen alle diese Leiter. An eine Klemme, eine einzelne Schiene oder ohne Ziel
+ * bleibt es bei der Vorgabe.
+ */
+export function defaultPolesBetween(model: PageModel, symbols: Map<string, SymbolDef>, from: WireTarget, to: WireTarget | null): number {
+  const base = Math.max(defaultPoles(model, symbols, from), to ? defaultPoles(model, symbols, to) : 1);
+  if (!to) return base;
+  const toRails = (device: WireTarget, rails: WireTarget) => (railStack(model, rails) >= 2 ? conductorSide(model, symbols, device) : 0);
+  return Math.max(base, toRails(from, to), toRails(to, from));
 }
 
 /** `name`: Anschlussname bei Symbolen (nicht bei Klemmen), Potenzialname bei Schienen. */

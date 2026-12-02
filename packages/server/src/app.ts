@@ -39,7 +39,7 @@ export async function buildApp(config: Config, db: Db, options: { storeDebounce?
   const http = Fastify({ logger: {
     level: config.LOG_LEVEL, ...(options.logStream ? { stream: options.logStream } : {}),
     // Das Token des Freigabelinks steht in der Adresse und gehört nie ins Protokoll.
-    serializers: { req: (req: { method?: string; url?: string; host?: string; ip?: string; socket?: { remotePort?: number | undefined } }): Record<string, unknown> => ({ method: req.method, url: req.url?.replace(/^\/s\/[^/?#]*/, '/s/***'), host: req.host, remoteAddress: req.ip, remotePort: req.socket?.remotePort }) },
+    serializers: { req: (req: { method?: string; url?: string; host?: string; ip?: string; socket?: { remotePort?: number | undefined } }): Record<string, unknown> => ({ method: req.method, url: req.url?.replace(/^\/s\/[^?#]*/i, '/s/***'), host: req.host, remoteAddress: req.ip, remotePort: req.socket?.remotePort }) },
   }, trustProxy: (_address: string, hop: number) => hop < config.TRUST_PROXY_HOPS, bodyLimit: 1024 * 1024 });
   const auth = new AuthService(db, config);
   const collab = new Collab(db, auth, (message, err) => http.log.error({ err }, message), options.storeDebounce);
@@ -71,6 +71,8 @@ export async function buildApp(config: Config, db: Db, options: { storeDebounce?
     if (!isPublic && !req.auth) return done(new HttpError(401, 'unauthenticated', 'Bitte anmelden.'));
     done();
   });
+  // Der Standard-404 schreibt die Adresse ins Protokoll; bei `/s/<token>/` wäre das Token darin.
+  http.setNotFoundHandler((_req, reply) => reply.code(notFound().status).send({ code: 'not-found', message: notFound().message }));
   http.setErrorHandler((error: Error & { statusCode?: number; status?: number; code?: string }, req, reply) => {
     if (error instanceof HttpError) return reply.code(error.status).send({ code: error.code, message: error.message });
     if (error instanceof z.ZodError) return reply.code(400).send({ code: 'invalid', message: z.prettifyError(error) });

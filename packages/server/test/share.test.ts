@@ -208,6 +208,11 @@ describe('Freigabelink', () => {
     try {
       const token = S.newId().replaceAll('-', '') + 'abcdefghijklmnopqrstuv';
       await app.http.inject({ method: 'GET', url: `/s/${token}?x=1` });
+      for (const url of [`/s/${token}/`, `/S/${token}`, `/s/${token}/mehr/pfad`]) {
+        const r = await app.http.inject({ method: 'GET', url });
+        expect(r.statusCode, url).toBe(404);
+        expect(r.json().code).toBe('not-found');
+      }
       const log = lines.join('');
       expect(log).toContain('/s/***');
       expect(log).not.toContain(token);

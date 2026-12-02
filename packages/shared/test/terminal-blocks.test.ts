@@ -53,6 +53,21 @@ describe('Klemmenblock: Kopie mit Pfadmitte', () => {
     expect(S.columnOffset(model.placements.values(), S.readSymbols(s.p.index))).toBe(10000);
     expect(copy(s).pathX).toBe(500);
   });
+  it('ein einzelnes kopiertes Symbol trägt keine feste Pfadmitte, damit sie der Drehung vor dem Absetzen folgt', () => {
+    const s = setup();
+    const ls = S.LIBRARY.find((x) => x.id === 'basis:ls-3p-nt')!;
+    S.insertFragment(s.page.target, A, S.symbolFragment(ls), [10000, 8000]);
+    expect(copy(s).pathX).toBeUndefined();
+  });
+  it('ein einzelnes Gerät mit Pfadmitte neben dem Einfügepunkt folgt beim Drehen columnOffset', () => {
+    const s = setup();
+    const box = S.LOXONE_LIBRARY.find((x) => x.pathX !== undefined && x.pathX !== 0)!;
+    S.insertFragment(s.page.target, A, S.symbolFragment(box), [20000, 8000]);
+    const fragment = copy(s);
+    const symbols = new Map(fragment.symbols.map((x) => [S.symbolKey(x), x]));
+    const offset = (rot: S.Rot) => fragment.pathX ?? S.columnOffset(fragment.placements.map((p) => ({ ...p, rot })), symbols);
+    expect(offset(0)).not.toBe(offset(180));
+  });
 });
 
 describe('Klemmenblock: Namen', () => {

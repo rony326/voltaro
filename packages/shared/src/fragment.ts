@@ -93,8 +93,10 @@ export function extractFragment(model: PageModel, symbols: Map<string, SymbolDef
 /**
  * Pfadmitte eines Ausschnitts, damit eine Kopie so einrastet wie das Original: das linkeste `pathX` der Darstellungen, die
  * keine Klemmenkästchen sind; sonst die Pfadmitte des Blocks (aus den Namen) mit dem linkesten Kästchen; sonst keine.
+ * Ein einzelnes Symbol erhält keine: Das Platzierwerkzeug dreht es vor dem Absetzen, und `columnOffset` folgt der Drehung.
  */
 function fragmentPathX(placements: Placement[], symbols: Map<string, SymbolDef>, number: (p: Placement) => string | undefined): number | undefined {
+  if (placements.length === 1 && !isBlockBox(placements[0]!.symbol)) return undefined;
   const own = placements.filter((p) => !isBlockBox(p.symbol) && symbols.get(p.symbol)?.pathX !== undefined);
   if (own.length) return snap(columnOffset(own, symbols));
   const boxes = placements.filter((p) => isBlockBox(p.symbol));

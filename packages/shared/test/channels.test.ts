@@ -198,8 +198,8 @@ describe('Kanalkontakt im Strompfad', () => {
 });
 
 describe('Befunde zum Kanalkontakt', () => {
-  const logo = () => S.SIEMENS_LIBRARY.find((s) => s.id === 'siemens:logo-12-24rce')!;
-  it('Geräte ohne Kanalträger bieten keine Kanäle an, auch mit Namen wie Q1.1 oder I1', () => {
+  const logo = () => S.WAVESHARE_LIBRARY[0]!;
+  it('Geräte ohne Kanalträger bieten keine Kanäle an, auch mit Relaisklemmen (Waveshare)', () => {
     expect(S.channelsOf(logo())).toEqual([]);
     const p = plant();
     const a = p.page(p.s1, '1');
@@ -350,5 +350,97 @@ describe('DMX4ALL-Kanäle aus den Anschlüssen', () => {
     expect(names(p, b, contact)).toEqual(['3.1', '3.2']);
     expect(p.texts(box)).toEqual(['3.1/3.2  2.3']);
     expect(p.texts(contact)).toEqual(['(1.5)']);
+  });
+});
+
+describe('Kanalwahl an gewöhnlichen Kontakten', () => {
+  const siemens = (slug: string) => S.SIEMENS_LIBRARY.find((s) => s.id === `siemens:${slug}`)!;
+  const wago = (slug: string) => S.WAGO_LIBRARY.find((s) => s.id === `wago:${slug}`)!;
+  const list = (symbol: S.SymbolDef) => S.channelsOf(symbol).map((c) => `${c.label}:${c.kind}:${c.pins.join('/')}${c.changeover ? ':W' : ''}`);
+  /** Gerät auf Seite 1, Kontakt `slug` auf Seite 2, zugeordnet. */
+  function setup(symbol: S.SymbolDef, slug: string) {
+    const p = plant();
+    const a = p.page(p.s1, '1'), b = p.page(p.s1, '2');
+    const box = S.insertFragment(a.target, A, S.symbolFragment(symbol), [20000, 10000]).ids[0]!;
+    const k = deviceOf(a, box);
+    const contact = b.place(slug, 130, 60);
+    S.assignToDevice(b.doc, A, p.project(), contact, k, p.s1.id);
+    return { p, a, b, box, k, contact };
+  }
+  const pick = (symbol: S.SymbolDef, label: string) => S.channelsOf(symbol).find((c) => c.label === label)!;
+
+  it('Schliesser am Miniserver: Q1 statt 13/14, Spiegel und Rückverweis', () => {
+    const { p, b, box, k, contact } = setup(lox('miniserver'), 'schliesser');
+    expect(names(p, b, contact)).toEqual(['13', '14']);
+    S.setChannel(b.doc, A, contact, channel('miniserver', 'Q1'));
+    expect(names(p, b, contact)).toEqual(['Q1.1', 'Q1.2']);
+    expect(b.model().placements.get(contact)!.pinNames!['13']!.mode).toBe('manual');
+    expect(p.texts(box)).toEqual(['Q1.1/Q1.2  2.3']);
+    expect(p.texts(contact)).toEqual(['(1.5)']);
+    expect(S.channelOf(S.channelsOf(lox('miniserver')), S.readPage(b.doc).placements.get(contact)!)?.label).toBe('Q1');
+    expect([...S.usedChannels(p.project(), k, 'neu').keys()]).toEqual(['Q1.1/Q1.2']);
+  });
+  it('«Kein Kanal» am Schliesser vergibt wieder die nächste freie Nummer', () => {
+    const { p, b, k, contact } = setup(lox('miniserver'), 'schliesser');
+    S.setChannel(b.doc, A, contact, channel('miniserver', 'Q1'));
+    const other = b.place('schliesser', 200, 60);
+    S.assignToDevice(b.doc, A, p.project(), other, k, p.s1.id);
+    expect(names(p, b, other)).toEqual(['13', '14']);
+    S.clearChannel(b.doc, A, contact, p.project());
+    expect(names(p, b, contact)).toEqual(['23', '24']);
+    expect(b.model().placements.get(contact)!.pinNames!['13']!.mode).toBe('auto');
+    expect(p.codes('contact-duplicate')).toEqual([]);
+  });
+  it('passende Kanäle je Symbol: Öffner an Loxone gesperrt, Schliesser nur Relais', () => {
+    const miniserver = S.channelsOf(lox('miniserver'));
+    expect(S.channelsFor(miniserver, 'basis:schliesser@1').map((c) => c.label)).toEqual(['Q1', 'Q2', 'Q3', 'Q4', 'Q5', 'Q6', 'Q7', 'Q8']);
+    expect(S.channelsFor(miniserver, 'basis:oeffner@1')).toEqual([]);
+    expect(S.channelsFor(miniserver, 'basis:wechsler@1')).toEqual([]);
+    expect(S.channelsFor(miniserver, S.CHANNEL_CONTACT + '@1')).toHaveLength(miniserver.length);
+    expect(S.channelSymbol('basis:schliesser@1')).toBe(true);
+    expect(S.channelSymbol('basis:schuetz-spule@1')).toBe(false);
+    // Eine Wahl, die nicht zum Symbol passt, schreibt nichts.
+    const { b, contact } = setup(lox('miniserver'), 'oeffner');
+    expect(S.setChannel(b.doc, A, contact, channel('miniserver', 'Q1')).changes).toEqual([]);
+  });
+  it('LOGO!: Relais, Digitalausgänge und Eingänge; führt wie eine Spule', () => {
+    expect(list(siemens('logo-230rce'))).toEqual([...range('Q', 4).map((q) => `${q}:relay:${q}.1/${q}.2`), ...range('I', 8).map((i) => `${i}:input:${i}`)]);
+    expect(list(siemens('logo-24ce')).filter((c) => c.includes(':output:'))).toEqual(range('Q', 4).map((q) => `${q}:output:${q}`));
+    expect(S.keyFunction('siemens:logo-230rce@1')).toBe('coil');
+    expect(S.channelsOf(siemens('logo-am2'))).toEqual([]);
+    const { p, b, box, contact } = setup(siemens('logo-230rce'), 'schliesser');
+    S.setChannel(b.doc, A, contact, pick(siemens('logo-230rce'), 'Q2'));
+    expect(names(p, b, contact)).toEqual(['Q2.1', 'Q2.2']);
+    expect(p.texts(box)).toEqual(['Q2.1/Q2.2  2.3']);
+  });
+  it('WAGO 750: Ein- und Ausgänge, Relais als Schliesser und als Wechsler', () => {
+    expect(list(wago('750-430')).slice(0, 3)).toEqual(['DI 1:input:1 DI 1', 'DI 2:input:5 DI 2', 'DI 3:input:2 DI 3']);
+    expect(list(wago('750-430'))).toHaveLength(8);
+    expect(list(wago('750-530')).slice(0, 2)).toEqual(['DO 1:output:1 DO 1', 'DO 2:output:5 DO 2']);
+    expect(list(wago('750-528'))[0]).toBe('DO 1:output:DO 1.1/DO 1.2');
+    expect(list(wago('750-513'))).toEqual(['Relais 1:relay:13/14', 'Relais 2:relay:23/24']);
+    expect(list(wago('750-515'))).toEqual(range('', 4).map((n) => `Relais ${n}:relay:${n}3/${n}4`));
+    expect(list(wago('750-514'))).toEqual(['Relais 1:relay:11/12/14:W', 'Relais 2:relay:21/22/24:W']);
+    expect(S.channelsOf(wago('750-523'))).toEqual([]);
+    expect(S.keyFunction('wago:750-514@1')).toBe('coil');
+    expect(S.keyFunction('wago-view:750-514@1')).not.toBe('coil');
+    const changeover = S.channelsOf(wago('750-514'));
+    expect(S.channelsFor(changeover, 'basis:oeffner@1')).toHaveLength(2);
+    expect(S.channelNames(changeover[1]!, 'basis:wechsler@1')).toEqual({ 11: '21', 12: '22', 14: '24' });
+    expect(S.channelNames(changeover[1]!, 'basis:oeffner@1')).toEqual({ 21: '21', 22: '22' });
+    expect(S.channelNames(changeover[1]!, 'basis:schliesser@1')).toEqual({ 13: '21', 14: '24' });
+    expect(S.channelsFor(S.channelsOf(wago('750-430')), 'basis:schliesser@1')).toEqual([]);
+    expect(S.channelsFor(S.channelsOf(wago('750-528')), 'basis:schliesser@1')).toHaveLength(4);
+    const { p, b, box, k, contact } = setup(wago('750-514'), 'wechsler');
+    S.setChannel(b.doc, A, contact, changeover[0]!);
+    expect(names(p, b, contact)).toEqual(['12', '14', '11']);
+    expect(p.texts(box)).toEqual(['12/14/11  2.3']);
+    // Ein Öffner auf demselben Wechsler ist ein Doppel, einer auf dem anderen nicht.
+    const nc = b.place('oeffner', 200, 60);
+    S.assignToDevice(b.doc, A, p.project(), nc, k, p.s1.id);
+    S.setChannel(b.doc, A, nc, changeover[0]!);
+    expect(p.codes('contact-duplicate')).toHaveLength(1);
+    S.setChannel(b.doc, A, nc, changeover[1]!);
+    expect(p.codes('contact-duplicate')).toEqual([]);
   });
 });

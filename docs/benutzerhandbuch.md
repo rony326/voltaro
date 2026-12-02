@@ -46,6 +46,7 @@ Ein Verteiler wird also als Schrank angelegt, das Gebäude als Standort eingetra
 ## Oberfläche
 
 - Das dunkle Erscheinungsbild folgt der Einstellung des Betriebssystems. Zeichenblatt und PDF bleiben weiss.
+- **Schnellsuche:** **Strg+K** (Mac ⌘K) oder «Suchen» in der Kopfzeile. Gefunden werden Betriebsmittel (Kennzeichen mit oder ohne `-`, auch mit Anlage und Schrank, Verwendungszweck, Kenndaten wie «C13», Symbolname), Klemmen (`-X1:3` oder `X1 3`), Seiten (Nummer, Name), Schränke, Potenziale (`L1`, `24V`) und Kabel. Genaue Treffer stehen vor solchen, die mit dem Begriff beginnen, dann solche, die ihn enthalten; bei Gleichstand der Schrank der offenen Seite zuerst. ↑/↓ wählt, Enter springt hin (Seite öffnen, Element wählen; ein Betriebsmittel an seiner Hauptdarstellung, ein Potenzial an seiner ersten Stelle, ein Kabel öffnet die Kabelliste), Esc schliesst. Höchstens 50 Treffer; auch offline und mit Leserecht.
 - Gelöschtes (Anlagen, Schränke, Seiten, Klemmen, Kabel, Legenden) lässt sich im Hinweis am unteren Rand sofort zurückholen, auch später mit «Rückgängig», solange das Projekt offen ist. Das Löschen einer **Bibliothek** ist endgültig und fragt vorher nach.
 
 ## Zeichnen

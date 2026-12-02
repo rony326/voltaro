@@ -5,6 +5,7 @@ import type { ProjectInfo, User } from './api';
 import { Checks } from './Checks';
 import { Details } from './Details';
 import { Dialogs, type DialogName } from './Dialogs';
+import { SearchDialog } from './SearchDialog';
 import { PageWorkspace } from './editor/PageWorkspace';
 import { Rejected } from './LocalCopy';
 import { ProjectSession } from './session';
@@ -35,6 +36,7 @@ function Workspace({ project, user, session, onLeave, onRefresh, onLogout }: Pro
   const [focus, setFocus] = useState<string | null>(null);
   const [colorFocus, setColorFocus] = useState<string | null>(null);
   const [picking, setPicking] = useState<Navigation['picking']>(null);
+  const [searching, setSearching] = useState(false);
   const select = useCallback((id: string | null) => { setSelected(id); session.present('selection', id); }, [session]);
   const focused = useCallback(() => setFocus(null), []);
   const jump = (pageId: string, element: string) => { select(pageId); setFocus(element); };
@@ -65,7 +67,10 @@ function Workspace({ project, user, session, onLeave, onRefresh, onLogout }: Pro
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey) || (e.target instanceof HTMLElement && e.target.closest('input, textarea, select'))) return;
+      if (!(e.ctrlKey || e.metaKey)) return;
+      // Strg+K öffnet die Schnellsuche, auch aus einem Eingabefeld heraus.
+      if (e.key.toLowerCase() === 'k' && !e.shiftKey && !e.altKey) { e.preventDefault(); setSearching(true); return; }
+      if (e.target instanceof HTMLElement && e.target.closest('input, textarea, select')) return;
       const key = e.key.toLowerCase();
       const direction = key === 'z' && !e.shiftKey ? 'undo' : key === 'y' || (key === 'z' && e.shiftKey) ? 'redo' : null;
       if (direction) { e.preventDefault(); session.step(direction, T.partialUndo); }
@@ -91,6 +96,7 @@ function Workspace({ project, user, session, onLeave, onRefresh, onLogout }: Pro
           <span className={`status ${snap.status}`} role="status" data-testid="status">{status}</span>
           {snap.readOnly && <span className="tag">{T.readOnly}, {ROLE_NAMES[project.role]}</span>}
           <span className="spacer" />
+          <button onClick={() => setSearching(true)} title={T.searchShortcut} aria-keyshortcuts="Control+K">{T.search}</button>
           <div role="group" aria-label={T.groupOutput}>
             <button onClick={() => setDialog('export')}>{T.export}</button>
             <a className="button" href={`/api/projects/${project.id}/export`} download>{T.exportFile}</a>
@@ -139,6 +145,11 @@ function Workspace({ project, user, session, onLeave, onRefresh, onLogout }: Pro
         </main>
       )}
       {!dialog && <UndoOffer session={session} snap={snap} />}
+      {searching && <SearchDialog snap={snap} locationId={page?.locationId} onClose={() => setSearching(false)} onPick={(hit) => {
+        if (hit.target.type === 'element') jump(hit.target.pageId, hit.target.elementId);
+        else if (hit.target.type === 'page') select(hit.target.pageId);
+        else setDialog('cables');
+      }} />}
       {dialog && <Dialogs name={dialog} user={user} selected={selected} session={session} project={project} onClose={() => { setDialog(null); setColorFocus(null); }} onRefresh={onRefresh} colorFocus={colorFocus}
         onShowComment={(pageId, element) => { if (element) jump(pageId, element); else select(pageId); }} />}
     </div>

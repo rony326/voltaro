@@ -93,6 +93,24 @@ describe('QR-Code auf dem Deckblatt', () => {
     expect(S.buildDocumentation(p.context(), { locations: [p.s1.id], qr: {} })[0]!.draw()).toEqual(plain);
     expect(S.buildDocumentation(p.context(), { locations: [p.s1.id], qr: { [p.s2.id]: code } })[0]!.draw()).toEqual(plain);
   });
+  it('Feldtexte laufen auch bei vielen langen Feldern nicht in Code und Ruhezone', () => {
+    const p = plant();
+    for (let i = 0; i < 14; i++) {
+      p.setting(`custom:f${String(i).padStart(2, '0')}`, { label: `Eigenes Feld ${i}` });
+      p.setting(S.fieldSettingKey(`custom-f${String(i).padStart(2, '0')}`), 'Ein sehr langer Wert der weit nach rechts reicht und trotzdem passen muss');
+    }
+    const [plain, withCode] = [undefined, { [p.s1.id]: code }].map((qr) => S.buildDocumentation(p.context(), { locations: [p.s1.id], ...(qr ? { qr } : {}) })[0]!);
+    expect(S.buildDocumentation(p.context(), { locations: [p.s1.id] })[0]!.draw().shapes.filter((s) => s.t === 'text' && s.at[0] > 20000 && s.at[1] > 17000).length).toBeGreaterThanOrEqual(17);
+    const base = rects(plain!);
+    const added = rects(withCode!).filter((r) => !base.some((b) => b.x0 === r.x0 && b.x1 === r.x1 && b.y0 === r.y0 && b.y1 === r.y1));
+    const module = Math.min(...added.map((r) => r.y1 - r.y0)), quiet = 4 * module;
+    const box = { x0: Math.min(...added.map((r) => r.x0)) - quiet, x1: Math.max(...added.map((r) => r.x1)) + quiet, y0: Math.min(...added.map((r) => r.y0)) - quiet, y1: Math.max(...added.map((r) => r.y1)) + quiet };
+    for (const t of withCode!.draw().shapes) {
+      if (t.t !== 'text' || t.text === T_QR) continue;
+      const hit = t.at[0] < box.x1 && t.at[0] + S.textWidth(t.text, t.size) > box.x0 && t.at[1] - t.size < box.y1 && t.at[1] + t.size * 0.3 > box.y0;
+      expect(hit, `${t.text} bei ${t.at.join(',')}`).toBe(false);
+    }
+  });
   it('Gesamtdeckblatt ohne Code', () => {
     const p = plant();
     const plain = S.buildDocumentation(p.context())[0]!.draw();

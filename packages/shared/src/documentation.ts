@@ -278,17 +278,22 @@ function cover(projectName: string, heading: string, subtitle: string, fields: R
       line(4000, 9000, projectName, 1200);
       line(4000, 12000, heading, 800);
       line(4000, 13500, subtitle, 500);
+      // Mindestens 25 mm Kantenlänge; die Ruhezone von 4 Modulen bleibt frei (Rahmen und Text liegen weiter weg).
+      const code = qr && qr.size > 0 && qr.dark.length === qr.size * qr.size ? qr : null;
+      const module = code ? Math.max(100, Math.ceil(2500 / code.size)) : 0;
+      const edge = code ? code.size * module : 0, left = 38000 - edge, top = 25500 - edge;
+      // Der Code samt Ruhezone ist für Feldtexte gesperrt: Zeilen in seinem Höhenband enden davor.
+      const blocked = code ? { x: left - 4 * module - 500, y0: top - 4 * module, y1: 25500 + 4 * module } : null;
       Object.entries(fields).forEach(([key, value], i) => {
         const column = Math.floor(i / 10), y = 17000 + (i % 10) * 850;
         const x = 4000 + column * 18000;
+        const valueX = x + Math.max(5000, textWidth(labels[key] ?? key, 350) + 400);
+        const limit = blocked && y - 400 < blocked.y1 && y + 150 > blocked.y0 ? Math.min(11000, blocked.x - valueX) : 11000;
         shapes.push({ t: 'text', at: [x, y], text: labels[key] ?? key, size: 350, anchor: 'start' });
-        shapes.push({ t: 'text', at: [x + Math.max(5000, textWidth(labels[key] ?? key, 350) + 400), y], text: wrapText(value, 11000, 400, 1)[0] ?? '', size: 400, anchor: 'start' });
+        shapes.push({ t: 'text', at: [valueX, y], text: limit > 0 ? wrapText(value, limit, 400, 1)[0] ?? '' : '', size: 400, anchor: 'start' });
       });
-      if (qr && qr.size > 0 && qr.dark.length === qr.size * qr.size) {
-        // Mindestens 25 mm Kantenlänge; die Ruhezone von 4 Modulen bleibt frei (Rahmen und Text liegen weiter weg).
-        const module = Math.max(100, Math.ceil(2500 / qr.size));
-        const edge = qr.size * module, left = 38000 - edge, top = 25500 - edge;
-        shapes.push(...qrShapes(qr, left, top, module));
+      if (code) {
+        shapes.push(...qrShapes(code, left, top, module));
         shapes.push({ t: 'text', at: [left + edge / 2, 25500 + 4 * module + 500], text: T.qrCaption, size: 350, anchor: 'middle' });
       }
       return framed('A3L', title, shapes, logo ? [fitImage(logo, 4000, 2500, 12000, 4500)] : []);

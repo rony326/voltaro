@@ -1,13 +1,12 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Id, Permission } from '@voltaro/shared';
-import type { Db } from './db';
 import { notFound } from './errors';
 import type { ShareService } from './share';
 import { qrFor, shareUrl } from './qr';
 
 interface Deps {
-  db: Db; share: ShareService; origin: string;
+  share: ShareService; origin: string;
   requireProject: (req: FastifyRequest, permission: Permission) => Promise<{ projectId: string }>;
   attachment: (name: string, extension: string) => string;
   /** Name des Schranks; null, wenn es ihn im Projekt nicht (mehr) gibt. */

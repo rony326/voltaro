@@ -35,10 +35,6 @@ export class ShareService {
     return row ? { token: row.token, createdAt: row.created_at, lastUsedAt: row.last_used_at } : null;
   }
 
-  tokenFor(projectId: Id, locationId: Id): Promise<string | null> {
-    return this.status(projectId, locationId).then((s) => s?.token ?? null);
-  }
-
   /** Aktive Token der Schränke eines Projekts (alle oder nur die genannten), für den Druck auf das Deckblatt. */
   async tokens(projectId: Id, locationIds?: Id[]): Promise<Map<Id, string>> {
     if (locationIds?.length === 0) return new Map();

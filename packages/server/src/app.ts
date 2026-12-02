@@ -278,7 +278,7 @@ export async function buildApp(config: Config, db: Db, options: { storeDebounce?
   };
   const share = new ShareService(db, locationName);
   reviewRoutes(http, { db, collab, review: new ReviewService(db, collab, pdf, share, config.PUBLIC_ORIGIN), requireProject, attachment });
-  shareRoutes(http, { db, share, origin: config.PUBLIC_ORIGIN, requireProject, attachment, locationName });
+  shareRoutes(http, { share, origin: config.PUBLIC_ORIGIN, requireProject, attachment, locationName });
 
   // -------------------------------------------------------------- Bibliotheken
   /** Globale Bibliotheken ändern nur Systemadministratoren, Projektbibliotheken wer das Projekt bearbeiten darf. */

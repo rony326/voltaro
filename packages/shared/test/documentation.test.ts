@@ -79,6 +79,14 @@ describe('QR-Code auf dem Deckblatt', () => {
     expect(added.length).toBeLessThan(darkCount);
     expect(texts(cover!)).toContain(T_QR);
   });
+  it('Module werden ohne sichtbaren Rand gezeichnet (kleinste Linienstärke)', () => {
+    const p = plant();
+    const [cover] = S.buildDocumentation(p.context(), { locations: [p.s1.id], qr: { [p.s1.id]: code } });
+    const base = S.buildDocumentation(p.context(), { locations: [p.s1.id] })[0]!.draw().shapes.length;
+    const modules = cover!.draw().shapes.filter((s) => s.t === 'line' && s.closed && s.fill && s.pts.length === 4).slice(-(cover!.draw().shapes.length - base - 1));
+    expect(modules.length).toBeGreaterThan(0);
+    for (const m of modules) expect(m.t === 'line' && (m.w ?? S.LINE_WIDTH)).toBeLessThanOrEqual(1);
+  });
   it('ohne qr oder für anderen Schrank bleibt das Deckblatt unverändert', () => {
     const p = plant();
     const plain = S.buildDocumentation(p.context(), { locations: [p.s1.id] })[0]!.draw();

@@ -248,7 +248,7 @@ function qrShapes(qr: QrCode, left: number, top: number, module: number): Shape[
       const start = col;
       while (col < qr.size && qr.dark[row * qr.size + col]) col++;
       const x0 = left + start * module, x1 = left + col * module, y0 = top + row * module, y1 = y0 + module;
-      shapes.push({ t: 'line', closed: true, fill: true, pts: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]] });
+      shapes.push({ t: 'line', closed: true, fill: true, w: 1, pts: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]] });
     }
   }
   return shapes;

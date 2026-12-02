@@ -31,9 +31,12 @@ export function parseBlockNames(text: string): { names: string[]; problem: Block
 
 const kindOf = (name: string): TerminalKind => (name.toUpperCase() === 'N' ? 'n' : name.toUpperCase() === 'PE' ? 'pe' : 'standard');
 
-/** Pfadmitte des Blocks: `L1`–`L3` am Platz des ersten Namens, `L` auf der Mitte, sonst die Mitte der Reihe auf dem Raster 250. */
-function blockPathX(names: string[]): number {
-  const first = names[0];
+/**
+ * Pfadmitte des Blocks, gemessen ab dem ersten Kästchen: `L1`–`L3` am Platz des ersten Namens, `L` auf der Mitte, sonst die
+ * Mitte der Reihe auf dem Raster 250. Gross- und Kleinschreibung zählt nicht.
+ */
+export function blockPathX(names: string[]): number {
+  const first = names[0]?.toUpperCase();
   if (first === 'L1' || first === 'L2' || first === 'L3') return -SLOT_3PH[first] || 0; // L2 ergäbe sonst -0.
   if (first === 'L') return 0;
   return Math.round(((names.length - 1) * BLOCK_PITCH) / 2 / 250) * 250;

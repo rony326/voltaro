@@ -31,6 +31,30 @@ describe('Klemmenblock: Pfadmitte', () => {
   });
 });
 
+describe('Klemmenblock: Kopie mit Pfadmitte', () => {
+  const copy = (s: ReturnType<typeof setup>, ids = [...s.page.model().placements.keys()]) => S.extractFragment(s.page.model(), S.readSymbols(s.p.index), ids, S.readDevices(s.p.s1.doc), s.terminals());
+  it('ein kopierter Block rastet wie frisch gesetzt ein', () => {
+    const s = setup();
+    s.insert(['L1', 'L2', 'L3', 'N', 'PE'], '', [10000, 10000], true);
+    expect(copy(s).pathX).toBe(500);
+    expect(copy(s).pathX).toBe(S.blockFragment(['L1', 'L2', 'L3', 'N', 'PE'], '', false).pathX);
+  });
+  it('Namen gelten unabhängig von Gross- und Kleinschreibung', () => {
+    expect(S.blockFragment(['l1', 'l2', 'l3'], '', false).pathX).toBe(500);
+    expect(S.blockFragment(['l2', 'l3'], '', false).pathX).toBe(0);
+    expect(S.blockFragment(['l', 'n', 'pe'], '', false).pathX).toBe(0);
+  });
+  it('eine Spalte aus LS und Block richtet sich nach dem LS, nicht nach dem ersten Kästchen', () => {
+    const s = setup();
+    const ls = S.LIBRARY.find((x) => x.id === 'basis:ls-3p-nt')!;
+    S.insertFragment(s.page.target, A, S.symbolFragment(ls), [10000, 8000]);
+    s.insert(['L1', 'L2', 'L3', 'N', 'PE'], '', [9500, 10000]);
+    const model = s.page.model();
+    expect(S.columnOffset(model.placements.values(), S.readSymbols(s.p.index))).toBe(10000);
+    expect(copy(s).pathX).toBe(500);
+  });
+});
+
 describe('Klemmenblock: Namen', () => {
   it('trennt an Leerzeichen und prüft Anzahl, Länge und Doppelte', () => {
     expect(S.parseBlockNames('L N  1 2 DA+ DA- PE ')).toEqual({ names: ['L', 'N', '1', '2', 'DA+', 'DA-', 'PE'], problem: null, duplicates: [] });

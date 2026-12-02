@@ -28,6 +28,11 @@ export interface RouteField {
 }
 
 export interface RouteEnd { at: Pt; dir: Dir | null }
+/**
+ * Was Befehle zur Wegsuche brauchen: die Symbole und das Feld einer Seite ohne die Leitungen in `skip`. Der Editor
+ * liefert es mit Kennzeichen, Kenndaten und Zeichenfläche; ohne `Routing` bleiben Befehle bei der einfachen Führung.
+ */
+export interface Routing { symbols: Map<string, SymbolDef>; field: (model: PageModel, skip: ReadonlySet<Id>) => RouteField }
 /** Kennzeichen und Kenndaten einer Darstellung, wie gezeichnet. */
 export type RouteLabels = (p: Placement) => { tag: string; rating: string };
 

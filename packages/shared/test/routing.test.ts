@@ -140,3 +140,69 @@ describe('Wegsuche', () => {
     expect(S.findRoute(field, { at: [a.at[0] + 10, a.at[1]], dir: 'down' }, b)).toBeNull();
   });
 });
+
+describe('Wegsuche in den Befehlen', () => {
+  const power = S.POWER_LIBRARY.find((s) => s.name.startsWith('Weidmüller PRO TOP3 480W'))!;
+  const miniserver = S.LOXONE_LIBRARY.find((s) => s.id === 'loxone:miniserver')!;
+  const setup = () => {
+    const p = plant(), page = p.page(p.s1, '1');
+    const symbols = () => S.readSymbols(p.index);
+    const put = (def: S.SymbolDef, x: number, y: number) => S.insertFragment(page.target, A, S.symbolFragment(def), [x, y]).ids[0]!;
+    const psu = put(power, 5000, 15000), mini = put(miniserver, 25000, 13000);
+    // Nach dem Setzen: Erst dann kennt die Symboltabelle die eingefrorenen Fassungen.
+    const routing: S.Routing = { symbols: symbols(), field: (model, skip) => S.routeField(model, symbols(), undefined, undefined, skip) };
+    const ends = (c: S.Connection) => [c.a, c.b].map((e) => { const r = S.resolveEndpoint(page.model(), symbols(), e)!; return { at: r.pos, dir: r.dir }; }) as [S.RouteEnd, S.RouteEnd];
+    /** Leitung 1+ → +24V, gesucht und mit Merker. */
+    const wire = (from = '1+', to = '+24V', routed = true) => {
+      const pin = (placement: string, id: string): S.WireTarget => ({ type: 'pin', placement, pin: id });
+      const c0 = { a: { placement: psu, pin: from }, b: { placement: mini, pin: to } } as S.Connection;
+      const [a, b] = ends(c0);
+      const path = S.findRoute(routing.field(page.model(), new Set()), a, b)!;
+      S.connect(page.doc, A, symbols(), pin(psu, from), pin(mini, to), path.slice(1, -1), undefined, { routed });
+      return [...page.model().connections.values()].find((c) => 'placement' in c.a && c.a.pin === from)!.id;
+    };
+    const valid = (id: string) => {
+      const c = page.model().connections.get(id)!;
+      const path = S.connectionRoute(page.model(), symbols(), c)!;
+      return S.routeAllowed(routing.field(page.model(), new Set([id])), path, ...ends(c));
+    };
+    return { p, page, symbols, routing, psu, mini, wire, valid };
+  };
+
+  it('Verschieben sucht angehängte auto-Leitungen neu, von Hand geführte bleiben; Rückgängig stellt alles her', () => {
+    const t = setup();
+    const auto = t.wire('1+', '+24V'), manual = t.wire('1-', 'GND', false);
+    const before = t.page.model();
+    const viaManual = before.connections.get(manual)!.via;
+    const moved = S.moveElements(t.page.doc, A, [t.psu], [0, 5000], t.routing);
+    const after = t.page.model();
+    expect(after.connections.get(auto)!.via).not.toEqual(before.connections.get(auto)!.via);
+    expect(t.valid(auto)).toBe(true);
+    expect([after.connections.get(manual)!.via, after.connections.get(manual)!.routed]).toEqual([viaManual, null]);
+    S.undoCommand(A, moved);
+    expect(t.page.model().connections.get(auto)!.via).toEqual(before.connections.get(auto)!.via);
+    expect(t.page.model().placements.get(t.psu)!.pos).toEqual(before.placements.get(t.psu)!.pos);
+  });
+
+  it('Drehen sucht neu; ohne Wegsuche bleibt alles wie bisher', () => {
+    const t = setup();
+    const auto = t.wire();
+    const via = t.page.model().connections.get(auto)!.via;
+    S.moveElements(t.page.doc, A, [t.mini], [2500, 0]);
+    expect(t.page.model().connections.get(auto)!.via).toEqual(via);
+    S.orientElements(t.page.doc, A, [t.psu], 'rotate', t.routing);
+    expect(t.valid(auto)).toBe(true);
+  });
+
+  it('Verlauf zurücksetzen sucht neu und setzt den Merker; Ziehen eines Teilstücks nimmt ihn weg', () => {
+    const t = setup();
+    const id = t.wire('1+', '+24V', false);
+    S.resetRoute(t.page.doc, A, [id], t.routing);
+    expect([t.page.model().connections.get(id)!.routed, t.valid(id)]).toEqual(['auto', true]);
+    S.moveSegment(t.page.doc, A, t.symbols(), id, 1, 1000);
+    expect(t.page.model().connections.get(id)!.routed).toBeNull();
+    // Ohne Wegsuche wie bisher: Zwischenpunkte weg, Merker weg.
+    S.resetRoute(t.page.doc, A, [id]);
+    expect([t.page.model().connections.get(id)!.via, t.page.model().connections.get(id)!.routed]).toEqual([[], null]);
+  });
+});

@@ -8,7 +8,7 @@ describe('Pfadmitte, Schemaversion 10', () => {
   it('liest Version 9 unverändert', () => {
     const { docs } = S.readProjectFile(new Uint8Array(fs.readFileSync(new URL('./fixtures/v9.voltaro', import.meta.url))));
     const index = S.readIndex(docs.index);
-    expect([index.invalid, index.schemaVersion]).toEqual([[], 10]);
+    expect([index.invalid, index.schemaVersion]).toEqual([[], S.SCHEMA_VERSION]);
     for (const s of S.readSymbols(docs.index).values()) expect(s.pathX).toBeUndefined();
     for (const page of docs.pages.values()) expect(S.readPage(page).invalid).toEqual([]);
   });

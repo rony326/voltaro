@@ -30,6 +30,7 @@ Ursache: Die selbsttätige Führung (`route` in `shared/src/geometry.ts`) kennt 
 - **Kosten:** Länge, dazu je Knick ein Zuschlag (etwa wie 10 mm Weg) und je Kreuzung mit einer Leitung ein Zuschlag (etwa wie 5 mm).
 - **Gesperrt:** jedes Symbol samt Rand (Umriss aus `scene.ts`), Kennzeichen, Kenndaten, Anschlussnamen und freie Texte, fremde Anschlüsse und Verbindungspunkte; Entlanglaufen auf Leitungen, Schienen, Symbolrahmen und Blattrahmen. Kreuzen von Leitungen und Schienen ist erlaubt, Abbiegen auf ihnen nicht (sähe wie ein Abzweig aus).
 - **Anschlüsse:** Der erste und letzte Schritt geht in Anschlussrichtung, mindestens 2,5 mm. Schienen- und Leitungsabgriffe haben keine Richtung.
+- **Einfache Führung zuerst:** Genügt der Weg der bisherigen Führung (`route`) allen Regeln, bleibt er (gewohntes Bild, Z-Form mit dem Querstück auf halber Höhe); gesucht wird nur, wo er gegen eine Regel verstösst. Ergänzt bei der Umsetzung, weil die Suche bei gleichen Kosten sonst andere, ungewohnte Formen wählt.
 - **Kein Weg gefunden** (zugebaut oder Fenster zu klein): Rückfall auf die heutige Führung, damit Zeichnen nie scheitert.
 - Gleiche Eingaben geben immer denselben Weg (feste Reihenfolge bei Gleichstand).
 

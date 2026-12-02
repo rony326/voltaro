@@ -77,11 +77,12 @@ export const KINDS = {
    * `color` ist die Aderfarbe (Kürzel); `lineColor` färbt die Linie (`#rrggbb`, sonst beim Lesen übergangen);
    * `colorId` verweist auf die Farbtabelle.
    * `join`: Darstellung am Anschluss (`TAP_STYLES`, ohne Angabe die Vorgabe). `origin`: beim Teilen die ursprüngliche
-   * Verbindung; sie bestimmt die Anlagereihenfolge.
+   * Verbindung; sie bestimmt die Anlagereihenfolge. `routed: 'auto'`: Die Zwischenpunkte hat die Wegsuche gesetzt
+   * (`routing.ts`); ohne Merker sind sie von Hand gesetzt oder die Leitung folgt der einfachen Führung (`route`).
    */
   connections: {
     doc: 'page', mv: ['number'],
-    plain: z.looseObject({ potentialId: z.uuid().nullish(), coreId: z.uuid().nullish(), deletedAt, a: endpoint, b: endpoint, via: z.array(point).max(200), color: z.string().max(20), crossSection: z.string().max(20), splitFrom: z.uuid().nullish(), lineColor: z.string().max(20).nullish(), colorId: z.uuid().nullish(), join: z.string().max(20).nullish(), origin: z.string().max(64).nullish() }),
+    plain: z.looseObject({ potentialId: z.uuid().nullish(), coreId: z.uuid().nullish(), deletedAt, a: endpoint, b: endpoint, via: z.array(point).max(200), color: z.string().max(20), crossSection: z.string().max(20), splitFrom: z.uuid().nullish(), lineColor: z.string().max(20).nullish(), colorId: z.uuid().nullish(), join: z.string().max(20).nullish(), origin: z.string().max(64).nullish(), routed: z.enum(['auto']).nullish() }),
   },
   texts: { doc: 'page', mv: [], plain: z.looseObject({ deletedAt, pos: point, text: z.string().max(500), size: z.number().int().min(100).max(2000) }) },
 } as const;

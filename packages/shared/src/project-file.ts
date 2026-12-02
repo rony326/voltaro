@@ -40,6 +40,9 @@ export const MIGRATIONS: Record<number, Migration> = {
   8: (files) => files,
   // Version 10 ergänzt `pathX` an Symbolen und Ausschnitten; ältere Programmstände ignorieren es.
   9: (files) => files,
+  // Version 11 ergänzt den Merker `routed` an Leitungen (Wegsuche); ältere Programmstände behalten ihn und zeichnen
+  // die Leitung über ihre Zwischenpunkte.
+  10: (files) => files,
 };
 
 export class ProjectFileError extends Error {}

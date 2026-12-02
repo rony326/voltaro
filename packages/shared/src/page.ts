@@ -29,7 +29,9 @@ export interface Connection { id: Id; a: Endpoint; b: Endpoint; via: Pt[]; color
   /** Darstellung an Anschlüssen mit mehreren Leitungen; `null` = Vorgabe. */
   join?: TapStyle | null;
   /** Beim Teilen entstandene Hälften: die ursprüngliche Verbindung. */
-  origin?: Id | null }
+  origin?: Id | null;
+  /** `auto`: Zwischenpunkte von der Wegsuche gesetzt, beim Verschieben neu gesucht. */
+  routed?: 'auto' | null }
 export interface PageText { id: Id; pos: Pt; text: string; size: number }
 export interface PageModel {
   placements: Map<Id, Placement>; junctions: Map<Id, Junction>; connections: Map<Id, Connection>; texts: Map<Id, PageText>; rails: Map<Id, Rail>; invalid: InvalidEntity[];
@@ -94,7 +96,7 @@ export function readPage(doc: Y.Doc): PageModel {
     model.junctions.set(id, { id, pos: y === undefined ? pos : [pos[0], y], ...(railId ? { railId } : {}) });
   }
   for (const { id, plain, mv } of live('connections'))
-    model.connections.set(id, { id, a: plain.a as Endpoint, b: plain.b as Endpoint, via: plain.via as Pt[], color: plain.color as string, crossSection: plain.crossSection as string, number: mv('number'), splitFrom: (plain.splitFrom as Id | undefined) ?? null, potentialId: (plain.potentialId as Id | undefined) ?? null, coreId: (plain.coreId as Id | undefined) ?? null, lineColor: readColor(plain.lineColor), colorId: (plain.colorId as Id | undefined) ?? null, join: TAP_STYLES.find((s) => s === plain.join) ?? null, origin: isId(plain.origin) ? plain.origin : null });
+    model.connections.set(id, { id, a: plain.a as Endpoint, b: plain.b as Endpoint, via: plain.via as Pt[], color: plain.color as string, crossSection: plain.crossSection as string, number: mv('number'), splitFrom: (plain.splitFrom as Id | undefined) ?? null, potentialId: (plain.potentialId as Id | undefined) ?? null, coreId: (plain.coreId as Id | undefined) ?? null, lineColor: readColor(plain.lineColor), colorId: (plain.colorId as Id | undefined) ?? null, join: TAP_STYLES.find((s) => s === plain.join) ?? null, origin: isId(plain.origin) ? plain.origin : null, routed: plain.routed === 'auto' ? 'auto' : null });
   for (const { id, plain } of live('texts')) model.texts.set(id, { id, pos: plain.pos as Pt, text: plain.text as string, size: plain.size as number });
   return model;
 }

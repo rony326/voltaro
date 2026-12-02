@@ -61,8 +61,9 @@ export function useWireTool({ session, snap, state, handle, cursor, live, paths 
   };
 
   const terminals = snap.project.terminals;
+  const annotations = snap.project.annotations;
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const routing = useMemo(() => pageRouting(state, terminals), [state.page, state.symbols, state.devices, terminals]);
+  const routing = useMemo(() => pageRouting(state, terminals, annotations), [state.page, state.symbols, state.devices, terminals, annotations]);
   /** Hindernisse der Seite, nur beim Verbinden berechnet. */
   const field = useMemo(() => (tool.name === 'wire' ? routing.field(model, new Set()) : null), [tool.name, routing, model]);
   /** Lage und Richtung eines Ziels für die Wegsuche. */

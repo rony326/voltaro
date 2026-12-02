@@ -122,6 +122,19 @@ describe('Wegsuche', () => {
     for (const tag of tags) { expect(tag).toBeDefined(); expect(hits(second, tag)).toBe(false); expect(hits(first, tag)).toBe(false); }
   });
 
+  it('weicht Hinweisen aus der Auswertung aus (Zweck der Klemme)', () => {
+    const t = setup();
+    // Ein Symbol weit weg, damit `labels` aufgerufen wird; der Hinweis liegt quer über dem geraden Weg.
+    const psu = t.put(power, 5000, 30000);
+    const note: Extract<S.Shape, { t: 'text' }> = { t: 'text', at: [12000, 20100], text: 'Licht Küche', size: 220, anchor: 'start' };
+    const field = S.routeField(t.page.model(), t.symbols(), (pl) => ({ tag: '', rating: '', ...(pl.id === psu ? { notes: [note] } : {}) }));
+    const a: S.RouteEnd = { at: [10000, 20000], dir: null }, b: S.RouteEnd = { at: [20000, 20000], dir: null };
+    const path = S.findRoute(field, a, b)!;
+    expect(path).not.toBeNull();
+    expect(path.length).toBeGreaterThan(2);
+    expect(hits(path, [12000, 19800, 13500, 20200])).toBe(false);
+  });
+
   it('behält die einfache Führung, wenn sie den Regeln genügt', () => {
     const t = setup();
     t.put(power, 5000, 15000);

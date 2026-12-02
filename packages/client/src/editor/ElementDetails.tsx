@@ -100,7 +100,7 @@ export function ElementDetails({ session, snap, state, nav }: { session: Project
   const contactPlan = device && !readOnly ? planContactRenumber(snap.project, device.id).filter((r) => !snap.locks.has(snap.index.pages.get(r.pageId)?.locationId ?? '')) : [];
   const renumberContacts = () => session.run(() => combine(T.renumberContacts, ...contactPlan.map((r) => assignContactNames(session.open('page', r.pageId).doc, session.ctx, r.placementId, r.to))));
   /** Wegsuche erst beim Klick aufbauen. */
-  const routing = () => pageRouting(state, snap.project.terminals);
+  const routing = () => pageRouting(state, snap.project.terminals, snap.project.annotations);
   const netText = (pins: { placement: Id; pin: string }[]) => pins.map((p) => `${tagOf(p.placement)}:${p.pin}`).join(', ');
 
   /** Häufiges steht oben, gleich beim Namen. */

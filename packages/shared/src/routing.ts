@@ -33,8 +33,11 @@ export interface RouteEnd { at: Pt; dir: Dir | null }
  * liefert es mit Kennzeichen, Kenndaten und Zeichenfläche; ohne `Routing` bleiben Befehle bei der einfachen Führung.
  */
 export interface Routing { symbols: Map<string, SymbolDef>; field: (model: PageModel, skip: ReadonlySet<Id>) => RouteField }
-/** Kennzeichen und Kenndaten einer Darstellung, wie gezeichnet. */
-export type RouteLabels = (p: Placement) => { tag: string; rating: string; purpose?: string };
+/**
+ * Kennzeichen und Kenndaten einer Darstellung, wie gezeichnet, dazu Hinweise aus der Auswertung (etwa der Zweck einer
+ * Klemme) als fertig gesetzte Texte.
+ */
+export type RouteLabels = (p: Placement) => { tag: string; rating: string; purpose?: string; notes?: Extract<Shape, { t: 'text' }>[] };
 
 /** Zuschlag je Knick und je Kreuzung, in Rasterschritten. */
 const BEND = 4, CROSS = 3;
@@ -75,12 +78,13 @@ export function routeField(model: PageModel, symbols: Map<string, SymbolDef>, la
   const boxes: Box[] = [], segments: Segment[] = [], points: Pt[] = [];
   for (const p of model.placements.values()) {
     const symbol = symbols.get(p.symbol);
-    const { tag, rating, purpose } = labels?.(p) ?? { tag: '', rating: '', purpose: '' };
+    const { tag, rating, purpose, notes } = labels?.(p) ?? { tag: '', rating: '', purpose: '' };
     const shapes = placementShapes(p, symbol, tag, rating, undefined, purpose ?? '');
     // Beschriftungen (mit Schlüssel) je für sich, damit zwischen Kennzeichen und Symbol Platz bleibt.
     const body = shapesBox(shapes.filter((s) => s.t !== 'text' || !s.label));
     if (body) boxes.push(body);
     for (const s of shapes) if (s.t === 'text' && s.label && s.text) boxes.push(textBox(s));
+    for (const s of notes ?? []) if (s.text) boxes.push(textBox(s));
     for (const pin of symbol?.pins ?? []) {
       const at = resolveEndpoint(model, symbols, { placement: p.id, pin: pin.id });
       if (at) points.push(at.pos);

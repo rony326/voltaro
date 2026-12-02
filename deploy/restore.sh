@@ -14,4 +14,7 @@ query() { "${pg[@]}" psql -U "$user" -d "$database" -v ON_ERROR_STOP=1 -tAc "$1"
 tables="$(query "select count(*) from pg_catalog.pg_tables where schemaname = 'public'")"
 [ "$tables" = 0 ] || fail "Die Datenbank «$database» ist nicht leer ($tables Tabellen). Es wurde nichts geändert."
 "${pg[@]}" pg_restore -U "$user" -d "$database" --no-owner --single-transaction --exit-on-error <"$directory/$name"
-echo "Wiederhergestellt: $(query "select 'Konten ' || (select count(*) from users) || ', Projekte ' || (select count(*) from project) || ', Dokumente ' || (select count(*) from doc_state) || ', Stände ' || (select count(*) from snapshot) || ', Kommentare ' || (select count(*) from comment) || ', Freigabelinks ' || (select count(*) from share_link)")"
+# Sicherungen vor Migration 005 kennen die Tabelle nicht; PostgreSQL löst sie schon beim Planen auf, daher getrennt prüfen.
+links=0
+[ "$(query "select to_regclass('public.share_link') is not null")" = t ] && links="$(query "select count(*) from share_link")"
+echo "Wiederhergestellt: $(query "select 'Konten ' || (select count(*) from users) || ', Projekte ' || (select count(*) from project) || ', Dokumente ' || (select count(*) from doc_state) || ', Stände ' || (select count(*) from snapshot) || ', Kommentare ' || (select count(*) from comment) || ', Freigabelinks ' || $links")"

@@ -61,7 +61,7 @@ describe.skipIf(!bin)('Backup und Restore', () => {
     const target = await emptyDatabase();
     const restored = await script('restore', target, dump);
     expect(restored.code, restored.out).toBe(0);
-    expect(restored.out).toMatch(/Konten 1, Projekte 1, Dokumente \d+, Stände 1, Kommentare 1/);
+    expect(restored.out).toMatch(/Konten 1, Projekte 1, Dokumente \d+, Stände 1, Kommentare 1, Freigabelinks 0$/);
     const copy = await start(100, { DATABASE_URL: target });
     try {
       const admin = new Client(copy);
@@ -91,5 +91,17 @@ describe.skipIf(!bin)('Backup und Restore', () => {
     expect([damaged.code, damaged.out]).toEqual([1, expect.stringContaining('Prüfsumme')]);
     fs.rmSync(`${broken}.sha256`);
     expect((await script('restore', fresh, broken)).code).toBe(1);
+  });
+
+  it('spielt auch eine Sicherung aus der Zeit vor den Freigabelinks ein (ohne Tabelle share_link)', async () => {
+    const old = await start();
+    try {
+      await old.db.schema.dropTable('share_link').execute();
+      const made = await script('backup', old.databaseUrl, dir);
+      expect(made.code, made.out).toBe(0);
+      const restored = await script('restore', await emptyDatabase(), made.out);
+      expect(restored.code, restored.out).toBe(0);
+      expect(restored.out).toMatch(/Kommentare 0, Freigabelinks 0$/);
+    } finally { await old.stop(); }
   });
 });

@@ -38,7 +38,7 @@ export async function buildApp(config: Config, db: Db, options: { storeDebounce?
   const http = Fastify({ logger: {
     level: config.LOG_LEVEL, ...(options.logStream ? { stream: options.logStream } : {}),
     // Das Token des Freigabelinks steht in der Adresse und gehört nie ins Protokoll.
-    serializers: { req: (req) => ({ method: req.method, url: req.url?.replace(/^\/s\/[^/?#]*/, '/s/***'), host: req.host, remoteAddress: req.ip, remotePort: req.socket?.remotePort }) },
+    serializers: { req: (req: { method?: string; url?: string; host?: string; ip?: string; socket?: { remotePort?: number | undefined } }): Record<string, unknown> => ({ method: req.method, url: req.url?.replace(/^\/s\/[^/?#]*/, '/s/***'), host: req.host, remoteAddress: req.ip, remotePort: req.socket?.remotePort }) },
   }, trustProxy: (_address: string, hop: number) => hop < config.TRUST_PROXY_HOPS, bodyLimit: 1024 * 1024 });
   const auth = new AuthService(db, config);
   const collab = new Collab(db, auth, (message, err) => http.log.error({ err }, message), options.storeDebounce);

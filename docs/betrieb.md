@@ -67,8 +67,12 @@ server {
     }
     # Der Rücksprung der Anmeldung enthält einen Einmalcode.
     location = /api/oidc/callback { access_log off; proxy_pass http://127.0.0.1:8080; proxy_set_header Host $host; proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for; }
+    # Das Token des Freigabelinks steht in der Adresse (`/s/<Token>`) und gehört in kein Zugriffsprotokoll.
+    location /s/ { access_log off; proxy_pass http://127.0.0.1:8080; proxy_set_header Host $host; proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for; }
 }
 ```
+
+**Traefik und Caddy:** Auch hier darf `/s/` in keinem Zugriffsprotokoll stehen. Entweder die Zugriffsprotokolle ausgeschaltet lassen (bei Traefik ist das Standard, bei Caddy ebenso) oder Anfragen unter `/s/` ausnehmen, bei Traefik mit einem Filter in `accessLog`, bei Caddy mit einem eigenen `log`-Block ohne diese Pfade. Die Anwendung selbst schreibt das Token nicht ins Protokoll.
 
 **Traefik** (Datei-Anbieter):
 
@@ -93,7 +97,7 @@ http:
 deploy/backup.sh /sicherer/ordner
 ```
 
-Schreibt `voltaro-<Zeit>.dump` samt Prüfsumme, im laufenden Betrieb und nur für den Besitzer lesbar. Enthalten ist alles: Konten (mit Passwort-Prüfwerten), Projekte, Bibliotheken, Kommentare, Versionsstände, Revisionen und Protokolle. **Nicht** enthalten ist `.env`; sie separat aufbewahren.
+Schreibt `voltaro-<Zeit>.dump` samt Prüfsumme, im laufenden Betrieb und nur für den Besitzer lesbar. Enthalten ist alles: Konten (mit Passwort-Prüfwerten), Projekte, Bibliotheken, Kommentare, Versionsstände, Revisionen, Protokolle und die aktiven Freigabelinks **samt Token im Klartext**: Wer die Sicherung lesen kann, kann diese Links abrufen. Sicherungen entsprechend schützen. **Nicht** enthalten ist `.env`; sie separat aufbewahren.
 
 Beispiel für cron, täglich um 02:30:
 

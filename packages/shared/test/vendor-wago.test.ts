@@ -16,8 +16,8 @@ describe('WAGO 750', () => {
     expect(new Set(schematic().map((s) => s.name)).size).toBe(schematic().length);
     for (const s of S.WAGO_LIBRARY) {
       expect(S.symbolSchema.safeParse(s).error, s.id).toBeUndefined();
-      // Schemasymbole Version 2 (kompakter Look), Fronten unverändert Version 1.
-      expect([s.review, s.version, s.letter], s.id).toEqual(['unverified', s.id.startsWith('wago-view:') ? 1 : 2, 'K']);
+      // Schemasymbole Version 3 (kompakter Look, Anschlusslinie oben), Fronten unverändert Version 1.
+      expect([s.review, s.version, s.letter], s.id).toEqual(['unverified', s.id.startsWith('wago-view:') ? 1 : 3, 'K']);
       expect(s.name, s.id).toMatch(/^WAGO 75[03]-\d/);
       expect(s.source, s.id).toMatch(/^(Datenblatt WAGO d07[53]\w+|Handbuch WAGO m0750\w+)_0de\.pdf, abgerufen 01\.12\.2026: .*nicht gegengeprüft$/);
     }

@@ -18,8 +18,8 @@ export { DMX4ALL_LIBRARY, LOXONE_LIBRARY, POWER_LIBRARY, SIEMENS_LIBRARY, WAGO_L
 const UNCHECKED = 'Anschlüsse Platzhalter, nicht geprüft';
 
 const knx = (id: string, name: string, letter: string, pins: Omit<BoxInput, 'id' | 'name' | 'category' | 'letter'>): SymbolDef =>
-  // Version 2: kompakter Look, mittig im Pfad, bei gleichen Anschlusskennungen.
-  deviceBox({ id: `knx:${id}`, name, category: 'KNX', letter, source: UNCHECKED, version: 2, ...pins });
+  // Version 2: kompakter Look, mittig im Pfad, bei gleichen Anschlusskennungen; Version 3: Anschlusslinie auch oben.
+  deviceBox({ id: `knx:${id}`, name, category: 'KNX', letter, source: UNCHECKED, version: 3, ...pins });
 
 export const KNX_LIBRARY: SymbolDef[] = [
   knx('spannungsversorgung', 'KNX Spannungsversorgung', 'T', { top: ['L', 'N', 'PE'], bottom: ['KNX+', 'KNX-', 'AUX+', 'AUX-'] }),

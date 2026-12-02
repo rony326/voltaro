@@ -114,12 +114,12 @@ describe('Gerätekästen kompakt und mittig', () => {
   const all = Object.values(S.VENDOR_LIBRARIES).flat();
   const boxes = all.filter((s) => !s.id.startsWith('wago-view:'));
 
-  it('alle Gerätekästen: Pfadmitte, neue Version, gleiche Kennungen, Raster, keine doppelten Lagen', () => {
+  it('alle Gerätekästen: Pfadmitte, neue Version (einfache Kästen zwei Schritte: kompakt, Anschlusslinie oben), gleiche Kennungen, Raster, keine doppelten Lagen', () => {
     expect(boxes.length).toBeGreaterThan(400);
     for (const s of boxes) {
       const was = before[s.id]!;
       expect(was, s.id).toBeDefined();
-      expect([s.pathX !== undefined && s.pathX % 250 === 0, s.version], s.id).toEqual([true, was.version + 1]);
+      expect([s.pathX !== undefined && s.pathX % 250 === 0, s.version], s.id).toEqual([true, was.version + (s.id.startsWith('loxone:') ? 1 : 2)]);
       expect(s.pins.map((p) => p.id), s.id).toEqual(was.pins);
       expect(s.pins.filter((p) => p.x % 250 !== 0 || p.y % 250 !== 0), s.id).toEqual([]);
       const spots = s.pins.map((p) => `${p.dir}@${p.x},${p.y}`);
@@ -133,8 +133,13 @@ describe('Gerätekästen kompakt und mittig', () => {
     expect(['L1', 'L2', 'L3', 'PE'].map((n) => s.pins.find((p) => p.name === n)!.x)).toEqual([-500, 0, 500, 1500]);
     const f = frame(s);
     expect(f.bottom - f.top).toBe(1250);
-    // Oben genau auf dem Rand, unten 2,5 mm darunter.
-    for (const p of s.pins) expect(p.y, p.name).toBe(p.dir === 'up' ? f.top : f.bottom + 250);
+    // Oben und unten je 2,5 mm Anschlusslinie ausserhalb des Kastens.
+    for (const p of s.pins) {
+      const edge = p.dir === 'up' ? f.top : f.bottom;
+      expect(p.y, p.name).toBe(p.dir === 'up' ? edge - 250 : edge + 250);
+      const stub = s.geometry.some((g) => g.t === 'line' && !g.closed && g.pts.length === 2 && g.pts.every((q) => q[0] === p.x) && g.pts.some((q) => q[1] === p.y) && g.pts.some((q) => q[1] === edge));
+      expect(stub, p.name).toBe(true);
+    }
     // Kasten umschliesst beide Reihen mit 2,5 mm Rand, breiter nur für den Gerätenamen.
     const [first, last] = [Math.min(...s.pins.map((p) => p.x)) - 250, Math.max(...s.pins.map((p) => p.x)) + 250];
     expect([f.left <= first, f.right >= last, f.left + f.right === first + last]).toEqual([true, true, true]);

@@ -16,7 +16,7 @@ const relay = (slug: string, suffix: string, article: string, top: string[], bot
   id: `waveshare:modbus-poe-eth-relay${slug}`, name: `Waveshare Modbus POE ETH Relay${suffix}`, category: 'Waveshare Relais', letter: 'K', top, bottom,
   source: `Herstellerbild waveshare.com, Artikel ${article}, abgerufen 30.11.2026: Relaisklemmen eigene Namen nach Lage, nicht gegengeprüft`,
   // Version 2: kompakter Look, mittig im Pfad, bei gleichen Anschlusskennungen. Projekte behalten ihre eingefrorenen Symbole.
-  version: 2,
+  version: 3,
 });
 
 export const WAVESHARE_LIBRARY: SymbolDef[] = [

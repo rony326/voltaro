@@ -144,7 +144,7 @@ function topRow(names: string[]): number[] {
 
 /**
  * Kompakter Gerätekasten (Entwurf «Symbol-Look kompakt und mittig im Pfad»): Einfügepunkt auf der Pfadmitte, Kasten
- * 12,5 mm hoch, obere Anschlüsse genau auf dem Rand (−7,5 mm), untere mit 2,5 mm Anschlusslinie (+7,5 mm), Namen
+ * 12,5 mm hoch (Oberkante −7,5 mm), Anschlüsse oben und unten mit 2,5 mm Anschlusslinie (−10 bzw. +7,5 mm), Namen
  * waagrecht innen am Rand, Gerätename mittig. Seitliche Anschlüsse liegen 2,5 mm vor dem Rand im 5-mm-Raster; der
  * Kasten wächst dafür in Schritten von 5 mm.
  */
@@ -181,14 +181,14 @@ function simpleBox(input: BoxInput, sides: Sides, ids: Record<Side, string[]>): 
   ];
 
   const pins: Pin[] = [];
-  const outward = { top: [0, 0], bottom: [0, STUB], left: [-STUB, 0], right: [STUB, 0] } as const;
+  const outward = { top: [0, -STUB], bottom: [0, STUB], left: [-STUB, 0], right: [STUB, 0] } as const;
   for (const side of ['top', 'bottom', 'left', 'right'] as const) {
     sides[side].forEach((n, i) => {
       const edge = edgeAt(side, i);
       const at: Pt = [edge[0] + outward[side][0], edge[1] + outward[side][1]];
       const text = n.slice(0, 40);
       pins.push({ id: ids[side][i]!, name: text, x: at[0], y: at[1], dir: ({ top: 'up', bottom: 'down', left: 'left', right: 'right' } as const)[side], required: false });
-      if (side !== 'top') geometry.push({ t: 'line', pts: [at, edge] });
+      geometry.push({ t: 'line', pts: [at, edge] });
       geometry.push(side === 'top' || side === 'bottom'
         ? { t: 'text', at: [edge[0], side === 'top' ? y0 + SIMPLE.nameTop : y1 - SIMPLE.nameBottom], text, size: pinSize(n), anchor: 'middle' }
         : { t: 'text', at: [side === 'left' ? x0 + SIMPLE.sideInset : x1 - SIMPLE.sideInset, edge[1] + 50], text, size: SIMPLE.sideSize, anchor: side === 'left' ? 'start' : 'end' });

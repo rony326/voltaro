@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
-import { can, FIELD_NAMES, hasRevisionEntry, KIND_NAMES, nextRevision, revisionFromSnapshot, setSetting, SHEETS, T, type Comparison, type Difference, type Id, type LocationNode } from '@voltaro/shared';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { can, FIELD_NAMES, hasRevisionEntry, KIND_NAMES, nextRevision, revisionFromSnapshot, setSetting, SHEETS, T, type Comparison, type Difference, type Id, type LocationNode, type QrCode } from '@voltaro/shared';
 import { api, errorText, type ReviewOverview, type Revision, type Version } from './api';
 import { Shapes } from './editor/elements';
 import type { ProjectSession } from './session';
@@ -51,6 +51,7 @@ export function Review({ session }: { session: ProjectSession }) {
           submit={(label, note) => run(() => api('POST', `${base}/revisions`, { locationId: c.location.id, label, note }))}
           approve={(id) => run(() => api('POST', `${base}/revisions/${id}/approve`))}
           reject={(id, reason) => run(() => api('POST', `${base}/revisions/${id}/reject`, { reason }))}
+          base={base}
           reopen={() => { void ask.run(T.reviewConfirmReopen, T.askProceed, () => run(() => api('POST', `${base}/locations/${c.location.id}/reopen`))); }}
           compare={(from) => setCompare({ from, to: 'current', location: c.location.id })} />)}</tbody></table>
       {snap.unsynced > 0 && <p className="muted">{T.reviewWaitSaved}</p>}
@@ -79,9 +80,9 @@ export function Review({ session }: { session: ProjectSession }) {
 
 interface CabinetProps {
   location: LocationNode; name: string; data: ReviewOverview; busy: boolean; unsaved: boolean; may: (p: 'edit' | 'approve') => boolean;
-  submit: (label: string, note: string) => Promise<boolean>; approve: (id: Id) => Promise<boolean>; reject: (id: Id, reason: string) => Promise<boolean>; reopen: () => void; compare: (from: Id) => void;
+  submit: (label: string, note: string) => Promise<boolean>; approve: (id: Id) => Promise<boolean>; reject: (id: Id, reason: string) => Promise<boolean>; base: string; reopen: () => void; compare: (from: Id) => void;
 }
-function Cabinet({ location, name, data, busy, unsaved, may, submit, approve, reject, reopen, compare }: CabinetProps) {
+function Cabinet({ location, name, data, busy, unsaved, may, submit, approve, reject, base, reopen, compare }: CabinetProps) {
   const revisions = data.revisions.filter((r) => r.locationId === location.id);
   const lock = data.locks.find((l) => l.locationId === location.id);
   const open = revisions.find((r) => r.status === 'submitted');
@@ -90,7 +91,7 @@ function Cabinet({ location, name, data, busy, unsaved, may, submit, approve, re
   const [note, setNote] = useState('');
   const [reason, setReason] = useState('');
   const suggestion = nextRevision(revisions.filter((r) => r.status === 'approved').map((r) => r.label));
-  return (
+  return (<>
     <tr data-testid={`cabinet-${location.tag.value}`}>
       <td>{name}</td>
       <td>{lock ? T.reviewReleased(lock.label) : open ? T.reviewWaiting(open.label, open.createdBy) : last ? T.reviewEditingAfter(last.label) : T.reviewOpen}</td>
@@ -110,6 +111,58 @@ function Cabinet({ location, name, data, busy, unsaved, may, submit, approve, re
         {lock && may('edit') && <button disabled={busy} onClick={reopen}>{T.reviewReopen}</button>}
       </td>
     </tr>
+    {may('edit') && <tr><td colSpan={3}><ShareLink base={base} locationId={location.id} name={name} busy={busy} /></td></tr>}
+  </>);
+}
+
+interface ShareStatus { active: boolean; url?: string; qr?: QrCode; lastUsedAt?: string | null }
+/** QR-Code als Rechtecke aus dem Zahlenraster, mit vier Modulen Ruhezone. Kein HTML aus fremden Daten. */
+function QrImage({ qr, label }: { qr: QrCode; label: string }) {
+  const quiet = 4, side = qr.size + 2 * quiet;
+  return (
+    <svg className="share-qr" role="img" aria-label={label} viewBox={`0 0 ${side} ${side}`} width={160} height={160} shapeRendering="crispEdges">
+      <rect width={side} height={side} fill="#fff" />
+      {qr.dark.map((on, i) => on ? <rect key={i} x={quiet + (i % qr.size)} y={quiet + Math.floor(i / qr.size)} width={1} height={1} fill="#000" /> : null)}
+    </svg>
+  );
+}
+function ShareLink({ base, locationId, name, busy }: { base: string; locationId: Id; name: string; busy: boolean }) {
+  const path = `${base}/locations/${locationId}/share-link`;
+  const [status, setStatus] = useState<ShareStatus | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const [working, setWorking] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const load = useCallback(async () => { try { setStatus(await api<ShareStatus>('GET', path)); } catch (e) { setError(errorText(e)); } }, [path]);
+  useEffect(() => { void load(); }, [load]);
+  const act = async (method: 'POST' | 'DELETE') => {
+    setError(null); setNote(null); setWorking(true);
+    try { await api(method, path); } catch (e) { setError(errorText(e)); } finally { setWorking(false); await load(); }
+  };
+  const copy = async () => {
+    setError(null);
+    try { await navigator.clipboard.writeText(status!.url!); setNote(T.shareCopied); } catch {
+      input.current?.focus(); input.current?.select(); setNote(T.shareCopyFailed);
+    }
+  };
+  const off = busy || working;
+  return (
+    <section className="share" aria-label={`${T.shareTitle} ${name}`}>
+      <h4>{T.shareTitle}</h4>
+      {error && <p className="alert" role="alert">{error}</p>}
+      {status?.active && status.url && status.qr ? <>
+        <div className="row">
+          <input ref={input} readOnly aria-label={T.shareLink} value={status.url} onFocus={(e) => e.currentTarget.select()} />
+          <button disabled={off} onClick={() => void copy()}>{T.shareCopy}</button>
+          <button disabled={off} onClick={() => { void ask.run(T.shareConfirmReissue, T.shareReissue, () => act('POST')); }}>{T.shareReissue}</button>
+          <button disabled={off} onClick={() => { void ask.run(T.shareConfirmRevoke, T.shareRevoke, () => act('DELETE')); }}>{T.shareRevoke}</button>
+        </div>
+        {note && <p className="muted" role="status">{note}</p>}
+        <QrImage qr={status.qr} label={T.shareQr} />
+        <p className="muted">{status.lastUsedAt ? T.shareLastUsed(when(status.lastUsedAt)) : T.shareNeverUsed}</p>
+      </> : status && <div className="row"><span className="muted">{T.shareNone}</span><button disabled={off} onClick={() => void act('POST')}>{T.shareIssue}</button></div>}
+      <p className="muted">{T.shareHint}</p>
+    </section>
   );
 }
 

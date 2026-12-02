@@ -4,9 +4,10 @@ import type { Id, Permission } from '@voltaro/shared';
 import type { Db } from './db';
 import { notFound } from './errors';
 import type { ShareService } from './share';
+import { qrFor, shareUrl } from './qr';
 
 interface Deps {
-  db: Db; share: ShareService;
+  db: Db; share: ShareService; origin: string;
   requireProject: (req: FastifyRequest, permission: Permission) => Promise<{ projectId: string }>;
   attachment: (name: string, extension: string) => string;
   /** Name des Schranks; null, wenn es ihn im Projekt nicht (mehr) gibt. */
@@ -14,7 +15,7 @@ interface Deps {
 }
 
 /** Verwaltung der Freigabelinks (Bearbeiter, Admin) und der öffentliche Abruf `/s/:token`. */
-export function shareRoutes(http: FastifyInstance, { share, requireProject, attachment, locationName }: Deps): void {
+export function shareRoutes(http: FastifyInstance, { share, origin, requireProject, attachment, locationName }: Deps): void {
   const target = async (req: FastifyRequest) => {
     const { projectId } = await requireProject(req, 'edit');
     const parsed = z.uuid().safeParse((req.params as { locationId?: string }).locationId);
@@ -30,7 +31,9 @@ export function shareRoutes(http: FastifyInstance, { share, requireProject, atta
   http.get(path, async (req) => {
     const { projectId, locationId } = await target(req);
     const status = await share.status(projectId, locationId);
-    return status ? { active: true, ...status } : { active: false };
+    if (!status) return { active: false };
+    const url = shareUrl(origin, status.token);
+    return { active: true, ...status, url, qr: qrFor(url) };
   });
   http.delete(path, async (req) => {
     const { projectId, locationId } = await target(req);

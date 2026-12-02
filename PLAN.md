@@ -887,6 +887,8 @@ Der 95-%-Wert lag bei «mit allem» im Zweig bis 17,6 ms (Schienen), `main` bis 
 
 **QR-Link auf dem Deckblatt (Entscheid vom 02.12.2026):** Je Schrank ein Freigabelink (`/s/<Token>`), der ohne Anmeldung nur das PDF der neuesten freigegebenen Revision dieses Schranks liefert. Das Token (32 Zufallsbytes) liegt **im Klartext** in der Datenbank, damit der Server es beim Freigeben als QR-Code ins Deckblatt drucken und Bearbeitern erneut anzeigen kann (ein Hash ginge nicht). Die Offenlegung ist dieselbe wie bei den gespeicherten freigegebenen PDF in derselben Datenbank. Das Token steht nie in Protokollen oder im Sicherheitsprotokoll, der Link führt in keine andere Route, ist begrenzt (Abrufe je IP und Minute) und jederzeit widerrufbar; Neu ausstellen entwertet gedruckte Codes. Der Code steht nur im PDF, das nach Ausstellen des Links entsteht; bestehende PDF bleiben unverändert. Der Export-PDF-Weg (`/api/projects/:id/pdf`) druckt den Code nur für Bearbeiter und Admins; die PDF freigegebener Revisionen tragen den Code immer (er ist zum Aufdrucken und Scannen gedacht) und bleiben für Leser über die Revisionsroute abrufbar, so gewollt.
 
+**QR-Link, Stand 02.12.2026: umgesetzt, wartet auf Abnahme.** Server (Verwaltung, `/s/<Token>`, QR auf dem Deckblatt) und Oberfläche («Link für Vorort-Ansicht» im Prüfungsdialog, nur Bearbeiter und Admin) stehen. `GET .../share-link` liefert dazu `url` und `qr`, weil der QR-Code serverseitig entsteht. Vite-Vorschau leitet `/s/` an den Server, der Service Worker lässt `/s/` aus. Browsertest: `e2e/share.spec.ts`.
+
 ---
 
 ## Quellen

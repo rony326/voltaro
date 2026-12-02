@@ -69,6 +69,18 @@ describe('Freigabelink', () => {
     expect(status.json.lastUsedAt).not.toBeNull();
   });
 
+  it('liefert dem Bearbeiter Adresse und QR-Raster des aktiven Links', async () => {
+    const p = await plant();
+    const editor = await p.member('editor');
+    expect((await editor.req('GET', p.link(p.s1.id))).json).toEqual({ active: false });
+    const token = (await editor.req('POST', p.link(p.s1.id))).json.token as string;
+    const { json } = await editor.req('GET', p.link(p.s1.id));
+    expect(json.url).toBe(`${ORIGIN}/s/${token}`);
+    expect(json.qr.size).toBeGreaterThanOrEqual(21);
+    expect(json.qr.dark).toHaveLength(json.qr.size ** 2);
+    expect((json.qr.dark as unknown[]).every((x) => typeof x === 'boolean')).toBe(true);
+  });
+
   it('ohne Freigabe, unbekanntes und falsches Token ergeben dieselbe 404-Antwort', async () => {
     const p = await plant();
     const issued = (await p.admin.req('POST', p.link(p.s1.id))).json.token as string;

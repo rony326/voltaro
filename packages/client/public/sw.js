@@ -18,7 +18,7 @@ self.addEventListener('install', (event) => { self.skipWaiting(); event.waitUnti
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
-  if (event.request.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api') || url.pathname.startsWith('/ws')) return;
+  if (event.request.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api') || url.pathname.startsWith('/ws') || url.pathname.startsWith('/s/')) return;
   if (event.request.mode === 'navigate') {
     event.respondWith(fetch(event.request).then((r) => { if (r.ok) event.waitUntil(storeShell(r.clone())); return r; }).catch(async () => (await caches.match('/')) ?? Response.error()));
   } else event.respondWith(caches.match(event.request, { ignoreVary: true }).then((hit) => hit ?? fetch(event.request)));

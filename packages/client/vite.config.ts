@@ -4,7 +4,7 @@ import config from '../../app.config.json' with { type: 'json' };
 import { CSP } from '../shared/src/csp.ts';
 
 const target = process.env.SERVER_URL ?? 'http://127.0.0.1:3001';
-const proxy = { '/api': { target }, '/ws': { target, ws: true } };
+const proxy = { '/api': { target }, '^/s/': { target }, '/ws': { target, ws: true } };
 
 const manifest = JSON.stringify({
   name: config.displayName, short_name: config.displayName, lang: 'de-CH', start_url: '/', display: 'standalone', background_color: '#f3f4f1', theme_color: '#14342b',

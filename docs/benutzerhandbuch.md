@@ -200,9 +200,9 @@ Zur Seite oder zum ausgewählten Element, im rechten Bereich. Offene Kommentare 
 
 Potenziale, Kabel, Projektdaten und Verweise aus anderen Schränken bleiben änderbar. «Abweichung prüfen» zeigt, was sich dadurch unterscheidet.
 
-### Link für Vorort-Ansicht
+### Link für Vor-Ort-Ansicht
 
-Bearbeiter und Admin können je Schrank einen Link ausstellen (Prüfung, beim Schrank «Link für Vorort-Ansicht», «Ausstellen»). Wer den Link oder den QR-Code kennt, sieht ohne Anmeldung das PDF der neuesten freigegebenen Revision dieses Schranks, sonst nichts. Vor einer Freigabe oder bei einem widerrufenen Link erscheint eine neutrale Fehlerseite.
+Bearbeiter und Admin können je Schrank einen Link ausstellen (Prüfung, beim Schrank «Link für Vor-Ort-Ansicht», «Ausstellen»). Wer den Link oder den QR-Code kennt, sieht ohne Anmeldung das PDF der neuesten freigegebenen Revision dieses Schranks, sonst nichts. Vor einer Freigabe oder bei einem widerrufenen Link erscheint eine neutrale Fehlerseite.
 
 - **Link vor der Freigabe ausstellen**, sonst fehlt der QR-Code auf dem Deckblatt des freigegebenen PDFs. Das Deckblatt trägt den Code nur, wenn beim Freigeben ein Link bestand.
 - «Kopieren» legt die Adresse in die Zwischenablage; geht das nicht, ist sie markiert und lässt sich von Hand kopieren. Unter dem QR-Code steht, wann der Link zuletzt abgerufen wurde.

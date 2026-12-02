@@ -80,7 +80,7 @@ export const T = {
   reviewWaitSaved: 'Einreichen und Versionsstände sind möglich, sobald alle Änderungen gesichert sind.',
   reviewStatus: { submitted: 'wartet auf Prüfung', approved: 'freigegeben', rejected: 'zurückgewiesen' },
   reviewFile: 'Projektdatei', reviewCompare: 'Vergleichen', reviewRestore: 'Wiederherstellen', reviewVersionName: 'Name des Versionsstands', reviewVersionNote: 'Bemerkung', reviewCreateVersion: 'Versionsstand sichern',
-  shareTitle: 'Link für Vorort-Ansicht', shareIssue: 'Ausstellen', shareReissue: 'Neu ausstellen', shareRevoke: 'Widerrufen', shareCopy: 'Kopieren', shareCopied: 'Kopiert',
+  shareTitle: 'Link für Vor-Ort-Ansicht', shareIssue: 'Ausstellen', shareReissue: 'Neu ausstellen', shareRevoke: 'Widerrufen', shareCopy: 'Kopieren', shareCopied: 'Kopiert',
   shareLink: 'Link', shareQr: 'QR-Code des Links', shareNone: 'Kein Link ausgestellt.', shareNeverUsed: 'Noch nie abgerufen.',
   shareLastUsed: (at: string) => `Zuletzt abgerufen: ${at}`, shareCopyFailed: 'Kopieren nicht möglich. Der Link ist markiert und kann von Hand kopiert werden.',
   shareHint: 'Link vor der Freigabe ausstellen, sonst fehlt der Code im PDF.',

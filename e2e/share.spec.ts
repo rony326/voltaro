@@ -24,12 +24,12 @@ async function anonymous(url: string) {
   try { const r = await ctx.get(url, { maxRedirects: 0 }); return { status: r.status(), type: r.headers()['content-type'] ?? '' }; } finally { await ctx.dispose(); }
 }
 
-test('Vorort-Link: ausstellen, vor Freigabe 404, danach PDF, Widerruf, Leser sieht nichts', async ({ open }) => {
+test('Vor-Ort-Link: ausstellen, vor Freigabe 404, danach PDF, Widerruf, Leser sieht nichts', async ({ open }) => {
   const { admin, members: [editor, reader] } = await sheet(open, ['editor', 'reader']);
   const e = editor!.page;
 
   const dialog = await review(e);
-  const section = dialog.getByRole('region', { name: /Link für Vorort-Ansicht/ });
+  const section = dialog.getByRole('region', { name: /Link für Vor-Ort-Ansicht/ });
   await expect(section).toContainText('Link vor der Freigabe ausstellen, sonst fehlt der Code im PDF');
   await section.getByRole('button', { name: 'Ausstellen' }).click();
   const link = section.getByLabel('Link', { exact: true });
@@ -50,7 +50,7 @@ test('Vorort-Link: ausstellen, vor Freigabe 404, danach PDF, Widerruf, Leser sie
 
   await e.reload();
   await expect(e.getByTestId('status')).toHaveText('Verbunden');
-  const again = (await review(e)).getByRole('region', { name: /Link für Vorort-Ansicht/ });
+  const again = (await review(e)).getByRole('region', { name: /Link für Vor-Ort-Ansicht/ });
   await expect(again).toContainText('Zuletzt abgerufen');
   await again.getByRole('button', { name: 'Neu ausstellen' }).click();
   await expect(e.getByTestId('ask')).toContainText('Bereits gedruckte Codes werden ungültig');
@@ -69,5 +69,5 @@ test('Vorort-Link: ausstellen, vor Freigabe 404, danach PDF, Widerruf, Leser sie
   const r = reader!.page;
   const readerDialog = await review(r);
   await expect(readerDialog.getByTestId('cabinet-+S1')).toBeVisible();
-  await expect(readerDialog.getByText('Link für Vorort-Ansicht')).toHaveCount(0);
+  await expect(readerDialog.getByText('Link für Vor-Ort-Ansicht')).toHaveCount(0);
 });

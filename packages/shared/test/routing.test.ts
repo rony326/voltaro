@@ -206,3 +206,32 @@ describe('Wegsuche in den Befehlen', () => {
     expect([t.page.model().connections.get(id)!.via, t.page.model().connections.get(id)!.routed]).toEqual([[], null]);
   });
 });
+
+describe('Wegsuche beim mehrpoligen Verbinden', () => {
+  it('Netzteil L1, L2, L3, PE an Schienen: alle Pole gesucht oder parallel, regelgerecht, mit Merker', () => {
+    const p = plant(), page = p.page(p.s1, '1');
+    const rails = Object.fromEntries(['L1', 'L2', 'L3', 'N', 'PE'].map((n, i) => [n, p.rail(page, n, 3000 + i * 500)]));
+    const power = S.POWER_LIBRARY.find((s) => s.name.startsWith('Weidmüller PRO TOP3 480W'))!;
+    // Ein Hindernis zwischen Netzteil und Schienen: ein zweites Netzteil genau darüber.
+    const psu = S.insertFragment(page.target, A, S.symbolFragment(power), [10000, 15000]).ids[0]!;
+    S.insertFragment(page.target, A, S.symbolFragment(power), [10000, 9000]);
+    const symbols = S.readSymbols(p.index);
+    const field = S.routeField(page.model(), symbols);
+    const from: S.WireTarget = { type: 'pin', placement: psu, pin: 'L1' }, to: S.WireTarget = { type: 'rail', rail: rails.L1!, x: 9500 };
+    const plan = S.planPoles(page.model(), symbols, S.readIndex(p.index), S.readTerminals(p.s1.doc), from, to, 4, [], field);
+    expect(plan.pairs).toHaveLength(4);
+    expect(plan.pairs.every((pair) => pair.routed)).toBe(true);
+    let planned = field;
+    for (const pair of plan.pairs) {
+      const dir = (t: S.WireTarget) => (t.type === 'pin' ? S.resolveEndpoint(page.model(), symbols, t)!.dir : null);
+      const path = S.route(pair.from.at, dir(pair.from.target), pair.to.at, dir(pair.to.target), pair.via);
+      expect(S.routeAllowed(planned, path, { at: pair.from.at, dir: dir(pair.from.target) }, { at: pair.to.at, dir: dir(pair.to.target) }), JSON.stringify(path)).toBe(true);
+      planned = S.withPaths(planned, [path]);
+    }
+    S.connectPoles(page.doc, A, symbols, plan);
+    expect([...page.model().connections.values()].map((c) => c.routed)).toEqual(['auto', 'auto', 'auto', 'auto']);
+    // Ohne Feld wie bisher: ohne Merker.
+    const old = S.planPoles(page.model(), symbols, S.readIndex(p.index), S.readTerminals(p.s1.doc), { type: 'pin', placement: psu, pin: '1+' }, { type: 'rail', rail: rails.L1!, x: 30000 }, 1, []);
+    expect(old.pairs.map((pair) => pair.routed)).toEqual([false]);
+  });
+});

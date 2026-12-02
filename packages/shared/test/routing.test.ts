@@ -41,3 +41,102 @@ describe('Merker «selbsttätig geführt», Schemaversion 11', () => {
     expect([...other.model().connections.values()].some((c) => c.routed === 'auto')).toBe(true);
   });
 });
+
+describe('Wegsuche', () => {
+  const setup = () => {
+    const p = plant(), page = p.page(p.s1, '1');
+    const symbols = () => S.readSymbols(p.index);
+    const put = (def: S.SymbolDef, x: number, y: number) => S.insertFragment(page.target, A, S.symbolFragment(def), [x, y]).ids[0]!;
+    const end = (placement: string, name: string): S.RouteEnd => {
+      const s = symbols().get(page.model().placements.get(placement)!.symbol)!;
+      const r = S.resolveEndpoint(page.model(), symbols(), { placement, pin: s.pins.find((x) => x.name === name)!.id })!;
+      return { at: r.pos, dir: r.dir };
+    };
+    const labels: S.RouteLabels = (pl) => ({ tag: pl.deviceId ? S.readDevices(p.s1.doc).get(pl.deviceId)?.tag.value ?? '' : '', rating: '' });
+    const field = () => S.routeField(page.model(), symbols(), labels, undefined);
+    return { p, page, symbols, put, end, field };
+  };
+  /** Schneidet oder berührt der Weg das Rechteck (ausser an den erlaubten Punkten)? */
+  const hits = (path: S.Pt[], [x1, y1, x2, y2]: S.Box, allowed: S.Pt[] = []) => {
+    for (let i = 1; i < path.length; i++) {
+      const [a, b] = [path[i - 1]!, path[i]!];
+      const steps = Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])) / 250;
+      for (let k = 0; k <= steps; k++) {
+        const q: S.Pt = [a[0] + Math.sign(b[0] - a[0]) * k * 250, a[1] + Math.sign(b[1] - a[1]) * k * 250];
+        if (allowed.some((x) => x[0] === q[0] && x[1] === q[1])) continue;
+        if (q[0] >= x1 && q[0] <= x2 && q[1] >= y1 && q[1] <= y2) return true;
+      }
+    }
+    return false;
+  };
+  const frameOf = (t: ReturnType<typeof setup>, id: string): S.Box => {
+    const pl = t.page.model().placements.get(id)!;
+    const s = t.symbols().get(pl.symbol)!;
+    const f = s.geometry.find((g) => g.t === 'line' && g.closed) as Extract<S.SymbolShape, { t: 'line' }>;
+    const xs = f.pts.map((q) => q[0] + pl.pos[0]), ys = f.pts.map((q) => q[1] + pl.pos[1]);
+    return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+  };
+  const power = S.POWER_LIBRARY.find((s) => s.name.startsWith('Weidmüller PRO TOP3 480W'))!;
+  const miniserver = S.LOXONE_LIBRARY.find((s) => s.id === 'loxone:miniserver')!;
+
+  it('Bildschirmfoto: Netzteil unten an Miniserver oben, aussen herum und nie durch einen Kasten', () => {
+    const t = setup();
+    const psu = t.put(power, 5000, 15000), mini = t.put(miniserver, 25000, 13000);
+    for (const [name, target] of [['1+', '+24V'], ['1-', 'GND']] as const) {
+      const [a, b] = [t.end(psu, name), t.end(mini, target)];
+      const path = S.findRoute(t.field(), a, b)!;
+      expect(path, name).not.toBeNull();
+      // Zuerst nach unten aus dem Netzteil, zuletzt von oben in den Miniserver.
+      expect([path[1]![0] === a.at[0] && path[1]![1] > a.at[1], path.at(-2)![0] === b.at[0] && path.at(-2)![1] < b.at[1]], name).toEqual([true, true]);
+      expect(hits(path, frameOf(t, psu), [a.at]), name).toBe(false);
+      expect(hits(path, frameOf(t, mini), [b.at]), name).toBe(false);
+      expect(S.routeAllowed(t.field(), path, a, b), name).toBe(true);
+    }
+  });
+
+  it('läuft nicht auf einer anderen Leitung entlang und überquert keine Kennzeichen', () => {
+    const t = setup();
+    const psu = t.put(power, 5000, 15000), mini = t.put(miniserver, 25000, 13000);
+    const [a, b] = [t.end(psu, '1+'), t.end(mini, '+24V')];
+    const first = S.findRoute(t.field(), a, b)!;
+    S.connect(t.page.doc, A, t.symbols(), { type: 'pin', placement: psu, pin: '1+' }, { type: 'pin', placement: mini, pin: '+24V' }, first.slice(1, -1), undefined, { routed: true });
+    const [c, d] = [t.end(psu, '1-'), t.end(mini, 'GND')];
+    const second = S.findRoute(t.field(), c, d)!;
+    const segs = (path: S.Pt[]) => path.slice(1).map((q, i) => [path[i]!, q] as const);
+    for (const [p1, q1] of segs(first)) for (const [p2, q2] of segs(second)) {
+      const sameLine = (p1[0] === q1[0] && p2[0] === q2[0] && p1[0] === p2[0]) || (p1[1] === q1[1] && p2[1] === q2[1] && p1[1] === p2[1]);
+      if (!sameLine) continue;
+      const axis = p1[0] === q1[0] ? 1 : 0;
+      const [lo1, hi1, lo2, hi2] = [Math.min(p1[axis], q1[axis]), Math.max(p1[axis], q1[axis]), Math.min(p2[axis], q2[axis]), Math.max(p2[axis], q2[axis])];
+      expect(Math.min(hi1, hi2) - Math.max(lo1, lo2), JSON.stringify([first, second])).toBeLessThan(0);
+    }
+    // Kennzeichen der beiden Geräte bleiben frei.
+    const labels = S.routeField(t.page.model(), t.symbols(), (pl) => ({ tag: pl.deviceId ? S.readDevices(t.p.s1.doc).get(pl.deviceId)?.tag.value ?? '' : '', rating: '' }));
+    const tags = [psu, mini].map((id) => {
+      const pl = t.page.model().placements.get(id)!;
+      const shape = S.placementShapes(pl, t.symbols().get(pl.symbol), S.readDevices(t.p.s1.doc).get(pl.deviceId!)!.tag.value).find((s) => s.t === 'text' && s.label === 'tag') as Extract<S.SymbolShape, { t: 'text' }>;
+      const inside = labels.boxes.filter((bx) => bx[0] <= shape.at[0] && shape.at[0] <= bx[2] + 1 && bx[1] <= shape.at[1] && shape.at[1] <= bx[3]);
+      // Das kleinste: Das Rechteck des Symbols enthält den Anker ebenfalls.
+      return inside.sort((x, y) => (x[2] - x[0]) * (x[3] - x[1]) - (y[2] - y[0]) * (y[3] - y[1]))[0]!;
+    });
+    for (const tag of tags) { expect(tag).toBeDefined(); expect(hits(second, tag)).toBe(false); expect(hits(first, tag)).toBe(false); }
+  });
+
+  it('gibt immer denselben Weg, folgt Zwischenpunkten und meldet null, wenn nichts geht', () => {
+    const t = setup();
+    const psu = t.put(power, 5000, 15000), mini = t.put(miniserver, 25000, 13000);
+    const [a, b] = [t.end(psu, '1+'), t.end(mini, '+24V')];
+    expect(S.findRoute(t.field(), a, b)).toEqual(S.findRoute(t.field(), a, b));
+    const via: S.Pt = [12000, 25000];
+    const viaPath = S.findRoute(t.field(), a, b, [via])!;
+    expect(viaPath.some((q) => q[0] === via[0] && q[1] === via[1]) || viaPath.slice(1).some((q, i) => {
+      const p0 = viaPath[i]!; return (p0[0] === q[0] && q[0] === via[0] && Math.min(p0[1], q[1]) <= via[1] && via[1] <= Math.max(p0[1], q[1])) || (p0[1] === q[1] && q[1] === via[1] && Math.min(p0[0], q[0]) <= via[0] && via[0] <= Math.max(p0[0], q[0]));
+    })).toBe(true);
+    // Eingeschlossen: vier Balken rund um das Ziel.
+    const field = t.field();
+    const closed: S.RouteField = { ...field, boxes: [...field.boxes, [b.at[0] - 3000, b.at[1] - 3000, b.at[0] + 3000, b.at[1] - 2500], [b.at[0] - 3000, b.at[1] - 3000, b.at[0] - 2500, b.at[1] + 3000], [b.at[0] + 2500, b.at[1] - 3000, b.at[0] + 3000, b.at[1] + 3000], [b.at[0] - 3000, b.at[1] + 2500, b.at[0] + 3000, b.at[1] + 3000]] };
+    expect(S.findRoute(closed, a, b)).toBeNull();
+    // Nicht im Raster: einfache Führung.
+    expect(S.findRoute(field, { at: [a.at[0] + 10, a.at[1]], dir: 'down' }, b)).toBeNull();
+  });
+});

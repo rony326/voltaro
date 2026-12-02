@@ -11,6 +11,7 @@ export * from './symbol-style';
 export * from './library';
 export * from './page';
 export * from './wiring';
+export * from './routing';
 export * from './multipole';
 export * from './rails';
 export * from './wire-colors';

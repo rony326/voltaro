@@ -28,17 +28,18 @@ it('shouldOpenAfterInsert: nur ein einzelnes Betriebsmittel, nicht bei Leserecht
 });
 
 describe('quickMenuPos', () => {
-  const menu = { width: 300, height: 200 }, view = { width: 1600, height: 900 };
+  // Zeichenfläche: nicht das ganze Fenster, rechts steht die Eigenschaften-Spalte.
+  const menu = { width: 300, height: 200 }, area = { left: 400, top: 100, right: 1300, bottom: 900 };
   it('unter dem Symbol, linksbündig, 12 px Abstand', () => {
-    expect(quickMenuPos({ left: 400, top: 300, right: 440, bottom: 340 }, menu, view)).toEqual([400, 352]);
+    expect(quickMenuPos({ left: 500, top: 300, right: 540, bottom: 340 }, menu, area)).toEqual([500, 352]);
   });
-  it('über dem Symbol, wenn unten kein Platz ist', () => {
-    expect(quickMenuPos({ left: 400, top: 700, right: 440, bottom: 760 }, menu, view)).toEqual([400, 488]);
+  it('über dem Symbol, wenn bis zum unteren Rand der Fläche kein Platz ist', () => {
+    expect(quickMenuPos({ left: 500, top: 700, right: 540, bottom: 760 }, menu, area)).toEqual([500, 488]);
   });
-  it('rechts in den Bildschirm geklemmt', () => {
-    expect(quickMenuPos({ left: 1500, top: 300, right: 1540, bottom: 340 }, menu, view)).toEqual([1296, 352]);
+  it('am rechten Rand der Fläche geklemmt, nicht am Fenster', () => {
+    expect(quickMenuPos({ left: 1250, top: 300, right: 1290, bottom: 340 }, menu, area)).toEqual([996, 352]);
   });
-  it('links nicht ausserhalb', () => {
-    expect(quickMenuPos({ left: -50, top: 300, right: -10, bottom: 340 }, menu, view)[0]).toBe(4);
+  it('links nicht ausserhalb der Fläche', () => {
+    expect(quickMenuPos({ left: 350, top: 300, right: 390, bottom: 340 }, menu, area)[0]).toBe(404);
   });
 });

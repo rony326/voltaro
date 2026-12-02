@@ -20,11 +20,13 @@ export function shouldOpenAfterInsert(fragment: { placements: { deviceId?: strin
 
 /**
  * Lage des Schnellfensters (links oben, Bildschirmpixel): unter dem Symbol, linksbündig, `gap` Abstand;
- * fehlt unten der Platz, darüber. Danach waagrecht und senkrecht in den sichtbaren Bereich geklemmt (4 px Rand).
+ * fehlt bis zum unteren Rand der Zeichenfläche der Platz, darüber. Danach in die Zeichenfläche `area` geklemmt (4 px Rand).
  */
-export function quickMenuPos(symbol: { left: number; top: number; right: number; bottom: number }, menu: { width: number; height: number }, viewport: { width: number; height: number }, gap = 12): [number, number] {
+export function quickMenuPos(symbol: Rect, menu: { width: number; height: number }, area: Rect, gap = 12): [number, number] {
   const edge = 4;
   const below = symbol.bottom + gap;
-  const y = below + menu.height + edge <= viewport.height ? below : symbol.top - gap - menu.height;
-  return [Math.max(edge, Math.min(symbol.left, viewport.width - menu.width - edge)), Math.max(edge, Math.min(y, viewport.height - menu.height - edge))];
+  const y = below + menu.height + edge <= area.bottom ? below : symbol.top - gap - menu.height;
+  return [Math.max(area.left + edge, Math.min(symbol.left, area.right - menu.width - edge)), Math.max(area.top + edge, Math.min(y, area.bottom - menu.height - edge))];
 }
+
+type Rect = { left: number; top: number; right: number; bottom: number };

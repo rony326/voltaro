@@ -26,7 +26,7 @@ export function QuickMenu({ session, snap, state, placementId, at, focusPurpose,
       const { width, height } = el.getBoundingClientRect();
       // Unter dem gezeichneten Symbol; ohne Element (noch nicht gezeichnet) an der Ausweichstelle `at`.
       const symbol = document.querySelector(`[data-kind="placement"][data-id="${CSS.escape(placementId)}"]`)?.getBoundingClientRect() ?? { left: at[0], top: at[1], right: at[0], bottom: at[1] };
-      setPos(quickMenuPos(symbol, { width, height }, { width: window.innerWidth, height: window.innerHeight }));
+      setPos(quickMenuPos(symbol, { width, height }, document.querySelector('[data-testid="canvas"]')?.getBoundingClientRect() ?? { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight }));
     };
     clamp();
     const observer = new ResizeObserver(clamp);

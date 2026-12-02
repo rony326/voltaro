@@ -93,3 +93,21 @@ test('Schnellfenster bei Leserecht: per Rechtsklick nur zum Ansehen, nie automat
   await expect(chips.first()).toBeVisible();
   for (const chip of await chips.all()) await expect(chip).toBeDisabled();
 });
+
+test('Schnellfenster bleibt in der Zeichenfläche, auch am rechten Rand', async ({ open }) => {
+  const { admin: { page } } = await sheet(open, []);
+  await page.getByLabel('Symbol suchen').fill('Leitungsschutzschalter 1');
+  await page.getByLabel('Symbol suchen').press('Enter');
+  // Weltposition (mm) ganz rechts im sichtbaren Teil der Zeichenfläche.
+  const area = (await canvas(page).boundingBox())!;
+  const [a, b] = [await at(page, 0, 60), await at(page, 100, 60)];
+  const mm = Math.floor(((area.x + area.width - 30 - a.x) / (b.x - a.x)) * 100);
+  await click(page, mm, 60);
+  const menu = page.getByRole('dialog', { name: 'Schnellfenster' });
+  await expect(menu).toBeVisible();
+  const win = (await menu.boundingBox())!, box = (await canvas(page).boundingBox())!;
+  expect(win.x).toBeGreaterThanOrEqual(box.x);
+  expect(win.y).toBeGreaterThanOrEqual(box.y);
+  expect(win.x + win.width).toBeLessThanOrEqual(box.x + box.width);
+  expect(win.y + win.height).toBeLessThanOrEqual(box.y + box.height);
+});

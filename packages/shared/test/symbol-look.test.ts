@@ -66,8 +66,9 @@ describe('Schaltglieder kompakt und mittig', () => {
     expect(basis('ueberspannung-4p-melde').pins.filter((p) => ['11', '12', '14'].includes(p.id)).every((p) => p.dir === 'right')).toBe(true);
   });
 
-  it('lässt den Klemmenkasten für einen späteren Schritt unverändert', () => {
-    expect([S.BLOCK_BOX.version, hash(S.BLOCK_BOX), S.BLOCK_BOX.pathX]).toEqual([before[S.BLOCK_BOX.id]!.version, before[S.BLOCK_BOX.id]!.geometry, undefined]);
+  it('zeichnet den Klemmenkasten 5 × 5 mm auf der Pfadmitte', () => {
+    expect([S.BLOCK_BOX.version, S.BLOCK_BOX.pathX]).toEqual([before[S.BLOCK_BOX.id]!.version + 1, 0]);
+    expect(S.BLOCK_BOX.pins.map((p) => [p.id, p.x, p.y])).toEqual([['1', 0, -250], ['2', 0, 250]]);
   });
 });
 

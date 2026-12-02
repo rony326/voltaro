@@ -13,6 +13,18 @@ function setup() {
   return { p, page, terminals, insert, placed, strips, device, own };
 }
 
+describe('Klemmenblock: Pfadmitte', () => {
+  it.each([
+    ['L1 L2 L3 N PE', 500], ['L1 L2 L3 PE', 500], ['L N PE', 0], ['N PE', 250], ['1 2 3', 500], ['1 2 3 4', 750],
+  ])('Block «%s» legt pathX %i', (text, x) => {
+    expect(S.blockFragment(text.split(' '), '', false).pathX).toBe(x);
+  });
+  it('zeichnet das Kästchen 5 × 5 mm', () => {
+    expect(S.BLOCK_BOX.version).toBe(2);
+    expect(S.BLOCK_BOX.pins.map((p) => p.y)).toEqual([-250, 250]);
+  });
+});
+
 describe('Klemmenblock: Namen', () => {
   it('trennt an Leerzeichen und prüft Anzahl, Länge und Doppelte', () => {
     expect(S.parseBlockNames('L N  1 2 DA+ DA- PE ')).toEqual({ names: ['L', 'N', '1', '2', 'DA+', 'DA-', 'PE'], problem: null, duplicates: [] });

@@ -128,11 +128,11 @@ const delayedBreak = (id: string, name: string, kind: 'on' | 'off') =>
   bump(sym(id, name, 'Kontakte', 'K', [up('25'), down('26')], [...breakContact(0), ...delay(kind, breakBlade)], -6.5));
 
 /**
- * Kästchen eines Klemmenblocks: 5 mm breit (Polabstand `P`), 7,5 mm hoch, Anschluss 1 (intern) oben, 2 (extern) unten. Das Kennzeichen
+ * Kästchen eines Klemmenblocks: 5 × 5 mm, Anschluss 1 (intern) oben, 2 (extern) unten, ohne Zuleitung; auf der Pfadmitte. Das Kennzeichen
  * und die Klemmennummer zeichnet die Szene; das Symbol hat darum keine Lage für das Kennzeichen. Nicht in der Auswahl.
  */
-export const BLOCK_BOX: SymbolDef = sym('klemmenkasten', 'Klemmenkasten', 'Klemmen und Stecker', 'X', [top('1', 0, -5), bottom('2', 0, 5)],
-  [R(-2.5, -3.75, 5, 7.5), L(0, -5, 0, -3.75), L(0, 3.75, 0, 5)]);
+export const BLOCK_BOX: SymbolDef = bump(sym('klemmenkasten', 'Klemmenkasten', 'Klemmen und Stecker', 'X', [top('1', 0, -2.5), bottom('2', 0, 2.5)],
+  [R(-2.5, -2.5, 5, 5)]));
 delete BLOCK_BOX.tagAt;
 
 export const LIBRARY: SymbolDef[] = [

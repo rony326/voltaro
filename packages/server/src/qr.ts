@@ -18,7 +18,12 @@ export function qrFor(url: string): QrCode {
 
 /** QR-Codes der bestehenden Links für das Deckblatt; Schränke ohne Link fehlen. */
 export async function qrCodes(share: ShareService, origin: string, projectId: Id, locationIds?: Id[]): Promise<Record<Id, QrCode>> {
+  return qrCodesOf(origin, await share.tokens(projectId, locationIds));
+}
+
+/** QR-Codes zu bereits gelesenen Token. */
+export function qrCodesOf(origin: string, tokens: Map<Id, string>): Record<Id, QrCode> {
   const codes: Record<Id, QrCode> = {};
-  for (const [locationId, token] of await share.tokens(projectId, locationIds)) codes[locationId] = qrFor(shareUrl(origin, token));
+  for (const [locationId, token] of tokens) codes[locationId] = qrFor(shareUrl(origin, token));
   return codes;
 }

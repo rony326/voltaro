@@ -1,9 +1,10 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 import * as S from '@voltaro/shared';
 import { createHash } from 'node:crypto';
 import { Writable } from 'node:stream';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { PdfService } from '../src/pdf-service';
 import { buildApp } from '../src/app';
 import { loadConfig } from '../src/config';
 import { Client, ORIGIN, project, start, until, type Ctx } from './helpers';
@@ -11,6 +12,7 @@ import { Client, ORIGIN, project, start, until, type Ctx } from './helpers';
 let ctx: Ctx;
 beforeAll(async () => { ctx = await start(); });
 afterAll(() => ctx.stop());
+afterEach(() => { vi.restoreAllMocks(); });
 const cmd = (userId: string): S.CommandContext => ({ userId, now: Date.now });
 
 /** Projekt mit zwei Schränken, je einer Seite mit eigenem Text (damit sich die PDFs unterscheiden). */
@@ -76,6 +78,29 @@ describe('Freigabelink', () => {
     const active = await ctx.db.selectFrom('share_link').select('token').where('project_id', '=', p.id).where('location_id', '=', p.s1.id).where('revoked_at', 'is', null).execute();
     expect(active).toHaveLength(1);
     expect(results.map((r) => r.json.token)).toContain(active[0]!.token);
+  });
+
+  it('Freigabe schlägt mit 409 fehl, wenn der Link während der Erzeugung des PDFs neu ausgestellt wird', async () => {
+    const p = await plant();
+    const old = (await p.admin.req('POST', p.link(p.s1.id))).json.token as string;
+    const made = await p.admin.req('POST', `${p.url}/revisions`, { locationId: p.s1.id, label: 'A', note: '' });
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- wird mit apply(this) aufgerufen
+    const render = PdfService.prototype.render;
+    let reissued = '';
+    vi.spyOn(PdfService.prototype, 'render').mockImplementationOnce(async function (this: PdfService, ...args) {
+      const outcome = await render.apply(this, args);
+      reissued = (await p.admin.req('POST', p.link(p.s1.id))).json.token as string;
+      return outcome;
+    });
+    const r = await p.admin.req('POST', `${p.url}/revisions/${made.json.id}/approve`);
+    expect(r.status).toBe(409);
+    expect(r.json.code).toBe('share-changed');
+    expect(reissued).not.toBe(old);
+    // Nichts ist freigegeben, die Sperre ist zurückgenommen; ein neuer Versuch gelingt und druckt den neuen Link.
+    expect((await ctx.db.selectFrom('snapshot').select('status').where('id', '=', made.json.id).executeTakeFirstOrThrow()).status).toBe('submitted');
+    expect((await p.admin.req('POST', `${p.url}/revisions/${made.json.id}/approve`)).status).toBe(200);
+    expect((await fetchLink(reissued)).status).toBe(200);
+    expect((await fetchLink(old)).status).toBe(404);
   });
 
   it('liefert dem Bearbeiter Adresse und QR-Raster des aktiven Links', async () => {

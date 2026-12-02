@@ -5,8 +5,8 @@ import type { Collab } from './collab';
 import { audit, type Db } from './db';
 import { HttpError, notFound } from './errors';
 import type { PdfService } from './pdf-service';
-import { qrCodes } from './qr';
-import type { ShareService } from './share';
+import { qrCodesOf } from './qr';
+import { lockLinks, type ShareService } from './share';
 import { JOBS, runJob, sha256, type CompareResult, type Job, type PackInput, type PackResult } from './review-job';
 import { inWorker } from './worker';
 
@@ -118,10 +118,16 @@ export class ReviewService {
         const packed = await this.pack({ projectId, name, location: locationId, settings });
         if (packed.digest !== row.digest) throw conflict('changed', 'Der Schrank wurde seit dem Einreichen geändert. Bitte neu einreichen.');
         const data = Buffer.from(packed.data);
-        const pdf = await this.pdf.render(projectId, name, () => Promise.resolve(packed.documents), { locations: [locationId], qr: await qrCodes(this.share, this.origin, projectId, [locationId]) });
+        // Das Token, das ins unveränderliche PDF gedruckt wird; beim Speichern muss es noch das aktive sein.
+        const printed = (await this.share.tokens(projectId, [locationId])).get(locationId);
+        const pdf = await this.pdf.render(projectId, name, () => Promise.resolve(packed.documents), { locations: [locationId], qr: qrCodesOf(this.origin, new Map(printed ? [[locationId, printed]] : [])) });
         if (pdf === 'busy') throw new HttpError(429, 'busy', 'Es laufen bereits Exporte. Bitte kurz warten.');
         if (typeof pdf === 'string') throw new HttpError(422, 'pdf', 'Das PDF der Revision lässt sich nicht erzeugen.');
         await this.db.transaction().execute(async (tx) => {
+          await lockLinks(tx, projectId, locationId);
+          // Neu ausgestellt oder widerrufen, während das PDF entstand: Der gedruckte Code wäre tot.
+          const active = await tx.selectFrom('share_link').select('token').where('project_id', '=', projectId).where('location_id', '=', locationId).where('revoked_at', 'is', null).executeTakeFirst();
+          if ((active?.token ?? undefined) !== printed) throw conflict('share-changed', 'Der Freigabelink wurde während der Freigabe geändert. Bitte erneut freigeben.');
           await tx.updateTable('snapshot').set({ status: 'approved', decided_by: session.user.id, decided_at: approvedAt, data, sha256: packed.sha256, pdf, pdf_sha256: sha256(pdf) }).where('id', '=', id).execute();
           await tx.insertInto('location_lock').values({ project_id: projectId, location_id: locationId, snapshot_id: id, lock: JSON.stringify(lock) }).execute();
         });

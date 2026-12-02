@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  symbolFunction, blockMembers, removeWithBlocks as sharedRemoveWithBlocks, placementTag, placementRating, coilRefAt, coreLabel, sheetImages, add, branchShapes, connect, connectPoles, defaultPoles, asPinTarget, canConnect, lineDash, placeRailSet, planPoles, poles, railSets, railBounds, railSetY, RAIL_PITCH, resizeRail, railShift, fullEnds, applySegmentMove, skippedPoles, connectionRoute, connectionShapes, createText, drawingArea, extractFragment, GRID, insertFragment, junctionDegrees, junctionShapes, moveElements, nearestOnPolyline,
-  LABEL_STEP, columnOffset, symbolKey, moveLabel, orientElements, placeLabel, placementShapes, railShapes, resolveEndpoint, route, segmentAt, segmentMove, moveSegment, SHEETS, sheetShapes, snap as toGrid, snapPoint, snapToField, T, transform, UNKNOWN_SYMBOL, readWireCodes, wireCodes, wireLooks, wireRoutes, wireStyles,
+  symbolFunction, blockMembers, removeWithBlocks as sharedRemoveWithBlocks, placementTag, placementRating, coilRefAt, coreLabel, sheetImages, add, branchShapes, connect, connectPoles, defaultPolesBetween, asPinTarget, canConnect, lineDash, placeRailSet, planPoles, poles, railSets, railBounds, railSetY, RAIL_PITCH, resizeRail, railShift, fullEnds, applySegmentMove, skippedPoles, connectionRoute, connectionShapes, createText, drawingArea, extractFragment, GRID, insertFragment, junctionDegrees, junctionShapes, moveElements, nearestOnPolyline,
+  findRoute, routedVia, type RouteEnd, LABEL_STEP, columnOffset, symbolKey, moveLabel, orientElements, placeLabel, placementShapes, railShapes, resolveEndpoint, route, segmentAt, segmentMove, moveSegment, SHEETS, sheetShapes, snap as toGrid, snapPoint, snapToField, T, transform, UNKNOWN_SYMBOL, readWireCodes, wireCodes, wireLooks, wireRoutes, wireStyles,
   type Fragment, type Id, type PageModel, type PolePlan, type Pt, type Rot, type Shape, type TitleInfo, type WireTarget,
 } from '@voltaro/shared';
 import type { ProjectSession, Snapshot } from '../session';
@@ -10,6 +10,7 @@ import { RatingMenu } from './RatingMenu';
 import { noteUsed } from './palette-state';
 import { pinch, wheelScale, type Fingers, type View } from './pinch';
 import type { PageState } from './usePage';
+import { pageRouting } from './routing';
 
 type Gesture =
   | { type: 'pan'; screen: Pt; view: View }
@@ -50,8 +51,10 @@ export function shifted(model: PageModel, ids: Set<Id>, delta: Pt): PageModel {
     return [id, { ...j, pos: [j.pos[0] + (ids.has(id) ? delta[0] : 0), rail.y] as Pt }];
   }));
   const connections = new Map([...model.connections].map(([id, c]) => {
-    const both = [c.a, c.b].every((e) => ids.has('junction' in e ? e.junction : e.placement));
-    return [id, both ? { ...c, via: c.via.map((p) => add(p, delta)) } : c];
+    const moving = [c.a, c.b].filter((e) => ids.has('junction' in e ? e.junction : e.placement)).length;
+    // Selbsttätig geführte Leitungen werden beim Loslassen neu gesucht; bis dahin die einfache Führung ohne Knicke.
+    if (moving === 1 && c.routed === 'auto') return [id, { ...c, via: [] }];
+    return [id, moving === 2 ? { ...c, via: c.via.map((p) => add(p, delta)) } : c];
   }));
   return { ...model, placements: move(model.placements), junctions, texts: move(model.texts), connections, rails };
 }
@@ -239,12 +242,23 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
   };
 
   const terminals = snap.project.terminals;
-  /** Polzahl: gewählt, sonst die grössere der beiden angeklickten Geräte. */
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const routing = useMemo(() => pageRouting(state, terminals), [state.page, state.symbols, state.devices, terminals]);
+  /** Hindernisse der Seite, nur beim Verbinden berechnet. */
+  const field = useMemo(() => (tool.name === 'wire' ? routing.field(model, new Set()) : null), [tool.name, routing, model]);
+  /** Lage und Richtung eines Ziels für die Wegsuche. */
+  const routeEnd = (t: WireTarget, at: Pt): RouteEnd => {
+    const pin = t.type === 'pin' ? resolveEndpoint(model, symbols, t) : null;
+    return pin ? { at: pin.pos, dir: pin.dir } : { at: t.type === 'rail' ? [toGrid(t.x), model.rails.get(t.rail)?.y ?? at[1]] : at, dir: null };
+  };
+  /** Gesuchter Weg einer einpoligen Leitung; `null` = einfache Führung. */
+  const search = (from: WireTarget, fromAt: Pt, to: WireTarget, toAt: Pt, via: Pt[]) => (field ? findRoute(field, routeEnd(from, fromAt), routeEnd(to, toAt), via) : null);
+  /** Polzahl: gewählt, sonst aus beiden Zielen (`defaultPolesBetween`). */
   const poleCount = (from: WireTarget, to: WireTarget | null) =>
-    (tool.name === 'wire' && tool.poles) || Math.max(defaultPoles(model, symbols, from), to ? defaultPoles(model, symbols, to) : 1);
+    (tool.name === 'wire' && tool.poles) || defaultPolesBetween(model, symbols, from, to);
   const plan = (from: WireTarget, to: WireTarget, via: Pt[]): PolePlan | null => {
     const count = poleCount(from, to);
-    return count > 1 && to.type !== 'free' ? planPoles(model, symbols, snap.index, terminals, from, to, count, via) : null;
+    return count > 1 && to.type !== 'free' ? planPoles(model, symbols, snap.index, terminals, from, to, count, via, field ?? undefined) : null;
   };
 
   /** Der Anschluss unter dem Ziel trägt schon so viele Leiter, wie er aufnimmt. */
@@ -255,14 +269,17 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
     return count > 1 ? poles(model, symbols, snap.index, terminals, from, count).every((p) => full(p.target)) : full(from);
   };
 
-  const finishWire = (to: WireTarget) => {
+  const finishWire = (to: WireTarget, toAt: Pt) => {
     if (!wire) return;
     const link = { indexDoc: session.doc, terminals };
     const planned = plan(wire.from, to, wire.via);
     // Wegen voller Anschlüsse ginge nichts: Die begonnene Leitung bleibt am Zeiger.
     if (planned ? !planned.pairs.length && planned.missing.some((p) => full(p.target)) : fullEnds(model, symbols, wire.from, to).length) { setWire({ ...wire, refused: true }); return; }
     if (planned) session.run(() => connectPoles(handle.doc, session.ctx, symbols, planned, link) ?? { label: '', changes: [] });
-    else session.insert(() => connect(handle.doc, session.ctx, symbols, wire.from, to, wire.via, link) ?? { applied: { label: '', changes: [] } });
+    else {
+      const path = search(wire.from, wire.at, to, toAt, wire.via);
+      session.insert(() => connect(handle.doc, session.ctx, symbols, wire.from, to, path ? routedVia(routeEnd(wire.from, wire.at), routeEnd(to, toAt), wire.via, path) : wire.via, link, { routed: !!path }) ?? { applied: { label: '', changes: [] } });
+    }
     setWire(null);
   };
 
@@ -317,7 +334,7 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
     if (tool.name === 'wire') {
       const hit = targetAt(at);
       if (!wire) { if (!blocked(hit.target)) setWire({ from: hit.target, at: hit.at, via: [] }); }
-      else if (hit.target.type !== 'free' || e.detail === 2) finishWire(hit.target);
+      else if (hit.target.type !== 'free' || e.detail === 2) finishWire(hit.target, hit.at);
       else setWire({ from: wire.from, at: wire.at, via: [...wire.via, hit.at] });
       return;
     }
@@ -428,7 +445,7 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
       if (!g.moved) { if (g.jump) nav.jump(g.jump.pageId, g.jump.placementId); }
       else if (g.offset[0] !== g.base[0] || g.offset[1] !== g.base[1]) session.run(() => moveLabel(handle.doc, session.ctx, g.id, g.key, g.offset));
     }
-    if (g?.type === 'move') { handle.present('drag', null); session.run(() => moveElements(handle.doc, session.ctx, g.ids, g.delta)); }
+    if (g?.type === 'move') { handle.present('drag', null); session.run(() => moveElements(handle.doc, session.ctx, g.ids, g.delta, routing)); }
     if (g?.type === 'segment' && dragged(g)) session.run(() => moveSegment(handle.doc, session.ctx, symbols, g.id, g.segment, g.offset));
     if (g?.type === 'resize') {
       const rail = model.rails.get(g.id);
@@ -471,14 +488,14 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
       else if (key === 'r' || key === 'x') {
         done();
         if (tool.name === 'place') setRotation((r) => ((r + 90) % 360) as Rot);
-        else if (ids.length) session.run(() => orientElements(handle.doc, session.ctx, ids, key === 'r' ? 'rotate' : 'mirror'));
+        else if (ids.length) session.run(() => orientElements(handle.doc, session.ctx, ids, key === 'r' ? 'rotate' : 'mirror', routing));
       } else if ((key === 'delete' || key === 'backspace') && ids.length) { done(); session.run(() => removeWithBlocks(ids)); }
-      else if (key === 'enter' && wire) { done(); finishWire({ type: 'free', point: snapPoint(cursor) }); }
+      else if (key === 'enter' && wire) { done(); finishWire({ type: 'free', point: snapPoint(cursor) }, snapPoint(cursor)); }
       else if (key.startsWith('arrow') && ids.length) {
         done();
         const d: Record<string, Pt> = { arrowleft: [-GRID, 0], arrowright: [GRID, 0], arrowup: [0, -GRID], arrowdown: [0, GRID] };
         const delta: Pt = [d[key]![0], railDy(ids, d[key]![1])];
-        if (delta[0] !== 0 || delta[1] !== 0) session.run(() => moveElements(handle.doc, session.ctx, ids, delta));
+        if (delta[0] !== 0 || delta[1] !== 0) session.run(() => moveElements(handle.doc, session.ctx, ids, delta, routing));
       }
     };
     window.addEventListener('keydown', onKey);
@@ -520,7 +537,12 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
   const hover = tool.name === 'wire' ? targetAt(cursor) : null;
   // Mehrpolige Vorschau: alle Leitungen, Pole ohne Gegenstück rot, übersprungene Phasen gestrichelt rot.
   const dirOf = (t: WireTarget) => (t.type === 'pin' ? resolveEndpoint(model, symbols, t)?.dir ?? null : null);
-  const planned = wire && hover ? plan(wire.from, hover.target, wire.via) : null;
+  // Gesucht wird nur, wenn sich Leitung, Ziel oder Hindernisse ändern, nicht bei jeder Mausbewegung.
+  const previewKey = wire && hover ? JSON.stringify([wire.from, wire.at, wire.via, hover.target, hover.at, tool.name === 'wire' && tool.poles]) : '';
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const planned = useMemo(() => (wire && hover ? plan(wire.from, hover.target, wire.via) : null), [previewKey, field]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const previewPath = useMemo(() => (wire && hover && !planned ? search(wire.from, wire.at, hover.target, hover.at, wire.via) ?? route(wire.at, dirOf(wire.from), hover.at, dirOf(hover.target), wire.via) : null), [previewKey, field, planned]);
   // Fehlende Schienenpole stehen in der Spalte des ersten Paars, nicht an der ursprünglich angeklickten Stelle.
   const head = planned?.pairs[0];
   const railX = head ? (head.from.target.type === 'rail' ? head.from.at[0] : head.to.target.type === 'rail' ? head.to.at[0] : null) : null;
@@ -609,7 +631,7 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
         </g>
         <g className="overlay">
           {crossing && <g ref={cross} className="crosshair" data-testid="crosshair"><line y2={sheet.height} /><line x2={sheet.width} /></g>}
-          {wire && hover && !planned && <polyline className="preview" points={route(wire.at, dirOf(wire.from), hover.at, dirOf(hover.target), wire.via).map((p) => p.join(',')).join(' ')} />}
+          {previewPath && <polyline className="preview" data-testid="wire-preview" points={previewPath.map((p) => p.join(',')).join(' ')} />}
           {planned?.pairs.map((pair, i) => <polyline key={i} className="preview" data-testid="pole-preview" points={route(pair.from.at, dirOf(pair.from.target), pair.to.at, dirOf(pair.to.target), pair.via).map((p) => p.join(',')).join(' ')} />)}
           {missing.map((at, i) => <circle key={i} className="pole-missing" data-testid="pole-missing" cx={at[0]} cy={at[1]} r={180} />)}
           {skipped.map((pole, i) => <circle key={i} className="pole-skipped" data-testid="pole-skipped" cx={pole.at[0]} cy={pole.at[1]} r={180} />)}

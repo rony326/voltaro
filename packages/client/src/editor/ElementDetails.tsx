@@ -14,6 +14,7 @@ import { RailDetails } from './Rails';
 import { ColorSelect } from '../WireColors';
 import { PotentialSelect, References } from './References';
 import type { PageState } from './usePage';
+import { pageRouting } from './routing';
 
 /** So viele Betriebsmittel lassen sich in einer Auswahlliste überblicken; der Rest über die Suche. */
 const DEVICE_LIMIT = 100;
@@ -98,16 +99,18 @@ export function ElementDetails({ session, snap, state, nav }: { session: Project
   });
   const contactPlan = device && !readOnly ? planContactRenumber(snap.project, device.id).filter((r) => !snap.locks.has(snap.index.pages.get(r.pageId)?.locationId ?? '')) : [];
   const renumberContacts = () => session.run(() => combine(T.renumberContacts, ...contactPlan.map((r) => assignContactNames(session.open('page', r.pageId).doc, session.ctx, r.placementId, r.to))));
+  /** Wegsuche erst beim Klick aufbauen. */
+  const routing = () => pageRouting(state, snap.project.terminals);
   const netText = (pins: { placement: Id; pin: string }[]) => pins.map((p) => `${tagOf(p.placement)}:${p.pin}`).join(', ');
 
   /** Häufiges steht oben, gleich beim Namen. */
   const actions = !readOnly && <div className="actions">
         {[...selection].some((s) => model.placements.has(s)) && <>
-          <button onClick={() => session.run(() => orientElements(handle.doc, session.ctx, ids, 'rotate'))}>{T.rotate}</button>
-          {!block && <button onClick={() => session.run(() => orientElements(handle.doc, session.ctx, ids, 'mirror'))}>{T.mirror}</button>}
+          <button onClick={() => session.run(() => orientElements(handle.doc, session.ctx, ids, 'rotate', routing()))}>{T.rotate}</button>
+          {!block && <button onClick={() => session.run(() => orientElements(handle.doc, session.ctx, ids, 'mirror', routing()))}>{T.mirror}</button>}
         </>}
         {ids.some((s) => model.placements.get(s)?.labels) && <button onClick={() => session.run(() => resetLabels(handle.doc, session.ctx, ids))}>{T.resetLabels}</button>}
-        {ids.some((s) => model.connections.get(s)?.via.length) && <button onClick={() => session.run(() => resetRoute(handle.doc, session.ctx, ids))}>{T.resetRoute}</button>}
+        {ids.some((s) => { const c = model.connections.get(s); return !!c && (c.via.length > 0 || c.routed !== 'auto'); }) && <button onClick={() => session.run(() => resetRoute(handle.doc, session.ctx, ids, routing()))}>{T.resetRoute}</button>}
         <button onClick={() => session.run(() => removeWithBlocks({ pageDoc: handle.doc, locationDoc: state.location.doc, locationId: state.page.locationId }, session.ctx, ids, (s) => snap.project.byDevice.get(s)))}>{T.delete}</button>
       </div>;
 

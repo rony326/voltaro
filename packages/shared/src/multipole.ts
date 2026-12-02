@@ -9,11 +9,13 @@ import { connectionRoute, endpointKey, MAX_WIRES, netPotentials, pinSlot, pinWir
 import { keyFunction, type SymbolDef } from './symbols';
 import type { Terminal } from './terminals';
 import { templateColorId } from './wire-colors';
+import { findRoute, routeAllowed, withPaths, type RouteEnd, type RouteField } from './routing';
 import { asPinTarget, connect, type WireLink, type WireTarget } from './wiring';
 
 export type PoleRole = 'n' | 'pe' | 'phase';
 export interface Pole { target: WireTarget; at: Pt; role: PoleRole }
-export interface PolePair { from: Pole; to: Pole; via: Pt[] }
+/** `routed`: Der Weg stammt aus der Wegsuche (Merker `auto`). */
+export interface PolePair { from: Pole; to: Pole; via: Pt[]; routed: boolean }
 export interface PolePlan { pairs: PolePair[]; missing: Pole[] }
 
 const MAX_POLES = 5;
@@ -39,12 +41,42 @@ export function defaultPoles(model: PageModel, symbols: Map<string, SymbolDef>, 
   const within = (n: number) => n >= 2 && n <= MAX_POLES;
   const up = s.pins.filter((pin) => pin.dir === 'up').length, down = s.pins.filter((pin) => pin.dir === 'down').length;
   if (up === down && within(up)) return up;
-  // Nur Schutzorgane (Überspannungsableiter); Gerätekästen behalten die Vorgabe 1.
-  if (s.category !== 'Schutzorgane') return 1;
+  // Nur Schutzorgane (Überspannungsableiter); Gerätekästen behalten die Vorgabe 1 (siehe `defaultPolesBetween`).
+  return s.category === 'Schutzorgane' ? conductorSide(model, symbols, t) || 1 : 1;
+}
+
+/**
+ * Anzahl Anschlüsse auf der Seite des angeklickten, wenn sie alle verschiedene Leiter benennen (L1, L2, L3, N, PE …) und
+ * es 2 bis 5 sind; sonst 0.
+ */
+function conductorSide(model: PageModel, symbols: Map<string, SymbolDef>, t: WireTarget): number {
+  if (t.type !== 'pin') return 0;
+  const p = model.placements.get(t.placement);
+  const s = p && symbols.get(p.symbol);
+  if (!s || p.terminalId) return 0;
   const dir = s.pins.find((pin) => pin.id === t.pin)?.dir;
   const side = s.pins.filter((pin) => pin.dir === dir);
   const distinct = new Set(side.map((pin) => pin.name)).size === side.length;
-  return within(side.length) && distinct && side.every((pin) => conductor(pin.name)) ? side.length : 1;
+  return side.length >= 2 && side.length <= MAX_POLES && distinct && side.every((pin) => conductor(pin.name)) ? side.length : 0;
+}
+
+/** Anzahl Schienen, die an der Stelle des Ziels übereinanderliegen (Schiene oder Abgriff), sonst 0. */
+function railStack(model: PageModel, t: WireTarget): number {
+  const r = normalized(model, t);
+  return r.type === 'rail' && model.rails.has(r.rail) ? [...model.rails.values()].filter((x) => x.x1 <= r.x && r.x <= x.x2).length : 0;
+}
+
+/**
+ * Polzahl einer Leitung zwischen zwei Zielen, wenn keine gewählt ist: die grössere der beiden `defaultPoles`. Dazu
+ * verbindet ein Gerät (auch ein Gerätekasten), dessen angeklickte Seite nur aus verschiedenen Leiteranschlüssen besteht,
+ * mit mehreren übereinanderliegenden Schienen alle diese Leiter. An eine Klemme, eine einzelne Schiene oder ohne Ziel
+ * bleibt es bei der Vorgabe.
+ */
+export function defaultPolesBetween(model: PageModel, symbols: Map<string, SymbolDef>, from: WireTarget, to: WireTarget | null): number {
+  const base = Math.max(defaultPoles(model, symbols, from), to ? defaultPoles(model, symbols, to) : 1);
+  if (!to) return base;
+  const toRails = (device: WireTarget, rails: WireTarget) => (railStack(model, rails) >= 2 ? conductorSide(model, symbols, device) : 0);
+  return Math.max(base, toRails(from, to), toRails(to, from));
 }
 
 /** `name`: Anschlussname bei Symbolen (nicht bei Klemmen), Potenzialname bei Schienen. */
@@ -284,15 +316,19 @@ function pairUp(a: Candidate[], b: Candidate[], count: number): { pairs: [Candid
  * Plant die Leitungen. Der Weg des ersten Paars folgt `via`; die anderen laufen parallel dazu, an jeder Ecke um ihren
  * Versatz quer zur Laufrichtung verschoben. Abgriffe an Schienen rücken so, dass ihre Leitung gerade weiterläuft.
  * Paare an einem vollen Anschluss werden nicht gezeichnet; die Wege der übrigen bleiben, wie sie ohne die Sperre lägen.
+ * Mit `field` wird der Weg des ersten Paars gesucht (`routing.ts`); ein paralleler Weg, der dabei gegen die Regeln der
+ * Suche verstösst, wird für sich gesucht.
  */
 export function planPoles(
   model: PageModel, symbols: Map<string, SymbolDef>, index: ProjectIndex, terminals: Map<Id, Terminal>,
-  from: WireTarget, to: WireTarget, count: number, via: Pt[],
+  from: WireTarget, to: WireTarget, count: number, via: Pt[], field?: RouteField,
 ): PolePlan {
   const { pairs, missing } = pairUp(candidates(model, symbols, index, terminals, from), candidates(model, symbols, index, terminals, to), count);
   if (!pairs.length) return { pairs: [], missing: missing.map(plain) };
   let [refFrom, refTo] = pairs[0]!;
+  const end = (c: Candidate): RouteEnd => ({ at: c.at, dir: c.dir });
   let path = cleaned(route(refFrom.at, refFrom.dir, refTo.at, refTo.dir, via));
+  let adjusted = false;
   // Ein Weg, der auf der Schiene entlangliefe, beginnt am Abzweig: Die Leitung läge sonst auf der Schiene.
   const alongRail = (c: Candidate, next: Pt | undefined): Candidate => {
     const r = c.target.type === 'rail' ? model.rails.get(c.target.rail) : undefined;
@@ -300,10 +336,18 @@ export function planPoles(
     return { ...c, target: { ...c.target, x: next[0] }, at: [next[0], r.y] };
   };
   [refFrom, refTo] = [alongRail(refFrom, path.length > 2 ? path[1] : undefined), alongRail(refTo, path.length > 2 ? path.at(-2) : undefined)];
-  let adjusted = refFrom !== pairs[0]![0] || refTo !== pairs[0]![1];
+  adjusted = refFrom !== pairs[0]![0] || refTo !== pairs[0]![1];
   if (adjusted) path = cleaned(route(refFrom.at, refFrom.dir, refTo.at, refTo.dir, path.slice(1, -1)));
+  // Erst nach dem Nachrücken der Abgriffe prüfen: Die gewohnte Führung bleibt, wo sie den Regeln genügt.
+  let found: Pt[] | null = null;
+  if (field) {
+    found = routeAllowed(field, path, end(refFrom), end(refTo)) ? path : findRoute(field, end(refFrom), end(refTo), via);
+    if (found && found !== path) { path = cleaned(found); adjusted = true; }
+  }
   const lost: Candidate[] = [];
   const others: PolePair[] = [];
+  /** Enden je Paar in `others`, für die Prüfung der parallelen Wege. */
+  const otherEnds: [RouteEnd, RouteEnd][] = [];
   if (pairs.length > 1 && path.length > 1) {
     const dirs = path.slice(1).map((b, k) => unit(path[k]!, b));
     const rail = (c: Candidate) => c.target.type === 'rail';
@@ -342,10 +386,24 @@ export function planPoles(
       const f = shift(pairs[i]![0], first, refFrom), t = shift(pairs[i]![1], last, refTo);
       if (!f || !t) { lost.push(...pairs[i]!); continue; }
       const corners = path.slice(1, -1).map((p, j): Pt => { const c = corner(j, d); return [p[0] + c[0], p[1] + c[1]]; });
-      others.push({ from: plain(f), to: plain(t), via: cleaned(route(f.at, f.dir, t.at, t.dir, corners)).slice(1, -1) });
+      others.push({ from: plain(f), to: plain(t), via: cleaned(route(f.at, f.dir, t.at, t.dir, corners)).slice(1, -1), routed: !!found });
+      otherEnds.push([end(f), end(t)]);
     }
-  } else for (const [f, t] of pairs.slice(1)) others.push({ from: plain(f), to: plain(t), via: [] });
-  const head: PolePair = { from: plain(refFrom), to: plain(refTo), via: adjusted ? path.slice(1, -1) : via };
+  } else for (const [f, t] of pairs.slice(1)) { others.push({ from: plain(f), to: plain(t), via: [], routed: false }); otherEnds.push([end(f), end(t)]); }
+  const head: PolePair = { from: plain(refFrom), to: plain(refTo), via: adjusted ? path.slice(1, -1) : via, routed: !!found };
+  if (found && field) {
+    // Parallele Wege nach den Regeln der Suche prüfen, sonst einzeln suchen; jeder Weg ist für die nächsten Hindernis.
+    let planned = withPaths(field, [path]);
+    for (const [i, pair] of others.entries()) {
+      const [a, b] = otherEnds[i]!;
+      let line = cleaned(route(a.at, a.dir, b.at, b.dir, pair.via));
+      if (!routeAllowed(planned, line, a, b)) {
+        const own = findRoute(planned, a, b);
+        if (own) { line = own; pair.via = own.slice(1, -1); } else pair.routed = false;
+      }
+      planned = withPaths(planned, [line]);
+    }
+  }
   const { free, full } = withinLimit(model, symbols, [head, ...others]);
   return { pairs: free, missing: [...[...missing, ...lost].map(plain), ...full] };
 }
@@ -374,8 +432,8 @@ function withinLimit(model: PageModel, symbols: Map<string, SymbolDef>, pairs: P
 export function connectPoles(doc: Y.Doc, ctx: CommandContext, symbols: Map<string, SymbolDef>, plan: PolePlan, link?: WireLink): AppliedCommand | null {
   const done: AppliedCommand[] = [];
   try {
-    for (const { from, to, via } of plan.pairs) {
-      const made = connect(doc, ctx, symbols, from.target, to.target, via, link);
+    for (const { from, to, via, routed } of plan.pairs) {
+      const made = connect(doc, ctx, symbols, from.target, to.target, via, link, { routed });
       if (made) done.push(made.applied);
     }
   } catch (error) {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import * as S from '../src';
+import { lookVersion } from './redrawn';
 
 const before: Record<string, { version: number }> = JSON.parse(fs.readFileSync(new URL('./fixtures/symbols-before-look.json', import.meta.url), 'utf8'));
 
@@ -32,7 +33,7 @@ describe('Polabstand 5 mm', () => {
   it.each(MULTIPOLE)('%s: Pole im Abstand eines Klemmenkästchens, neue Version', (id) => {
     const s = S.LIBRARY.find((x) => x.id === `basis:${id}`)!;
     expect(s).toBeDefined();
-    expect(s.version).toBe(before[s.id]!.version + 1);
+    expect(s.version).toBe(lookVersion(s.id, before[s.id]!.version));
     expect(gaps(s).length).toBeGreaterThan(0);
     expect(gaps(s).every((g) => g === S.BLOCK_PITCH), gaps(s).join()).toBe(true);
   });

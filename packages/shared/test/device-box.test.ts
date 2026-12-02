@@ -187,14 +187,14 @@ describe('Gerätekasten nach Muster', () => {
 
 describe('Symbolfarbe, Schemaversion 9', () => {
   it('hebt die Schemaversion, ohne ältere Programmstände auszusperren', () => {
-    expect([S.SCHEMA_VERSION, S.MIN_CLIENT_SCHEMA]).toEqual([10, 6]);
+    expect([S.SCHEMA_VERSION, S.MIN_CLIENT_SCHEMA]).toEqual([11, 6]);
     expect(S.MIGRATIONS[8]).toBeTypeOf('function');
   });
 
   it('liest Version 8: eingefrorene Symbole ohne Farbe bleiben gültig und unverändert', () => {
     const { docs } = S.readProjectFile(new Uint8Array(fs.readFileSync(new URL('./fixtures/v8.voltaro', import.meta.url))));
     const index = S.readIndex(docs.index);
-    expect([index.invalid, index.schemaVersion]).toEqual([[], 10]);
+    expect([index.invalid, index.schemaVersion]).toEqual([[], S.SCHEMA_VERSION]);
     const symbols = S.readSymbols(docs.index);
     const relay = symbols.get('loxone:relay-extension@2')!;
     expect(relay.geometry.some((g) => 'color' in g)).toBe(false);

@@ -47,18 +47,88 @@ const polePins = (names: [string, string][]) => {
   const from = firstPole(names.length);
   return names.flatMap(([a, b], i) => [up(a, from + i * P, true), down(b, from + i * P, true)]);
 };
-/** LS-Pol: Kreuz am Festkontakt, Auslöser-Kästchen links unten am Pol. */
-const breaker = (x: number): Shape[] => [...makeContact(x), L(x - 0.6, -2.6, x + 0.6, -1.4), L(x + 0.6, -2.6, x - 0.6, -1.4), R(x - 2.1, 2.6, 1.2, 1.6)];
+/**
+ * Schutzorgane nach der Schema-Darstellung, die der Auftraggeber vorgegeben hat (Vorlagen vom 02.12.2026): Schliesser ohne
+ * Kreuz, links am Schaltstück das Schaltschloss (LS-Teil), darunter der Auslösepfeil; beim FI sitzt an der Pfeilspitze
+ * der Fehlerstromauslöser (Querstrich mit Schwanz). Überlast- und Kurzschlussauslöser werden nicht gezeichnet.
+ */
+/** x des Schaltstücks von `makeContact(x)` auf Höhe y. */
+const bladeX = (x: number, y: number) => x - 2 + (2 * (y + 1.5)) / 3.5;
+/** Richtung des Auslösepfeils (Einheitsvektor nach links unten) und seine Spitze. */
+const TRIP = (() => { const dx = -2.3, dy = 1.2, n = Math.hypot(dx, dy); return { ux: dx / n, uy: dy / n, y: 0.8, len: n }; })();
+const tripTip = (x: number): [number, number] => [bladeX(x, TRIP.y) + TRIP.ux * TRIP.len, TRIP.y + TRIP.uy * TRIP.len];
+/** Schaltschloss: Linie parallel zum Auslösepfeil mit einem Höcker zur Oberseite, ab dem oberen Teil des Schaltstücks. */
+const latch = (x: number): Shape => {
+  const ux = TRIP.ux, uy = TRIP.uy, nx = -TRIP.uy, ny = TRIP.ux;
+  // Schritte entlang des Pfeils (u) und quer dazu nach oben (n), in mm: flach, hoch, flach, runter, flach.
+  const moves: [number, number][] = [[0.6, 0], [0, 0.6], [0.7, 0], [0, -0.6], [0.7, 0]];
+  const pts = [bladeX(x, -0.5), -0.5];
+  for (const [along, up] of moves) pts.push(pts.at(-2)! + ux * along + nx * up, pts.at(-1)! + uy * along + ny * up);
+  return L(...pts);
+};
+/** Auslösepfeil vom unteren Teil des Schaltstücks schräg nach links unten, mit gefüllter Spitze. */
+const tripArrow = (x: number): Shape[] => {
+  const [tx, ty] = tripTip(x), head = 0.8, half = 0.3;
+  const bx = tx - TRIP.ux * head, by = ty - TRIP.uy * head, nx = -TRIP.uy, ny = TRIP.ux;
+  const tip: Shape = { t: 'line', closed: true, fill: true, pts: [p(tx, ty), p(bx + nx * half, by + ny * half), p(bx - nx * half, by - ny * half)] };
+  return [L(bladeX(x, TRIP.y), TRIP.y, bx, by), tip];
+};
+/** Fehlerstromauslöser: Querstrich 0,5 mm vor der Pfeilspitze, senkrecht zum Pfeil, mit kurzem Schwanz in Pfeilrichtung. */
+const rcd = (x: number): Shape[] => {
+  const [tx, ty] = tripTip(x), cx = tx + TRIP.ux * 0.5, cy = ty + TRIP.uy * 0.5, nx = -TRIP.uy, ny = TRIP.ux, half = 0.6;
+  return [L(cx + nx * half, cy + ny * half, cx - nx * half, cy - ny * half), L(cx, cy, cx + TRIP.ux, cy + TRIP.uy)];
+};
+/** Erster Pol eines Schutzorgans: Schliesser, Auslösepfeil, wahlweise Schaltschloss (LS) und Fehlerstromauslöser (FI). */
+const protector = (x: number, parts: { latch?: boolean; rcd?: boolean }): Shape[] =>
+  [...makeContact(x), ...(parts.latch ? [latch(x)] : []), ...tripArrow(x), ...(parts.rcd ? rcd(x) : [])];
+/** Weitere Pole eines Schutzorgans ab dem zweiten Pol: Schliesser. */
+const followers = (n: number) => poles(n - 1, makeContact, firstPole(n) + P);
+/** Kennzeichen links von Schaltschloss und Pfeil. */
+const protectorTag = (n: number) => firstPole(n) - 5;
+/** Neues Symbol nach dem kompakten Look: Version 1, Pfadmitte im Einfügepunkt. */
+const fresh = (s: SymbolDef): SymbolDef => ({ ...s, pathX: 0 });
+/** x des Schaltstücks von `breakContact(x)` auf Höhe y. */
+const breakBladeX = (x: number, y: number) => x + 1.6 - (1.6 * (y + 2.8)) / 4.8;
+/** Gerade Schaltstücke: Schliesser oder Öffner, mit Höhe der Wirklinie und x des Schaltstücks auf beliebiger Höhe. */
+const BLADES = {
+  make: { draw: makeContact, y: 0.2, at: bladeX },
+  break: { draw: breakContact, y: 0, at: breakBladeX },
+} as const;
+/**
+ * Betätigung links, mit gestrichelter Wirklinie ab x = from (Standard −4,6 mm) zum Schaltstück; `rest` zeichnet eine
+ * Rastung (Schalter), ohne sie ist es ein Taster.
+ */
+function actuated(kind: keyof typeof BLADES, drive: (y: number) => Shape[], rest = false, from = -4.6): Shape[] {
+  const b = BLADES[kind], y = b.y;
+  return [...b.draw(0), D(from, y, b.at(0, y), y), ...drive(y), ...(rest ? [L(-3.8, y, -3.2, y + 1, -2.6, y)] : [])];
+}
+/** Pilzkopf (Not-Halt): Halbkreis links an einem senkrechten Strich. */
+const mushroom = (y: number): Shape[] => [L(-4.6, y - 1.8, -4.6, y + 1.8), A(-4.6, y, 1.8, 90, 270)];
+/**
+ * Schloss (nach Vorlage des Auftraggebers): Schlüsselloch aus Ring und Trapez. Beim Schlüsselschalter führt eine Welle zur
+ * Wirklinie, beim Schlüsseltaster beginnt die Wirklinie direkt am Schloss.
+ */
+const lockDrive = (wave: boolean) => (y: number): Shape[] => [
+  C(-6.9, y - 1.2, 0.7), { t: 'line', closed: true, pts: [p(-7.3, y - 0.5), p(-6.5, y - 0.5), p(-6.1, y + 1.6), p(-7.7, y + 1.6)] },
+  ...(wave ? [L(-6.3, y + 0.5, -5.9, y + 0.1, -5.5, y + 0.5, -5.1, y + 0.9, -4.6, y)] : []),
+];
+/** Drehen: senkrechter Strich mit Haken in Gegenrichtung oben und unten. */
+const turnDrive = (y: number): Shape[] => [L(-4, y - 1.7, -4.6, y - 1.7, -4.6, y + 1.7, -5.2, y + 1.7)];
+/** Nocke eines Positionsschalters: Dreieck links am Schaltstück. */
+const cam = (kind: keyof typeof BLADES): Shape => {
+  const at = BLADES[kind].at, y0 = -0.4, y1 = 0.8;
+  return { t: 'line', closed: true, pts: [p(at(0, y0), y0), p(at(0, y1), y1), p(at(0, (y0 + y1) / 2) - 1.3, (y0 + y1) / 2)] };
+};
+/** Sicherung eines Pols. */
+const fuse = (x: number): Shape[] => [L(x, -H, x, H), R(x - 1, -2.5, 2, 5)];
+/** Neu gezeichnet nach Vorlage des Auftraggebers (02.12.2026), Anschlüsse unverändert: eine Version mehr. */
+const redraw = (s: SymbolDef): SymbolDef => ({ ...s, version: s.version + 1 });
 /** Wirkverbindung über n Pole, durch die Schaltstücke. */
 const link = (n: number, y = 0.2) => (n > 1 ? [D(firstPole(n) - 1, y, firstPole(n) + (n - 1) * P - 1, y)] : []);
-/** Neutralleitertrenner: Strich am Festkontakt, von Hand geschaltet, ohne Verbindung zu den Polen. */
-const neutralLink = (x: number): Shape[] => [...makeContact(x), L(x - 0.8, -2, x + 0.8, -2), D(x - 1, 0.2, x + 2.5, 0.2), L(x + 2.5, -1, x + 2.5, 1.4)];
 const NEUTRAL: [string, string] = ['N', 'N2'];
 const three: [string, string][] = [['1', '2'], ['3', '4'], ['5', '6']];
 /** Thermisches Element eines Pols, 4,5 mm hoch ab y. */
 const thermal = (x: number, y: number): Shape => L(x, y, x, y + 1, x + 2, y + 1, x + 2, y + 3.5, x, y + 3.5, x, y + 4.5);
-/** Summenstromwandler mit «IΔ» rechts des letzten Pols. */
-const residual = (x: number, last: number, r: number): Shape[] => [C(x, 3.5, r), T(last + 2.5, 4.2, 'IΔ', 2.2, 'start')];
 const coil = () => [L(0, -H, 0, -2.5), R(-4, -2.5, 8, 5), L(0, 2.5, 0, H)];
 const coilPins = () => [up('A1', 0, true), down('A2', 0, true)];
 /** Zusatzfelder links der Spule, 3 mm breit, mit linker Kante bei x. */
@@ -136,17 +206,20 @@ export const BLOCK_BOX: SymbolDef = bump(sym('klemmenkasten', 'Klemmenkasten', '
 delete BLOCK_BOX.tagAt;
 
 export const LIBRARY: SymbolDef[] = [
-  bump(sym('ls-1p', 'Leitungsschutzschalter 1-polig', 'Schutzorgane', 'F', polePins([['1', '2']]), breaker(0))),
-  bump(v2(sym('ls-3p', 'Leitungsschutzschalter 3-polig', 'Schutzorgane', 'F', polePins(three), [...poles(3, breaker), ...link(3)], -8.5))),
-  bump(v2(sym('ls-1p-nt', 'Leitungsschutzschalter 1-polig mit Neutralleitertrenner', 'Schutzorgane', 'F', polePins([['1', '2'], NEUTRAL]), [...breaker(0), ...neutralLink(P)]))),
-  bump(v2(sym('ls-3p-nt', 'Leitungsschutzschalter 3-polig mit Neutralleitertrenner', 'Schutzorgane', 'F', polePins([...three, NEUTRAL]), [...poles(3, breaker), ...link(3), ...neutralLink(2 * P)], -8.5))),
-  bump(v2(sym('fi-4p', 'FI-Schutzschalter 4-polig', 'Schutzorgane', 'F', polePins([...three, NEUTRAL]), [...poles(4, makeContact), ...link(4), ...residual(P / 2, 2 * P, 1.2)], -8.5))),
-  bump(v2(sym('fi-2p', 'FI-Schutzschalter 2-polig', 'Schutzorgane', 'F', polePins([['1', '2'], NEUTRAL]), [...poles(2, makeContact), ...link(2), ...residual(P / 2, P, 1.2)]))),
-  bump(v2(sym('fils-2p', 'FI/LS-Schalter 2-polig', 'Schutzorgane', 'F', polePins([['1', '2'], NEUTRAL]), [...breaker(0), ...makeContact(P), ...link(2), ...residual(P / 2, P, 1)]))),
-  bump(v2(sym('fils-4p', 'FI/LS-Schalter 4-polig', 'Schutzorgane', 'F', polePins([...three, NEUTRAL]), [...poles(3, breaker), ...makeContact(2 * P), ...link(4), ...residual(1.5 * P, 2 * P, 1)], -8.5))),
+  redraw(bump(sym('ls-1p', 'Leitungsschutzschalter 1-polig', 'Schutzorgane', 'F', polePins([['1', '2']]), protector(0, { latch: true }), protectorTag(1)))),
+  redraw(bump(v2(sym('ls-3p', 'Leitungsschutzschalter 3-polig', 'Schutzorgane', 'F', polePins(three), [...protector(-P, { latch: true }), ...followers(3), ...link(3)], protectorTag(3))))),
+  redraw(bump(v2(sym('ls-1p-nt', 'Leitungsschutzschalter 1-polig mit Neutralleitertrenner', 'Schutzorgane', 'F', polePins([['1', '2'], NEUTRAL]), [...protector(0, { latch: true }), ...followers(2), ...link(2)], protectorTag(2))))),
+  redraw(bump(v2(sym('ls-3p-nt', 'Leitungsschutzschalter 3-polig mit Neutralleitertrenner', 'Schutzorgane', 'F', polePins([...three, NEUTRAL]), [...protector(-P, { latch: true }), ...followers(4), ...link(4)], protectorTag(4))))),
+  fresh(sym('ls-2p', 'Leitungsschutzschalter 2-polig', 'Schutzorgane', 'F', polePins([['1', '2'], ['3', '4']]), [...protector(0, { latch: true }), ...followers(2), ...link(2)], protectorTag(2))),
+  fresh(sym('ls-4p', 'Leitungsschutzschalter 4-polig', 'Schutzorgane', 'F', polePins([...three, ['7', '8']]), [...protector(-P, { latch: true }), ...followers(4), ...link(4)], protectorTag(4))),
+  redraw(bump(v2(sym('fi-4p', 'FI-Schutzschalter 4-polig', 'Schutzorgane', 'F', polePins([...three, NEUTRAL]), [...protector(-P, { rcd: true }), ...followers(4), ...link(4)], protectorTag(4))))),
+  redraw(bump(v2(sym('fi-2p', 'FI-Schutzschalter 2-polig', 'Schutzorgane', 'F', polePins([['1', '2'], NEUTRAL]), [...protector(0, { rcd: true }), ...followers(2), ...link(2)], protectorTag(2))))),
+  redraw(bump(v2(sym('fils-2p', 'FI/LS-Schalter 2-polig', 'Schutzorgane', 'F', polePins([['1', '2'], NEUTRAL]), [...protector(0, { latch: true, rcd: true }), ...followers(2), ...link(2)], protectorTag(2))))),
+  redraw(bump(v2(sym('fils-4p', 'FI/LS-Schalter 4-polig', 'Schutzorgane', 'F', polePins([...three, NEUTRAL]), [...protector(-P, { latch: true, rcd: true }), ...followers(4), ...link(4)], protectorTag(4))))),
   bump(sym('sicherung', 'Sicherung', 'Schutzorgane', 'F', polePins([['1', '2']]), [L(0, -H, 0, H), R(-1, -2.5, 2, 5)])),
+  fresh(sym('sicherung-2p', 'Sicherung 1P+N', 'Schutzorgane', 'F', polePins([['1', '2'], NEUTRAL]), poles(2, fuse), -3.5)),
   bump(v2(sym('sicherung-3p', 'Sicherung 3-polig', 'Schutzorgane', 'F', polePins(three), poles(3, (x) => [L(x, -H, x, H), R(x - 1, -2.5, 2, 5)]), -8.5))),
-  bump(v2(sym('ls-3x1p', 'Sicherungsgruppe 3 × LS 1-polig', 'Schutzorgane', 'F', polePins(three), poles(3, breaker), -8.5))),
+  redraw(bump(v2(sym('ls-3x1p', 'Sicherungsgruppe 3 × LS 1-polig', 'Schutzorgane', 'F', polePins(three), poles(3, (x) => protector(x, { latch: true })), protectorTag(3))))),
   // Motorschutzschalter wie die LS-Familie: Schaltstück mit Kreuz (magnetischer Auslöser), darunter die Thermoelemente im
   // Kasten; Anschlüsse bei ±7,5 mm, weil das Thermoelement unter dem Schaltstück Platz braucht.
   bump(v2(sym('motorschutz-3p', 'Motorschutzschalter 3-polig', 'Schutzorgane', 'Q', three.flatMap(([a, b], i) => [top(a, (i - 1) * P, -7.5, true), bottom(b, (i - 1) * P, 7.5, true)]), [
@@ -187,6 +260,15 @@ export const LIBRARY: SymbolDef[] = [
   bump(sym('taster-s', 'Taster Schliesser', 'Taster und Schalter', 'S', [up('13'), down('14')], [...makeContact(0), D(-5, 0.2, -1.1, 0.2), L(-5, -1.5, -5, 1.9)], -6.5)),
   bump(sym('taster-oe', 'Taster Öffner', 'Taster und Schalter', 'S', [up('21'), down('22')], [...breakContact(0), D(-5, 0, 0.6, 0), L(-5, -1.8, -5, 1.8)], -6.5)),
   bump(sym('schalter', 'Schalter rastend', 'Taster und Schalter', 'S', [up('13'), down('14')], [...makeContact(0), D(-5, 0.2, -1.1, 0.2), L(-5, -1.5, -5, 1.9), L(-4, 0.2, -3.4, 1.2, -2.8, 0.2)], -6.5)),
+  fresh(sym('notaus-oe', 'Not-Halt Öffner', 'Taster und Schalter', 'S', [up('11'), down('12')], actuated('break', mushroom, true), -7)),
+  fresh(sym('notaus-s', 'Not-Halt Schliesser', 'Taster und Schalter', 'S', [up('13'), down('14')], actuated('make', mushroom, true), -7)),
+  // Positionsschalter: Kennbuchstabe B nach IEC 81346-2:2019 (Erfassen einer Position), Auftraggeber 02.12.2026.
+  fresh(sym('endschalter-s', 'Positionsschalter Schliesser', 'Taster und Schalter', 'B', [up('13'), down('14')], [...makeContact(0), cam('make')], -3.5)),
+  fresh(sym('endschalter-oe', 'Positionsschalter Öffner', 'Taster und Schalter', 'B', [up('21'), down('22')], [...breakContact(0), cam('break')], -3.5)),
+  fresh(sym('schluesselschalter', 'Schlüsselschalter', 'Taster und Schalter', 'S', [up('13'), down('14')], actuated('make', lockDrive(true)), -8.5)),
+  fresh(sym('drehschalter', 'Drehschalter', 'Taster und Schalter', 'S', [up('13'), down('14')], actuated('make', turnDrive, true), -6)),
+  fresh(sym('schluesseltaster', 'Schlüsseltaster', 'Taster und Schalter', 'S', [up('13'), down('14')], actuated('make', lockDrive(false), false, -6.2), -8.5)),
+  fresh(sym('drehtaster', 'Drehtaster', 'Taster und Schalter', 'S', [up('13'), down('14')], actuated('make', turnDrive), -6)),
   bump(sym('klemme', 'Klemme', 'Klemmen und Stecker', 'X', [top('1', 0, -2.5), bottom('2', 0, 2.5)], [L(0, -2.5, 0, -1), C(0, 0, 1), L(0, 1, 0, 2.5)], -2)),
   bump(sym('steckverbinder', 'Steckverbinder', 'Klemmen und Stecker', 'X', [up('1'), down('2')], [L(0, -H, 0, -1.5), A(0, 0, 1.5, 180, 360), L(0, 0, 0, H), C(0, 0, 0.5, true)])),
   networkSwitch(5),
@@ -218,6 +300,11 @@ export const LIBRARY: SymbolDef[] = [
   bump(sym('meldeleuchte', 'Meldeleuchte', 'Meldegeräte', 'P', [top('X1', 0, -7.5, true), bottom('X2', 0, 7.5, true)], [
     L(0, -7.5, 0, -2.5), C(0, 0, 2.5), L(-1.75, -1.75, 1.75, 1.75), L(1.75, -1.75, -1.75, 1.75), L(0, 2.5, 0, 7.5),
   ], -4)),
+  fresh(sym('meldeleuchte-blink', 'Meldeleuchte blinkend', 'Meldegeräte', 'P', [top('X1', 0, -7.5, true), bottom('X2', 0, 7.5, true)], [
+    L(0, -7.5, 0, -2.5), C(0, 0, 2.5), L(-1.75, -1.75, 1.75, 1.75), L(1.75, -1.75, -1.75, 1.75), L(0, 2.5, 0, 7.5),
+    // Blinkzeichen: zwei kurze Strahlen oben links und rechts.
+    L(-2.4, -2.4, -3.3, -3.3), L(2.4, -2.4, 3.3, -3.3),
+  ], -4.5)),
   // Sensor: Versorgung BN und BU in der Pfadmitte, Schaltausgang BK 5 mm rechts davon.
   bump(sym('sensor-3l', 'Sensor 3-Leiter', 'Sensoren', 'B', [top('BN', 0, -7.5, true), bottom('BU', 0, 7.5, true), bottom('BK', P, 7.5, true)], [
     L(0, -7.5, 0, -5), R(-2.5, -5, 10, 10), L(2.5, -2.5, 5, 0, 2.5, 2.5, 0, 0, 2.5, -2.5), L(0, 5, 0, 7.5), L(P, 5, P, 7.5),

@@ -2,12 +2,13 @@ import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import { createHash } from 'node:crypto';
 import * as S from '../src';
+import { lookVersion } from './redrawn';
 
 describe('Pfadmitte, Schemaversion 10', () => {
   it('liest Version 9 unverändert', () => {
     const { docs } = S.readProjectFile(new Uint8Array(fs.readFileSync(new URL('./fixtures/v9.voltaro', import.meta.url))));
     const index = S.readIndex(docs.index);
-    expect([index.invalid, index.schemaVersion]).toEqual([[], 10]);
+    expect([index.invalid, index.schemaVersion]).toEqual([[], S.SCHEMA_VERSION]);
     for (const s of S.readSymbols(docs.index).values()) expect(s.pathX).toBeUndefined();
     for (const page of docs.pages.values()) expect(S.readPage(page).invalid).toEqual([]);
   });
@@ -45,7 +46,7 @@ describe('Schaltglieder kompakt und mittig', () => {
     expect(s.pathX).toBe(0);
     expect(new Set(s.pins.filter((p) => p.dir === 'up' || p.dir === 'down').map((p) => Math.abs(p.y)))).toEqual(new Set([500]));
     expect(s.pins.every((p) => p.x % 250 === 0 && p.y % 250 === 0)).toBe(true);
-    expect(s.version).toBe(before[s.id]!.version + 1);
+    expect(s.version).toBe(lookVersion(s.id, before[s.id]!.version));
     expect(s.pins.map((p) => p.id)).toEqual(before[s.id]!.pins);
     expect(hash(s)).not.toBe(before[s.id]!.geometry);
   });
@@ -76,8 +77,10 @@ describe('Grundbibliothek vollständig kompakt und mittig', () => {
   it.each(S.LIBRARY.map((s) => s.id))('%s: Pfadmitte, neue Version, gleiche Kennungen, Raster', (id) => {
     const s = S.LIBRARY.find((x) => x.id === id)!;
     expect(s.pathX).toBe(0);
-    expect(s.version).toBe(before[s.id]!.version + 1);
-    expect(s.pins.map((p) => p.id)).toEqual(before[s.id]!.pins);
+    const was = before[s.id];
+    // Nach dem kompakten Look neu hinzugekommene Symbole beginnen mit Version 1.
+    expect(s.version).toBe(was ? lookVersion(s.id, was.version) : 1);
+    if (was) expect(s.pins.map((p) => p.id)).toEqual(was.pins);
     expect(s.pins.filter((p) => p.x % 250 !== 0 || p.y % 250 !== 0)).toEqual([]);
   });
 

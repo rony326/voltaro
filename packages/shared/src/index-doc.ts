@@ -3,7 +3,7 @@ import { isLazyField, KINDS, readColor, ENTITY_KINDS, mvFields, plainFields, typ
 import { isId, type Id } from './ids';
 import { flatEntries, resolveMv, type MvValue } from './mv';
 
-export const SCHEMA_VERSION = 10;
+export const SCHEMA_VERSION = 11;
 /**
  * Ältester Programmstand, der sich verbinden darf. Wird nur bei einer brechenden Änderung erhöht; dann müssen
  * auch die lokalen Speichernamen getrennt werden, damit alte Offline-Daten nicht eingespielt werden.

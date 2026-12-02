@@ -6,6 +6,7 @@ import { readIndex } from './index-doc';
 import { autoPotential, endPotentials, endRole, poleRole } from './multipole';
 import { canConnect, connectionRoute, endpointKey, LABEL_FIELD, LABEL_KEY, LABEL_STEP, MAX_WIRES, pinSlot, pinWires, readPage, resolveEndpoint, type Connection, type Endpoint, type PageModel } from './page';
 import { shiftedRails } from './rails';
+import { findRoute, routedVia, withPaths, type RouteEnd, type Routing } from './routing';
 import { isBlockBox, type SymbolDef } from './symbols';
 import type { Terminal } from './terminals';
 
@@ -17,11 +18,12 @@ export type WireTarget =
   /** Abgriff an einer Schiene; `x` wird aufs Raster gesetzt. */
   | { type: 'rail'; rail: Id; x: number };
 
-function createConnection(r: Recorder, a: Endpoint, b: Endpoint, via: Pt[], from?: Connection, core?: Id | null, potentialId?: Id): Id {
+function createConnection(r: Recorder, a: Endpoint, b: Endpoint, via: Pt[], from?: Connection, core?: Id | null, potentialId?: Id, routed = false): Id {
   const number = from ? { value: from.number.value, mode: from.number.mode } : { value: '', mode: 'auto' as const };
   return r.create('connections', {
     a, b, via, color: from?.color ?? '', crossSection: from?.crossSection ?? '', splitFrom: from?.id, potentialId: from?.potentialId ?? potentialId, coreId: core ?? undefined,
     lineColor: from?.lineColor ?? undefined, colorId: from?.colorId ?? undefined, join: from?.join ?? undefined, origin: from ? (from.origin ?? from.id) : undefined,
+    routed: (from ? from.routed === 'auto' : routed) ? 'auto' : undefined,
   }, { number });
 }
 
@@ -71,9 +73,10 @@ export function fullEnds(model: PageModel, symbols: Map<string, SymbolDef>, from
  * Zieht eine Verbindung. `null`, wenn nichts Sinnvolles entsteht (gleicher Endpunkt, schon vorhanden, Ziel weg) oder
  * ein Anschluss schon `MAX_WIRES` Leiter trägt; dann ändert sich nichts.
  * Mit `link` erhält eine Leitung an N oder PE dieses Potenzial; ein dafür angelegtes Potenzial gehört zum selben Rückgängig-Schritt.
+ * `routed`: Die Zwischenpunkte stammen aus der Wegsuche (`routing.ts`); die Leitung erhält den Merker `auto`.
  */
 export function connect(
-  doc: Y.Doc, ctx: CommandContext, symbols: Map<string, SymbolDef>, from: WireTarget, to: WireTarget, via: Pt[] = [], link?: WireLink,
+  doc: Y.Doc, ctx: CommandContext, symbols: Map<string, SymbolDef>, from: WireTarget, to: WireTarget, via: Pt[] = [], link?: WireLink, opts: { routed?: boolean } = {},
 ): { applied: AppliedCommand; end: Endpoint } | null {
   const model = readPage(doc);
   const snapped = (t: WireTarget): WireTarget => (t.type === 'rail' ? { ...t, x: snap(t.x) } : t);
@@ -138,7 +141,7 @@ export function connect(
         return known(t);
       };
       const a = resolve(from), b = resolve(to);
-      if (a && b && endpointKey(a) !== endpointKey(b)) { createConnection(r, a, b, via, undefined, undefined, potential?.id); end = b; }
+      if (a && b && endpointKey(a) !== endpointKey(b)) { createConnection(r, a, b, via, undefined, undefined, potential?.id, !!opts.routed); end = b; }
     });
   } catch (error) {
     // Kein Potenzial ohne Leitung stehen lassen.
@@ -153,6 +156,8 @@ export function connect(
 }
 
 export type Selection = Iterable<Id>;
+
+const eqPath = (p: Pt[], q: Pt[]) => p.length === q.length && p.every((x, i) => eq(x, q[i]!));
 
 /**
  * Löscht Elemente weich, samt allen daran hängenden Verbindungen und danach ungenutzten Verbindungspunkten.
@@ -178,13 +183,16 @@ export function removeElements(doc: Y.Doc, ctx: CommandContext, ids: Selection):
   });
 }
 
-/** Verschiebt Elemente, Schienen nur senkrecht; Zwischenpunkte wandern mit, wenn beide Enden einer Verbindung mitwandern. */
-export function moveElements(doc: Y.Doc, ctx: CommandContext, ids: Selection, delta: Pt): AppliedCommand {
+/**
+ * Verschiebt Elemente, Schienen nur senkrecht; Zwischenpunkte wandern mit, wenn beide Enden einer Verbindung mitwandern.
+ * Mit `routing` werden selbsttätig geführte Leitungen, deren Enden sich sonst verschieben, im selben Schritt neu gesucht.
+ */
+export function moveElements(doc: Y.Doc, ctx: CommandContext, ids: Selection, delta: Pt, routing?: Routing): AppliedCommand {
   const model = readPage(doc);
   const moving = new Set(ids);
   const shift = ([x, y]: Pt): Pt => [x + delta[0], y + delta[1]];
   const rails = shiftedRails(model, moving, delta[1]);
-  return run(doc, ctx, 'Verschieben', (r) => {
+  return rerouted(doc, ctx, model, routing, run(doc, ctx, 'Verschieben', (r) => {
     if (delta[0] === 0 && delta[1] === 0) return;
     for (const rail of rails) r.plain('rails', rail.id, 'y', rail.y);
     for (const kind of ['placements', 'texts'] as const)
@@ -197,7 +205,60 @@ export function moveElements(doc: Y.Doc, ctx: CommandContext, ids: Selection, de
     }
     for (const c of model.connections.values())
       if (c.via.length && [c.a, c.b].every((e) => moving.has('junction' in e ? e.junction : e.placement))) r.plain('connections', c.id, 'via', c.via.map(shift));
+  }));
+}
+
+/** Enden einer Verbindung als Ziele der Wegsuche; `null`, wenn eines fehlt. */
+function routeEnds(model: PageModel, symbols: Map<string, SymbolDef>, c: Connection): [RouteEnd, RouteEnd] | null {
+  const a = resolveEndpoint(model, symbols, c.a), b = resolveEndpoint(model, symbols, c.b);
+  return a && b ? [{ at: a.pos, dir: a.dir }, { at: b.pos, dir: b.dir }] : null;
+}
+
+/**
+ * Sucht die Wege der Leitungen `ids` neu, eine nach der anderen; die gefundenen sind für die nächsten Hindernis.
+ * Liefert je Leitung die zu speichernden Zwischenpunkte (`routedVia`), `null` ohne Weg.
+ */
+function searchRoutes(model: PageModel, routing: Routing, ids: Id[]): Map<Id, Pt[] | null> {
+  let field = routing.field(model, new Set(ids));
+  const out = new Map<Id, Pt[] | null>();
+  for (const id of ids) {
+    const c = model.connections.get(id);
+    const ends = c && routeEnds(model, routing.symbols, c);
+    if (!c || !ends) continue;
+    const path = findRoute(field, ...ends);
+    out.set(id, path ? routedVia(...ends, [], path) : null);
+    field = withPaths(field, [path ?? connectionRoute(model, routing.symbols, { ...c, via: [] })!]);
+  }
+  return out;
+}
+
+/**
+ * Nach einer Änderung von Lage oder Drehung: Selbsttätig geführte Leitungen, deren Enden sich anders als ihre
+ * Zwischenpunkte bewegt haben, werden neu gesucht; ohne Weg gilt die einfache Führung. Ein Rückgängig-Schritt.
+ */
+function rerouted(doc: Y.Doc, ctx: CommandContext, before: PageModel, routing: Routing | undefined, applied: AppliedCommand): AppliedCommand {
+  if (!routing || !applied.changes.length) return applied;
+  const after = readPage(doc);
+  const same = (p: Pt[], q: Pt[]) => p.length === q.length && p.every((x, i) => eq(x, q[i]!));
+  const stale: Id[] = [];
+  for (const c of after.connections.values()) {
+    const old = before.connections.get(c.id);
+    if (c.routed !== 'auto' || !old) continue;
+    const [was, now] = [routeEnds(before, routing.symbols, old), routeEnds(after, routing.symbols, c)];
+    if (!was || !now) continue;
+    const delta = (i: 0 | 1): Pt => [now[i].at[0] - was[i].at[0], now[i].at[1] - was[i].at[1]];
+    const [da, db] = [delta(0), delta(1)];
+    const unmoved = eq(da, [0, 0]) && eq(db, [0, 0]) && now[0].dir === was[0].dir && now[1].dir === was[1].dir;
+    // Beide Enden und die Zwischenpunkte gleich verschoben: Der Weg wandert als Ganzes mit.
+    const carried = eq(da, db) && now[0].dir === was[0].dir && now[1].dir === was[1].dir && same(c.via, old.via.map(([x, y]) => [x + da[0], y + da[1]]));
+    if (!unmoved && !carried) stale.push(c.id);
+  }
+  if (!stale.length) return applied;
+  const paths = searchRoutes(after, routing, stale);
+  const again = run(doc, ctx, applied.label, (r) => {
+    for (const [id, via] of paths) r.plain('connections', id, 'via', via ?? []);
   });
+  return combine(applied.label, applied, again);
 }
 
 /** So viele Zwischenpunkte fasst eine Verbindung (Schema `via`). */
@@ -288,15 +349,31 @@ export function moveSegment(doc: Y.Doc, ctx: CommandContext, symbols: Map<string
   return run(doc, ctx, 'Leitung verschieben', (r) => {
     if (!move) return;
     for (const [id, pos] of move.junctions) r.plain('junctions', id, 'pos', pos);
-    for (const [id, via] of move.via) r.plain('connections', id, 'via', via);
+    for (const [id, via] of move.via) {
+      r.plain('connections', id, 'via', via);
+      // Von Hand geführt: Beim Verschieben von Symbolen bleibt der Weg.
+      if (readPage(doc).connections.get(id)?.routed) r.plain('connections', id, 'routed', null);
+    }
   });
 }
 
-/** Verwirft die Zwischenpunkte; die Leitungen werden wieder selbsttätig geführt. */
-export function resetRoute(doc: Y.Doc, ctx: CommandContext, connectionIds: Id[]): AppliedCommand {
+/**
+ * Verwirft die Zwischenpunkte; die Leitungen werden wieder selbsttätig geführt. Mit `routing` wird jeder Weg neu
+ * gesucht und die Leitung erhält den Merker `auto`; ohne Weg, und ohne `routing`, gilt die einfache Führung.
+ */
+export function resetRoute(doc: Y.Doc, ctx: CommandContext, connectionIds: Id[], routing?: Routing): AppliedCommand {
   const model = readPage(doc);
+  const ids = connectionIds.filter((id) => model.connections.has(id));
+  const paths = routing ? searchRoutes(model, routing, ids) : new Map<Id, Pt[] | null>();
   return run(doc, ctx, 'Verlauf zurücksetzen', (r) => {
-    for (const id of connectionIds) if (model.connections.get(id)?.via.length) r.plain('connections', id, 'via', []);
+    for (const id of ids) {
+      const c = model.connections.get(id)!;
+      const found = paths.get(id);
+      const via = found ?? [];
+      if (!eqPath(c.via, via)) r.plain('connections', id, 'via', via);
+      const routed = found ? 'auto' : null;
+      if ((c.routed ?? null) !== routed) r.plain('connections', id, 'routed', routed);
+    }
   });
 }
 
@@ -327,9 +404,9 @@ export function resetLabels(doc: Y.Doc, ctx: CommandContext, placementIds: Id[])
   });
 }
 
-export function orientElements(doc: Y.Doc, ctx: CommandContext, ids: Selection, change: 'rotate' | 'mirror'): AppliedCommand {
+export function orientElements(doc: Y.Doc, ctx: CommandContext, ids: Selection, change: 'rotate' | 'mirror', routing?: Routing): AppliedCommand {
   const model = readPage(doc);
-  return run(doc, ctx, change === 'rotate' ? 'Drehen' : 'Spiegeln', (r) => {
+  return rerouted(doc, ctx, model, routing, run(doc, ctx, change === 'rotate' ? 'Drehen' : 'Spiegeln', (r) => {
     for (const id of ids) {
       const p = model.placements.get(id);
       if (!p) continue;
@@ -342,7 +419,7 @@ export function orientElements(doc: Y.Doc, ctx: CommandContext, ids: Selection, 
         r.plain('placements', id, 'rot', ((360 - p.rot) % 360));
       }
     }
-  });
+  }));
 }
 
 export function createText(doc: Y.Doc, ctx: CommandContext, pos: Pt, text: string): { id: Id; applied: AppliedCommand } {

@@ -98,7 +98,7 @@ const main = cabinet('+S1', 'Hauptschrank');
 let channelContact!: { doc: Y.Doc; id: string };
 {
   const p = sheet(main, 'Motorabgang Förderband');
-  const f = p.place('ls-3p', 80, 60), q = p.place('hauptkontakte-3p', 80, 110), m = p.place('motor-3ph', 87.5, 190), pe = p.place('pe', 102.5, 215);
+  const f = p.place('ls-3p', 80, 60), q = p.place('hauptkontakte-3p', 80, 110), m = p.place('motor-3ph', 85, 190), pe = p.place('pe', 100, 215);
   // Ohne Text im Feld «Aderfarbe»: Farbe und Kürzel (BR, SW, GR) kommen von den Potenzialen oben und laufen durch
   // Leitungsschutzschalter und Hauptkontakte bis zum Motor.
   [['2', '1'], ['4', '3'], ['6', '5']].forEach(([a, b], i) => p.wire([f, a!], [q, b!], { number: String(i + 1), color: '', mm2: '2.5' }));
@@ -106,8 +106,8 @@ let channelContact!: { doc: Y.Doc; id: string };
   p.wire([m, 'PE'], [pe, 'PE']);
   p.text(60, 35, 'Hauptstromkreis 3 × 400 V');
   stubs.l1 = p.stub(f, '1', 80, 45, l1);
-  p.stub(f, '3', 87.5, 45, l2);
-  p.stub(f, '5', 95, 45, l3);
+  p.stub(f, '3', 85, 45, l2);
+  p.stub(f, '5', 90, 45, l3);
 }
 {
   const p = sheet(main, 'Steuerung');
@@ -154,7 +154,7 @@ let channelContact!: { doc: Y.Doc; id: string };
   // Abgang 1: dreipolig über Leitungsschutzschalter auf Klemmen.
   const f3 = p.place('ls-3p', 50, 100);
   p.multi(p.tap(rl1, 50), p.at(f3, '1'), 3);
-  const t1 = [50, 57.5, 65].map((x) => p.clamp(x, 200));
+  const t1 = [50, 55, 60].map((x) => p.clamp(x, 200));
   p.multi(p.at(f3, '2'), p.at(t1[0]!, '1'), 3);
   p.run(p.tap(rn, 72.5), p.at(p.clamp(72.5, 200, 'n'), '1'));
   p.run(p.tap(rpe, 80), p.at(p.clamp(80, 200, 'pe'), '1'));
@@ -163,18 +163,19 @@ let channelContact!: { doc: Y.Doc; id: string };
   const fi = p.place('fi-4p', 130, 100);
   p.multi(p.tap(rl1, 130), p.at(fi, '1'), 4);
   p.about(fi, 'FI Steckdosen', 'FI 40 A 30 mA 4-polig', 'Fehlerstromschutz Steckdosen');
-  [['2', 120, 117.5], ['4', 140, 122.5], ['6', 160, 127.5]].forEach(([out, x, y], i) => {
+  // Der rechte Pol biegt zuerst ab, sonst liegen die Leitungen übereinander (Polabstand 5 mm).
+  [['2', 120, 127.5], ['4', 140, 122.5], ['6', 160, 117.5]].forEach(([out, x, y], i) => {
     const f = p.place('ls-1p', x as number, 150);
-    p.run(p.at(fi, out as string), p.at(f, '1'), [[130 + i * 7.5, y as number], [x as number, y as number]]);
+    p.run(p.at(fi, out as string), p.at(f, '1'), [[130 + i * 5, y as number], [x as number, y as number]]);
     p.run(p.at(f, '2'), p.at(p.clamp(x as number, 200), '1'));
     p.about(f, `Steckdose ${i + 1}`, 'LS C13 1-polig', `Abgang Steckdose ${i + 1}`);
   });
-  p.run(p.at(fi, 'N2'), p.at(p.clamp(180, 200, 'n'), '1'), [[152.5, 134], [180, 134]]);
+  p.run(p.at(fi, 'N2'), p.at(p.clamp(180, 200, 'n'), '1'), [[145, 134], [180, 134]]);
   p.run(p.tap(rpe, 190), p.at(p.clamp(190, 200, 'pe'), '1'));
   // Abgang 3: Motorschutzschalter.
   const q = p.place('motorschutz-3p', 240, 110);
   p.multi(p.tap(rl1, 240), p.at(q, '1'), 3);
-  const t3 = [240, 247.5, 255].map((x) => p.clamp(x, 200));
+  const t3 = [240, 245, 250].map((x) => p.clamp(x, 200));
   p.multi(p.at(q, '2'), p.at(t3[0]!, '1'), 3);
   p.run(p.tap(rpe, 262.5), p.at(p.clamp(262.5, 200, 'pe'), '1'));
   p.about(q, 'Q Pumpe', 'Motorschutzschalter 4–6,3 A', 'Abgang Pumpe');

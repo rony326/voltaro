@@ -19,7 +19,7 @@ describe('Schutzorgane', () => {
   it('die Sicherungsgruppe hat keine Schaltverbindung, der Neutralleitertrenner hängt nicht an den Polen', () => {
     expect(dashed('ls-3x1p')).toEqual([]);
     // Gestrichelt ist nur der Handantrieb rechts vom Trenner.
-    for (const [id, x] of [['ls-1p-nt', 750], ['ls-3p-nt', 2250]] as const) {
+    for (const [id, x] of [['ls-1p-nt', 500], ['ls-3p-nt', 1500]] as const) {
       const toN = dashed(id).filter((g) => g.t === 'line' && Math.min(...g.pts.map((p) => p[0])) < x - 300 && Math.max(...g.pts.map((p) => p[0])) > x - 300);
       expect(toN).toEqual([]);
     }

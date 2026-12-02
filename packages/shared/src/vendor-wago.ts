@@ -303,6 +303,6 @@ const MODULES = GROUPS.flatMap(([group, modules]) => modules.map((m) => ({
 })));
 
 export const WAGO_LIBRARY: SymbolDef[] = [
-  ...MODULES.map(({ m, category, slug, name, source }) => deviceBox({ id: `wago:${slug}`, name, category, letter: 'K', top: m.top, bottom: m.bottom, source, version: 2 })),
+  ...MODULES.map(({ m, category, slug, name, source }) => deviceBox({ id: `wago:${slug}`, name, category, letter: 'K', top: m.top, bottom: m.bottom, source, version: 3 })),
   ...MODULES.map(({ m, category, slug, name, source }) => wagoFront({ id: `wago-view:${slug}`, name, category: `Front ${category}`, letter: 'K', source }, m)),
 ];

@@ -214,9 +214,9 @@ describe('Symbolfarbe, Schemaversion 9', () => {
 
 describe('DMX4ALL: einfache Variante mit Gruppen', () => {
   const dmx = (slug: string) => S.DMX4ALL_LIBRARY.find((s) => s.id === `dmx4all:${slug}`)!;
-  /** Anschlussname: oben 2,2 mm unter dem Anschluss, unten 3,5 mm über ihm, seitlich auf seiner Höhe. */
+  /** Anschlussname: oben 4,7 mm unter dem Anschluss (2,2 mm unter dem Rand), unten 3,5 mm über ihm, seitlich auf seiner Höhe. */
   const pinLabel = (s: S.SymbolDef, t: Text) => s.pins.some((p) => p.name === t.text && (p.dir === 'up' || p.dir === 'down'
-    ? t.at[0] === p.x && t.at[1] - p.y === (p.dir === 'up' ? 220 : -350)
+    ? t.at[0] === p.x && t.at[1] - p.y === (p.dir === 'up' ? 470 : -350)
     : t.at[1] === p.y + 50));
   /** Gruppennamen: Texte der Grösse bis 200 ausser Anschluss- und Gerätenamen. */
   const groupTexts = (s: S.SymbolDef) => texts(s).filter((t) => t.size <= 200 && !t.vertical && !pinLabel(s, t) && t.text !== s.name);
@@ -226,16 +226,16 @@ describe('DMX4ALL: einfache Variante mit Gruppen', () => {
     for (const s of S.DMX4ALL_LIBRARY) expect(s.pins.map((p) => [p.id, p.name, p.dir]), s.id).toEqual(BEFORE.dmx4allPins[s.id]!.map(([id, name, , , dir]) => [id, name, dir]));
   });
 
-  it('Version 3, durchgezogener Rahmen, kein Pfeilschild, Kennzeichen links oben', () => {
+  it('Version 4, durchgezogener Rahmen, kein Pfeilschild, Kennzeichen links oben', () => {
     for (const s of S.DMX4ALL_LIBRARY) {
       expect(S.symbolSchema.safeParse(s).error, s.id).toBeUndefined();
-      expect([s.version, s.review, s.pathX], s.id).toEqual([3, 'unverified', 0]);
+      expect([s.version, s.review, s.pathX], s.id).toEqual([4, 'unverified', 0]);
       const frame = lines(s)[0]!;
       expect([frame.closed, frame.dash], s.id).toEqual([true, undefined]);
       expect(lines(s).some((l) => l.pts.length === 5 && !l.closed), s.id).toBe(false);
       const left = Math.min(...frame.pts.map((p) => p[0])), top = Math.min(...frame.pts.map((p) => p[1]));
       expect(s.tagAt, s.id).toEqual({ at: [left - 100, top + 300], anchor: 'end' });
-      // Keine Kreise: Anschlüsse als Striche, oben genau am Rand.
+      // Keine Kreise: Anschlüsse als Striche.
       expect(s.geometry.some((g) => g.t === 'circle'), s.id).toBe(false);
     }
   });

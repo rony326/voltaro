@@ -8,7 +8,7 @@ const relays = (n: number) => Array.from({ length: n }, (_, i) => [`Q${i + 1}.1`
 const transistors = (n: number) => Array.from({ length: n }, (_, i) => [`Q${i + 1}`, 'M']).flat();
 
 describe('Siemens LOGO!', () => {
-  it('liefert 19 gültige, ungeprüfte Symbole in Version 2', () => {
+  it('liefert 19 gültige, ungeprüfte Symbole in Version 3', () => {
     const count: Record<string, number> = {};
     for (const s of all()) count[s.category] = (count[s.category] ?? 0) + 1;
     expect(count).toEqual({ 'LOGO! Basismodule': 8, 'LOGO! Digitalmodule': 7, 'LOGO! Analogmodule': 3, 'LOGO! Anzeige': 1 });
@@ -16,7 +16,7 @@ describe('Siemens LOGO!', () => {
     expect(new Set(all().map((s) => s.name)).size).toBe(19);
     for (const s of all()) {
       expect(S.symbolSchema.safeParse(s).error, s.id).toBeUndefined();
-      expect([s.review, s.version, s.letter, S.symbolFunction(s)], s.id).toEqual(['unverified', 2, 'K', 'coil']);
+      expect([s.review, s.version, s.letter, S.symbolFunction(s)], s.id).toEqual(['unverified', 3, 'K', 'coil']);
       expect(s.name, s.id).toMatch(/^Siemens LOGO! /);
       expect(new Set(s.pins.map((p) => p.id)).size, s.id).toBe(s.pins.length);
       expect(new Set(s.pins.map((p) => `${p.x},${p.y}`)).size, s.id).toBe(s.pins.length);

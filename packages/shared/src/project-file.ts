@@ -43,6 +43,8 @@ export const MIGRATIONS: Record<number, Migration> = {
   // Version 11 ergänzt den Merker `routed` an Leitungen (Wegsuche); ältere Programmstände behalten ihn und zeichnen
   // die Leitung über ihre Zwischenpunkte.
   10: (files) => files,
+  // Version 12 ergänzt den eigenen Verwendungszweck je Klemme (`terminals.purpose`, flach); ältere Stände ignorieren ihn.
+  11: (files) => files,
 };
 
 export class ProjectFileError extends Error {}

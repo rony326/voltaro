@@ -187,7 +187,7 @@ describe('Gerätekasten nach Muster', () => {
 
 describe('Symbolfarbe, Schemaversion 9', () => {
   it('hebt die Schemaversion, ohne ältere Programmstände auszusperren', () => {
-    expect([S.SCHEMA_VERSION, S.MIN_CLIENT_SCHEMA]).toEqual([11, 6]);
+    expect([S.SCHEMA_VERSION, S.MIN_CLIENT_SCHEMA]).toEqual([12, 6]);
     expect(S.MIGRATIONS[8]).toBeTypeOf('function');
   });
 

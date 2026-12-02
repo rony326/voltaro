@@ -99,3 +99,95 @@ describe('Grundbibliothek vollständig kompakt und mittig', () => {
       expect(hash(s)).not.toBe(before[s.id]!.geometry);
     });
 });
+
+describe('Gerätekästen kompakt und mittig', () => {
+  const BOX = JSON.parse(fs.readFileSync(new URL('./fixtures/device-box-before.json', import.meta.url), 'utf8')) as {
+    loxoneLookPins: Record<string, [string, string, number, number, string][]>;
+  };
+  type Line = Extract<S.SymbolShape, { t: 'line' }>;
+  type Text = Extract<S.SymbolShape, { t: 'text' }>;
+  const frame = (s: S.SymbolDef) => {
+    const f = s.geometry.find((g): g is Line => g.t === 'line')!;
+    const xs = f.pts.map((p) => p[0]), ys = f.pts.map((p) => p[1]);
+    return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) };
+  };
+  const all = Object.values(S.VENDOR_LIBRARIES).flat();
+  const boxes = all.filter((s) => !s.id.startsWith('wago-view:'));
+
+  it('alle Gerätekästen: Pfadmitte, neue Version, gleiche Kennungen, Raster, keine doppelten Lagen', () => {
+    expect(boxes.length).toBeGreaterThan(400);
+    for (const s of boxes) {
+      const was = before[s.id]!;
+      expect(was, s.id).toBeDefined();
+      expect([s.pathX !== undefined && s.pathX % 250 === 0, s.version], s.id).toEqual([true, was.version + 1]);
+      expect(s.pins.map((p) => p.id), s.id).toEqual(was.pins);
+      expect(s.pins.filter((p) => p.x % 250 !== 0 || p.y % 250 !== 0), s.id).toEqual([]);
+      const spots = s.pins.map((p) => `${p.dir}@${p.x},${p.y}`);
+      expect(spots.length, s.id).toBe(new Set(spots).size);
+    }
+  });
+
+  it('Weidmüller PRO TOP3 480W: Netzanschlüsse auf festen Plätzen, Kasten 12,5 mm hoch', () => {
+    const s = S.POWER_LIBRARY.find((x) => x.name.startsWith('Weidmüller PRO TOP3 480W'))!;
+    expect(s.pathX).toBe(0);
+    expect(['L1', 'L2', 'L3', 'PE'].map((n) => s.pins.find((p) => p.name === n)!.x)).toEqual([-500, 0, 500, 1500]);
+    const f = frame(s);
+    expect(f.bottom - f.top).toBe(1250);
+    // Oben genau auf dem Rand, unten 2,5 mm darunter.
+    for (const p of s.pins) expect(p.y, p.name).toBe(p.dir === 'up' ? f.top : f.bottom + 250);
+    // Kasten umschliesst beide Reihen mit 2,5 mm Rand, breiter nur für den Gerätenamen.
+    const [first, last] = [Math.min(...s.pins.map((p) => p.x)) - 250, Math.max(...s.pins.map((p) => p.x)) + 250];
+    expect([f.left <= first, f.right >= last, f.left + f.right === first + last]).toEqual([true, true, true]);
+    if (f.right - f.left > last - first) expect(f.right - f.left - 500).toBeLessThan(S.textWidth(s.name, S.NAME_SIZE) + 400);
+    const short = S.deviceBox({ id: 'box:k', name: 'PRO TOP3', category: 'K', letter: 'T', top: ['L1', 'L2', 'L3', 'PE'], bottom: ['+', '+', '-', '-', '13', '14', 'NO'] });
+    expect([frame(short).left, frame(short).right]).toEqual([-1750, 1750]);
+    // Gerätename in der Mitte, 1,8 mm; Anschlussnamen innen, waagrecht.
+    const name = s.geometry.find((g): g is Text => g.t === 'text' && g.text === s.name)!;
+    expect([name.size, name.anchor, name.at[0]]).toEqual([S.NAME_SIZE, 'middle', (f.left + f.right) / 2]);
+    expect(name.at[1] > f.top && name.at[1] < f.bottom).toBe(true);
+    for (const p of s.pins) {
+      const label = s.geometry.find((g): g is Text => g.t === 'text' && g.text === p.name && g.at[0] === p.x)!;
+      expect([label.vertical, label.at[1] > f.top && label.at[1] < f.bottom], p.name).toEqual([undefined, true]);
+    }
+  });
+
+  it('stellt Reihen ohne reine Netzleiter mittig', () => {
+    const box = (top: string[], extra: Partial<S.BoxInput> = {}) => S.deviceBox({ id: 'box:t', name: 'T', category: 'K', letter: 'K', top, bottom: ['+', '-'], ...extra });
+    const xs = (s: S.SymbolDef, dir: string) => s.pins.filter((p) => p.dir === dir).map((p) => p.x);
+    const mixed = box(['L', 'N', '24V']);
+    expect([xs(mixed, 'up'), xs(mixed, 'down'), mixed.pathX, mixed.version]).toEqual([[-500, 0, 500], [-250, 250], 0, 1]);
+    expect(xs(box(['L', 'N', 'PE']), 'up')).toEqual([0, 500, 1000]);
+    // Ohne Aussenleiter keine festen Plätze: N und PE allein stehen mittig.
+    expect(xs(box(['N', 'PE']), 'up')).toEqual([-250, 250]);
+    // Doppelte Namen würden auf denselben Platz fallen.
+    expect(xs(box(['L', 'L']), 'up')).toEqual([-250, 250]);
+    expect(box(['A'], { version: 2 }).version).toBe(2);
+  });
+
+  it('seitliche Anschlüsse: Kasten wächst im 5-mm-Raster, Anschlüsse 2,5 mm vor dem Rand', () => {
+    for (const n of [1, 2, 3, 6]) {
+      const s = S.deviceBox({ id: 'box:s', name: 'Seiten', category: 'K', letter: 'K', top: ['A'], bottom: ['B'], left: Array.from({ length: n }, (_, i) => `L${i + 1}`), right: ['R'] });
+      const f = frame(s);
+      expect((f.bottom - f.top - 1250) % 500, `${n}`).toBe(0);
+      for (const p of s.pins.filter((q) => q.dir === 'left' || q.dir === 'right')) {
+        expect(p.x, p.name).toBe(p.dir === 'left' ? f.left - 250 : f.right + 250);
+        expect(p.y > f.top + 250 && p.y < f.bottom - 250, `${n} ${p.name}`).toBe(true);
+      }
+    }
+  });
+
+  it('Loxone: Zeichnung und Anschlüsse wie im Abbild, nur Pfadmitte und Version neu', () => {
+    for (const s of S.LOXONE_LIBRARY) {
+      expect(hash(s), s.id).toBe(before[s.id]!.geometry);
+      expect(s.pins.map((p) => [p.id, p.name, p.x, p.y, p.dir]), s.id).toEqual(BOX.loxoneLookPins[s.id]);
+      const f = frame(s);
+      expect(s.pathX, s.id).toBe(Math.round((f.left + f.right) / 2 / 250) * 250);
+    }
+  });
+
+  it('WAGO-Fronten bleiben unverändert', () => {
+    const views = all.filter((s) => s.id.startsWith('wago-view:'));
+    expect(views.length).toBeGreaterThan(0);
+    for (const s of views) expect([s.version, hash(s), s.pathX], s.id).toEqual([before[s.id]!.version, before[s.id]!.geometry, undefined]);
+  });
+});

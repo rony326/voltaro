@@ -18,6 +18,8 @@ interface Spec { name: string; document: string; top: string[]; bottom: string[]
 const device = (id: string, vendor: string, category: string, letter: string, s: Spec): SymbolDef => deviceBox({
   id: `${id}:${slug(s.name)}`, name: `${vendor} ${s.name}`, category, letter, top: s.top, bottom: s.bottom,
   source: `Datenblatt ${s.document}: ${s.note ?? READ}`,
+  // Version 2: kompakter Look, mittig im Pfad, bei gleichen Anschlusskennungen. Projekte behalten ihre eingefrorenen Symbole.
+  version: 2,
 });
 
 // Aufgedruckt sind 1 bis 8; welcher Aussenleiter wo liegt, hängt vom Netz ab (im 3-Leiter-Netz L2 an 4 und 8).

@@ -50,8 +50,9 @@ const group = (category: string, rows: Line[]): SymbolDef[] => rows.map(([id, na
     id: `dmx4all:${id}`, name: `DMX4ALL ${name}`, category: `DMX4ALL ${category}`, letter: letter ?? 'K', ...flatten(pins),
     source: manual ? `Datenblatt DMX4ALL ${manual}_german, ${date}, abgerufen 30.11.2026: ${note ?? (pins ? READ : NONE)}` : `Datenblatt fehlt: ${NONE}`,
   }),
-  // Version 1 ohne Gruppen, Version 2 mit Balken bei gleichen Anschlüssen. Projekte behalten ihre eingefrorenen Symbole.
-  version: 2,
+  // Version 1 ohne Gruppen, Version 2 mit Balken bei gleichen Anschlüssen, Version 3 kompakt und mittig im Pfad bei
+  // gleichen Kennungen. Projekte behalten ihre eingefrorenen Symbole.
+  version: 3,
 }));
 
 const numbered = (prefix: string, count: number) => Array.from({ length: count }, (_, i) => `${prefix}${i + 1}`);

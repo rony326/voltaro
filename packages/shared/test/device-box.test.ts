@@ -3,10 +3,16 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import * as S from '../src';
 
-/** Stand vor dem Muster (Commit ff699a4): Anschlüsse der Loxone-Symbole, Prüfsummen aller übrigen Gerätekästen. */
+/**
+ * Stände der Gerätekästen: Anschlüsse der Loxone-Symbole vor dem Muster (Commit ff699a4); Prüfsummen aller übrigen
+ * Gerätekästen ausser DMX4ALL im kompakten Look (Version 2, bewusst neu geschrieben, Entwurf «Symbol-Look kompakt und
+ * mittig im Pfad»; die WAGO-Fronten sind seit dem Muster unverändert); Anschlüsse der Loxone-Symbole vor dem kompakten
+ * Look (Version 3, Commit 4bf5024).
+ */
 const BEFORE = JSON.parse(fs.readFileSync(new URL('./fixtures/device-box-before.json', import.meta.url), 'utf8')) as {
   loxonePins: Record<string, [string, string, number, number, string][]>;
   otherBoxes: Record<string, string>;
+  loxoneLookPins: Record<string, [string, string, number, number, string][]>;
   /** Anschlüsse der DMX4ALL-Kästen vor den Gruppen (Version 1, Commit e3e7973). */
   dmx4allPins: Record<string, [string, string, number, number, string][]>;
 };
@@ -25,9 +31,9 @@ const { supply, link, relay, analog, bus } = S.BOX_COLORS;
 const arrowText = (s: S.SymbolDef) => texts(s).at(-1)!;
 
 describe('Gerätekasten nach Muster', () => {
-  it('lässt alle übrigen Gerätekästen unverändert', () => {
+  it('zeichnet alle übrigen Gerätekästen wie im kompakten Look festgehalten', () => {
     const now = Object.fromEntries(Object.entries(S.VENDOR_LIBRARIES).filter(([k]) => k !== 'loxone' && k !== 'dmx4all').flatMap(([, lib]) => lib.map((s) => [s.id, digest(s)])));
-    expect(now).toEqual(Object.fromEntries(Object.entries(BEFORE.otherBoxes).filter(([id]) => !id.startsWith('dmx4all:'))));
+    expect(now).toEqual(BEFORE.otherBoxes);
   });
 
   it('behält Namen und Kennungen aller Loxone-Anschlüsse, nur die Lage folgt dem Muster', () => {
@@ -94,7 +100,7 @@ describe('Gerätekasten nach Muster', () => {
   it('zeichnet jedes Loxone-Gerät gestrichelt, mit Pfeilschild, Kennzeichen links oben und bleibt ungeprüft', () => {
     for (const s of S.LOXONE_LIBRARY) {
       expect(S.symbolSchema.safeParse(s).error, s.id).toBeUndefined();
-      expect([s.review, s.version], s.id).toEqual(['unverified', 3]);
+      expect([s.review, s.version], s.id).toEqual(['unverified', 4]);
       const frame = lines(s)[0]!;
       expect([frame.closed, frame.dash], s.id).toEqual([true, true]);
       const left = Math.min(...frame.pts.map((p) => p[0])), top = Math.min(...frame.pts.map((p) => p[1]));
@@ -208,24 +214,28 @@ describe('Symbolfarbe, Schemaversion 9', () => {
 
 describe('DMX4ALL: einfache Variante mit Gruppen', () => {
   const dmx = (slug: string) => S.DMX4ALL_LIBRARY.find((s) => s.id === `dmx4all:${slug}`)!;
-  /** Gruppennamen: Texte der Grösse bis 200 ausser Anschlussnamen. */
-  const groupTexts = (s: S.SymbolDef) => texts(s).filter((t) => t.size <= 200 && !t.vertical && !s.pins.some((p) => p.name === t.text && t.size === 180));
+  /** Anschlussname: oben 2,2 mm unter dem Anschluss, unten 3,5 mm über ihm, seitlich auf seiner Höhe. */
+  const pinLabel = (s: S.SymbolDef, t: Text) => s.pins.some((p) => p.name === t.text && (p.dir === 'up' || p.dir === 'down'
+    ? t.at[0] === p.x && t.at[1] - p.y === (p.dir === 'up' ? 220 : -350)
+    : t.at[1] === p.y + 50));
+  /** Gruppennamen: Texte der Grösse bis 200 ausser Anschluss- und Gerätenamen. */
+  const groupTexts = (s: S.SymbolDef) => texts(s).filter((t) => t.size <= 200 && !t.vertical && !pinLabel(s, t) && t.text !== s.name);
 
-  it('lässt Kennungen, Namen und Lage aller Anschlüsse wie in Version 1', () => {
+  it('lässt Kennungen, Namen und Seiten aller Anschlüsse wie in Version 1', () => {
     expect(S.DMX4ALL_LIBRARY.map((s) => s.id)).toEqual(Object.keys(BEFORE.dmx4allPins));
-    for (const s of S.DMX4ALL_LIBRARY) expect(s.pins.map((p) => [p.id, p.name, p.x, p.y, p.dir]), s.id).toEqual(BEFORE.dmx4allPins[s.id]);
+    for (const s of S.DMX4ALL_LIBRARY) expect(s.pins.map((p) => [p.id, p.name, p.dir]), s.id).toEqual(BEFORE.dmx4allPins[s.id]!.map(([id, name, , , dir]) => [id, name, dir]));
   });
 
-  it('Version 2, durchgezogener Rahmen, kein Pfeilschild, Kennzeichen wie bisher', () => {
+  it('Version 3, durchgezogener Rahmen, kein Pfeilschild, Kennzeichen links oben', () => {
     for (const s of S.DMX4ALL_LIBRARY) {
       expect(S.symbolSchema.safeParse(s).error, s.id).toBeUndefined();
-      expect([s.version, s.review], s.id).toEqual([2, 'unverified']);
+      expect([s.version, s.review, s.pathX], s.id).toEqual([3, 'unverified', 0]);
       const frame = lines(s)[0]!;
       expect([frame.closed, frame.dash], s.id).toEqual([true, undefined]);
       expect(lines(s).some((l) => l.pts.length === 5 && !l.closed), s.id).toBe(false);
       const left = Math.min(...frame.pts.map((p) => p[0])), top = Math.min(...frame.pts.map((p) => p[1]));
       expect(s.tagAt, s.id).toEqual({ at: [left - 100, top + 300], anchor: 'end' });
-      // Keine Kreise: Anschlüsse wie bisher als Striche mit senkrechten Namen oben und unten.
+      // Keine Kreise: Anschlüsse als Striche, oben genau am Rand.
       expect(s.geometry.some((g) => g.t === 'circle'), s.id).toBe(false);
     }
   });
@@ -262,9 +272,9 @@ describe('DMX4ALL: einfache Variante mit Gruppen', () => {
     for (const s of S.DMX4ALL_LIBRARY) {
       const frame = lines(s)[0]!;
       const [left, right] = [Math.min(...frame.pts.map((p) => p[0])), Math.max(...frame.pts.map((p) => p[0]))];
-      const groups = groupTexts(s).filter((t) => t.text !== s.name).map(box);
+      const groups = groupTexts(s).map(box);
       labelled += groups.length;
-      const others = texts(s).filter((t) => !groupTexts(s).includes(t) || t.text === s.name).map(box);
+      const others = texts(s).filter((t) => !groupTexts(s).includes(t)).map(box);
       for (const g of groups) {
         expect(g.x0 >= left && g.x1 <= right, `${s.id}: ${g.text}`).toBe(true);
         for (const o of [...groups.filter((x) => x !== g), ...others]) expect(overlap(g, o), `${s.id}: ${g.text} / ${o.text}`).toBe(false);

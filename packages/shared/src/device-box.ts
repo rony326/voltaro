@@ -1,5 +1,6 @@
 import { GRID } from './entities';
 import { textWidth } from './layout';
+import { BOX_HEIGHT, DEVICE_PIN_Y, NAME_SIZE, POLE, slotRow } from './symbol-style';
 import type { Pt } from './geometry';
 import type { Pin, SymbolShape as Shape, SymbolDef } from './symbols';
 
@@ -12,23 +13,25 @@ export interface BoxInput {
   id: string; name: string; category: string; letter: string;
   top?: string[]; bottom?: string[]; left?: string[]; right?: string[];
   source?: string; license?: string; author?: string;
+  /** Symbolversion, ohne Angabe 1. */
+  version?: number;
   /**
    * Zeichnung nach dem Loxone-Muster (`docs/superpowers/specs/2026-11-30-loxone-muster.svg`): Klemmen als Kreise,
    * Anschlussnamen waagrecht, je Gruppe ein Balken am Rand. Mit Gruppen (auch einer leeren Liste) steht das Kennzeichen
-   * links oben.
+   * links oben. Die Pfadmitte ist die waagrechte Mitte des Kastens.
    */
   groups?: BoxGroup[];
   /**
    * Einfache Variante (DMX4ALL, ohne Muster): dieselben Balken und Gruppennamen auf der gewöhnlichen Zeichnung.
-   * Anschlüsse, Rahmen und Kennzeichen bleiben, wo sie ohne Gruppen lägen; Namen nur oben und unten, wo sie zwischen
-   * Anschluss- und Gerätenamen Platz haben, seitliche Gruppen nur als Balken. Nicht zusammen mit `groups`.
+   * Anschlüsse, Rahmen und Kennzeichen bleiben, wo sie ohne Gruppen lägen; Namen nur oben und unten, zwischen
+   * Anschluss- und Gerätenamen, seitliche Gruppen nur als Balken. Nicht zusammen mit `groups`.
    */
   bars?: BoxGroup[];
-  /** Funktion im Pfeilschild am rechten Rand (`KNX`, `Relay` …); der Gerätename rückt dann unter das Kennzeichen. */
+  /** Nur mit `groups`: Funktion im Pfeilschild am rechten Rand (`KNX`, `Relay` …); der Gerätename rückt dann unter das Kennzeichen. */
   arrow?: string;
   /** Gestrichelter Rahmen. */
   dashed?: boolean;
-  /** Schliesser-Zeichen zwischen benachbarten Klemmen `….1` und `….2` oben und unten (Relaisausgänge). */
+  /** Nur mit `groups`: Schliesser-Zeichen zwischen benachbarten Klemmen `….1` und `….2` oben und unten (Relaisausgänge). */
   contactsBetween?: boolean;
   /**
    * Reihenfolge der Seiten beim Vergeben der Kennungen doppelter Namen (`GND`, `GND~2` …); ohne Angabe oben, unten,
@@ -54,65 +57,64 @@ const PATTERN = {
   arrowSize: 340, arrowHalf: 300, tagSize: 300, nameSize: 170,
 };
 
+/** Masse der einfachen Variante (kompakter Look) in 1/100 mm, gemessen vom Rand nach innen. */
+const SIMPLE = {
+  /** Grundlinie des Anschlussnamens oben bzw. unten. */ nameTop: 220, nameBottom: 100,
+  /** Grundlinie des Gruppennamens oben bzw. unten. */ groupTop: 430, groupBottom: 260,
+  /** Schriftgrösse seitlicher Anschlussnamen, Abstand vom Rand. */ sideSize: 140, sideInset: 100,
+  /**
+   * Erster seitlicher Anschluss unter der Oberkante, unter Anschluss- und Gruppennamen; der letzte liegt mindestens 5 mm
+   * über der Unterkante. So bleibt der Kasten mit einem Anschluss je Seite 12,5 mm hoch und wächst je weiteren um 5 mm.
+   */
+  sideFirst: 750, sideLast: 500,
+};
+
+/** Unterhalb dieser Grösse entfällt ein Gruppenname. */
+const MIN_GROUP_SIZE = 100;
+
 /** `a` und `b` sind die Klemmen `….1` und `….2` desselben Ausgangs. */
 const isPair = (a: string, b: string | undefined) => { const m = /^(.+)\.1$/.exec(a); return !!m && b === `${m[1]}.2`; };
 
 /** Schriftgrösse eines waagrechten Anschlussnamens: wie im Muster 1,4 mm, längere kleiner, damit sie ins Raster passen. */
 const pinSize = (name: string) => (name.length <= 4 ? 140 : name.length === 5 ? 120 : Math.max(70, Math.min(98, Math.floor(480 / textWidth(name, 1)))));
 
+type Sides = Record<Side, string[]>;
+
+/** Kennungen je Seite; doppelte Namen erhalten `~2`, `~3` … in der Reihenfolge `idOrder`. */
+function pinIds(sides: Sides, idOrder: Side[] | undefined): Record<Side, string[]> {
+  const ids: Record<Side, string[]> = { top: [], bottom: [], left: [], right: [] };
+  const used = new Set<string>();
+  const order = [...new Set<Side>([...(idOrder ?? []), 'top', 'bottom', 'left', 'right'])];
+  for (const side of order) {
+    for (const n of sides[side]) {
+      let id = n.slice(0, 36) || String(used.size + 1);
+      for (let k = 2; used.has(id); k++) id = `${n.slice(0, 32)}#${k}`.replace('#', '~');
+      used.add(id);
+      ids[side].push(id);
+    }
+  }
+  return ids;
+}
+
 /** Rechteck mit frei benannten Anschlüssen; die Namen stehen innen am jeweiligen Rand. */
 export function deviceBox(input: BoxInput): SymbolDef {
   if (input.groups !== undefined && input.bars !== undefined) throw new Error(`${input.id}: groups und bars schliessen sich aus`);
-  const sides = { top: input.top ?? [], bottom: input.bottom ?? [], left: input.left ?? [], right: input.right ?? [] };
-  const pattern = input.groups !== undefined;
-  const longest = (names: string[]) => Math.max(0, ...names.map((n) => textWidth(n, SIZE)));
-  const inner = { top: up(longest(sides.top) + 200), bottom: up(longest(sides.bottom) + 200), left: up(longest(sides.left) + 200), right: up(longest(sides.right) + 200) };
-  /** Breite des Pfeilschilds samt Rand. */
-  const arrowWidth = input.arrow === undefined ? 0 : Math.ceil((400 + textWidth(input.arrow.slice(0, 40), PATTERN.arrowSize) + 350) / 50) * 50;
-  const slots = Math.max(sides.top.length, sides.bottom.length);
-  const contacts = !!input.contactsBetween && [sides.top, sides.bottom].some((names) => names.some((n, i) => isPair(n, names[i + 1])));
-  const width = pattern
-    // Muster: Anschlüsse ab 5 mm im 5-mm-Raster, mindestens 25 mm, das Pfeilschild passt hinein.
-    ? Math.ceil(Math.max(slots * PITCH + PITCH, 2500, arrowWidth + GRID) / PITCH) * PITCH
-    : up(Math.max(
-      Math.max(sides.top.length, sides.bottom.length) * PITCH + PITCH,
-      (sides.left.length ? inner.left : 0) + (sides.right.length ? inner.right : 0) + textWidth(input.name, 250) + 400, 4000,
-    ));
-  const height = pattern
-    // Muster: 32,5 mm, mit Schliesser-Zeichen 40 mm.
-    ? Math.max(contacts ? 4000 : 3250, Math.max(sides.left.length, sides.right.length) * PITCH + 2 * PATTERN.busyTop)
-    : up(Math.max(inner.top + inner.bottom + 1000, Math.max(sides.left.length, sides.right.length) * PITCH + (sides.top.length ? inner.top : 0) + (sides.bottom.length ? inner.bottom : 0) + PITCH));
-  const [x, y] = [-up(width / 2), -up(height / 2)];
-  const name = input.name.slice(0, 100);
-  const geometry: Shape[] = [
-    { t: 'line', closed: true, pts: [[x, y], [x + width, y], [x + width, y + height], [x, y + height]], ...(input.dashed ? { dash: true } : {}) },
-    input.arrow !== undefined
-      ? { t: 'text', at: [x - 150, y + 240 + PATTERN.nameSize + 130], text: name, size: PATTERN.nameSize, anchor: 'end' }
-      : { t: 'text', at: [x + width / 2, y + (sides.top.length ? inner.top : 0) + 400].map(Math.round) as Pt, text: name, size: 250, anchor: 'middle' },
-  ];
-  const first = (count: number, length: number) => Math.round((length - (count - 1) * PITCH) / 2 / GRID) * GRID;
-  /**
-   * Muster: Eine Reihe aus genau einer Gruppe (etwa ein Bus) steht mittig, alle übrigen beginnen 5 mm vom linken Rand.
-   * Ohne Muster stehen alle Reihen mittig.
-   */
-  const start = (side: 'top' | 'bottom') => {
-    const count = sides[side].length;
-    if (!pattern) return first(count, width);
-    const own = input.groups!.filter((g) => g.side === side);
-    return own.length === 1 && own[0]!.from === 0 && own[0]!.count >= count && count < slots ? first(count, width) : PITCH;
+  if (input.groups === undefined && (input.arrow !== undefined || input.contactsBetween)) throw new Error(`${input.id}: arrow und contactsBetween nur mit groups`);
+  const sides: Sides = { top: input.top ?? [], bottom: input.bottom ?? [], left: input.left ?? [], right: input.right ?? [] };
+  const ids = pinIds(sides, input.idOrder);
+  const drawn = input.groups !== undefined ? patternBox(input, input.groups, sides, ids) : simpleBox(input, sides, ids);
+  return {
+    format: 1, id: input.id, version: input.version ?? 1, name: input.name, category: input.category, letter: input.letter, ...drawn, pinLabels: 'none',
+    source: input.source ?? 'Voltaro, Gerätekasten', license: input.license ?? 'proprietär', author: input.author ?? 'Voltaro', review: 'unverified',
   };
-  const sideStart = pattern ? y + PATTERN.busyTop + PITCH : y + (sides.top.length ? inner.top : 0) + PITCH;
-  /** Lage des `i`-ten Anschlusses einer Seite, auf dem Rand. */
-  const edgeAt = (side: Side, i: number): Pt => {
-    if (side === 'top') return [x + start('top') + i * PITCH, y];
-    if (side === 'bottom') return [x + start('bottom') + i * PITCH, y + height];
-    return [side === 'left' ? x : x + width, sideStart + i * PITCH];
-  };
-  /** Einheitsvektor vom Rand nach innen. */
-  const inward = { top: [0, 1], bottom: [0, -1], left: [1, 0], right: [-1, 0] } as const;
+}
 
-  const grouped = input.groups ?? input.bars ?? [];
-  for (const g of grouped) {
+type Drawn = Pick<SymbolDef, 'geometry' | 'pins' | 'tagAt' | 'pathX'>;
+
+/** Balken je Gruppe; `edgeAt` liefert die Lage eines Anschlusses auf dem Rand. */
+function groupBars(groups: BoxGroup[], sides: Sides, edgeAt: (side: Side, i: number) => Pt): Shape[] {
+  const out: Shape[] = [];
+  for (const g of groups) {
     const names = sides[g.side];
     const from = Math.max(0, g.from), to = Math.min(names.length, g.from + g.count) - 1;
     if (to < from) continue;
@@ -122,38 +124,139 @@ export function deviceBox(input: BoxInput): SymbolDef {
       ? [a[0] - PATTERN.bar, a[0] + PATTERN.bar, a[1] - PATTERN.barOver, b[1] + PATTERN.barOver]
       : [a[0] - PATTERN.barOver, b[0] + PATTERN.barOver, a[1] - PATTERN.bar, a[1] + PATTERN.bar];
     const pts: Pt[] = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
-    geometry.push({ t: 'line', closed: true, fill: true, pts, w: 18, color: g.color }, { t: 'line', closed: true, pts, w: 18 });
+    out.push({ t: 'line', closed: true, fill: true, pts, w: 18, color: g.color }, { t: 'line', closed: true, pts, w: 18 });
   }
+  return out;
+}
+
+/** Waagrechte Lagen einer mittig stehenden Reihe im Polabstand, um 0. */
+const centred = (count: number) => Array.from({ length: count }, (_, i) => Math.round(((i - (count - 1) / 2) * POLE) / GRID) * GRID);
+
+/**
+ * Lagen der oberen Reihe: Besteht sie nur aus verschiedenen Netzleiternamen mit mindestens einem Aussenleiter, liegen
+ * die Anschlüsse auf den festen Plätzen (`slotRow`). Eine Reihe nur aus `N` und `PE` hat keinen Leiter auf der
+ * Pfadmitte und steht deshalb mittig wie jede andere.
+ */
+function topRow(names: string[]): number[] {
+  const slots = new Set(names).size === names.length && names.some((n) => /^L[123]?$/.test(n)) ? slotRow(names) : null;
+  return slots ?? centred(names.length);
+}
+
+/**
+ * Kompakter Gerätekasten (Entwurf «Symbol-Look kompakt und mittig im Pfad»): Einfügepunkt auf der Pfadmitte, Kasten
+ * 12,5 mm hoch, obere Anschlüsse genau auf dem Rand (−7,5 mm), untere mit 2,5 mm Anschlusslinie (+7,5 mm), Namen
+ * waagrecht innen am Rand, Gerätename mittig. Seitliche Anschlüsse liegen 2,5 mm vor dem Rand im 5-mm-Raster; der
+ * Kasten wächst dafür in Schritten von 5 mm.
+ */
+function simpleBox(input: BoxInput, sides: Sides, ids: Record<Side, string[]>): Drawn {
+  const bars = input.bars ?? [];
+  const xs = { top: topRow(sides.top), bottom: centred(sides.bottom.length) };
+  const name = input.name.slice(0, 100);
+  const nameWidth = textWidth(name, NAME_SIZE);
+  const longest = (names: string[]) => Math.max(0, ...names.map((n) => textWidth(n.slice(0, 40), SIMPLE.sideSize)));
+  const inner = Math.max(...(['left', 'right'] as const).map((s) => (sides[s].length ? up(longest(sides[s]) + 2 * SIMPLE.sideInset) : 0)));
+
+  // Waagrecht: beide Reihen mit 2,5 mm Rand, breiter, wenn der Gerätename (und seitliche Namen) es verlangen.
+  const row = [...xs.top, ...xs.bottom];
+  let [x0, x1] = row.length ? [Math.min(...row) - GRID, Math.max(...row) + GRID] : [-GRID, GRID];
+  const need = 2 * inner + nameWidth + 400;
+  if (x1 - x0 < need) { const grow = up((need - (x1 - x0)) / 2); x0 -= grow; x1 += grow; }
+
+  // Senkrecht: Oberkante auf der oberen Anschlusshöhe.
+  const y0 = -DEVICE_PIN_Y;
+  const sideCount = Math.max(sides.left.length, sides.right.length);
+  const sideNeed = sideCount ? SIMPLE.sideFirst + (sideCount - 1) * POLE + SIMPLE.sideLast : 0;
+  const height = BOX_HEIGHT + Math.ceil(Math.max(0, sideNeed - BOX_HEIGHT) / POLE) * POLE;
+  const y1 = y0 + height;
+
+  const edgeAt = (side: Side, i: number): Pt => {
+    if (side === 'top') return [xs.top[i]!, y0];
+    if (side === 'bottom') return [xs.bottom[i]!, y1];
+    return [side === 'left' ? x0 : x1, y0 + SIMPLE.sideFirst + i * POLE];
+  };
+  const geometry: Shape[] = [
+    { t: 'line', closed: true, pts: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], ...(input.dashed ? { dash: true } : {}) },
+    { t: 'text', at: [Math.round((x0 + x1) / 2), Math.round(y0 + height / 2 + NAME_SIZE * 0.35)], text: name, size: NAME_SIZE, anchor: 'middle' },
+    ...groupBars(bars, sides, edgeAt),
+  ];
 
   const pins: Pin[] = [];
-  const ids: Record<Side, string[]> = { top: [], bottom: [], left: [], right: [] };
-  const used = new Set<string>();
-  const order = [...new Set<Side>([...(input.idOrder ?? []), 'top', 'bottom', 'left', 'right'])];
-  for (const side of order) {
-    for (const n of sides[side]) {
-      let id = n.slice(0, 36) || String(used.size + 1);
-      for (let k = 2; used.has(id); k++) id = `${n.slice(0, 32)}#${k}`.replace('#', '~');
-      used.add(id);
-      ids[side].push(id);
-    }
+  const outward = { top: [0, 0], bottom: [0, STUB], left: [-STUB, 0], right: [STUB, 0] } as const;
+  for (const side of ['top', 'bottom', 'left', 'right'] as const) {
+    sides[side].forEach((n, i) => {
+      const edge = edgeAt(side, i);
+      const at: Pt = [edge[0] + outward[side][0], edge[1] + outward[side][1]];
+      const text = n.slice(0, 40);
+      pins.push({ id: ids[side][i]!, name: text, x: at[0], y: at[1], dir: ({ top: 'up', bottom: 'down', left: 'left', right: 'right' } as const)[side], required: false });
+      if (side !== 'top') geometry.push({ t: 'line', pts: [at, edge] });
+      geometry.push(side === 'top' || side === 'bottom'
+        ? { t: 'text', at: [edge[0], side === 'top' ? y0 + SIMPLE.nameTop : y1 - SIMPLE.nameBottom], text, size: pinSize(n), anchor: 'middle' }
+        : { t: 'text', at: [side === 'left' ? x0 + SIMPLE.sideInset : x1 - SIMPLE.sideInset, edge[1] + 50], text, size: SIMPLE.sideSize, anchor: side === 'left' ? 'start' : 'end' });
+    });
   }
+
+  // Gruppennamen oben und unten zwischen Anschluss- und Gerätenamen, nicht breiter als der eigene Balken; zu kleine entfallen.
+  for (const g of bars) {
+    if (g.side === 'left' || g.side === 'right' || !g.label) continue;
+    const from = Math.max(0, g.from), to = Math.min(sides[g.side].length, g.from + g.count) - 1;
+    if (to < from) continue;
+    const [a, b] = [edgeAt(g.side, from), edgeAt(g.side, to)];
+    const text = g.label.slice(0, 40);
+    const room = b[0] - a[0] + 2 * PATTERN.barOver;
+    const size = Math.min(PATTERN.groupSize, Math.floor((PATTERN.groupSize * room) / textWidth(text, PATTERN.groupSize) / 10) * 10);
+    if (size < MIN_GROUP_SIZE) continue;
+    geometry.push({ t: 'text', at: [Math.round((a[0] + b[0]) / 2), g.side === 'top' ? y0 + SIMPLE.groupTop : y1 - SIMPLE.groupBottom], text, size, anchor: 'middle' });
+  }
+
+  return { geometry, pins, tagAt: { at: [x0 - 100, y0 + 300], anchor: 'end' }, pathX: 0 };
+}
+
+/** Zeichnung nach dem Loxone-Muster; unverändert seit Version 3 der Loxone-Symbole, Pfadmitte in der Kastenmitte. */
+function patternBox(input: BoxInput, groups: BoxGroup[], sides: Sides, ids: Record<Side, string[]>): Drawn {
+  /** Breite des Pfeilschilds samt Rand. */
+  const arrowWidth = input.arrow === undefined ? 0 : Math.ceil((400 + textWidth(input.arrow.slice(0, 40), PATTERN.arrowSize) + 350) / 50) * 50;
+  const slots = Math.max(sides.top.length, sides.bottom.length);
+  const contacts = !!input.contactsBetween && [sides.top, sides.bottom].some((names) => names.some((n, i) => isPair(n, names[i + 1])));
+  // Anschlüsse ab 5 mm im 5-mm-Raster, mindestens 25 mm, das Pfeilschild passt hinein.
+  const width = Math.ceil(Math.max(slots * PITCH + PITCH, 2500, arrowWidth + GRID) / PITCH) * PITCH;
+  // 32,5 mm, mit Schliesser-Zeichen 40 mm.
+  const height = Math.max(contacts ? 4000 : 3250, Math.max(sides.left.length, sides.right.length) * PITCH + 2 * PATTERN.busyTop);
+  const [x, y] = [-up(width / 2), -up(height / 2)];
+  const name = input.name.slice(0, 100);
+  const geometry: Shape[] = [
+    { t: 'line', closed: true, pts: [[x, y], [x + width, y], [x + width, y + height], [x, y + height]], ...(input.dashed ? { dash: true } : {}) },
+    input.arrow !== undefined
+      ? { t: 'text', at: [x - 150, y + 240 + PATTERN.nameSize + 130], text: name, size: PATTERN.nameSize, anchor: 'end' }
+      : { t: 'text', at: [x + width / 2, y + (sides.top.length ? up(Math.max(0, ...sides.top.map((n) => textWidth(n, SIZE))) + 200) : 0) + 400].map(Math.round) as Pt, text: name, size: 250, anchor: 'middle' },
+  ];
+  const first = (count: number, length: number) => Math.round((length - (count - 1) * PITCH) / 2 / GRID) * GRID;
+  /** Eine Reihe aus genau einer Gruppe (etwa ein Bus) steht mittig, alle übrigen beginnen 5 mm vom linken Rand. */
+  const start = (side: 'top' | 'bottom') => {
+    const count = sides[side].length;
+    const own = groups.filter((g) => g.side === side);
+    return own.length === 1 && own[0]!.from === 0 && own[0]!.count >= count && count < slots ? first(count, width) : PITCH;
+  };
+  const sideStart = y + PATTERN.busyTop + PITCH;
+  /** Lage des `i`-ten Anschlusses einer Seite, auf dem Rand. */
+  const edgeAt = (side: Side, i: number): Pt => {
+    if (side === 'top') return [x + start('top') + i * PITCH, y];
+    if (side === 'bottom') return [x + start('bottom') + i * PITCH, y + height];
+    return [side === 'left' ? x : x + width, sideStart + i * PITCH];
+  };
+  /** Einheitsvektor vom Rand nach innen. */
+  const inward = { top: [0, 1], bottom: [0, -1], left: [1, 0], right: [-1, 0] } as const;
+
+  geometry.push(...groupBars(groups, sides, edgeAt));
+
+  const pins: Pin[] = [];
   const add = (side: Side, i: number) => {
     const n = sides[side][i]!;
     const edge = edgeAt(side, i);
     const [dx, dy] = inward[side];
     const at: Pt = [edge[0] - dx * STUB, edge[1] - dy * STUB];
     const dir = ({ top: 'up', bottom: 'down', left: 'left', right: 'right' } as const)[side];
-    const id = ids[side][i]!;
-    pins.push({ id, name: n.slice(0, 40), x: at[0], y: at[1], dir, required: false });
+    pins.push({ id: ids[side][i]!, name: n.slice(0, 40), x: at[0], y: at[1], dir, required: false });
     const text = n.slice(0, 40);
-    if (!pattern) {
-      const label: Shape = side === 'top' ? { t: 'text', at: [edge[0] + 60, y + 100], text, size: SIZE, anchor: 'end', vertical: true }
-        : side === 'bottom' ? { t: 'text', at: [edge[0] + 60, y + height - 100], text, size: SIZE, anchor: 'start', vertical: true }
-          : side === 'left' ? { t: 'text', at: [x + 100, edge[1] + 60], text, size: SIZE, anchor: 'start' }
-            : { t: 'text', at: [x + width - 100, edge[1] + 60], text, size: SIZE, anchor: 'end' };
-      geometry.push({ t: 'line', pts: [at, edge] }, label);
-      return;
-    }
     const inside = (d: number): Pt => [edge[0] + dx * d, edge[1] + dy * d];
     const label: Shape = side === 'top' || side === 'bottom'
       ? { t: 'text', at: [edge[0], side === 'top' ? y + PATTERN.nameTop : y + height - PATTERN.nameBottom], text, size: pinSize(n), anchor: 'middle' }
@@ -162,22 +265,12 @@ export function deviceBox(input: BoxInput): SymbolDef {
   };
   (['top', 'bottom', 'left', 'right'] as const).forEach((side) => sides[side].forEach((_, i) => add(side, i)));
 
-  for (const g of grouped) {
+  for (const g of groups) {
     const names = sides[g.side];
     const from = Math.max(0, g.from), to = Math.min(names.length, g.from + g.count) - 1;
     if (to < from || !g.label) continue;
     const [a, b] = [edgeAt(g.side, from), edgeAt(g.side, to)];
     const text = g.label.slice(0, 40);
-    if (!pattern) {
-      if (g.side === 'left' || g.side === 'right') continue;
-      // Nicht breiter als der eigene Balken, damit benachbarte Namen frei bleiben; zu kleine entfallen.
-      const room = b[0] - a[0] + 2 * PATTERN.barOver;
-      const size = Math.min(PATTERN.groupSize, Math.floor((PATTERN.groupSize * room) / textWidth(text, PATTERN.groupSize) / 10) * 10);
-      if (size < 100) continue;
-      const at: Pt = [Math.round((a[0] + b[0]) / 2), g.side === 'top' ? y + inner.top + 150 : y + height - inner.bottom - 50];
-      geometry.push({ t: 'text', at, text, size, anchor: 'middle' });
-      continue;
-    }
     if (g.side === 'top' || g.side === 'bottom') {
       geometry.push({ t: 'text', at: [Math.round((a[0] + b[0]) / 2), g.side === 'top' ? y + PATTERN.groupTop : y + height - PATTERN.groupBottom], text, size: PATTERN.groupSize, anchor: 'middle' });
     } else {
@@ -214,9 +307,5 @@ export function deviceBox(input: BoxInput): SymbolDef {
     );
   }
 
-  return {
-    format: 1, id: input.id, version: 1, name: input.name, category: input.category, letter: input.letter, geometry, pins, pinLabels: 'none',
-    tagAt: pattern || input.arrow !== undefined ? { at: [x - 150, y + 240], anchor: 'end' } : { at: [x - 100, y + 300], anchor: 'end' },
-    source: input.source ?? 'Voltaro, Gerätekasten', license: input.license ?? 'proprietär', author: input.author ?? 'Voltaro', review: 'unverified',
-  };
+  return { geometry, pins, tagAt: { at: [x - 150, y + 240], anchor: 'end' }, pathX: Math.round((x + width / 2) / GRID) * GRID };
 }

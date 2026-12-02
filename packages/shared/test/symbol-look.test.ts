@@ -77,8 +77,10 @@ describe('Grundbibliothek vollständig kompakt und mittig', () => {
   it.each(S.LIBRARY.map((s) => s.id))('%s: Pfadmitte, neue Version, gleiche Kennungen, Raster', (id) => {
     const s = S.LIBRARY.find((x) => x.id === id)!;
     expect(s.pathX).toBe(0);
-    expect(s.version).toBe(lookVersion(s.id, before[s.id]!.version));
-    expect(s.pins.map((p) => p.id)).toEqual(before[s.id]!.pins);
+    const was = before[s.id];
+    // Nach dem kompakten Look neu hinzugekommene Symbole beginnen mit Version 1.
+    expect(s.version).toBe(was ? lookVersion(s.id, was.version) : 1);
+    if (was) expect(s.pins.map((p) => p.id)).toEqual(was.pins);
     expect(s.pins.filter((p) => p.x % 250 !== 0 || p.y % 250 !== 0)).toEqual([]);
   });
 

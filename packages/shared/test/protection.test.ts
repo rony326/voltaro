@@ -65,7 +65,7 @@ describe('Ausführungen', () => {
   });
   it('umfasst alle Ausführungen des Entwurfs', () => {
     expect(S.SYMBOL_FAMILIES.map((f) => [f.name, f.variants.map((v) => v.label).join(' ')])).toEqual([
-      ['Leitungsschutzschalter', '1P 1P+NT 3P 3P+NT 3×1P'], ['FI-Schutzschalter', '2P 4P'], ['FI/LS-Schalter', '2P 4P'], ['Sicherung', '1P 3P'], ['Überspannungsableiter', '1P 1P+N 3P 3P+N'],
+      ['Leitungsschutzschalter', '1P 1P+NT 2P 3P 3P+NT 4P 3×1P'], ['FI-Schutzschalter', '2P 4P'], ['FI/LS-Schalter', '2P 4P'], ['Sicherung', '1P 1P+N 3P'], ['Überspannungsableiter', '1P 1P+N 3P 3P+N'],
     ]);
     const spd = S.SYMBOL_FAMILIES.at(-1)!;
     expect([spd.option, spd.variants.every((v) => v.withOption === `${v.symbol}-melde`)]).toEqual(['Meldekontakt', true]);

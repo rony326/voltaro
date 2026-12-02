@@ -196,6 +196,22 @@ const delayedMake = (id: string, name: string, kind: 'on' | 'off') =>
   bump(sym(id, name, 'Kontakte', 'K', [up('17'), down('18')], [...makeContact(0), ...delay(kind, makeBlade)], -6.5));
 const delayedBreak = (id: string, name: string, kind: 'on' | 'off') =>
   bump(sym(id, name, 'Kontakte', 'K', [up('25'), down('26')], [...breakContact(0), ...delay(kind, breakBlade)], -6.5));
+/** Schaltstück des Wechslers auf der Höhe y. */
+const changeBlade = (y: number) => -0.8 + ((y + 2.8) / 4.8) * 0.8;
+const changeover = (): Shape[] => [L(-2.5, -H, -2.5, -2, 0, -2), L(2.5, -H, 2.5, -2), L(-0.8, -2.8, 0, 2, 0, H)];
+/** Wechsler mit Verzögerung; Anschlüsse 15/16/18 wie die übrigen verzögerten Kontakte (17/18, 25/26). */
+const delayedChange = (id: string, name: string, kind: 'on' | 'off') =>
+  fresh(sym(id, name, 'Kontakte', 'K', [up('16', -2.5), up('18', 2.5), down('15', 0)], [...changeover(), ...delay(kind, changeBlade)], -7.5));
+/** Querstrich auf dem Schaltstück von (ax, ay) nach (bx, by), 40 % ab dem freien Ende, 1,2 mm lang (vor- bzw. nacheilend). */
+function bladeMark(ax: number, ay: number, bx: number, by: number): Shape {
+  const n = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / n, uy = (by - ay) / n, cx = ax + ux * n * 0.4, cy = ay + uy * n * 0.4;
+  return L(cx + uy * 0.6, cy - ux * 0.6, cx - uy * 0.6, cy + ux * 0.6);
+}
+/** Betätigung eines Sensorschalters links, mit gestrichelter Wirklinie zum Schliesser. */
+const sensorSwitch = (id: string, name: string, drive: Shape[]) =>
+  fresh(sym(id, name, 'Sensoren', 'B', [up('13'), down('14')], [...makeContact(0), D(-4.6, 0.2, makeBlade(0.2), 0.2), ...drive], -8));
+/** Kästchen der Sensorbetätigung, 2,6 mm, rechte Kante an der Wirklinie. */
+const senseBox = (): Shape => R(-7.2, -1.1, 2.6, 2.6);
 
 /**
  * Kästchen eines Klemmenblocks: 5 × 5 mm, Anschluss 1 (intern) oben, 2 (extern) unten, ohne Zuleitung; auf der Pfadmitte. Das Kennzeichen
@@ -257,6 +273,17 @@ export const LIBRARY: SymbolDef[] = [
   delayedMake('schliesser-rueckfall', 'Schliesser rückfallverzögert', 'off'),
   delayedBreak('oeffner-ansprech', 'Öffner ansprechverzögert', 'on'),
   delayedBreak('oeffner-rueckfall', 'Öffner rückfallverzögert', 'off'),
+  // Paket 3 der Symbolergänzung (02.12.2026): weitere Kontaktarten, gebräuchliche Darstellung, ungeprüft.
+  fresh(sym('schliesser-voreilend', 'Schliesser voreilend', 'Kontakte', 'K', [up('13'), down('14')], [...makeContact(0), bladeMark(-2, -1.5, 0, 2)])),
+  fresh(sym('oeffner-nacheilend', 'Öffner nacheilend', 'Kontakte', 'K', [up('21'), down('22')], [...breakContact(0), bladeMark(1.6, -2.8, 0, 2)])),
+  delayedChange('wechsler-ansprech', 'Wechsler ansprechverzögert', 'on'),
+  delayedChange('wechsler-rueckfall', 'Wechsler rückfallverzögert', 'off'),
+  // Wischkontakt: Schaltstück mit kurzem Haken am freien Ende, schliesst nur kurz beim Ansprechen.
+  fresh(sym('wischer', 'Wischkontakt', 'Kontakte', 'K', [up('13'), down('14')], [...makeContact(0), L(-2, -1.5, -2.9, -1.0, -2.6, -0.3)])),
+  // Thermokontakt (z. B. Wicklungsschutz): Öffner mit Bimetall an der Wirklinie, 95/96; Schutz F nach IEC 81346-2:2019.
+  fresh(sym('thermokontakt-oe', 'Thermokontakt Öffner', 'Kontakte', 'F', [up('95'), down('96')], [
+    ...breakContact(0), D(-4.6, 0, breakBlade(0), 0), L(-4.6, -1.8, -4.6, -0.8, -5.8, -0.8, -5.8, 0.8, -4.6, 0.8, -4.6, 1.8),
+  ], -6.5)),
   bump(sym('taster-s', 'Taster Schliesser', 'Taster und Schalter', 'S', [up('13'), down('14')], [...makeContact(0), D(-5, 0.2, -1.1, 0.2), L(-5, -1.5, -5, 1.9)], -6.5)),
   bump(sym('taster-oe', 'Taster Öffner', 'Taster und Schalter', 'S', [up('21'), down('22')], [...breakContact(0), D(-5, 0, 0.6, 0), L(-5, -1.8, -5, 1.8)], -6.5)),
   bump(sym('schalter', 'Schalter rastend', 'Taster und Schalter', 'S', [up('13'), down('14')], [...makeContact(0), D(-5, 0.2, -1.1, 0.2), L(-5, -1.5, -5, 1.9), L(-4, 0.2, -3.4, 1.2, -2.8, 0.2)], -6.5)),
@@ -309,6 +336,11 @@ export const LIBRARY: SymbolDef[] = [
   bump(sym('sensor-3l', 'Sensor 3-Leiter', 'Sensoren', 'B', [top('BN', 0, -7.5, true), bottom('BU', 0, 7.5, true), bottom('BK', P, 7.5, true)], [
     L(0, -7.5, 0, -5), R(-2.5, -5, 10, 10), L(2.5, -2.5, 5, 0, 2.5, 2.5, 0, 0, 2.5, -2.5), L(0, 5, 0, 7.5), L(P, 5, P, 7.5),
   ], -4.5)),
+  sensorSwitch('druckschalter-s', 'Druckschalter', [senseBox(), T(-5.9, 0.9, 'p', 2)]),
+  sensorSwitch('temperaturschalter-s', 'Temperaturschalter', [senseBox(), T(-5.9, 0.9, 'θ', 2)]),
+  // Schwimmer: Kreis auf der Wasserlinie.
+  sensorSwitch('schwimmerschalter-s', 'Schwimmerschalter', [C(-5.6, 0.2, 0.9), L(-7.2, 1.1, -4, 1.1)]),
+  sensorSwitch('stroemungsschalter-s', 'Strömungsschalter', [senseBox(), L(-6.8, 0.2, -5.6, 0.2), { t: 'line', closed: true, fill: true, pts: [p(-5, 0.2), p(-5.7, -0.25), p(-5.7, 0.65)] }]),
   bump(sym('abbruch', 'Abbruchstelle', 'Verweise', '', [bottom('1', 0, 2.5, true)], [L(0, 2.5, 0, -1), L(-1.5, -1, 0, -3.5, 1.5, -1, -1.5, -1)])),
   bump(sym('pe', 'Schutzleiter PE', 'Potenziale und Erdung', '', [top('PE', 0, -5, true)], [L(0, -5, 0, -1), C(0, 1.5, 3), L(-2, -0.5, 2, -0.5), L(0, -1, 0, -0.5), L(-1.3, 1, 1.3, 1), L(-0.6, 2.5, 0.6, 2.5)])),
   bump(sym('erde', 'Erdung', 'Potenziale und Erdung', '', [top('E', 0, -5, true)], [L(0, -5, 0, 0), L(-3, 0, 3, 0), L(-2, 1.2, 2, 1.2), L(-1, 2.4, 1, 2.4)])),

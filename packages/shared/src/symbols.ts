@@ -66,6 +66,9 @@ const FUNCTIONS: Record<string, SymbolFunction> = {
   'basis:motorschutz-3p': 'coil', 'basis:ueberlastrelais-3p': 'coil',
   // Kanal eines Gerätekastens im Strompfad (`channels.ts`).
   'basis:kanalkontakt': 'contact',
+  // Weitere Kontaktarten (Paket 3 der Symbolergänzung).
+  'basis:schliesser-voreilend': 'contact', 'basis:oeffner-nacheilend': 'contact', 'basis:wechsler-ansprech': 'contact', 'basis:wechsler-rueckfall': 'contact',
+  'basis:wischer': 'contact', 'basis:thermokontakt-oe': 'contact',
 };
 /**
  * Funktion eines Symbols allein aus seinem Schlüssel: eigene Symbole tragen sie im Bibliotheksteil

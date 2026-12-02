@@ -183,6 +183,15 @@ describe('Klemmenblock: Anzeige', () => {
     const purpose = (s.p.project().annotations.get(first!.id) ?? []).find((a) => a.key === 'purpose');
     expect(purpose?.shape.at[1]).toBe(10000 + 800);
   });
+  it.each([[3, 2, 800], [11, 1, 675]])('Zweck richtet sich nach der Höhe des Kästchens, nicht nach der Version (Version %i)', (version, scale, below) => {
+    const s = setup();
+    const fresh = S.blockFragment(['1', '2'], 'Zweck', false);
+    const box: S.SymbolDef = { ...S.BLOCK_BOX, version, pins: S.BLOCK_BOX.pins.map((p) => ({ ...p, y: p.y * scale })) };
+    s.insert(['1', '2'], 'Zweck', [10000, 10000], false, { ...fresh, symbols: [box], placements: fresh.placements.map((q) => ({ ...q, symbol: S.symbolKey(box) })) });
+    const [first] = s.placed();
+    const purpose = (s.p.project().annotations.get(first!.id) ?? []).find((a) => a.key === 'purpose');
+    expect(purpose?.shape.at[1]).toBe(10000 + below);
+  });
   it('das Kästchen zeigt die Nummer, ein langer Name wird kleiner und zuletzt gekürzt', () => {
     const s = setup();
     s.insert(['L1', 'Steuerspannung24V']);

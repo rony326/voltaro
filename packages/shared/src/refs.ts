@@ -754,8 +754,9 @@ export class ProjectResolver {
           const text = (at: Pt, value: string, key: string, size: number, anchor: 'end' | 'middle'): Annotation => ({ kind: 'info', key, shape: { t: 'text', at, text: value, size, anchor } });
           if (strip?.tag.value) list.push(text([first.x - 400, first.y + 100], strip.tag.value, 'tag', 300, 'end'));
           const purpose = strip?.data?.purpose?.value?.trim();
-          // Grundlinie 4,25 mm unter dem Kästchen: alte Kästchen (Version 1) sind 7,5 mm hoch, neue 5 mm.
-          const below = l.placement.s.endsWith('@1') ? 375 + 425 : 250 + 425;
+          // Grundlinie 4,25 mm unter dem Kästchen: Kästchen mit Anschlüssen bei ±5 mm (alt) sind 7,5 mm hoch, mit ±2,5 mm 5 mm.
+          const reach = Math.max(0, ...(l.symbol?.pins ?? []).map((p) => Math.abs(p.y)));
+          const below = (reach > 250 ? 375 : 250) + 425;
           if (purpose) list.push(text([(first.x + last.x) / 2, Math.max(...group.map((x) => x.placement.y)) + below], purpose, 'purpose', 220, 'middle'));
         }
       }

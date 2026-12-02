@@ -172,6 +172,8 @@ export const T = {
   copyPreviousRails: 'Schienen der Vorseite übernehmen', railHint: 'Satz wählen, Namen bei Bedarf ändern, dann auf das Blatt klicken. Gleichnamige Potenziale werden verwendet.',
   railPlaceHint: 'Klicken setzt den Satz, Esc beendet', railSetNameMissing: 'Der Name des Satzes fehlt.', railNamesMissing: 'Jede Schiene braucht einen Namen.',
   railSetSaved: (name: string) => `Satz «${name}» gespeichert.`, railSetNewName: 'Satz umbenennen in', renameRailSet: 'Satz umbenennen', deleteRailSet: 'Satz löschen', railEnd: 'Schienenende ziehen', railRange: (from: string, to: string) => `Von ${from} mm bis ${to} mm`,
+  splitRailName: 'Name des neuen Potenzials', splitRailThis: 'Nur diese Schiene abtrennen', splitRailFollowing: 'Ab hier für alle folgenden Seiten abtrennen',
+  splitRailTaken: (name: string) => `Ein Potenzial «${name}» gibt es schon.`, splitRailLoading: 'Folgeseiten werden geladen …',
   resetRoute: 'Verlauf zurücksetzen', resetLabels: 'Beschriftungen zurücksetzen',
   pinFull: `Anschluss belegt (${MAX_WIRES} Leiter)`,
   wireHint: '1–5 Polzahl, 0 wie Gerät · Enter endet frei · Esc bricht ab',

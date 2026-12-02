@@ -1,6 +1,6 @@
-import { useMemo, useState, useSyncExternalStore } from 'react';
+import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 import {
-  copyRails, createRailSet, deleteRailSet, LINE_STYLES, railSets, readPage, renameRailSet, setPlain, sortedPotentials, T, TAP_STYLES, type Id, type Page, type RailEntry,
+  copyRails, createRailSet, deleteRailSet, LINE_STYLES, railSets, readPage, renameRailSet, setPlain, sortedPotentials, splitRailPotential, T, TAP_STYLES, type Id, type Page, type RailEntry,
 } from '@voltaro/shared';
 import type { ProjectSession, Snapshot } from '../session';
 import { ColorSelect } from '../WireColors';
@@ -41,9 +41,63 @@ export function RailDetails({ session, snap, state, id }: { session: ProjectSess
         {potentials.map((p) => <option key={p.id} value={p.id}>{p.name.value}</option>)}
       </select></label>
       <PotentialStyle session={session} snap={snap} potentialId={rail.potentialId} />
+      {!snap.readOnly && <SplitRail session={session} snap={snap} state={state} id={id} />}
       <p className="muted">{T.railRange(mm(rail.x1), mm(rail.x2))}</p>
     </>
   );
+}
+
+/** Kleinste freie Zahl ab 2 hinter dem bisherigen Namen. */
+function suggestName(snap: Snapshot, base: string): string {
+  const taken = new Set([...snap.index.potentials.values()].filter((p) => !p.deleted).map((p) => p.name.value));
+  let n = 2;
+  while (taken.has(`${base} ${n}`)) n++;
+  return `${base} ${n}`;
+}
+
+/** Hängt die Schiene (und auf Wunsch die der folgenden Seiten) auf ein neues Potenzial um. */
+function SplitRail({ session, snap, state, id }: { session: ProjectSession; snap: Snapshot; state: PageState; id: Id }) {
+  const rail = state.model.rails.get(id)!;
+  const base = snap.index.potentials.get(rail.potentialId)?.name.value ?? '';
+  const suggestion = suggestName(snap, base);
+  const [draft, setDraft] = useState<{ for: string; text: string } | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const name = draft && draft.for === suggestion ? draft.text : suggestion;
+  const handles = laterPages(snap, state.page).map((p) => session.open('page', p.id));
+  const key = handles.map((h) => h.doc.guid).join();
+  const subscribe = useCallback((notify: () => void) => {
+    const offs = handles.map((h) => h.subscribe(notify));
+    return () => offs.forEach((off) => off());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  const loaded = useSyncExternalStore(subscribe, () => handles.filter((h) => h.ready).length);
+  const loading = loaded < handles.length;
+  const split = (later: boolean) => {
+    const trimmed = name.trim();
+    const taken = [...snap.index.potentials.values()].some((p) => !p.deleted && p.name.value === trimmed);
+    if (taken) { setMessage(T.splitRailTaken(trimmed)); return; }
+    session.run(() => splitRailPotential({ indexDoc: session.doc, pageDoc: state.handle.doc, ...(later ? { later: handles.map((h) => h.doc) } : {}) }, session.ctx, id, trimmed).applied);
+    setMessage(null);
+    setDraft(null);
+  };
+  return (
+    <div className="split-rail">
+      <label className="plain">{T.splitRailName}<input maxLength={100} value={name} onChange={(e) => { setDraft({ for: suggestion, text: e.target.value }); setMessage(null); }} /></label>
+      <div className="row">
+        <button type="button" onClick={() => split(false)}>{T.splitRailThis}</button>
+        <button type="button" disabled={loading} onClick={() => split(true)}>{T.splitRailFollowing}</button>
+      </div>
+      {loading && <p className="muted">{T.splitRailLoading}</p>}
+      {message && <p className="hint">{message}</p>}
+    </div>
+  );
+}
+
+/** Spätere Stromlaufplan-Seiten desselben Schranks in Schrankreihenfolge. */
+function laterPages(snap: Snapshot, page: Page): Page[] {
+  const location = snap.tree.plants.flatMap((p) => p.locations).find((l) => l.id === page.locationId);
+  const pages = location?.pages ?? [];
+  return pages.slice(pages.findIndex((p) => p.id === page.id) + 1).filter((p) => p.type === 'schematic');
 }
 
 /** Vorherige Stromlaufplan-Seite desselben Schranks. */

@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { newId, type Id } from '@voltaro/shared';
+import { sql } from 'kysely';
 import { audit, type Db } from './db';
 
 export interface ShareStatus { token: string; createdAt: Date; lastUsedAt: Date | null }
@@ -15,6 +16,8 @@ export class ShareService {
   async issue(projectId: Id, locationId: Id, userId: string): Promise<{ token: string }> {
     const token = randomBytes(32).toString('base64url');
     await this.db.transaction().execute(async (tx) => {
+      // Gleichzeitiges Ausstellen für denselben Schrank nacheinander abarbeiten (sonst verletzt es den Teilindex).
+      await sql`select pg_advisory_xact_lock(hashtext(${projectId + locationId}))`.execute(tx);
       const replaced = await tx.updateTable('share_link').set({ revoked_at: new Date() })
         .where('project_id', '=', projectId).where('location_id', '=', locationId).where('revoked_at', 'is', null).returning('id').executeTakeFirst();
       await tx.insertInto('share_link').values({ id: newId(), project_id: projectId, location_id: locationId, token, created_by: userId }).execute();

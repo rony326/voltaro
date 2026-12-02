@@ -69,6 +69,15 @@ describe('Freigabelink', () => {
     expect(status.json.lastUsedAt).not.toBeNull();
   });
 
+  it('gleichzeitiges Ausstellen für einen Schrank gelingt zweimal und lässt genau einen aktiven Link', async () => {
+    const p = await plant();
+    const results = await Promise.all([1, 2, 3].map(() => p.admin.req('POST', p.link(p.s1.id))));
+    expect(results.map((r) => r.status)).toEqual([201, 201, 201]);
+    const active = await ctx.db.selectFrom('share_link').select('token').where('project_id', '=', p.id).where('location_id', '=', p.s1.id).where('revoked_at', 'is', null).execute();
+    expect(active).toHaveLength(1);
+    expect(results.map((r) => r.json.token)).toContain(active[0]!.token);
+  });
+
   it('liefert dem Bearbeiter Adresse und QR-Raster des aktiven Links', async () => {
     const p = await plant();
     const editor = await p.member('editor');

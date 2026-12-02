@@ -99,7 +99,7 @@ Umgesetzt am 02.12.2026 auf dem Zweig `symbol-look`. Während der Umsetzung ents
 - **Switch:** `+` und `−` bei 0 und +5 mm.
 - **Klemmenblock:** Ein Block mit `L2` zuerst ergab die Pfadmitte `-0`; jetzt 0. Die Grundlinie des Verwendungszwecks liegt unter dem 5-mm-Kästchen wie früher unter dem 7,5-mm-Kästchen 4,25 mm unter dem Kästchen; gesetzte Kästchen der Version 1 behalten ihre Lage.
 - **Kennzeichen:** bleibt 3 mm wie bisher, für alle Symbole, auch alte (nicht 2,5 mm wie oben zuerst geplant).
-- **Loxone:** Kastenmitte auf das 2,5-mm-Raster gerundet; ergibt bei allen Geräten `pathX = 0`, Zeichnung unverändert (Version 4).
+- **Loxone:** Die Kastenmitte allein (bei allen Geräten 0) legte bei den meisten Geräten alle Anschlüsse 2,5 mm neben das Polraster. Jetzt ist `pathX` die Stelle im 5-mm-Raster der Anschlüsse oben und unten, die der Kastenmitte am nächsten liegt (bei Gleichstand die linke, also höchstens 2,5 mm daneben). Liegen obere und untere Reihe in verschiedenem Raster (12 Geräte, etwa RS485 Extension), gilt die Reihe mit mehr Anschlüssen, bei Gleichstand die obere. Ohne Anschlüsse oben und unten bleibt die Kastenmitte. Zeichnung und Anschlüsse unverändert (Version 4).
 
 Versionen: Grundbibliothek je Symbol `version + 1`, Klemmenkasten 2, Gerätekästen Weidmüller, Waveshare, Siemens, KNX, WAGO-Schema 2, DMX4ALL 3, Loxone 4; WAGO-Fronten unverändert.
 

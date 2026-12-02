@@ -307,5 +307,19 @@ function patternBox(input: BoxInput, groups: BoxGroup[], sides: Sides, ids: Reco
     );
   }
 
-  return { geometry, pins, tagAt: { at: [x - 150, y + 240], anchor: 'end' }, pathX: Math.round((x + width / 2) / GRID) * GRID };
+  return { geometry, pins, tagAt: { at: [x - 150, y + 240], anchor: 'end' }, pathX: patternPathX(pins, x + width / 2) };
+}
+
+/**
+ * Pfadmitte eines Kastens nach Muster: die Stelle im 5-mm-Raster der Anschlüsse oben und unten, die der Kastenmitte am
+ * nächsten liegt (bei Gleichstand die linke). Liegen obere und untere Reihe in verschiedenem Raster, gilt die Reihe mit
+ * mehr Anschlüssen, bei Gleichstand die obere. Ohne solche Anschlüsse die Kastenmitte auf 2,5 mm gerundet.
+ */
+function patternPathX(pins: Pin[], centre: number): number {
+  const [top, bottom] = (['up', 'down'] as const).map((d) => pins.filter((p) => p.dir === d).map((p) => p.x)) as [number[], number[]];
+  const grid = (v: number) => ((v % PITCH) + PITCH) % PITCH;
+  const row = new Set([...top, ...bottom].map(grid)).size <= 1 ? [...top, ...bottom] : bottom.length > top.length ? bottom : top;
+  if (!row.length) return Math.round(centre / GRID) * GRID;
+  const left = centre - grid(centre - row[0]!);
+  return (centre - left <= left + PITCH - centre ? left : left + PITCH) + 0;
 }

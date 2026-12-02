@@ -180,8 +180,22 @@ describe('Gerätekästen kompakt und mittig', () => {
     for (const s of S.LOXONE_LIBRARY) {
       expect(hash(s), s.id).toBe(before[s.id]!.geometry);
       expect(s.pins.map((p) => [p.id, p.name, p.x, p.y, p.dir]), s.id).toEqual(BOX.loxoneLookPins[s.id]);
-      const f = frame(s);
-      expect(s.pathX, s.id).toBe(Math.round((f.left + f.right) / 2 / 250) * 250);
+    }
+  });
+
+  it('Loxone: Pfadmitte im Polraster der massgebenden Reihe, höchstens 2,5 mm neben der Kastenmitte', () => {
+    for (const s of S.LOXONE_LIBRARY) {
+      const f = frame(s), centre = (f.left + f.right) / 2;
+      const [top, bottom] = (['up', 'down'] as const).map((d) => s.pins.filter((p) => p.dir === d).map((p) => p.x));
+      const grid = (xs: number[]) => new Set(xs.map((x) => ((x % 500) + 500) % 500));
+      // Gleiches Raster: alle; sonst die Reihe mit mehr Anschlüssen, bei Gleichstand die obere.
+      const row = grid([...top!, ...bottom!]).size <= 1 ? [...top!, ...bottom!] : bottom!.length > top!.length ? bottom! : top!;
+      expect(s.pathX, s.id).toBeDefined();
+      for (const x of row) expect(((x - s.pathX!) % 500 + 500) % 500, `${s.id} ${x}`).toBe(0);
+      expect(Math.abs(s.pathX! - centre), s.id).toBeLessThanOrEqual(250);
+      // Bei Gleichstand die linke Stelle.
+      if (row.length && Math.abs(s.pathX! - centre) === 250) expect(s.pathX, s.id).toBeLessThan(centre);
+      expect(s.version, s.id).toBe(4);
     }
   });
 

@@ -511,23 +511,24 @@ describe('Einrasten auf die Felder', () => {
       return S.add(origin(id, rot, mirror), S.transform([p.x, p.y], rot, mirror));
     };
 
-    it('legt die Pfadmitte des vierpoligen Schalters und U1 eines Drehstrommotors (noch ohne pathX) in die Spaltenmitte', () => {
+    it('legt die Pfadmitte des vierpoligen Schalters und des Drehstrommotors in die Spaltenmitte, Pol unter Pol', () => {
       expect(pinAt('fi-4p', '3')[0]).toBe(7750);
       expect(pinAt('fi-4p', '1')[0]).toBe(7250);
-      expect(pinAt('motor-3ph', 'U1')[0]).toBe(7750);
+      expect(['U1', 'V1', 'W1'].map((p) => pinAt('motor-3ph', p)[0])).toEqual(['1', '3', '5'].map((p) => pinAt('fi-4p', p)[0]));
       expect(origin('fi-4p')).toEqual([7750, 7750]);
-      expect(origin('motor-3ph')).toEqual([8250, 7750]);
+      expect(origin('motor-3ph')).toEqual([7750, 7750]);
     });
 
     it('beachtet Drehung und Spiegelung', () => {
-      // Gespiegelt liegen N bzw. W1 links; der Schalter bleibt mit seiner Pfadmitte in der Spalte.
+      // Gespiegelt liegen N bzw. W1 links; Schalter und Motor bleiben mit ihrer Pfadmitte in der Spalte.
       expect(pinAt('fi-4p', '3', 0, true)[0]).toBe(7750);
       expect(pinAt('fi-4p', 'N', 0, true)[0]).toBe(6750);
-      expect(pinAt('motor-3ph', 'W1', 0, true)[0]).toBe(7750);
-      // Um 180 Grad gedreht ebenso; PE zeigt dann nach links, zählt aber nicht.
-      expect(pinAt('motor-3ph', 'W1', 180)[0]).toBe(7750);
+      expect(pinAt('motor-3ph', 'V1', 0, true)[0]).toBe(7750);
+      expect(pinAt('motor-3ph', 'W1', 0, true)[0]).toBe(7250);
+      // Um 180 Grad gedreht ebenso; PE zeigt dann nach links.
+      expect(pinAt('motor-3ph', 'V1', 180)[0]).toBe(7750);
       expect(pinAt('motor-3ph', 'PE', 180)[0]).toBeLessThan(7750);
-      // Um 90 Grad zeigt nur noch PE nach unten.
+      // Um 90 Grad gedreht liegt PE auf der Pfadmitte.
       expect(pinAt('motor-3ph', 'PE', 90)[0]).toBe(7750);
       expect(pinAt('motor-3ph', 'PE', 270)[0]).toBe(7750);
     });
@@ -569,14 +570,15 @@ describe('Einrasten auf die Felder', () => {
       expect(S.columnOffset([at('a', 2000), at('b', 1000)], symbols)).toBe(500);
       expect(S.columnOffset([at('a', 0), at('b', 3000)], symbols)).toBe(0);
       const key = (id: string) => S.symbolKey(lib(id));
-      expect(S.columnOffset([at(key('fi-4p'), 2000), at(key('motor-3ph'), 1000)], symbols)).toBe(2000);
+      expect(S.columnOffset([at(key('fi-4p'), 2000), at('b', 1000)], symbols)).toBe(2000);
+      expect(S.columnOffset([at(key('fi-4p'), 2000), at(key('motor-3ph'), 1000)], symbols)).toBe(1000);
       expect(S.columnOffset([at(key('fi-4p'), 0), at(key('motor-3ph'), 3000)], symbols)).toBe(0);
     });
 
     it('hält die Anschlüsse im Raster und lässt «Zeile mittig» und das Raster beim Ursprung', () => {
       expect(origin('motor-3ph', 0, false, { row: true, column: false })).toEqual([6000, 7750]);
       expect(origin('motor-3ph', 0, false, { row: false, column: false })).toEqual([6000, 9750]);
-      expect(origin('motor-3ph', 0, false, { row: false, column: true })).toEqual([8250, 9750]);
+      expect(origin('motor-3ph', 0, false, { row: false, column: true })).toEqual([7750, 9750]);
       // Auch ein Anschluss neben dem Raster verschiebt den Nullpunkt nicht aus dem Raster.
       expect(S.snapToField([6100, 9800], 'A3L', 10, 6, both, 130)[0] % S.GRID).toBe(0);
     });

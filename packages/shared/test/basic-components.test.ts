@@ -14,8 +14,8 @@ describe('Switches und Überspannungsableiter', () => {
     expect(pins('ueberspannung-2p-melde')).toEqual(['L', 'N', 'PE', '11', '12', '14']);
     expect(pins('ueberspannung-4p-melde')).toEqual(['L1', 'L2', 'L3', 'N', 'PE', '11', '12', '14']);
     expect(NEW.map((id) => [lib(id).category, lib(id).letter])).toEqual([['Netzwerk', 'K'], ['Netzwerk', 'K'], ...Array.from({ length: 3 }, () => ['Schutzorgane', 'F'])]);
-    // Überspannungsableiter in Fassung 3 (kompakt und mittig).
-    for (const id of NEW) expect([lib(id).version, lib(id).review, S.symbolFunction(lib(id))], id).toEqual([id.startsWith('switch') ? 1 : 3, 'unverified', 'other']);
+    // Switches in Fassung 2, Überspannungsableiter in Fassung 3 (kompakt und mittig).
+    for (const id of NEW) expect([lib(id).version, lib(id).review, S.symbolFunction(lib(id))], id).toEqual([id.startsWith('switch') ? 2 : 3, 'unverified', 'other']);
   });
   it('gibt es auch 1- und 3-polig ohne N, je mit und ohne Meldekontakt', () => {
     const signal = ['11', '12', '14'];

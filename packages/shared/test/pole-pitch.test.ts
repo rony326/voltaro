@@ -1,10 +1,19 @@
 import { describe, expect, it } from 'vitest';
+import fs from 'node:fs';
 import * as S from '../src';
 
-/** Abstände benachbarter Anschlüsse in derselben Reihe (gleiche Höhe und Richtung). */
+const before: Record<string, { version: number }> = JSON.parse(fs.readFileSync(new URL('./fixtures/symbols-before-look.json', import.meta.url), 'utf8'));
+
+/**
+ * Abstände benachbarter Anschlüsse in derselben Reihe (gleiche Höhe und Richtung). Ein PE auf seinem festen Platz (15 mm,
+ * beim Frequenzumrichter neben L3 bzw. W) zählt nicht mit.
+ */
 function gaps(s: S.SymbolDef): number[] {
   const rows = new Map<string, number[]>();
-  for (const p of s.pins) { const k = `${p.y}:${p.dir}`; rows.set(k, [...(rows.get(k) ?? []), p.x]); }
+  for (const p of s.pins) {
+    if (p.name === 'PE' && p.x === S.SLOT_3PH.PE) continue;
+    const k = `${p.y}:${p.dir}`; rows.set(k, [...(rows.get(k) ?? []), p.x]);
+  }
   return [...rows.values()].flatMap((xs) => xs.sort((a, b) => a - b).slice(1).map((x, i) => x - xs[i]!));
 }
 
@@ -23,7 +32,7 @@ describe('Polabstand 5 mm', () => {
   it.each(MULTIPOLE)('%s: Pole im Abstand eines Klemmenkästchens, neue Version', (id) => {
     const s = S.LIBRARY.find((x) => x.id === `basis:${id}`)!;
     expect(s).toBeDefined();
-    expect(s.version).toBeGreaterThanOrEqual(2);
+    expect(s.version).toBe(before[s.id]!.version + 1);
     expect(gaps(s).length).toBeGreaterThan(0);
     expect(gaps(s).every((g) => g === S.BLOCK_PITCH), gaps(s).join()).toBe(true);
   });

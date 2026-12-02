@@ -101,13 +101,24 @@ function surge(id: string, name: string, phases: string[], pe: number, melde: bo
   return bump(v2(sym(id, name, 'Schutzorgane', 'F', [...arresterPins(phases, pe), ...(melde ? signalPins(last + 17.5) : [])],
     [...arrester(phases.length, pe), ...(melde ? signal(last + 3, last + 17.5) : [])], firstPole(phases.length) - 3.5)));
 }
-/** Netzwerk-Switch mit einem Anschluss je Port und Kleinspannung oben. */
+/**
+ * Netzwerk-Switch mit einem Anschluss je Port und Kleinspannung oben. «+» liegt in der Pfadmitte, «−» 5 mm rechts davon,
+ * wie die Ausgänge des Netzteils; die Ports stehen mittig unter dem Kasten.
+ */
 function networkSwitch(ports: number): SymbolDef {
-  const first = -2.5 * (ports - 1), half = 2.5 * ports, xs = Array.from({ length: ports }, (_, i) => first + i * 5);
-  return sym(`switch-${ports}`, `Switch ${ports} Ports`, 'Netzwerk', 'K', [top('+', -2.5, -10), top('-', 2.5, -10), ...xs.map((x, i) => bottom(String(i + 1), x, 10))], [
-    R(-half, -6, 2 * half, 12), T(0, -1, 'Switch', 3), L(-2.5, -10, -2.5, -6), L(2.5, -10, 2.5, -6), ...xs.flatMap((x) => [R(x - 1.5, 3, 3, 3), L(x, 6, x, 10)]),
-  ], -half - 1);
+  const first = -2.5 * (ports - 1), half = 2.5 * ports, xs = Array.from({ length: ports }, (_, i) => first + i * P);
+  return bump(sym(`switch-${ports}`, `Switch ${ports} Ports`, 'Netzwerk', 'K', [top('+', 0), top('-', P), ...xs.map((x, i) => bottom(String(i + 1), x))], [
+    R(-half, -5, 2 * half, 10), T(0, -1, 'Switch', 2.5), L(0, -7.5, 0, -5), L(P, -7.5, P, -5), ...xs.flatMap((x) => [R(x - 1.25, 2.5, 2.5, 2.5), L(x, 5, x, 7.5)]),
+  ], -half - 1));
 }
+/**
+ * Motor: Kreis mit Radius 5,5 mm um den Nullpunkt, Anschlüsse oben bei −7,5 mm auf den Plätzen L1 bis L3, PE rechts. Die
+ * äusseren Zuleitungen enden am Kreis.
+ */
+const MOTOR_R = 5.5;
+const motorLead = (x: number, y: number) => L(x, y, x, Math.sign(y) * Math.sqrt(MOTOR_R * MOTOR_R - x * x));
+const motorBody = (kind: string): Shape[] => [C(0, 0, MOTOR_R), T(0, -0.5, 'M', 3.5), T(0, 3, kind, 2.2)];
+const motorPe = (): Shape => D(MOTOR_R, 0, 10, 0);
 /** Lage des beweglichen Schaltstücks auf der Höhe y. */
 const makeBlade = (y: number) => -2 + ((y + 1.5) / 3.5) * 2;
 const breakBlade = (y: number) => 1.6 - ((y + 2.8) / 4.8) * 1.6;
@@ -136,10 +147,12 @@ export const LIBRARY: SymbolDef[] = [
   bump(sym('sicherung', 'Sicherung', 'Schutzorgane', 'F', polePins([['1', '2']]), [L(0, -H, 0, H), R(-1, -2.5, 2, 5)])),
   bump(v2(sym('sicherung-3p', 'Sicherung 3-polig', 'Schutzorgane', 'F', polePins(three), poles(3, (x) => [L(x, -H, x, H), R(x - 1, -2.5, 2, 5)]), -8.5))),
   bump(v2(sym('ls-3x1p', 'Sicherungsgruppe 3 × LS 1-polig', 'Schutzorgane', 'F', polePins(three), poles(3, breaker), -8.5))),
-  v2(sym('motorschutz-3p', 'Motorschutzschalter 3-polig', 'Schutzorgane', 'Q', three.flatMap(([a, b], i) => [top(a, i * P, -10, true), bottom(b, i * P, 12.5, true)]), [
-    ...poles(3, (x) => [L(x, -10, x, -5), L(x - 2.5, -4.5, x, 0, x, 3), L(x - 0.8, -5.8, x + 0.8, -4.2), L(x + 0.8, -5.8, x - 0.8, -4.2), thermal(x, 3), L(x, 7.5, x, 12.5)], 0),
-    D(-6, -2.2, 2 * P - 1.2, -2.2), L(-6, -4.2, -6, -0.2), R(-3, 3, 2 * P + 6, 5.5), T(2 * P + 4.5, 6.8, 'I>', 2.5, 'start'),
-  ], -8)),
+  // Motorschutzschalter wie die LS-Familie: Schaltstück mit Kreuz (magnetischer Auslöser), darunter die Thermoelemente im
+  // Kasten; Anschlüsse bei ±7,5 mm, weil das Thermoelement unter dem Schaltstück Platz braucht.
+  bump(v2(sym('motorschutz-3p', 'Motorschutzschalter 3-polig', 'Schutzorgane', 'Q', three.flatMap(([a, b], i) => [top(a, (i - 1) * P, -7.5, true), bottom(b, (i - 1) * P, 7.5, true)]), [
+    ...poles(3, (x) => [L(x, -7.5, x, -4.5), L(x - 0.6, -5.1, x + 0.6, -3.9), L(x + 0.6, -5.1, x - 0.6, -3.9), L(x - 2, -4, x, -0.5, x, 0.5), thermal(x, 0.5), L(x, 5, x, 7.5)]),
+    D(-P - 4, -2.3, P - 1, -2.3), L(-P - 4, -4.3, -P - 4, -0.3), R(-P - 2.5, 1, 2 * P + 5.5, 3.5), T(P + 4, 2.75, 'I>', 2.2, 'start'),
+  ], -P - 6))),
   bump(v2(sym('ueberlastrelais-3p', 'Überlastrelais 3-polig', 'Schutzorgane', 'F', polePins(three), [
     ...poles(3, (x) => [L(x, -H, x, -2.5), thermal(x, -2.5), L(x, 2, x, H)]), R(-P - 3, -3.5, 2 * P + 6, 6.5),
   ], -P - 4))),
@@ -174,30 +187,43 @@ export const LIBRARY: SymbolDef[] = [
   bump(sym('taster-s', 'Taster Schliesser', 'Taster und Schalter', 'S', [up('13'), down('14')], [...makeContact(0), D(-5, 0.2, -1.1, 0.2), L(-5, -1.5, -5, 1.9)], -6.5)),
   bump(sym('taster-oe', 'Taster Öffner', 'Taster und Schalter', 'S', [up('21'), down('22')], [...breakContact(0), D(-5, 0, 0.6, 0), L(-5, -1.8, -5, 1.8)], -6.5)),
   bump(sym('schalter', 'Schalter rastend', 'Taster und Schalter', 'S', [up('13'), down('14')], [...makeContact(0), D(-5, 0.2, -1.1, 0.2), L(-5, -1.5, -5, 1.9), L(-4, 0.2, -3.4, 1.2, -2.8, 0.2)], -6.5)),
-  sym('klemme', 'Klemme', 'Klemmen und Stecker', 'X', [top('1', 0, -2.5), bottom('2', 0, 2.5)], [L(0, -2.5, 0, -1), C(0, 0, 1), L(0, 1, 0, 2.5)], -2),
-  sym('steckverbinder', 'Steckverbinder', 'Klemmen und Stecker', 'X', [top('1', 0, -5), bottom('2', 0, 5)], [L(0, -5, 0, -1.5), A(0, 0, 1.5, 180, 360), L(0, 0, 0, 5), C(0, 0, 0.5, true)]),
+  bump(sym('klemme', 'Klemme', 'Klemmen und Stecker', 'X', [top('1', 0, -2.5), bottom('2', 0, 2.5)], [L(0, -2.5, 0, -1), C(0, 0, 1), L(0, 1, 0, 2.5)], -2)),
+  bump(sym('steckverbinder', 'Steckverbinder', 'Klemmen und Stecker', 'X', [up('1'), down('2')], [L(0, -H, 0, -1.5), A(0, 0, 1.5, 180, 360), L(0, 0, 0, H), C(0, 0, 0.5, true)])),
   networkSwitch(5),
   networkSwitch(8),
-  sym('netzteil', 'Netzteil AC/DC', 'Stromversorgung', 'T', [top('L', -2.5, -10, true), top('N', 2.5, -10, true), bottom('+', -2.5, 10, true), bottom('-', 2.5, 10, true)], [L(-2.5, -10, -2.5, -6), L(2.5, -10, 2.5, -6), R(-6, -6, 12, 12), L(-6, 6, 6, -6), T(-2.5, -2, '~', 3.5), T(2.5, 4, '=', 3.5), L(-2.5, 6, -2.5, 10), L(2.5, 6, 2.5, 10)], -8),
-  v2(sym('trafo', 'Transformator', 'Stromversorgung', 'T', [top('1.1', 0, -10, true), bottom('2.1', 0, 10, true), top('1.2', P, -10), bottom('2.2', P, 10)], [L(0, -10, 0, -7, P / 2, -7, P / 2, -6), L(P, -10, P, -7, P / 2, -7), C(P / 2, -2.5, 3.5), C(P / 2, 2.5, 3.5), L(P / 2, 6, P / 2, 7, 0, 7, 0, 10), L(P / 2, 7, P, 7, P, 10)])),
-  v2(sym('motor-3ph', 'Drehstrommotor', 'Motoren', 'M', [top('U1', -P, -10, true), top('V1', 0, -10, true), top('W1', P, -10, true), pin('PE', 15, 0, 'right')], [L(-P, -10, -P, -3.3), L(0, -10, 0, -6), L(P, -10, P, -3.3), D(6, 0, 15, 0), C(0, 0, 6), T(0, 0.5, 'M', 4), T(0, 4.5, '3~', 2.5)], -10)),
-  sym('motor-1ph', 'Wechselstrommotor', 'Motoren', 'M', [top('U1', -2.5, -10, true), top('U2', 2.5, -10, true)], [L(-2.5, -10, -2.5, -5.4), L(2.5, -10, 2.5, -5.4), C(0, 0, 6), T(0, 0.5, 'M', 4), T(0, 4.5, '1~', 2.5)], -8),
-  v2(sym('motor-3ph-6', 'Drehstrommotor 6 Anschlüsse', 'Motoren', 'M', [
-    ...['U1', 'V1', 'W1'].map((n, i) => top(n, (i - 1) * P, -10, true)), ...['W2', 'U2', 'V2'].map((n, i) => bottom(n, (i - 1) * P, 10, true)), pin('PE', 15, 0, 'right'),
+  // Netzteil: L und N auf den einphasigen Plätzen (0 und 5 mm), die Ausgänge darunter.
+  bump(sym('netzteil', 'Netzteil AC/DC', 'Stromversorgung', 'T', [top('L', 0, -7.5, true), top('N', P, -7.5, true), bottom('+', 0, 7.5, true), bottom('-', P, 7.5, true)], [
+    L(0, -7.5, 0, -5), L(P, -7.5, P, -5), R(-2.5, -5, 10, 10), L(-2.5, 5, 7.5, -5), T(0, -2, '~', 3), T(P, 2.5, '=', 3), L(0, 5, 0, 7.5), L(P, 5, P, 7.5),
+  ], -4.5)),
+  bump(v2(sym('trafo', 'Transformator', 'Stromversorgung', 'T', [top('1.1', 0, -7.5, true), bottom('2.1', 0, 7.5, true), top('1.2', P, -7.5), bottom('2.2', P, 7.5)], [
+    L(0, -7.5, 0, -6, P / 2, -6, P / 2, -4.75), L(P, -7.5, P, -6, P / 2, -6), C(P / 2, -2, 2.75), C(P / 2, 2, 2.75),
+    L(P / 2, 4.75, P / 2, 6, 0, 6, 0, 7.5), L(P / 2, 6, P, 6, P, 7.5),
+  ]))),
+  bump(v2(sym('motor-3ph', 'Drehstrommotor', 'Motoren', 'M', [top('U1', -P, -7.5, true), top('V1', 0, -7.5, true), top('W1', P, -7.5, true), pin('PE', 10, 0, 'right')],
+    [...[-P, 0, P].map((x) => motorLead(x, -7.5)), motorPe(), ...motorBody('3~')], -7))),
+  // Wechselstrommotor: U1 und U2 auf den Plätzen von L und N, der Kreis mittig dazwischen.
+  bump(sym('motor-1ph', 'Wechselstrommotor', 'Motoren', 'M', [top('U1', 0, -7.5, true), top('U2', P, -7.5, true)], [
+    L(0, -7.5, 0, -4.9), L(P, -7.5, P, -4.9), C(P / 2, 0, MOTOR_R), T(P / 2, -0.5, 'M', 3.5), T(P / 2, 3, '1~', 2.2),
+  ], -4.5)),
+  bump(v2(sym('motor-3ph-6', 'Drehstrommotor 6 Anschlüsse', 'Motoren', 'M', [
+    ...['U1', 'V1', 'W1'].map((n, i) => top(n, (i - 1) * P, -7.5, true)), ...['W2', 'U2', 'V2'].map((n, i) => bottom(n, (i - 1) * P, 7.5, true)), pin('PE', 10, 0, 'right'),
+  ], [...[-P, 0, P].flatMap((x) => [motorLead(x, -7.5), motorLead(x, 7.5)]), motorPe(), ...motorBody('3~')], -7))),
+  // Frequenzumrichter: Netz auf den Plätzen L1 bis L3 und PE, Motorabgang darunter auf denselben Plätzen.
+  bump(v2(sym('frequenzumrichter', 'Frequenzumrichter', 'Stromversorgung', 'T', [
+    ...['L1', 'L2', 'L3'].map((n, i) => top(n, (i - 1) * P, -7.5, true)), pin('PE', 3 * P, -7.5, 'up'),
+    ...['U', 'V', 'W'].map((n, i) => bottom(n, (i - 1) * P, 7.5, true)), { ...pin('PE', 3 * P, 7.5, 'down'), id: 'PE2' },
   ], [
-    L(-P, -10, -P, -3.3), L(0, -10, 0, -6), L(P, -10, P, -3.3), L(-P, 10, -P, 3.3), L(0, 10, 0, 6), L(P, 10, P, 3.3),
-    D(6, 0, 15, 0), C(0, 0, 6), T(0, 0.5, 'M', 4), T(0, 4.5, '3~', 2.5),
-  ], -10)),
-  v2(sym('frequenzumrichter', 'Frequenzumrichter', 'Stromversorgung', 'T', [
-    ...['L1', 'L2', 'L3'].map((n, i) => top(n, (i - 1) * P, -12.5, true)), pin('PE', 2 * P, -12.5, 'up'),
-    ...['U', 'V', 'W'].map((n, i) => bottom(n, (i - 1) * P, 12.5, true)), { ...pin('PE', 2 * P, 12.5, 'down'), id: 'PE2' },
-  ], [
-    ...[-P, 0, P, 2 * P].flatMap((x) => [L(x, -12.5, x, -8.5), L(x, 8.5, x, 12.5)]), R(-8.5, -8.5, 22, 17), L(-8.5, 8.5, 13.5, -8.5), T(-2.5, -2, '~ f1', 3.5), T(8, 6, '~ f2', 3.5),
-  ], -10.5)),
-  sym('meldeleuchte', 'Meldeleuchte', 'Meldegeräte', 'P', [top('X1', 0, -7.5, true), bottom('X2', 0, 7.5, true)], [L(0, -7.5, 0, -3), C(0, 0, 3), L(-2.1, -2.1, 2.1, 2.1), L(2.1, -2.1, -2.1, 2.1), L(0, 3, 0, 7.5)], -5),
-  sym('sensor-3l', 'Sensor 3-Leiter', 'Sensoren', 'B', [top('BN', -5, -10, true), bottom('BU', -5, 10, true), bottom('BK', 5, 10, true)], [L(-5, -10, -5, -5), R(-7.5, -5, 15, 10), L(0, -3, 3, 0, 0, 3, -3, 0, 0, -3), L(-5, 5, -5, 10), L(5, 5, 5, 10)], -9),
-  { ...sym('abbruch', 'Abbruchstelle', 'Verweise', '', [bottom('1', 0, 2.5, true)], [L(0, 2.5, 0, -1), L(-1.5, -1, 0, -3.5, 1.5, -1, -1.5, -1)]) },
-  sym('pe', 'Schutzleiter PE', 'Potenziale und Erdung', '', [top('PE', 0, -5, true)], [L(0, -5, 0, -1), C(0, 1.5, 3), L(-2, -0.5, 2, -0.5), L(0, -1, 0, -0.5), L(-1.3, 1, 1.3, 1), L(-0.6, 2.5, 0.6, 2.5)]),
-  sym('erde', 'Erdung', 'Potenziale und Erdung', '', [top('E', 0, -5, true)], [L(0, -5, 0, 0), L(-3, 0, 3, 0), L(-2, 1.2, 2, 1.2), L(-1, 2.4, 1, 2.4)]),
-  sym('n', 'Neutralleiter N', 'Potenziale und Erdung', '', [top('N', 0, -5, true)], [L(0, -5, 0, 0), C(0, 1, 1), T(3, 2, 'N', 2.5, 'start')]),
+    ...[-P, 0, P, 3 * P].flatMap((x) => [L(x, -7.5, x, -5), L(x, 5, x, 7.5)]), R(-7.5, -5, 25, 10), L(-7.5, 5, 17.5, -5), T(-1.5, -1.5, '~ f1', 3), T(12, 3, '~ f2', 3),
+  ], -9.5))),
+  bump(sym('meldeleuchte', 'Meldeleuchte', 'Meldegeräte', 'P', [top('X1', 0, -7.5, true), bottom('X2', 0, 7.5, true)], [
+    L(0, -7.5, 0, -2.5), C(0, 0, 2.5), L(-1.75, -1.75, 1.75, 1.75), L(1.75, -1.75, -1.75, 1.75), L(0, 2.5, 0, 7.5),
+  ], -4)),
+  // Sensor: Versorgung BN und BU in der Pfadmitte, Schaltausgang BK 5 mm rechts davon.
+  bump(sym('sensor-3l', 'Sensor 3-Leiter', 'Sensoren', 'B', [top('BN', 0, -7.5, true), bottom('BU', 0, 7.5, true), bottom('BK', P, 7.5, true)], [
+    L(0, -7.5, 0, -5), R(-2.5, -5, 10, 10), L(2.5, -2.5, 5, 0, 2.5, 2.5, 0, 0, 2.5, -2.5), L(0, 5, 0, 7.5), L(P, 5, P, 7.5),
+  ], -4.5)),
+  bump(sym('abbruch', 'Abbruchstelle', 'Verweise', '', [bottom('1', 0, 2.5, true)], [L(0, 2.5, 0, -1), L(-1.5, -1, 0, -3.5, 1.5, -1, -1.5, -1)])),
+  bump(sym('pe', 'Schutzleiter PE', 'Potenziale und Erdung', '', [top('PE', 0, -5, true)], [L(0, -5, 0, -1), C(0, 1.5, 3), L(-2, -0.5, 2, -0.5), L(0, -1, 0, -0.5), L(-1.3, 1, 1.3, 1), L(-0.6, 2.5, 0.6, 2.5)])),
+  bump(sym('erde', 'Erdung', 'Potenziale und Erdung', '', [top('E', 0, -5, true)], [L(0, -5, 0, 0), L(-3, 0, 3, 0), L(-2, 1.2, 2, 1.2), L(-1, 2.4, 1, 2.4)])),
+  bump(sym('n', 'Neutralleiter N', 'Potenziale und Erdung', '', [top('N', 0, -5, true)], [L(0, -5, 0, 0), C(0, 1, 1), T(3, 2, 'N', 2.5, 'start')])),
 ];

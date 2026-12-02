@@ -66,11 +66,35 @@ describe('Schaltglieder kompakt und mittig', () => {
     expect(basis('ueberspannung-4p-melde').pins.filter((p) => ['11', '12', '14'].includes(p.id)).every((p) => p.dir === 'right')).toBe(true);
   });
 
-  it('lässt Gerätesymbole und den Klemmenkasten für spätere Schritte unverändert', () => {
-    const later = ['motorschutz-3p', 'motor-3ph', 'motor-1ph', 'motor-3ph-6', 'frequenzumrichter', 'trafo', 'netzteil', 'meldeleuchte', 'sensor-3l', 'switch-5', 'switch-8',
-      'klemme', 'steckverbinder', 'abbruch', 'pe', 'erde', 'n'];
-    for (const s of [...later.map(basis), S.BLOCK_BOX]) {
-      expect([s.id, s.version, hash(s), s.pathX]).toEqual([s.id, before[s.id]!.version, before[s.id]!.geometry, undefined]);
-    }
+  it('lässt den Klemmenkasten für einen späteren Schritt unverändert', () => {
+    expect([S.BLOCK_BOX.version, hash(S.BLOCK_BOX), S.BLOCK_BOX.pathX]).toEqual([before[S.BLOCK_BOX.id]!.version, before[S.BLOCK_BOX.id]!.geometry, undefined]);
   });
+});
+
+describe('Grundbibliothek vollständig kompakt und mittig', () => {
+  it.each(S.LIBRARY.map((s) => s.id))('%s: Pfadmitte, neue Version, gleiche Kennungen, Raster', (id) => {
+    const s = S.LIBRARY.find((x) => x.id === id)!;
+    expect(s.pathX).toBe(0);
+    expect(s.version).toBe(before[s.id]!.version + 1);
+    expect(s.pins.map((p) => p.id)).toEqual(before[s.id]!.pins);
+    expect(s.pins.filter((p) => p.x % 250 !== 0 || p.y % 250 !== 0)).toEqual([]);
+  });
+
+  it('legt die Netzanschlüsse der Geräte auf die festen Plätze', () => {
+    const x = (id: string, pins: string[]) => pins.map((n) => basis(id).pins.find((p) => p.id === n)!.x);
+    expect(x('motor-3ph', ['U1', 'V1', 'W1'])).toEqual([-500, 0, 500]);
+    expect(x('motor-3ph-6', ['U1', 'V1', 'W1'])).toEqual([-500, 0, 500]);
+    expect(x('frequenzumrichter', ['L1', 'L2', 'L3', 'PE'])).toEqual([-500, 0, 500, 1500]);
+    expect(x('netzteil', ['L', 'N'])).toEqual([0, 500]);
+    expect(x('motorschutz-3p', ['1', '3', '5'])).toEqual([-500, 0, 500]);
+  });
+
+  it.each(['motorschutz-3p', 'motor-3ph', 'motor-3ph-6', 'motor-1ph', 'frequenzumrichter', 'trafo', 'netzteil', 'meldeleuchte', 'sensor-3l', 'switch-5', 'switch-8'])(
+    '%s: senkrechte Anschlüsse höchstens 10 mm von der Mitte, Zeichnung kompakter', (id) => {
+      const s = basis(id);
+      const vertical = s.pins.filter((p) => p.dir === 'up' || p.dir === 'down');
+      expect(vertical.length).toBeGreaterThan(0);
+      expect(vertical.filter((p) => Math.abs(p.y) > 1000)).toEqual([]);
+      expect(hash(s)).not.toBe(before[s.id]!.geometry);
+    });
 });

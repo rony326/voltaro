@@ -28,9 +28,40 @@ describe('Gerätekasten nach Muster', () => {
     expect(now).toEqual(BEFORE.otherBoxes);
   });
 
-  it('behält Lage und Namen aller Loxone-Anschlüsse', () => {
-    const now = Object.fromEntries(S.LOXONE_LIBRARY.map((s) => [s.id, s.pins.map((p) => [p.id, p.name, p.x, p.y, p.dir])]));
-    expect(now).toEqual(BEFORE.loxonePins);
+  it('behält Namen und Kennungen aller Loxone-Anschlüsse, nur die Lage folgt dem Muster', () => {
+    const sorted = (v: string[]) => [...v].sort();
+    expect(S.LOXONE_LIBRARY.map((s) => s.id)).toEqual(Object.keys(BEFORE.loxonePins));
+    for (const s of S.LOXONE_LIBRARY) {
+      const before = BEFORE.loxonePins[s.id]!;
+      expect(sorted(s.pins.map((p) => p.name)), s.id).toEqual(sorted(before.map((p) => p[1])));
+      expect(sorted(s.pins.map((p) => p.id)), s.id).toEqual(sorted(before.map((p) => p[0])));
+      // 5-mm-Raster ab 5 mm vom linken Rand, Anschlüsse nur oben und unten.
+      const frame = lines(s)[0]!, left = Math.min(...frame.pts.map((p) => p[0]));
+      for (const p of s.pins) expect([(p.x - left) % 250, p.x - left >= 500, p.dir === 'up' || p.dir === 'down'], `${s.id} ${p.name}`).toEqual([0, true, true]);
+    }
+  });
+
+  it('ordnet die Geräte des Musters wie dort an', () => {
+    /** Breite, Höhe und Anschlüsse oben und unten mit Abstand vom linken Rand in mm. */
+    const layout = (slug: string) => {
+      const s = loxone(slug), frame = lines(s)[0]!;
+      const [left, top] = [Math.min(...frame.pts.map((p) => p[0])), Math.min(...frame.pts.map((p) => p[1]))];
+      const [right, bottom] = [Math.max(...frame.pts.map((p) => p[0])), Math.max(...frame.pts.map((p) => p[1]))];
+      const row = (dir: string, y: number) => s.pins.filter((p) => p.dir === dir).map((p) => { expect(p.y).toBe(y); return `${p.name}@${(p.x - left) / 100}`; });
+      return { size: [(right - left) / 100, (bottom - top) / 100], top: row('up', top - 250), bottom: row('down', bottom + 250) };
+    };
+    const at = (names: string[], start = 5) => names.map((n, i) => `${n}@${start + 5 * i}`);
+    const numbered = (prefix: string, n: number, from = 1) => Array.from({ length: n }, (_, i) => `${prefix}${i + from}`);
+    const pairs = (from: number, n: number) => numbered('Q', n, from).flatMap((q) => [`${q}.1`, `${q}.2`]);
+    const link = ['+24V', 'GND', 'BU', 'WH'];
+    expect(layout('miniserver')).toEqual({ size: [95, 40], top: at([...link, 'GN', 'WH', ...numbered('I', 8), ...numbered('AI', 4)]), bottom: at(['LAN', ...pairs(1, 8)]) });
+    expect(layout('relay-extension')).toEqual({ size: [85, 40], top: at(pairs(1, 8)), bottom: at([...link, ...pairs(9, 6)]) });
+    expect(layout('knx-extension')).toEqual({ size: [25, 32.5], top: at(['KNX+', 'KNX-'], 10), bottom: at(link) });
+    expect(layout('dali-extension')).toEqual({ size: [25, 32.5], top: at(['DA +', 'DA -'], 10), bottom: at(link) });
+    expect(layout('1-wire-extension')).toEqual({ size: [25, 32.5], top: at(['DQ', 'GND', 'VDD'], 7.5), bottom: at(link) });
+    expect(layout('modbus-extension')).toEqual({ size: [25, 32.5], top: at(['B', 'GND', 'A'], 7.5), bottom: at(link) });
+    expect(layout('di-extension')).toEqual({ size: [105, 32.5], top: at(numbered('I', 20)), bottom: at(link) });
+    expect(layout('nano-2-relay-tree')).toEqual({ size: [25, 32.5], top: at(['24V', 'GND', 'Tree +', 'Tree -']), bottom: at(['UP', 'COMMON', 'DOWN'], 7.5) });
   });
 
   it('nimmt die Farben aus dem Muster', () => {
@@ -49,7 +80,7 @@ describe('Gerätekasten nach Muster', () => {
       expect(texts(s).some((t) => t.text === s.name && t.at[0] === left - 150 && t.anchor === 'end'), s.id).toBe(true);
       // Das Pfeilschild liegt im Kasten und überdeckt keinen anderen Text.
       const arrow = arrowText(s);
-      expect(arrow.size, s.id).toBeGreaterThanOrEqual(300);
+      expect(arrow.size, s.id).toBe(340);
       const sign = lines(s).find((l) => l.pts.length === 5 && !l.closed)!;
       const [y0, y1] = [Math.min(...sign.pts.map((p) => p[1])), Math.max(...sign.pts.map((p) => p[1]))];
       const bottom = Math.max(...frame.pts.map((p) => p[1]));
@@ -69,7 +100,7 @@ describe('Gerätekasten nach Muster', () => {
     expect(arrowText(s).text).toBe('Miniserver');
     const names = texts(s).map((t) => t.text);
     for (const label of ['Power', 'Link', 'Tree', 'Digital In', 'Analog In']) expect(names).toContain(label);
-    expect(bars(s).map((b) => b.color)).toEqual([supply, link, supply, analog, supply, analog, ...Array(8).fill(relay)]);
+    expect(bars(s).map((b) => b.color)).toEqual([supply, link, supply, supply, analog, analog, ...Array(8).fill(relay)]);
     expect(contacts(s)).toHaveLength(8);
     // Je Anschluss eine Klemme (Kreis) und ein waagrechter Name.
     expect(s.geometry.filter((g) => g.t === 'circle')).toHaveLength(s.pins.length);
@@ -79,12 +110,12 @@ describe('Gerätekasten nach Muster', () => {
   it('Relay Extension: vierzehn rote Paare mit Schliesser-Zeichen zwischen .1 und .2', () => {
     const s = loxone('relay-extension');
     expect(arrowText(s).text).toBe('Relay');
-    expect(bars(s).map((b) => b.color)).toEqual([supply, link, ...Array(14).fill(relay)]);
+    expect(bars(s).map((b) => b.color)).toEqual([...Array(8).fill(relay), supply, link, ...Array(6).fill(relay)]);
     const pin = (name: string) => s.pins.find((p) => p.name === name)!;
     expect(contacts(s)).toHaveLength(14);
     for (let q = 1; q <= 14; q++) {
       const [a, b] = [pin(`Q${q}.1`), pin(`Q${q}.2`)];
-      const c = contacts(s).filter((l) => l.pts[0]![0] > a.x - 100 && l.pts[0]![0] < b.x);
+      const c = contacts(s).filter((l) => l.pts[0]![0] > a.x - 100 && l.pts[0]![0] < b.x && Math.abs(l.pts[0]![1] - a.y) < 1200);
       expect(c, `Q${q}`).toHaveLength(1);
     }
     // Doppelklemmen gleichen Potenzials sind kein Relaisausgang.
@@ -95,8 +126,8 @@ describe('Gerätekasten nach Muster', () => {
 
   it('Tree Extension und KNX Extension: Bus schwarz, Tree grün', () => {
     const knx = loxone('knx-extension');
-    expect(bars(knx).map((b) => b.color)).toEqual([supply, link, bus]);
-    expect(texts(knx).filter((t) => t.size === 200).map((t) => t.text)).toEqual(['Power', 'Link', 'KNX']);
+    expect(bars(knx).map((b) => b.color)).toEqual([bus, supply, link]);
+    expect(texts(knx).filter((t) => t.size === 200).map((t) => t.text)).toEqual(['KNX', 'Power', 'Link']);
     expect(arrowText(knx)).toMatchObject({ text: 'KNX', size: 340 });
     const tree = loxone('miniserver-compact');
     expect(bars(tree).map((b) => b.color).slice(0, 4)).toEqual([supply, link, supply, supply]);

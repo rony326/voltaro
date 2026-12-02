@@ -40,7 +40,7 @@ const green = part(BOX_COLORS.supply), blue = part(BOX_COLORS.link), red = part(
 const power = (pins = ['+24V', 'GND']) => green('Power', pins);
 const tree = (pins = ['GN', 'WH'], label = 'Tree') => green(label, pins);
 /** Relaisausgänge tragen im Muster keinen Gruppennamen, je Ausgang ein Balken. */
-const relays = (count: number): Part[] => numbered('Q', count).map((q) => red('', pairs([q])));
+const relays = (count: number, from = 1): Part[] => numbered('Q', count).slice(from - 1).map((q) => red('', pairs([q])));
 const lan = (pin = 'LAN') => grey('', [pin]);
 
 const LINK: Row = [power(), blue('Link', ['BU', 'WH'])];
@@ -81,28 +81,30 @@ const group = (category: string, arrow: string, specs: Spec[]): SymbolDef[] => s
   };
 });
 
-const extension = (slug: string, name: string, parts: string, arrow: string, bottom: Row = []): Spec => ({ slug, name, parts, letter: 'K', top: LINK, bottom, arrow });
+/** Wie im Muster: Busse und Ein- und Ausgänge oben, Versorgung und Link unten. */
+const extension = (slug: string, name: string, parts: string, arrow: string, top: Row = []): Spec => ({ slug, name, parts, letter: 'K', top, bottom: LINK, arrow });
 const serial = (label: string, pins = ['Rx', 'GND', 'Tx']) => [black(label, pins)];
 const rs485 = (label: string) => [black(label, ['B', 'GND', 'A'])];
 
 export const LOXONE_LIBRARY: SymbolDef[] = [
   ...group('Server', 'Miniserver', [
-    { slug: 'miniserver', name: 'Miniserver', parts: '100335', letter: 'K', top: [...LINK, tree()], bottom: [lan(), green('Digital In', numbered('I', 8)), grey('Analog In', numbered('AI', 4)), ...relays(8)] },
+    { slug: 'miniserver', name: 'Miniserver', parts: '100335', letter: 'K', top: [...LINK, tree(), green('Digital In', numbered('I', 8)), grey('Analog In', numbered('AI', 4))], bottom: [lan(), ...relays(8)] },
     // Reihenfolge oben: Link oder Tree, Tree, Tree Turbo.
-    { slug: 'miniserver-compact', name: 'Miniserver Compact', parts: '100512', letter: 'K', top: [power(), blue('Link/Tree', ['BU', 'WH']), tree(), tree(['GN', 'WH'], 'Tree Turbo')], bottom: [lan(), green('Digital In', numbered('I', 4)), ...relays(2)] },
+    { slug: 'miniserver-compact', name: 'Miniserver Compact', parts: '100512', letter: 'K', top: [power(), blue('Link/Tree', ['BU', 'WH']), tree(), tree(['GN', 'WH'], 'Tree Turbo'), green('Digital In', numbered('I', 4))], bottom: [lan(), ...relays(2)] },
     // Was «+» und «-» bedeuten, sagt das Datenblatt nicht deutlich: ohne Gruppe.
     { slug: 'miniserver-go', name: 'Miniserver Go', parts: '100336', letter: 'K', top: ['GND', '+', '-'], bottom: [lan(), lan('USB')] },
     { slug: 'audioserver', name: 'Audioserver', parts: '100428', letter: 'K', top: TREE, bottom: [lan(), grey('Speaker 1', pairs(['SPKR 1L', 'SPKR 1R'], ' +', ' -')), grey('Speaker 2', pairs(['SPKR 2L', 'SPKR 2R'], ' +', ' -'))], arrow: 'Audio' },
     { slug: 'stereo-extension', name: 'Stereo Extension', parts: '100429', letter: 'K', top: TREE, bottom: [grey('Speaker', pairs(['SPKR L', 'SPKR R'], ' +', ' -'))], arrow: 'Audio' },
   ]),
   ...group('Extensions', 'Extension', [
-    extension('relay-extension', 'Relay Extension', '100038', 'Relay', relays(14)),
-    { slug: 'dimmer-extension', name: 'Dimmer Extension', parts: '100029, 100043', letter: 'K', top: [power(['+24V', '+24V', 'GND', 'GND']), blue('Link', ['BU', 'WH']), ...DIMMER], bottom: DIGITAL, arrow: 'Dimmer' },
+    // Wie im Muster: Q1 bis Q8 oben, unten nach Versorgung und Link Q9 bis Q14.
+    { slug: 'relay-extension', name: 'Relay Extension', parts: '100038', letter: 'K', top: relays(8), bottom: [...LINK, ...relays(14, 9)], arrow: 'Relay' },
+    { slug: 'dimmer-extension', name: 'Dimmer Extension', parts: '100029, 100043', letter: 'K', top: DIMMER, bottom: [power(['+24V', '+24V', 'GND', 'GND']), blue('Link', ['BU', 'WH']), ...DIGITAL], arrow: 'Dimmer' },
     extension('di-extension', 'DI Extension', '100283', 'DI', [green('Digital In 24V', numbered('I', 20))]),
     extension('ai-extension', 'AI Extension', '100471', 'AI', [grey('Analog In', pairs(numbered('AI', 8), ' +', ' -'))]),
     extension('ao-extension', 'AO Extension', '100382', 'AO', [grey('Analog Out', numbered('AQ', 4))]),
     extension('air-base-extension', 'Air Base Extension', '100114', 'Air'),
-    { slug: 'multi-extension-air', name: 'Multi Extension Air', parts: '100116', letter: 'K', top: SUPPLY, bottom: [green('Digital In', numbered('I', 12)), green('1-Wire', ['DQ', 'GND', 'VDD']), grey('RGBW', ['+', 'W', 'B', 'G', 'R']), 'GND', ...relays(8)], arrow: 'Air' },
+    { slug: 'multi-extension-air', name: 'Multi Extension Air', parts: '100116', letter: 'K', top: [green('Digital In', numbered('I', 12)), green('1-Wire', ['DQ', 'GND', 'VDD']), grey('RGBW', ['+', 'W', 'B', 'G', 'R']), 'GND'], bottom: [...SUPPLY, ...relays(8)], arrow: 'Air' },
     extension('rs485-extension', 'RS485 Extension', '100011', 'RS485', rs485('RS485')),
     extension('modbus-extension', 'Modbus Extension', '100124', 'Modbus', rs485('Modbus')),
     extension('dmx-extension', 'DMX Extension', '100012', 'DMX', serial('DMX', ['DMX -', 'GND', 'DMX +'])),
@@ -135,8 +137,8 @@ export const LOXONE_LIBRARY: SymbolDef[] = [
     { slug: 'touch-pure-co2-tree', name: 'Touch Pure CO2 Tree', parts: '100517, 100518', letter: 'S', top: WIRES, note: COLOURS },
     { slug: 'touch-surface-tree', name: 'Touch Surface Tree', parts: '100284', letter: 'S', top: WIRES, note: COLOURS },
     { slug: 'nfc-code-touch-tree', name: 'NFC Code Touch Tree', parts: '100480, 100481', letter: 'S', top: WIRES },
-    // Oben die Netzwerkadern, unten Tree (weiss, grün) und Versorgung (weiss, orange).
-    { slug: 'intercom', name: 'Intercom', parts: '100484, 100485', letter: 'S', top: [grey('LAN', ['TX-', 'TX+', 'RX-', 'RX+'])], bottom: [tree(['WH', 'GN']), power(['WH', 'OG'])] },
+    // Oben Tree (weiss, grün) und Versorgung (weiss, orange), unten die Netzwerkadern.
+    { slug: 'intercom', name: 'Intercom', parts: '100484, 100485', letter: 'S', top: [tree(['WH', 'GN']), power(['WH', 'OG'])], bottom: [grey('LAN', ['TX-', 'TX+', 'RX-', 'RX+'])] },
     { slug: 'presence-sensor-tree', name: 'Präsenzmelder Tree', parts: '100422, 100423', letter: 'B', top: [power(['24V', 'GND']), tree(['G', 'W'])] },
     { slug: 'flush-presence-sensor-tree', name: 'Präsenzmelder Tree Einbau', parts: '100466, 100467', letter: 'B', top: [power(), tree(['GN', 'WH/GN'])] },
     { slug: 'room-comfort-sensor-tree', name: 'Raumklimasensor Tree', parts: '100276, 100277', letter: 'B', top: WIRES },

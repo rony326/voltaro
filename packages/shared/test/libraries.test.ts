@@ -52,11 +52,11 @@ describe('Gerätekasten und Herstellerbibliotheken', () => {
     const link = ['+24V', 'GND', 'BU', 'WH'];
     const numbered = (prefix: string, n: number) => Array.from({ length: n }, (_, i) => `${prefix}${i + 1}`);
     const pairs = (n: number) => numbered('Q', n).flatMap((q) => [`${q}.1`, `${q}.2`]);
-    expect(pins('relay-extension')).toEqual([...link, ...pairs(14)]);
-    expect(pins('miniserver')).toEqual(['+24V', 'GND', 'BU', 'WH', 'GN', 'WH', 'LAN', ...numbered('I', 8), ...numbered('AI', 4), ...pairs(8)]);
-    expect(pins('dimmer-extension')).toEqual(['+24V', '+24V', 'GND', 'GND', 'BU', 'WH', ...['1', '2', '3', '4'].flatMap((n) => ['L', 'N', 'N', `AQ${n}`]), '+24 out', ...numbered('I', 8), 'GND']);
-    expect(pins('knx-extension')).toEqual([...link, 'KNX+', 'KNX-']);
-    expect(pins('rs232-extension')).toEqual([...link, 'Rx', 'GND', 'Tx']);
+    expect(pins('relay-extension')).toEqual([...pairs(8), ...link, ...pairs(14).slice(16)]);
+    expect(pins('miniserver')).toEqual(['+24V', 'GND', 'BU', 'WH', 'GN', 'WH', ...numbered('I', 8), ...numbered('AI', 4), 'LAN', ...pairs(8)]);
+    expect(pins('dimmer-extension')).toEqual([...['1', '2', '3', '4'].flatMap((n) => ['L', 'N', 'N', `AQ${n}`]), '+24V', '+24V', 'GND', 'GND', 'BU', 'WH', '+24 out', ...numbered('I', 8), 'GND']);
+    expect(pins('knx-extension')).toEqual(['KNX+', 'KNX-', ...link]);
+    expect(pins('rs232-extension')).toEqual(['Rx', 'GND', 'Tx', ...link]);
     expect(pins('wallbox-11kw-tree')).toEqual(['PE', 'N', 'L1', 'L2', 'L3', '+24V', 'GND', 'GN', 'WH', 'A', 'B']);
     expect(pins('energy-meter-3-phase-tree')).toEqual(['L1', 'L2', 'L3', 'N', '+24V', 'GND', 'GN', 'WH', 'L1', 'L2', 'L3', 'N']);
     expect(pins('remote-air')).toEqual([]);

@@ -43,6 +43,9 @@ const PATTERN = {
   arrowSize: 340, arrowHalf: 300, tagSize: 300, nameSize: 170,
 };
 
+/** `a` und `b` sind die Klemmen `….1` und `….2` desselben Ausgangs. */
+const isPair = (a: string, b: string | undefined) => { const m = /^(.+)\.1$/.exec(a); return !!m && b === `${m[1]}.2`; };
+
 /** Schriftgrösse eines waagrechten Anschlussnamens: wie im Muster 1,4 mm, längere kleiner, damit sie ins Raster passen. */
 const pinSize = (name: string) => (name.length <= 4 ? 140 : name.length === 5 ? 120 : Math.max(70, Math.min(98, Math.floor(480 / textWidth(name, 1)))));
 
@@ -52,11 +55,21 @@ export function deviceBox(input: BoxInput): SymbolDef {
   const pattern = input.groups !== undefined;
   const longest = (names: string[]) => Math.max(0, ...names.map((n) => textWidth(n, SIZE)));
   const inner = { top: up(longest(sides.top) + 200), bottom: up(longest(sides.bottom) + 200), left: up(longest(sides.left) + 200), right: up(longest(sides.right) + 200) };
-  const width = up(Math.max(
-    Math.max(sides.top.length, sides.bottom.length) * PITCH + PITCH,
-    (sides.left.length ? inner.left : 0) + (sides.right.length ? inner.right : 0) + textWidth(input.name, 250) + 400, 4000,
-  ));
-  const height = up(Math.max(inner.top + inner.bottom + 1000, Math.max(sides.left.length, sides.right.length) * PITCH + (sides.top.length ? inner.top : 0) + (sides.bottom.length ? inner.bottom : 0) + PITCH));
+  /** Breite des Pfeilschilds samt Rand. */
+  const arrowWidth = input.arrow === undefined ? 0 : Math.ceil((400 + textWidth(input.arrow.slice(0, 40), PATTERN.arrowSize) + 350) / 50) * 50;
+  const slots = Math.max(sides.top.length, sides.bottom.length);
+  const contacts = !!input.contactsBetween && [sides.top, sides.bottom].some((names) => names.some((n, i) => isPair(n, names[i + 1])));
+  const width = pattern
+    // Muster: Anschlüsse ab 5 mm im 5-mm-Raster, mindestens 25 mm, das Pfeilschild passt hinein.
+    ? Math.ceil(Math.max(slots * PITCH + PITCH, 2500, arrowWidth + GRID) / PITCH) * PITCH
+    : up(Math.max(
+      Math.max(sides.top.length, sides.bottom.length) * PITCH + PITCH,
+      (sides.left.length ? inner.left : 0) + (sides.right.length ? inner.right : 0) + textWidth(input.name, 250) + 400, 4000,
+    ));
+  const height = pattern
+    // Muster: 32,5 mm, mit Schliesser-Zeichen 40 mm.
+    ? Math.max(contacts ? 4000 : 3250, Math.max(sides.left.length, sides.right.length) * PITCH + 2 * PATTERN.busyTop)
+    : up(Math.max(inner.top + inner.bottom + 1000, Math.max(sides.left.length, sides.right.length) * PITCH + (sides.top.length ? inner.top : 0) + (sides.bottom.length ? inner.bottom : 0) + PITCH));
   const [x, y] = [-up(width / 2), -up(height / 2)];
   const name = input.name.slice(0, 100);
   const geometry: Shape[] = [
@@ -66,11 +79,21 @@ export function deviceBox(input: BoxInput): SymbolDef {
       : { t: 'text', at: [x + width / 2, y + (sides.top.length ? inner.top : 0) + 400].map(Math.round) as Pt, text: name, size: 250, anchor: 'middle' },
   ];
   const first = (count: number, length: number) => Math.round((length - (count - 1) * PITCH) / 2 / GRID) * GRID;
-  const sideStart = y + (sides.top.length ? inner.top : 0) + PITCH;
+  /**
+   * Muster: Eine Reihe aus genau einer Gruppe (etwa ein Bus) steht mittig, alle übrigen beginnen 5 mm vom linken Rand.
+   * Ohne Muster stehen alle Reihen mittig.
+   */
+  const start = (side: 'top' | 'bottom') => {
+    const count = sides[side].length;
+    if (!pattern) return first(count, width);
+    const own = input.groups!.filter((g) => g.side === side);
+    return own.length === 1 && own[0]!.from === 0 && own[0]!.count >= count && count < slots ? first(count, width) : PITCH;
+  };
+  const sideStart = pattern ? y + PATTERN.busyTop + PITCH : y + (sides.top.length ? inner.top : 0) + PITCH;
   /** Lage des `i`-ten Anschlusses einer Seite, auf dem Rand. */
   const edgeAt = (side: Side, i: number): Pt => {
-    if (side === 'top') return [x + first(sides.top.length, width) + i * PITCH, y];
-    if (side === 'bottom') return [x + first(sides.bottom.length, width) + i * PITCH, y + height];
+    if (side === 'top') return [x + start('top') + i * PITCH, y];
+    if (side === 'bottom') return [x + start('bottom') + i * PITCH, y + height];
     return [side === 'left' ? x : x + width, sideStart + i * PITCH];
   };
   /** Einheitsvektor vom Rand nach innen. */
@@ -137,8 +160,7 @@ export function deviceBox(input: BoxInput): SymbolDef {
       const names = sides[side];
       const base = side === 'top' ? y + PATTERN.contactTop : y + height - PATTERN.contactBottom;
       names.forEach((n, i) => {
-        const pair = /^(.+)\.1$/.exec(n);
-        if (!pair || names[i + 1] !== `${pair[1]}.2`) return;
+        if (!isPair(n, names[i + 1])) return;
         const [p1, p2] = [edgeAt(side, i)[0], edgeAt(side, i + 1)[0]];
         geometry.push({ t: 'line', pts: [[p1 - 20, base], [p1 + 130, base], [p1 + 350, base - 140]] }, { t: 'line', pts: [[p2 - 140, base], [p2 + 20, base]] });
       });
@@ -148,9 +170,10 @@ export function deviceBox(input: BoxInput): SymbolDef {
   if (input.arrow !== undefined) {
     const text = input.arrow.slice(0, 40);
     const right = x + width;
-    const from = Math.max(x + 200, right - Math.ceil((400 + textWidth(text, PATTERN.arrowSize) + 350) / 50) * 50);
+    const from = Math.max(x + 200, right - arrowWidth);
     const band = [y + (sides.top.length ? PATTERN.busyTop : 0), y + height - (sides.bottom.length ? PATTERN.busyBottom : 0)];
-    const middle = Math.round((band[0]! + band[1]!) / 2 / 10) * 10;
+    // Mittig wie im Muster, aber nie über Anschlussnamen und Gruppen.
+    const middle = Math.min(Math.max(Math.round((y + height / 2) / 10) * 10, band[0]! + PATTERN.arrowHalf), band[1]! - PATTERN.arrowHalf);
     // In niedrigen Kästen wird das Schild kleiner, damit es keine Gruppennamen überdeckt.
     const h = Math.max(150, Math.min(PATTERN.arrowHalf, Math.floor((band[1]! - band[0]!) / 2 / 10) * 10));
     const size = Math.round((PATTERN.arrowSize * h) / PATTERN.arrowHalf);

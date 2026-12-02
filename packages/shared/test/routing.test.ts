@@ -7,7 +7,7 @@ describe('Merker «selbsttätig geführt», Schemaversion 11', () => {
   it('liest Version 10 unverändert, Leitungen ohne Merker', () => {
     const { docs } = S.readProjectFile(new Uint8Array(fs.readFileSync(new URL('./fixtures/v10.voltaro', import.meta.url))));
     const index = S.readIndex(docs.index);
-    expect([index.invalid, index.schemaVersion]).toEqual([[], 11]);
+    expect([index.invalid, index.schemaVersion]).toEqual([[], S.SCHEMA_VERSION]);
     let wires = 0;
     for (const page of docs.pages.values()) {
       const model = S.readPage(page);

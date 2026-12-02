@@ -55,7 +55,7 @@ test('Klemmenplan entsteht aus der Zeichnung; Umnummerieren wirkt in beide Richt
   // Automatische neu nummerieren, von Hand gesetzte bleiben.
   await dialog.getByRole('button', { name: 'Klemmen neu nummerieren: Vorschau' }).click();
   await dialog.getByRole('region', { name: 'Vorschau' }).getByRole('button', { name: /übernehmen/ }).click();
-  const numbers = () => dialog.getByTestId('terminal-row').locator('input:not([type=checkbox])').evaluateAll((l) => l.map((i) => (i as HTMLInputElement).value));
+  const numbers = () => dialog.getByTestId('terminal-row').locator('input[aria-label^="Klemme "]').evaluateAll((l) => l.map((i) => (i as HTMLInputElement).value));
   await expect.poll(async () => (await numbers()).includes('7') && (await numbers()).includes('L1')).toBe(true);
   expect(new Set(await numbers()).size).toBe(4);
   const [download] = await Promise.all([b.waitForEvent('download'), dialog.getByRole('link', { name: 'PDF Klemmenplan' }).click()]);

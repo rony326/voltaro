@@ -59,8 +59,9 @@ export const KINDS = {
   cables: { doc: 'index', mv: ['tag'], plain: z.looseObject({ order, deletedAt, type: z.string().max(100) }) },
   cores: { doc: 'index', mv: ['name'], plain: z.looseObject({ order, deletedAt, cableId: z.uuid(), color: z.string().max(20), crossSection: z.string().max(20) }) },
   /** Klemmen einer Leiste; die Leiste selbst ist ein Betriebsmittel. */
+  /** `purpose`: eigener Verwendungszweck; leer gilt der des Schutzorgans, an dem die Klemme hängt (`refs/`). */
   terminals: {
-    doc: 'loc', mv: ['number'],
+    doc: 'loc', mv: ['number', 'purpose'],
     plain: z.looseObject({ order, deletedAt, stripId: z.uuid(), kind: z.enum(TERMINAL_KINDS), level: z.number().int().min(0).max(4), reserve: z.boolean(), bridge: z.string().max(64).nullish() }),
   },
   devices: { doc: 'loc', mv: ['tag', 'label', 'type', 'purpose', 'manufacturer', 'article', 'busAddress', 'busLine', 'rating'], plain: z.looseObject({ deletedAt }) },
@@ -105,5 +106,5 @@ export const isMvField = (kind: EntityKind, field: string) => mvFields(kind).inc
  */
 export const isLazyField = (kind: EntityKind, field: string) =>
   (kind === 'placements' && isMvField(kind, field)) || (kind === 'devices' && (DEVICE_DATA as readonly string[]).includes(field))
-  || (kind === 'locations' && (SITE_FIELDS as readonly string[]).includes(field));
+  || (kind === 'locations' && (SITE_FIELDS as readonly string[]).includes(field)) || (kind === 'terminals' && field === 'purpose');
 export const mvEntries = z.array(mvEntrySchema);

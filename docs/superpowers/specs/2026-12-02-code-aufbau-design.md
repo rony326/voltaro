@@ -39,3 +39,11 @@ Nur der Aufbau ändert sich, nicht das Verhalten: keine neue Funktion, keine Sch
 
 - Eigener Worktree (`voltaro-aufbau`, Zweig `aufbau`), kleine Commits, je Schritt `npm run check` und alle Unit-Tests.
 - Am Ende alle Browsertests, `extract-compat` und Leistungsmessung (`scripts/make-large.ts` bzw. Messskripte) vorher und nachher.
+
+## Umgesetzt
+
+Am 02.12.2026 auf dem Zweig `aufbau` (Worktree `voltaro-aufbau`).
+
+- **`refs.ts`** (960 → 15 Zeilen, nur noch Eingang): `refs/extract.ts`, `types.ts`, `resolver.ts`, `context.ts`, `rails.ts`, `wires.ts`, `annotations.ts`, `issues.ts`, `renumber.ts` (je 50 bis 340 Zeilen). Gegenüber dem Entwurf kam `context.ts` dazu: die gemeinsame Grundlage (Blattreihenfolge, Darstellungen je Betriebsmittel, Verweistexte, Anschlussnamen), auf der die übrigen Teile aufbauen. Die Teile greifen nicht in den Resolver; was dessen Zustand pflegt, bleibt dort als Methode: Kontaktdoppel und Prüfungen des Index bietet er den Teilen über das Kontextobjekt an, die Klemmen je Leiste nutzt er nur selbst.
+- **`Canvas.tsx`** (670 → 413 Zeilen): `gestures.ts` (mit eigenem Test), `useViewport.ts`, `useWireTool.ts`, `useEditorKeys.ts`, `Overlay.tsx`. Fadenkreuz, Schienen-Griffe und Auswahlrahmen bleiben in `Canvas.tsx`, weil sie an dessen Gesten hängen.
+- **Geprüft:** `npm run check`, alle Unit-Tests, alle 91 Browsertests; Fingerabdrücke aller Ergebnisse von `resolveProject` (Hinweise, Beschriftungen, Leitungsziele, Adern, Schienen, Klemmenpläne, Dokumentation, Neunummerierung) auf Beispielprojekt, `v8`, `v9` und einem Projekt mit 500 Seiten vorher und nachher gleich; Laufzeit unverändert (grosses Projekt: Schritt 120 ms, ganze Auswertung 226 statt 246 ms, im Rauschen). Öffentliche Schnittstelle von `refs.ts` gleich (13 Werte, 17 Typen).

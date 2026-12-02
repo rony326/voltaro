@@ -40,3 +40,14 @@ den Auftraggeber vor dem Commit.
 - Arbeit im eigenen Worktree `voltaro-symbole` auf Zweig `symbole` (ab `4cc808a`), weil im Hauptordner eine andere
   Sitzung arbeitet.
 - Doku (Anzahl Symbole) und PLAN §13 nachführen.
+
+## Korrekturen nach den Schulunterlagen (02.12.2026, freigegeben)
+
+- Taster: Betätigung «E» (Drücken) statt ⊢; Version +1.
+- Thermokontakt mit Haken entfällt. Dafür Überlastrelais-Kontakt Öffner 95/96 und Schliesser 97/98: Rechteckhöcker
+  durchgezogen am Schaltstück (TBZ-Schema).
+- Druck-, Temperatur-, Strömungsschalter heissen Wächter und tragen «p>», «ϑ>», «v>» im Kästchen.
+- Schwimmerschalter nach TBZ: kleiner Kreis kurz am Schaltstück, ohne Wirklinie; Schliesser und Öffner.
+- Neu: Näherungsschalter (Raute mit Strich), magnetisch (Balken davor), Remanenzrelais (Zusatzfeld mit Schrägstrich).
+- Dreh- und Schlüsselschalter bzw. -taster zusätzlich mit Wechselkontakt 11/12/14 (`*-w`), Auftraggeber 02.12.2026.
+- Dreh- und Schlüsselbetätigung als Wahlschalter mit Mittelstellung «1-0-2» und «Hand-0-Auto», rastend und tastend (8 Symbole), nach S2 im TBZ-Schema (Korrektur des Auftraggebers: Kontakt von oben): Zuleitung 11 oben, Schaltstück in Stellung 0 frei, Festkontakt 12 links (Stellung 1/H) und 14 rechts (Stellung 2/A), Stellungsanzeige «\ ↓ /» auf der Wirklinie. Anschlussnummern eigener Vorschlag.

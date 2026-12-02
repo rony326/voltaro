@@ -197,11 +197,11 @@ describe('Schienensätze', () => {
     expect(() => place(p, page, [entry], 3100)).toThrow();
     expect([potentials(p), rails(page), S.readIndex(p.index).railSets.size]).toEqual([[], [], 0]);
   });
-  it('Platzieren: Abstand 7,5 mm, seitlich Platz für den Verweistext', () => {
+  it('Platzieren: Abstand 5 mm, seitlich Platz für den Verweistext', () => {
     const p = plant(), page = p.page(p.s1, '1');
     const { ids } = place(p, page, builtIn(p, '3L+N').entries);
-    expect(S.RAIL_PITCH).toBe(750);
-    expect(rails(page).map((r) => [r.id, r.y, r.x1, r.x2])).toEqual([3000, 3750, 4500, 5250].map((y, i) => [ids[i], y, 3500, 39500]));
+    expect(S.RAIL_PITCH).toBe(500);
+    expect(rails(page).map((r) => [r.id, r.y, r.x1, r.x2])).toEqual([3000, 3500, 4000, 4500].map((y, i) => [ids[i], y, 3500, 39500]));
     expect(rails(page).map((r) => S.readIndex(p.index).potentials.get(r.potentialId)!.name.value)).toEqual(['L1', 'L2', 'L3', 'N']);
     expect(potentials(p).find((x) => x.name.value === 'N')).toMatchObject({ style: 'dash', tap: 'dot' });
     const small = p.page(p.s1, '2');
@@ -270,18 +270,18 @@ describe('Schienensätze', () => {
     const b = S.railBounds('A4P');
     expect(b).toEqual({ x1: 3500, x2: 27000, top: 2000, bottom: 38750 });
     // DALI hat bei 25000 auf dem hohen Blatt Platz und bleibt; die Länge wird gekürzt.
-    expect(rails(to).map((r) => [r.y, r.x1, r.x2])).toEqual([3000, 3750, 4500, 5250, 25000, 25750].map((y) => [y, 3500, 27000]));
+    expect(rails(to).map((r) => [r.y, r.x1, r.x2])).toEqual([3000, 3500, 4000, 4500, 25000, 25500].map((y) => [y, 3500, 27000]));
     expect(S.copyRails(from.doc, p.page(p.s1, '3').doc, A, 'A3L').ids).toHaveLength(6);
   });
   it('mit «Zeile mittig» liegt der ganze Satz mittig in der Zeile unter dem Zeiger', () => {
     // A3 quer, 6 Zeilen: Zeile B von 57 bis 99 mm, Mitte 78 mm.
     const top = (count: number, y: number) => S.railSetY('A3L', count, y, 6);
     for (const y of [5700, 6000, 9890]) {
-      expect(top(5, y)).toBe(6250); // Mitte 77,5 mm
-      expect(top(2, y)).toBe(7500); // Mitte 78,75 mm
+      expect(top(5, y)).toBe(6750); // Mitte 77,5 mm
+      expect(top(2, y)).toBe(7500); // Mitte 77,5 mm
       expect(top(1, y)).toBe(7750);
     }
-    expect(top(5, 9900)).toBe(10500);
+    expect(top(5, 9900)).toBe(11000);
     // Innerhalb der Zeichenfläche, auch wenn der Satz höher als der Abstand zum Rand ist.
     const b = S.railBounds('A3L');
     expect(top(10, 0)).toBe(b.top);

@@ -1,27 +1,17 @@
 import { useState } from 'react';
 import {
-  deviceBox, hash, importSvg, LIBRARY, newId, snap, symbolFunction, symbolSchema, T, type Dir, type Pin, type Pt, type SymbolShape as Shape, type SymbolDef, type SymbolFunction,
+  deviceBox, hash, importSvg, LIBRARY, newId, snap, symbolSchema, T, type Dir, type Pt, type SymbolDef, type SymbolFunction,
 } from '@voltaro/shared';
 import { api, errorText } from './api';
 import { Shapes } from './editor/elements';
 import { viewBox } from './editor/Palette';
 import type { LibraryInfo } from './Libraries';
 import type { ProjectSession } from './session';
+import { buildSymbol as build, draftFromBox, draftFromSymbol, emptyDraft as empty, symbolId, type Draft } from './symbol-draft';
 
 type Draw = 'line' | 'rect' | 'circle' | 'text' | 'pin';
 const AREA = 6000, FINE = 50;
 const ROLES: SymbolFunction[] = ['other', 'coil', 'contact', 'terminal', 'link', 'view'];
-
-interface Draft { key: string; name: string; category: string; letter: string; role: SymbolFunction; geometry: Shape[]; pins: Pin[]; labels: boolean; source: string; license: string; author: string }
-const empty = (): Draft => ({ key: hash(newId()), name: '', category: 'Eigene Symbole', letter: 'K', role: 'other', geometry: [], pins: [], labels: false, source: 'Eigene Zeichnung', license: 'proprietär', author: '' });
-
-/** Die Funktion steckt im Bibliotheksteil der Kennung, damit die Auswertung sie kennt. */
-const symbolId = (d: Draft) => `eigen${d.role === 'other' ? '' : `-${d.role}`}:${d.key}`;
-const build = (d: Draft): SymbolDef => ({
-  format: 1, id: symbolId(d), version: 1, name: d.name.trim(), category: d.category.trim(), letter: d.letter.trim(), geometry: d.geometry, pins: d.pins, ...(d.labels ? { pinLabels: 'none' as const } : {}),
-  tagAt: { at: [Math.min(0, ...d.geometry.flatMap((s) => (s.t === 'line' ? s.pts.map((p) => p[0]) : s.t === 'circle' ? [s.c[0] - s.r] : []))) - 100, 0], anchor: 'end' },
-  source: d.source, license: d.license, author: d.author, review: 'unverified',
-});
 
 export function SymbolEditor({ libraries, onSaved, session }: { libraries: LibraryInfo[]; onSaved: () => Promise<void>; session: ProjectSession }) {
   const [draft, setDraft] = useState<Draft>(empty);
@@ -79,7 +69,7 @@ export function SymbolEditor({ libraries, onSaved, session }: { libraries: Libra
   const generate = () => {
     const names = (v: string) => v.split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 100);
     const made = deviceBox({ id: symbolId(draft), name: draft.name.trim() || T.deviceBoxTool, category: draft.category, letter: draft.letter, top: names(box.top), bottom: names(box.bottom), left: names(box.left), right: names(box.right) });
-    update({ geometry: made.geometry, pins: made.pins, labels: true, name: made.name });
+    update(draftFromBox(made));
   };
   const save = async () => {
     const parsed = symbolSchema.safeParse(build(draft));
@@ -93,7 +83,7 @@ export function SymbolEditor({ libraries, onSaved, session }: { libraries: Libra
   /** Vorhandene Symbole als Ausgangspunkt: aus dem Projekt oder der Grundbibliothek, bei eigenen unter gleicher Kennung. */
   const open = (s: SymbolDef) => {
     const own = /^eigen(-\w+)?:/.test(s.id);
-    update({ key: own ? s.id.split(':')[1]! : hash(newId()), name: s.name, category: s.category, letter: s.letter, role: symbolFunction(s), geometry: s.geometry, pins: s.pins, labels: s.pinLabels === 'none', source: s.source, license: s.license, author: s.author });
+    update(draftFromSymbol(s, own ? s.id.split(':')[1]! : hash(newId())));
     setSearch('');
   };
   const sources = search ? LIBRARY.filter((s) => s.name.toLowerCase().includes(search.toLowerCase())).slice(0, 8) : [];

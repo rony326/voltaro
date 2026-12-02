@@ -231,6 +231,27 @@ export interface DocOptions {
   legend?: string;
   /** Ausgabe ohne Farben: Das Blatt «Farben» nennt statt der Muster die Kürzel. Alles Übrige färbt der Zeichner um. */
   blackWhite?: boolean;
+  /** QR-Codes für die Schrankdeckblätter, Schlüssel ist die Schrank-ID. Das Gesamtdeckblatt trägt keinen. */
+  qr?: Record<Id, QrCode>;
+}
+
+/** Fertig berechnetes QR-Raster, zeilenweise: `dark.length === size * size`. */
+export interface QrCode { size: number; dark: boolean[] }
+
+/** Dunkle Module als gefüllte Rechtecke, benachbarte Module einer Zeile zu einem Rechteck zusammengefasst. */
+function qrShapes(qr: QrCode, left: number, top: number, module: number): Shape[] {
+  const shapes: Shape[] = [];
+  for (let row = 0; row < qr.size; row++) {
+    let col = 0;
+    while (col < qr.size) {
+      if (!qr.dark[row * qr.size + col]) { col++; continue; }
+      const start = col;
+      while (col < qr.size && qr.dark[row * qr.size + col]) col++;
+      const x0 = left + start * module, x1 = left + col * module, y0 = top + row * module, y1 = y0 + module;
+      shapes.push({ t: 'line', closed: true, fill: true, pts: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]] });
+    }
+  }
+  return shapes;
 }
 
 interface Pending { part: DocPart; format: PageFormat; name: string; number: string; pageId?: Id; paths?: number; body: (title: TitleInfo) => SheetDrawing }
@@ -247,7 +268,7 @@ function tableSheets(part: DocPart, format: PageFormat, name: string, short: str
   }));
 }
 
-function cover(projectName: string, heading: string, subtitle: string, fields: Record<string, string>, logo: Logo | null): Pending {
+function cover(projectName: string, heading: string, subtitle: string, fields: Record<string, string>, logo: Logo | null, qr?: QrCode): Pending {
   const labels: Record<string, string> = { ...FIELD_LABELS, ...SITE_LABELS };
   return {
     part: 'cover', format: 'A3L', name: 'Deckblatt', number: 'D1',
@@ -263,6 +284,13 @@ function cover(projectName: string, heading: string, subtitle: string, fields: R
         shapes.push({ t: 'text', at: [x, y], text: labels[key] ?? key, size: 350, anchor: 'start' });
         shapes.push({ t: 'text', at: [x + Math.max(5000, textWidth(labels[key] ?? key, 350) + 400), y], text: wrapText(value, 11000, 400, 1)[0] ?? '', size: 400, anchor: 'start' });
       });
+      if (qr && qr.size > 0 && qr.dark.length === qr.size * qr.size) {
+        // Mindestens 25 mm Kantenlänge; die Ruhezone von 4 Modulen bleibt frei (Rahmen und Text liegen weiter weg).
+        const module = Math.max(100, Math.ceil(2500 / qr.size));
+        const edge = qr.size * module, left = 38000 - edge, top = 25500 - edge;
+        shapes.push(...qrShapes(qr, left, top, module));
+        shapes.push({ t: 'text', at: [left + edge / 2, 25500 + 4 * module + 500], text: T.qrCaption, size: 350, anchor: 'middle' });
+      }
       return framed('A3L', title, shapes, logo ? [fitImage(logo, 4000, 2500, 12000, 4500)] : []);
     },
   };
@@ -292,7 +320,7 @@ export function buildDocumentation(context: DocContext, options: DocOptions = {}
   const documents = cabinets.map((cabinet) => {
     const { location } = cabinet;
     const before: Pending[] = [], content: Pending[] = [];
-    if (parts.has('cover')) before.push(cover(projectName, `${cabinet.plant.tag.value}${location.tag.value} ${location.name.value}`, cabinet.plant.name.value, fieldValues(indexDoc, location.id), logo));
+    if (parts.has('cover')) before.push(cover(projectName, `${cabinet.plant.tag.value}${location.tag.value} ${location.name.value}`, cabinet.plant.name.value, fieldValues(indexDoc, location.id), logo, options.qr?.[location.id]));
     if (parts.has('revisions')) {
       const revisions = readRevisions(indexDoc, location.id);
       if (revisions.length) content.push(...tableSheets('revisions', 'A3L', PART_NAMES.revisions, 'R', {

@@ -176,6 +176,7 @@ export const T = {
   refFormat: 'Verweisformat', refFormatNames: { '.': '13.1 (Seite.Pfad)', '/': '13/1 (Seite/Pfad)' },
   /** Projekteinstellung `wireCodes`. */
   wireCodes: 'Farbkürzel anzeigen',
+  qrCaption: 'Aktuelles PDF: Code scannen',
   colorTable: 'Farben', secondColor: 'Zweite Farbe', colorUsage: 'Nutzung', colorCode: 'Kürzel', applyColorTemplate: 'Standardtabelle übernehmen',
   colorUsageHint: 'Die Angaben zur Nutzung sind gegen keine Norm geprüft.',
   newColorCode: 'Neues Kürzel', newColorValue: 'Neuer Farbwert', newColorUsage: 'Neue Nutzung', addColor: 'Farbe anlegen',

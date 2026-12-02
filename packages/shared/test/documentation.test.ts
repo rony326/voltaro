@@ -42,7 +42,55 @@ function plant() {
   const setting = (key: string, value: unknown) => S.setSetting(index, A, key, value);
   return { index, s1, s2, page, context, setting };
 }
+const T_QR = S.T.qrCaption;
 const texts = (sheet: S.Sheet) => sheet.draw().shapes.flatMap((s) => (s.t === 'text' ? [s.text] : []));
+
+describe('QR-Code auf dem Deckblatt', () => {
+  const qr = (): S.QrCode => {
+    const size = 21, dark = new Array<boolean>(size * size).fill(false);
+    const set = (x: number, y: number) => { dark[y * size + x] = true; };
+    for (let i = 0; i < 7; i++) { set(i, 0); set(i, 6); set(0, i); set(6, i); }
+    set(8, 8); set(9, 8); set(10, 8); set(12, 15); set(20, 20);
+    return { size, dark };
+  };
+  const code = qr();
+  const darkCount = code.dark.filter(Boolean).length;
+  const filled = (sheet: S.Sheet) => sheet.draw().shapes.flatMap((s) => (s.t === 'line' && s.closed && s.fill && s.pts.length === 4 ? [s.pts] : []));
+  // Rechtecke des Codes: nur kleine gefüllte Vierecke (Rahmen und Schriftfeld sind nicht gefüllt oder gross).
+  const rects = (sheet: S.Sheet) => filled(sheet).map((pts) => {
+    const xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]);
+    return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
+  });
+  it('Deckblatt zeichnet den QR-Code', () => {
+    const p = plant();
+    const [cover] = S.buildDocumentation(p.context(), { locations: [p.s1.id], qr: { [p.s1.id]: code } });
+    const base = rects(S.buildDocumentation(p.context(), { locations: [p.s1.id] })[0]!);
+    const all = rects(cover!);
+    const added = all.filter((r) => !base.some((b) => b.x0 === r.x0 && b.x1 === r.x1 && b.y0 === r.y0 && b.y1 === r.y1));
+    const module = Math.min(...added.map((r) => r.y1 - r.y0));
+    expect(module * 21).toBeGreaterThanOrEqual(2500);
+    const x0 = Math.min(...added.map((r) => r.x0)), y0 = Math.min(...added.map((r) => r.y0));
+    expect(Math.max(...added.map((r) => r.x1)) - x0).toBe(21 * module);
+    expect(added.reduce((sum, r) => sum + (r.x1 - r.x0) * (r.y1 - r.y0), 0)).toBe(darkCount * module * module);
+    const grid = new Set<string>();
+    for (const r of added) for (let x = r.x0; x < r.x1; x += module) for (let y = r.y0; y < r.y1; y += module) grid.add(`${(x - x0) / module},${(y - y0) / module}`);
+    expect(grid.size).toBe(darkCount);
+    code.dark.forEach((d, i) => expect(grid.has(`${i % 21},${Math.floor(i / 21)}`)).toBe(d));
+    expect(added.length).toBeLessThan(darkCount);
+    expect(texts(cover!)).toContain(T_QR);
+  });
+  it('ohne qr oder für anderen Schrank bleibt das Deckblatt unverändert', () => {
+    const p = plant();
+    const plain = S.buildDocumentation(p.context(), { locations: [p.s1.id] })[0]!.draw();
+    expect(S.buildDocumentation(p.context(), { locations: [p.s1.id], qr: {} })[0]!.draw()).toEqual(plain);
+    expect(S.buildDocumentation(p.context(), { locations: [p.s1.id], qr: { [p.s2.id]: code } })[0]!.draw()).toEqual(plain);
+  });
+  it('Gesamtdeckblatt ohne Code', () => {
+    const p = plant();
+    const plain = S.buildDocumentation(p.context())[0]!.draw();
+    expect(S.buildDocumentation(p.context(), { qr: { [p.s1.id]: code, [p.s2.id]: code } })[0]!.draw()).toEqual(plain);
+  });
+});
 
 describe('Betriebsmitteldaten', () => {
   it('verlieren bei gleichzeitigem erstem Setzen nichts und werden beim Kopieren übernommen', () => {

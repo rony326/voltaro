@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import {
   assignContactNames, assignToDevice, deviceChoices, combine, computeNets, CORE_COLORS, createDevice, planContactRenumber, extractFragment, KIND_NAMES, namingFor, orientElements, pathAt, resetLabels, resetRoute, saveMacro, setPlain, suggestTag, symbolLetter, T, takenTags,
   EMPTY_MV, blockMembers, isBlockBox, removeWithBlocks, DEVICE_DATA, setValue, symbolFunction, TAP_STYLES, type Connection, type EntityKind, type Id,
-  channelOf, channelSource, channelsOf, clearChannel, isChannelContactKey, keyOfChannel, setChannel, usedChannels,
+  channelOf, channelSource, channelsFor, channelsOf, channelSymbol, clearChannel, isChannelContactKey, keyOfChannel, setChannel, usedChannels,
 } from '@voltaro/shared';
 import { MvField } from '../MvField';
 import type { ProjectSession, Snapshot } from '../session';
@@ -25,14 +25,18 @@ function PlainInput({ label, value, readOnly, onSave }: { label: string; value: 
 }
 
 /**
- * Kanal eines Kanalkontakts: Liste aus den Anschlüssen des zugeordneten Geräts, belegte mit ihrem Ort. Die Wahl setzt
- * die Anschlussnamen des Kontakts (`setChannel`).
+ * Kanal eines Kontakts: Liste aus den Anschlüssen des zugeordneten Geräts, nur die zum Symbol passenden, belegte mit
+ * ihrem Ort. Die Wahl setzt die Anschlussnamen des Kontakts (`setChannel`). Gewöhnliche Kontakte zeigen das Feld nur an
+ * einem Gerät mit Kanälen; «Kein Kanal» gibt ihnen wieder eine Nummer.
  */
 function ChannelSelect({ session, snap, state, id }: { session: ProjectSession; snap: Snapshot; state: PageState; id: Id }) {
   const placement = state.model.placements.get(id)!;
   const deviceId = placement.deviceId;
-  const channels = deviceId ? channelsOf(channelSource(snap.project, deviceId)?.symbol) : [];
-  if (!deviceId || !channels.length) return <p className="muted" data-testid="channel-none">{T.noChannels}</p>;
+  const all = deviceId ? channelsOf(channelSource(snap.project, deviceId)?.symbol) : [];
+  const channels = channelsFor(all, placement.symbol);
+  const contact = isChannelContactKey(placement.symbol);
+  if (!contact && !all.length) return null;
+  if (!deviceId || !channels.length) return <p className="muted" data-testid="channel-none">{contact ? T.noChannels : T.noFittingChannels}</p>;
   const used = usedChannels(snap.project, deviceId, id);
   const current = channelOf(channels, placement);
   const conflict = Object.values(placement.pinNames ?? {}).some((v) => v.conflict);
@@ -40,7 +44,7 @@ function ChannelSelect({ session, snap, state, id }: { session: ProjectSession; 
     <label className="plain">{T.channel}<select aria-label={T.channel} value={current?.id ?? ''} disabled={snap.readOnly}
       onChange={(e) => {
         const c = channels.find((x) => x.id === e.target.value);
-        session.run(() => (c ? setChannel(state.handle.doc, session.ctx, id, c) : clearChannel(state.handle.doc, session.ctx, id)));
+        session.run(() => (c ? setChannel(state.handle.doc, session.ctx, id, c) : clearChannel(state.handle.doc, session.ctx, id, snap.project)));
       }}>
       <option value="">{current ? T.noChannel : T.chooseChannel}</option>
       {channels.map((c) => { const at = used.get(keyOfChannel(c)); return <option key={c.id} value={c.id}>{T.channelOption(c.label, T.channelKinds[c.kind], at && snap.project.refText(state.page.id, at))}</option>; })}
@@ -134,7 +138,7 @@ export function ElementDetails({ session, snap, state, nav }: { session: Project
             <button className="primary" onClick={renumberContacts}>{T.applyCount(contactPlan.length)}</button>
           </details>}
         </>}
-        {isChannelContactKey(placement.symbol) && <ChannelSelect session={session} snap={snap} state={state} id={id} />}
+        {channelSymbol(placement.symbol) && <ChannelSelect session={session} snap={snap} state={state} id={id} />}
         {symbol && symbolFunction(symbol) === 'link' && <PotentialSelect session={session} snap={snap} state={state} kind="placements" id={id} value={placement.potentialId ?? null} />}
         {device && <details className="device-data" open={dataFields.some((f) => device.data?.[f])}><summary>{T.deviceData}</summary>
           {device && !placement?.terminalId && ratingOptions && <RatingSteps key={`${device.id}${ratingKey}`} symbolKey={ratingKey} value={device.data?.rating?.value ?? ''} used={usedRatingValues} readOnly={readOnly} onSet={(v) => session.run(() => setValue(state.deviceHandle(device.id).doc, session.ctx, { kind: 'devices', id: device.id, field: 'rating' }, v))} />}

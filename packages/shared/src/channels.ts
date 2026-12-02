@@ -1,7 +1,10 @@
 import type * as Y from 'yjs';
-import { run, type AppliedCommand, type CommandContext } from './commands';
+import { combine, run, type AppliedCommand, type CommandContext } from './commands';
+import { assignContactNames, contactNamesFor } from './contacts';
+import { entityMap } from './index-doc';
 import type { Id } from './ids';
 import { flatEntries, resolveMv, type MvValue } from './mv';
+import { readPage } from './page';
 import type { Located, Project } from './refs';
 import { isChannelCarrier, type SymbolDef } from './symbols';
 
@@ -11,15 +14,19 @@ import { isChannelCarrier, type SymbolDef } from './symbols';
  * Ein Kanalkontakt (`basis:kanalkontakt`) ist eine weitere Darstellung desselben Betriebsmittels. Gewählt wird ein Kanal,
  * indem die Anschlussnamen der Darstellung (`pin:1`, `pin:2`) die Namen der Geräteanschlüsse erhalten: Es gibt keine neue
  * Datenstruktur, Spiegel, Rückverweis und Doppelprüfung laufen wie bei Spule und Kontakt in `refs.ts` und `contacts.ts`.
+ * Ebenso wählen Schliesser, Öffner und Wechsler einen passenden Kanal (`channelsFor`); die Wahl ersetzt ihre Nummer.
  */
 export const CHANNEL_CONTACT = 'basis:kanalkontakt';
 export const isChannelContactKey = (key: string): boolean => key.split('@')[0] === CHANNEL_CONTACT;
 
-export type ChannelKind = 'relay' | 'input' | 'analogIn' | 'analogOut' | 'dimmer' | 'dmx';
-/** `pins`: Namen der Geräteanschlüsse, wie sie der Kontakt übernimmt. */
-export interface Channel { id: string; label: string; kind: ChannelKind; pins: string[] }
+export type ChannelKind = 'relay' | 'output' | 'input' | 'analogIn' | 'analogOut' | 'dimmer' | 'dmx';
+/**
+ * `pins`: Namen der Geräteanschlüsse, wie sie der Kontakt übernimmt. `changeover`: Wechsler mit den Klemmen
+ * gemeinsam, Öffner, Schliesser in dieser Reihenfolge.
+ */
+export interface Channel { id: string; label: string; kind: ChannelKind; pins: string[]; changeover?: true }
 
-const KIND_ORDER: ChannelKind[] = ['relay', 'input', 'analogIn', 'analogOut', 'dimmer', 'dmx'];
+const KIND_ORDER: ChannelKind[] = ['relay', 'output', 'input', 'analogIn', 'analogOut', 'dimmer', 'dmx'];
 
 type Rule = { pattern: RegExp; kind: (symbol: SymbolDef) => ChannelKind | null; label?: (id: string) => string };
 
@@ -64,7 +71,25 @@ const DMX4ALL: Rule[] = [
   { pattern: /^(DMX\d+|DMX OUT) ?[+-]$/, kind: dmxKind },
 ];
 
-const RULES: Record<string, Rule[]> = { loxone: LOXONE, dmx4all: DMX4ALL };
+/** Siemens LOGO!: Relais `Qn.1`/`Qn.2`, Transistorausgänge `Qn`, Eingänge `In`. Analogmodule ohne Kanäle. */
+const SIEMENS: Rule[] = [
+  { pattern: /^(Q\d+)\.[12]$/, kind: () => 'relay' },
+  { pattern: /^(Q\d+)$/, kind: () => 'output' },
+  // An den Analogmodulen (AM2) ist `In` ein Stromeingang.
+  { pattern: /^(I\d+)$/, kind: (s) => (s.id.includes('-am2') ? null : 'input') },
+];
+
+/**
+ * WAGO 750: Klemmennummer und Bezeichnung stehen zusammen (`1 DI 1`). Relaisklemmen tragen nur Ziffern: `n3`/`n4`
+ * Schliesser, `n1`/`n2`/`n4` Wechsler (Wechsler erkennt `channelsOf` an den drei Klemmen).
+ */
+const WAGO: Rule[] = [
+  { pattern: /^(?:\d+ )?(DI(?: \d+)?)$/, kind: () => 'input' },
+  { pattern: /^(?:\d+ )?(DO \d+)(?:\.[12])?$/, kind: () => 'output' },
+  { pattern: /^([1-9])[1-4]$/, kind: () => 'relay', label: (n) => `Relais ${n}` },
+];
+
+const RULES: Record<string, Rule[]> = { loxone: LOXONE, dmx4all: DMX4ALL, siemens: SIEMENS, wago: WAGO };
 
 /**
  * Kanäle, deren Anschlussnamen keiner Regel folgen, je Symbol (ohne Fassung), zusätzlich zu den Regeln. Fehlt dem
@@ -93,10 +118,18 @@ const number = (id: string) => { const m = /\d+/.exec(id); return m ? Number(m[0
 /** Farbkanäle in der Reihenfolge R, G, B, W (auch «1 R», «1 G» …); andere bleiben, wie sie am Gerät stehen. */
 const colour = (id: string) => { const m = /(?:^|\s)([RGBW])$/.exec(id); return m ? 'RGBW'.indexOf(m[1]!) : -1; };
 
-/** Kanäle eines Gerätesymbols, nach Art (Relais, Eingänge, Analog, Dimmer, DMX) und Nummer geordnet. */
+const cache = new WeakMap<SymbolDef, Channel[]>();
+
+/** Kanäle eines Gerätesymbols, nach Art (Relais, Ausgänge, Eingänge, Analog, Dimmer, DMX) und Nummer geordnet. */
 export function channelsOf(symbol: SymbolDef | undefined): Channel[] {
-  // Nur Kanalträger: Ein anderes Gerät mit Namen wie Q1.1 (Siemens LOGO!) hätte keinen Spiegel und keinen Rückverweis.
+  // Nur Kanalträger: Ein anderes Gerät mit Relaisklemmen (Waveshare) hätte keinen Spiegel und keinen Rückverweis.
   if (!symbol || !isChannelCarrier(symbol.id)) return [];
+  let result = cache.get(symbol);
+  if (!result) cache.set(symbol, (result = findChannels(symbol)));
+  return result;
+}
+
+function findChannels(symbol: SymbolDef): Channel[] {
   const rules = RULES[symbol.id.split(':')[0]!] ?? [];
   const names = new Set(symbol.pins.map((p) => p.name));
   const found = new Map<string, Channel>();
@@ -116,34 +149,79 @@ export function channelsOf(symbol: SymbolDef | undefined): Channel[] {
   }
   // DMX-Paare mit + auf Anschluss 1 und - auf Anschluss 2, wie am Gerät meist beschriftet.
   for (const c of found.values()) if (c.kind === 'dmx') c.pins.sort((x, y) => Number(x.endsWith('-')) - Number(y.endsWith('-')));
+  // WAGO-Relais: Klemmen aufsteigend; n1/n2/n4 ist ein Wechsler, n3/n4 ein Schliesser, alles andere kein Kanal.
+  if (symbol.id.startsWith('wago:')) for (const c of [...found.values()].filter((x) => x.kind === 'relay')) {
+    c.pins.sort();
+    const digits = c.pins.map((n) => n.slice(-1)).join('');
+    if (digits === '124') c.changeover = true;
+    else if (digits !== '34') found.delete(c.id);
+  }
   return [...found.values()].sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) || number(a.id) - number(b.id) || colour(a.id) - colour(b.id));
 }
 
-/** Anschlussnamen des Kanalkontakts: zwei Klemmen auf `1` und `2`, ein einzelner Anschluss nur auf `1`. */
-export const channelNames = (channel: Channel): Record<string, string> => ({ 1: channel.pins[0] ?? '', 2: channel.pins[1] ?? '' });
+/**
+ * Anschlussnamen eines Kontakts für einen Kanal, je Anschluss-ID des Symbols; `null`, wenn der Kanal nicht zum Symbol
+ * passt. Kanalkontakt: zwei Klemmen auf `1` und `2`, ein einzelner Anschluss nur auf `1`, vom Wechsler gemeinsam und
+ * Schliesser. Schliesser: Relais und Ausgänge mit zwei Klemmen, vom Wechsler gemeinsam und Schliesser. Öffner und
+ * Wechsler: nur Wechslerkanäle.
+ */
+export function channelNames(channel: Channel, symbolKey: string = CHANNEL_CONTACT): Record<string, string> | null {
+  const [a = '', b = '', c = ''] = channel.pins;
+  const no = channel.changeover ? c : b;
+  switch (symbolKey.split('@')[0]) {
+    case CHANNEL_CONTACT: return { 1: a, 2: no };
+    case 'basis:schliesser': return (channel.kind === 'relay' || channel.kind === 'output') && no ? { 13: a, 14: no } : null;
+    case 'basis:oeffner': return channel.changeover ? { 21: a, 22: b } : null;
+    case 'basis:wechsler': return channel.changeover ? { 11: a, 12: b, 14: c } : null;
+    default: return null;
+  }
+}
+
+/** Anschluss-IDs der Symbole, an denen sich ein Kanal wählen lässt. */
+const CHANNEL_PINS: Record<string, string[]> = {
+  [CHANNEL_CONTACT]: ['1', '2'], 'basis:schliesser': ['13', '14'], 'basis:oeffner': ['21', '22'], 'basis:wechsler': ['11', '12', '14'],
+};
+
+/** Symbole, an denen sich ein Kanal wählen lässt. */
+export const channelSymbol = (symbolKey: string): boolean => symbolKey.split('@')[0]! in CHANNEL_PINS;
+
+/** Kanäle, die zum Kontaktsymbol passen. */
+export const channelsFor = (channels: Channel[], symbolKey: string): Channel[] => channels.filter((c) => channelNames(c, symbolKey));
 
 /** Kennung einer Kanalwahl aus den Anschlussnamen: leer, wenn kein Kanal gewählt ist. */
 export const channelKey = (names: (string | undefined)[]): string => [...new Set(names.filter((n): n is string => !!n))].join('/');
 const chosenKey = (l: Located): string => channelKey(['1', '2'].map((pin) => l.placement.pn?.[pin]));
 
-/** Kennung, unter der ein Kanal in `usedChannels` steht. */
-export const keyOfChannel = (channel: Channel): string => channelKey(Object.values(channelNames(channel)));
+/** Kennung, unter der ein Kanal in `usedChannels` und in der Doppelprüfung steht. */
+export const keyOfChannel = (channel: Channel): string => channelKey(channel.pins);
 
-/** Gewählter Kanal einer Darstellung nach ihren aktuellen Anschlussnamen. */
-export function channelOf(channels: Channel[], placement: { pinNames?: Record<string, MvValue> | undefined }): Channel | undefined {
-  const key = channelKey(['1', '2'].map((pin) => placement.pinNames?.[pin]?.value));
-  return key ? channels.find((c) => keyOfChannel(c) === key) : undefined;
+/** Kanal, dessen Namen ein Kontakt trägt: alle Anschlüsse stimmen, ein leerer Name ist ein fehlender. */
+function matching(channels: Channel[], symbolKey: string, name: (pin: string) => string | undefined): Channel | undefined {
+  return channels.find((c) => {
+    const names = channelNames(c, symbolKey);
+    return !!names && Object.entries(names).every(([pin, n]) => (name(pin) ?? '') === n);
+  });
 }
 
-/** Kennung der Kanalwahl eines Kontakts für die Doppelprüfung; leer ohne Wahl. */
+/** Gewählter Kanal einer Darstellung nach ihren aktuellen Anschlussnamen. */
+export function channelOf(channels: Channel[], placement: { symbol: string; pinNames?: Record<string, MvValue> | undefined }): Channel | undefined {
+  return matching(channels, placement.symbol, (pin) => placement.pinNames?.[pin]?.value);
+}
+
+/** Gewählter Kanal eines ausgewerteten Kontakts. */
+export const chosenChannel = (channels: Channel[], l: Located): Channel | undefined => matching(channels, l.placement.s, (pin) => l.placement.pn?.[pin]);
+
+/** Kennung der Kanalwahl eines Kanalkontakts nach seinen Namen, auch ohne passenden Kanal; leer ohne Wahl. */
 export const channelContactKey = (l: Located): string => (isChannelContactKey(l.placement.s) ? chosenKey(l) : '');
 
 /** Belegte Kanäle eines Geräts (Kennung → Kontakt), ohne die Darstellung `except`. Nur lebende Darstellungen zählen. */
 export function usedChannels(project: Project, deviceId: Id, except: Id): Map<string, Located> {
   const result = new Map<string, Located>();
+  const channels = channelsOf(channelSource(project, deviceId)?.symbol);
   for (const l of project.byDevice.get(deviceId) ?? []) {
     if (l.placement.id === except) continue;
-    const key = channelContactKey(l);
+    const chosen = chosenChannel(channels, l);
+    const key = chosen ? keyOfChannel(chosen) : channelContactKey(l);
     if (key && !result.has(key)) result.set(key, l);
   }
   return result;
@@ -159,9 +237,12 @@ export function channelSource(project: Project, deviceId: Id): Located | undefin
  * Gleichzeitige Wahl zweier Personen ergibt einen Konflikt wie bei jedem Mehrwertfeld; eine neue Wahl löst ihn.
  */
 export function setChannel(pageDoc: Y.Doc, ctx: CommandContext, placementId: Id, channel: Channel): AppliedCommand {
+  const symbol = entityMap(pageDoc, 'placements').get(placementId)?.get('symbol');
+  const names = typeof symbol === 'string' ? channelNames(channel, symbol) : null;
   return run(pageDoc, ctx, 'Kanal zuordnen', (r) => {
+    if (!names) return;
     const entity = r.entity('placements', placementId);
-    for (const [pin, name] of Object.entries(channelNames(channel))) {
+    for (const [pin, name] of Object.entries(names)) {
       const current = resolveMv(flatEntries(entity, `pin:${pin}`));
       if (!current.conflict && current.candidates.length && current.value === name && current.mode === 'manual') continue;
       r.mv('placements', placementId, `pin:${pin}`, r.entry(name, 'manual'));
@@ -170,11 +251,19 @@ export function setChannel(pageDoc: Y.Doc, ctx: CommandContext, placementId: Id,
 }
 
 /**
- * «Kein Kanal»: entfernt die Anschlussnamen des Kanalkontakts, er zeigt wieder «?». Ein Schritt, Undo stellt die vorige
- * Wahl wieder her. Ohne Wahl schreibt der Befehl nichts.
+ * «Kein Kanal»: entfernt die Anschlussnamen, der Kanalkontakt zeigt wieder «?». Ein Schliesser, Öffner oder Wechsler
+ * erhält im selben Schritt die nächste freie Nummer des Geräts (dazu `project`). Undo stellt die vorige Wahl wieder her.
+ * Ohne Wahl schreibt der Befehl beim Kanalkontakt nichts.
  */
-export function clearChannel(pageDoc: Y.Doc, ctx: CommandContext, placementId: Id): AppliedCommand {
-  return run(pageDoc, ctx, 'Kanal entfernen', (r) => {
-    for (const pin of ['1', '2']) r.clearFlat('placements', placementId, `pin:${pin}`);
+export function clearChannel(pageDoc: Y.Doc, ctx: CommandContext, placementId: Id, project?: Project): AppliedCommand {
+  const entity = entityMap(pageDoc, 'placements').get(placementId);
+  const raw = entity?.get('symbol');
+  const symbol = typeof raw === 'string' ? raw : CHANNEL_CONTACT;
+  const pins = CHANNEL_PINS[symbol.split('@')[0]!] ?? [];
+  const cleared = run(pageDoc, ctx, 'Kanal entfernen', (r) => {
+    for (const pin of pins) r.clearFlat('placements', placementId, `pin:${pin}`);
   });
+  const deviceId = entity?.get('deviceId');
+  const names = project && typeof deviceId === 'string' ? contactNamesFor(project, deviceId, placementId, symbol, readPage(pageDoc)) : null;
+  return names ? combine('Kanal entfernen', cleared, assignContactNames(pageDoc, ctx, placementId, names)) : cleared;
 }

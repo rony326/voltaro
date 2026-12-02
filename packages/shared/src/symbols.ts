@@ -78,7 +78,7 @@ export function keyFunction(key: string): SymbolFunction {
  * Gerätekästen, deren Kanäle sich Kanalkontakten zuordnen lassen (`channels.ts`). Sie führen wie eine Spule das Gerät an
  * und tragen den Kontaktspiegel; Anschlussnummern 13/14 vergeben sie nur gewöhnlichen Hilfskontakten (`contacts.ts`).
  */
-const CHANNEL_CARRIERS = ['loxone:', 'dmx4all:'];
+const CHANNEL_CARRIERS = ['loxone:', 'dmx4all:', 'siemens:', 'wago:'];
 export const isChannelCarrier = (key: string): boolean => CHANNEL_CARRIERS.some((prefix) => key.startsWith(prefix));
 export const symbolFunction = (symbol: SymbolDef | undefined): SymbolFunction => (symbol ? keyFunction(symbol.id) : 'other');
 

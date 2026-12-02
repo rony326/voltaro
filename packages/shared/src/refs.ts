@@ -13,6 +13,7 @@ import type { Terminal } from './terminals';
 import { symbolLetter } from './fragment';
 import { blockGroups } from './terminal-blocks';
 import { contactDuplicates, isContact } from './contacts';
+import { channelsOf } from './channels';
 
 /** Wird erhöht, wenn sich der Aufbau der Auszüge ändert: Der Server baut sie dann neu. */
 export const EXTRACT_VERSION = 7;
@@ -861,7 +862,9 @@ export class ProjectResolver {
       }
       // Doppelte Anschlussnummern je Gerät; nur Geräte mit Hilfskontakten werden angesehen.
       for (const d of this.contactDirty) {
-        const found = contactDuplicates((byDeviceGet(d) ?? []).filter(isContact));
+        const group = byDeviceGet(d) ?? [];
+        const carrier = group.find((l) => isChannelCarrier(l.placement.s) && channelsOf(l.symbol).length > 0);
+        const found = contactDuplicates(group.filter(isContact), channelsOf(carrier?.symbol));
         if (found) this.contactFound.set(d, found); else this.contactFound.delete(d);
       }
       this.contactDirty.clear();

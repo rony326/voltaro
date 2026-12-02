@@ -5,7 +5,7 @@ import type { Id } from './ids';
 import { flatEntries, resolveMv } from './mv';
 import { readPage, type PageModel } from './page';
 import type { Located, Project } from './refs';
-import { channelContactKey, channelKey, isChannelContactKey } from './channels';
+import { channelContactKey, chosenChannel, isChannelContactKey, keyOfChannel, type Channel } from './channels';
 
 /**
  * Anschlussnummern der Hilfskontakte: Ordnungsziffer des Kontakts am Gerät, dahinter die Funktionsziffer des Symbols
@@ -106,27 +106,27 @@ export function planContactRenumber(project: Project, deviceId: Id): ContactRenu
 
 /**
  * Doppelte Anschlussnummern je Gerät: gemeldet am ersten Kontakt in Blattreihenfolge, der eine Nummer wiederholt.
- * Kanalkontakte zählen mit ihrem ganzen Kanal («Q1.1/Q1.2»): Ein Anschluss zweier Kanäle (COMMON) ist kein Doppel.
+ * Kontakte mit einem Kanal des Geräts (`channels`) zählen mit ihrem ganzen Kanal («Q1.1/Q1.2»): Ein Anschluss zweier
+ * Kanäle (COMMON) ist kein Doppel, ein Schliesser und ein Öffner auf demselben Wechsler sind eines.
  */
-export function contactDuplicates(contacts: Located[]): { at: Located; names: string[] } | null {
-  // Einzelne Anschlussnamen gewöhnlicher Kontakte, gewählte Kanäle und die Namen gewöhnlicher Kontakte als ganzer Kanal.
-  const names = new Set<string>(), channels = new Set<string>(), wholes = new Set<string>(), twice = new Set<string>();
+export function contactDuplicates(contacts: Located[], channels: Channel[] = []): { at: Located; names: string[] } | null {
+  // Einzelne Anschlussnamen gewöhnlicher Kontakte und gewählte Kanäle.
+  const names = new Set<string>(), chosen = new Set<string>(), twice = new Set<string>();
   let at: Located | undefined;
   const hit = (n: string, l: Located) => { twice.add(n); at ??= l; };
   for (const l of contacts) {
-    if (isChannelContactKey(l.placement.s)) {
-      const channel = channelContactKey(l);
-      if (!channel) continue;
-      // Auch ein gewöhnlicher Kontakt mit den Namen des Kanals (Q1.1/Q1.2 oder I2) belegt ihn.
-      if (channels.has(channel) || wholes.has(channel) || names.has(channel)) hit(channel, l);
-      channels.add(channel);
+    const channel = chosenChannel(channels, l);
+    const key = channel ? keyOfChannel(channel) : channelContactKey(l);
+    if (key || isChannelContactKey(l.placement.s)) {
+      if (!key) continue;
+      // Auch ein gewöhnlicher Anschluss mit dem Namen eines Kanals mit einer Klemme (I2) belegt ihn.
+      if (chosen.has(key) || names.has(key)) hit(key, l);
+      chosen.add(key);
       continue;
     }
-    const own = new Set(shownNames(l)), whole = channelKey([...own]);
-    for (const n of own) if (names.has(n) || channels.has(n)) hit(n, l);
-    if (whole.includes('/') && channels.has(whole)) hit(whole, l);
+    const own = new Set(shownNames(l));
+    for (const n of own) if (names.has(n) || chosen.has(n)) hit(n, l);
     for (const n of own) names.add(n);
-    wholes.add(whole);
   }
   return at ? { at, names: [...twice].sort((a, b) => a.localeCompare(b, 'de-CH', { numeric: true })) } : null;
 }

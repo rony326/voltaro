@@ -1022,8 +1022,19 @@ describe('Schienen trennen', () => {
     expect(result.ids).toEqual([ra, rb]);
     expect(potentialOf(b, zero)).toBe(p.potential('0V'));
     expect(S.readPage(b.doc).rails.get(gone)).toBeUndefined();
-    const raw = [...S.readPage(b.doc).rails.values()];
-    expect(raw.every((r) => r.potentialId !== pot)).toBe(true);
+    const raw = S.readEntities(b.doc, 'rails', []).find((e) => e.id === gone)!;
+    expect(raw.plain.deletedAt).not.toBeNull();
+    expect(raw.plain.potentialId).toBe(pot);
+    expect(S.readPage(b.doc).rails.get(rb)!.potentialId).toBe(result.potentialId);
+  });
+
+  it('ignoriert die eigene Seite in `later`', () => {
+    const { p, a, mk } = setup();
+    const ra = mk(a), other = mk(a, '24V DC', 5000);
+    const result = S.splitRailPotential({ indexDoc: p.index, pageDoc: a.doc, later: [a.doc] }, A, ra, 'X');
+    expect(result.ids).toEqual([ra]);
+    expect(potentialOf(a, other)).toBe(S.readPage(a.doc).rails.get(other)!.potentialId);
+    expect(potentialOf(a, other)).not.toBe(result.potentialId);
   });
 
   it('Abgriffe folgen der Schiene', () => {

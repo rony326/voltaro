@@ -40,10 +40,10 @@ Netz, Leitungen mit eigenem Potenzial bleiben stehen und lösen bei Widerspruch 
 
 ## Entwurf
 
-- `splitRail(indexDoc, pageDoc, ctx, railId, name, followingPages?)`:
+- `splitRailPotential({ indexDoc, pageDoc, later }, ctx, railId, name)` (`later`: Seitendokumente der späteren Stromlaufplan-Seiten; die eigene Seite wird ignoriert):
   - legt ein Potenzial mit dem gewünschten Namen an und übernimmt Linienart, Abgriffart und Farbe des bisherigen (Entscheid: so sieht das zweite Netzteil zuerst gleich aus; Farbe lässt sich danach ändern). [V]
-  - hängt die gewählte Schiene daran. Mit `followingPages`: auch alle Schienen mit dem bisherigen Potenzial auf späteren Seiten **desselben Schranks**. Der Name ist vorbelegt mit dem bisherigen plus Zähler (`24V DC 2`) und frei änderbar; ein schon lebendes gleichnamiges Potenzial wird wie beim Schienensatz **nicht** still verwendet, sondern der Befehl lehnt mit Hinweis ab. [V]
-- Oberfläche: In `RailDetails` (Eigenschaften der Schiene) Feld «Name des neuen Potenzials», zwei Knöpfe «Nur diese Schiene abtrennen» und «Ab hier für alle folgenden Seiten abtrennen». Sichtbar nur mit Schreibrecht.
+  - hängt die gewählte Schiene daran. Mit `later`: auch alle Schienen mit dem bisherigen Potenzial auf späteren Seiten **desselben Schranks**. Der Name ist vorbelegt mit dem bisherigen plus Zähler (`24V DC 2`) und frei änderbar; ein schon lebendes gleichnamiges Potenzial wird wie beim Schienensatz **nicht** still verwendet, sondern der Befehl lehnt mit Hinweis ab. [V]
+- Oberfläche: In `RailDetails` (Eigenschaften der Schiene) Feld «Name des neuen Potenzials», zwei Knöpfe «Nur diese Schiene abtrennen» und «Ab hier für alle folgenden Seiten abtrennen». Sichtbar nur mit Schreibrecht. Die Folgeseiten werden erst beim Klick auf «Ab hier …» geöffnet (nicht schon beim Wählen der Schiene); bis alle geladen sind, erscheint «Folgeseiten werden geladen …», dann läuft der Befehl einmal. Eine Namensänderung oder ein Wechsel der Auswahl bricht das Warten ab.
 - Hinweis bei «Schienen der Vorseite übernehmen»: nicht nötig, die Kopie übernimmt das bisherige Potenzial der Vorseite; wer dort getrennt hat, hat auch dort das neue.
 
 ## Dem Bauenden überlassen

@@ -71,7 +71,8 @@ export function splitRailPotential(
   const old = index.potentials.get(rail.potentialId);
   if ([...index.potentials.values()].some((p) => !p.deleted && p.name.value === trimmed)) throw new Error('Ein Potenzial mit diesem Namen besteht bereits.');
   const targets: { doc: Y.Doc; id: Id }[] = [{ doc: t.pageDoc, id: railId }];
-  for (const doc of t.later ?? []) {
+  for (const doc of new Set(t.later ?? [])) {
+    if (doc === t.pageDoc) continue;
     for (const r of readPage(doc).rails.values()) if (r.potentialId === rail.potentialId && r.id !== railId) targets.push({ doc, id: r.id });
   }
   ctx.guard?.(t.indexDoc, 'potentials', null);

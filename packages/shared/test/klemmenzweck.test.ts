@@ -113,3 +113,25 @@ describe('Verwendungszweck der Klemme im Schema', () => {
     expect((p.project().annotations.get(box.id) ?? []).filter((a) => a.key === 'purpose').map((a) => a.shape.text)).toEqual(['Abgänge']);
   });
 });
+
+describe('Verwendungszweck im Klemmenplan', () => {
+  it('eigene Spalte «Zweck» am Ende, eigener Text vor abgeleitetem', () => {
+    const p = plant(), page = p.page(p.s1, '1');
+    const ls = page.place('ls-1p', 50, 50), k = page.place('klemme', 50, 100), r = page.place('klemme', 100, 100);
+    S.setValue(p.s1.doc, A, { kind: 'devices', id: page.model().placements.get(ls)!.deviceId!, field: 'purpose' }, 'Steckdosen Küche');
+    page.wire(ls, '2', k, '1');
+    const strip = page.model().placements.get(k)!.deviceId!;
+    S.setValue(p.s1.doc, A, { kind: 'terminals', id: page.model().placements.get(r)!.terminalId!, field: 'purpose' }, 'Reserve Garten');
+    // Beide Klemmen landen in derselben Leiste.
+    expect(page.model().placements.get(r)!.deviceId).toBe(strip);
+    const rows = S.terminalPlan(p.project(), strip);
+    expect(rows.map((row) => row.purpose)).toEqual([{ text: 'Steckdosen Küche', derived: true }, { text: 'Reserve Garten', derived: false }]);
+    const texts = (sheet: { shapes: S.Shape[] }) => sheet.shapes.flatMap((s) => (s.t === 'text' ? [s] : []));
+    const sheet = S.terminalPlanSheets(S.terminalPlan(p.project(), strip), { project: '', plant: '', location: '' }, '-X1')[0]!;
+    const head = texts(sheet).find((t) => t.text === 'Zweck')!, value = texts(sheet).find((t) => t.text === 'Steckdosen Küche')!;
+    expect(head.at[0]).toBe(value.at[0]);
+    // Letzte Spalte, innerhalb der Linien des Plans.
+    expect(Math.max(...texts(sheet).filter((t) => t.at[1] < head.at[1] + 1).map((t) => t.at[0]))).toBe(head.at[0]);
+    expect(head.at[0]).toBeLessThan(41000);
+  });
+});

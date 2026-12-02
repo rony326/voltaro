@@ -6,7 +6,8 @@ import { T } from './texts';
 
 /** Eine Seite einer Klemme: Ziele, Kabelader und wo die Klemme gezeichnet ist. */
 export interface TerminalSide { targets: string[]; cable: string; core: string }
-export interface TerminalRow { terminal: ProjectTerminal; external: TerminalSide; internal: TerminalSide; pages: string[]; reserve: boolean }
+/** `purpose`: Verwendungszweck, eigener oder vom Schutzorgan abgeleiteter (`derived`). */
+export interface TerminalRow { terminal: ProjectTerminal; external: TerminalSide; internal: TerminalSide; pages: string[]; reserve: boolean; purpose: { text: string; derived: boolean } }
 
 /** Anschluss 2 des Klemmensymbols ist extern, Anschluss 1 intern. */
 export const EXTERNAL_PIN = '2', INTERNAL_PIN = '1';
@@ -56,12 +57,13 @@ export function terminalPlan(project: Project, stripId: Id): TerminalRow[] {
       terminal, external: side(project, drawings, EXTERNAL_PIN), internal: side(project, drawings, INTERNAL_PIN),
       pages: [...new Set(drawings.map((l) => project.pageRef(l.pageId, l.path)))],
       reserve: terminal.reserve || drawings.length === 0,
+      purpose: project.terminalPurpose(terminal.id),
     };
   });
 }
 
 const COLUMNS: [string, number][] = [
-  ['Externes Ziel', 10000], ['Kabel', 3500], ['Ader', 2500], ['Brücke', 1400], ['Klemme', 2800], ['Art', 1600], ['Stock', 1400], ['', 3800], ['Ader', 2500], ['Internes Ziel', 9500],
+  ['Externes Ziel', 8000], ['Kabel', 3500], ['Ader', 2500], ['Brücke', 1400], ['Klemme', 2800], ['Art', 1600], ['Stock', 1400], ['', 3800], ['Ader', 2500], ['Internes Ziel', 7500], ['Zweck', 4000],
 ];
 /** Spalte mit Seite und Pfad; ihre Überschrift folgt dem Verweisformat. */
 const PAGE_COLUMN = 7;
@@ -103,6 +105,7 @@ export function terminalPlanSheets(rows: TerminalRow[], title: Omit<TitleInfo, '
       text(7, base, row.pages.join(', ') || (row.reserve ? 'Reserve' : ''));
       text(8, base, row.internal.core);
       text(9, base, [row.internal.targets.join(', '), row.internal.cable].filter(Boolean).join(' · '));
+      text(10, base, row.purpose.text);
       shapes.push({ t: 'line', w: 15, pts: [[2000, top + (i + 1) * ROW], [41000, top + (i + 1) * ROW]] });
       const bridge = row.terminal.bridge;
       if (!bridge) return;

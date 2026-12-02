@@ -5,7 +5,7 @@ import { WebSocketServer, type WebSocket } from 'ws';
 import { sql } from 'kysely';
 import { z } from 'zod';
 import {
-  APP, can, CSP, DOC_PARTS, libraryFile, libraryFileSchema, symbolSchema, emptyProjectDocs, FILE_LIMITS, isId, newProjectIndex, ProjectFileError, readProjectFile, ROLES, writeProjectFile,
+  APP, can, CSP, DOC_PARTS, indexDocName, libraryFile, libraryFileSchema, symbolSchema, emptyProjectDocs, FILE_LIMITS, isId, newProjectIndex, ProjectFileError, readIndex, readProjectFile, ROLES, writeProjectFile,
   type Permission, type Role,
 } from '@voltaro/shared';
 import { AuthService, csrfMatches, type AuthSession } from './auth';
@@ -20,6 +20,8 @@ import { audit, type Db } from './db';
 import { forbidden, HttpError, notFound } from './errors';
 import { ReviewService } from './review';
 import { reviewRoutes } from './review-routes';
+import { ShareService } from './share';
+import { shareRoutes } from './share-routes';
 import { toProjectDocs } from './state';
 
 declare module 'fastify' {
@@ -261,6 +263,11 @@ export async function buildApp(config: Config, db: Db, options: { storeDebounce?
 
   oidcRoutes(http, config, db, auth, (reply, token) => { void setCookie(reply, token); });
   reviewRoutes(http, { db, collab, review: new ReviewService(db, collab, pdf), requireProject, attachment });
+  const locationName = async (projectId: string, locationId: string) => {
+    const location = readIndex(await collab.snapshot(indexDocName(projectId))).locations.get(locationId);
+    return location && !location.deleted ? location.name.value || location.tag.value : null;
+  };
+  shareRoutes(http, { db, share: new ShareService(db, locationName), requireProject, attachment, locationName });
 
   // -------------------------------------------------------------- Bibliotheken
   /** Globale Bibliotheken ändern nur Systemadministratoren, Projektbibliotheken wer das Projekt bearbeiten darf. */

@@ -21,6 +21,7 @@ export interface Database {
     created_by: string; created_at: Generated<Date>; decided_by: ColumnType<string | null, string | null | undefined, string | null>; decided_at: ColumnType<Date | null, Date | null | undefined, Date | null>;
   };
   location_lock: { project_id: string; location_id: string; snapshot_id: string; lock: Json };
+  share_link: { id: string; project_id: string; location_id: string; token: string; created_by: string; created_at: Generated<Date>; revoked_at: ColumnType<Date | null, Date | null | undefined, Date | null>; last_used_at: ColumnType<Date | null, Date | null | undefined, Date | null> };
   audit_log: { id: Generated<string>; at: Generated<Date>; user_id: string | null; action: string; detail: Json };
 }
 export type Db = Kysely<Database>;
@@ -115,6 +116,15 @@ const MIGRATIONS: { id: string; up: string }[] = [
     alter table users add column oidc_issuer text, add column oidc_subject text,
       add check ((oidc_issuer is null) = (oidc_subject is null));
     create unique index on users (oidc_issuer, oidc_subject);`,
+  },
+  {
+    id: '005_freigabelink',
+    up: `
+    create table share_link (
+      id uuid primary key, project_id uuid not null references project on delete cascade, location_id uuid not null,
+      token text not null unique, created_by uuid not null references users, created_at timestamptz not null default now(),
+      revoked_at timestamptz, last_used_at timestamptz);
+    create unique index on share_link (project_id, location_id) where revoked_at is null;`,
   },
 ];
 

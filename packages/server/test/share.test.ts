@@ -1,0 +1,168 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import * as Y from 'yjs';
+import * as S from '@voltaro/shared';
+import { Client, project, start, until, type Ctx } from './helpers';
+
+let ctx: Ctx;
+beforeAll(async () => { ctx = await start(); });
+afterAll(() => ctx.stop());
+const cmd = (userId: string): S.CommandContext => ({ userId, now: Date.now });
+
+/** Projekt mit zwei Schränken, je einer Seite mit eigenem Text (damit sich die PDFs unterscheiden). */
+async function plant() {
+  const p = await project(ctx);
+  const index = p.admin.open(p.id);
+  await until(() => index.state.synced);
+  const plantId = S.createPlant(index.doc, cmd('a'), { tag: '=A1', name: 'Halle' }).id;
+  const cabinet = async (tag: string) => {
+    const id = S.createLocation(index.doc, cmd('a'), { plantId, tag, name: tag }).id;
+    const pageId = S.createPage(index.doc, cmd('a'), { locationId: id, name: 'Steuerung', number: '1' }).id;
+    const loc = p.admin.open(p.id, new Y.Doc(), `p/${p.id}/loc/${id}`);
+    const page = p.admin.open(p.id, new Y.Doc(), `p/${p.id}/page/${pageId}`);
+    await until(() => loc.state.synced && page.state.synced);
+    S.createDevice(loc.doc, cmd('a'), `-F${tag.slice(-1)}`);
+    S.createText(page.doc, cmd('a'), [5000, 5000], `Text ${tag}`);
+    return { id, pageId };
+  };
+  const s1 = await cabinet('+S1'), s2 = await cabinet('+S2');
+  await until(async () => S.readPage(await ctx.app.collab.snapshot(`p/${p.id}/page/${s2.pageId}`)).texts.size === 1
+    && S.readPage(await ctx.app.collab.snapshot(`p/${p.id}/page/${s1.pageId}`)).texts.size === 1);
+  const url = `/api/projects/${p.id}`;
+  const link = (id: string) => `${url}/locations/${id}/share-link`;
+  /** Reicht ein und gibt frei; liefert die Revisions-Kennung. */
+  const approve = async (locationId: string, label: string) => {
+    const made = await p.admin.req('POST', `${url}/revisions`, { locationId, label, note: '' });
+    expect(made.status).toBe(201);
+    expect((await p.admin.req('POST', `${url}/revisions/${made.json.id}/approve`)).status).toBe(200);
+    return made.json.id as string;
+  };
+  return { ...p, url, link, s1, s2, approve };
+}
+const anonymous = () => new Client(ctx);
+const fetchLink = (token: string) => anonymous().req('GET', `/s/${token}`);
+
+describe('Freigabelink', () => {
+  it('liefert das freigegebene PDF ohne Anmeldung', async () => {
+    const p = await plant();
+    const issued = await p.admin.req('POST', p.link(p.s1.id));
+    expect(issued.status).toBe(201);
+    await p.approve(p.s1.id, 'A');
+    const r = await fetchLink(issued.json.token);
+    expect(r.status).toBe(200);
+    expect(r.headers.get('content-type')).toBe('application/pdf');
+    expect(r.headers.get('cache-control')).toBe('no-store');
+    expect(r.headers.get('x-robots-tag')).toBe('noindex');
+    expect(r.headers.get('content-disposition')).toContain('attachment');
+    expect(r.buffer.subarray(0, 4).toString()).toBe('%PDF');
+    const status = await p.admin.req('GET', p.link(p.s1.id));
+    expect(status.json).toMatchObject({ token: issued.json.token });
+    expect(status.json.lastUsedAt).not.toBeNull();
+  });
+
+  it('ohne Freigabe, unbekanntes und falsches Token ergeben dieselbe 404-Antwort', async () => {
+    const p = await plant();
+    const issued = (await p.admin.req('POST', p.link(p.s1.id))).json.token as string;
+    const answers = [await fetchLink(issued), await fetchLink(S.newId()), await fetchLink('x'.repeat(43)), await fetchLink('%00')];
+    expect(answers.map((a) => a.status)).toEqual([404, 404, 404, 404]);
+    expect(new Set(answers.map((a) => a.buffer.toString())).size).toBe(1);
+  });
+
+  it('Token von Schrank A liefert nie Schrank B', async () => {
+    const p = await plant();
+    const a = (await p.admin.req('POST', p.link(p.s1.id))).json.token as string;
+    const b = (await p.admin.req('POST', p.link(p.s2.id))).json.token as string;
+    expect(a).not.toBe(b);
+    await p.approve(p.s1.id, 'A');
+    expect((await fetchLink(b)).status).toBe(404);
+    await p.approve(p.s2.id, 'A');
+    const [pa, pb] = [await fetchLink(a), await fetchLink(b)];
+    expect([pa.status, pb.status]).toEqual([200, 200]);
+    expect(pa.buffer.equals(pb.buffer)).toBe(false);
+    const stored = (id: string) => ctx.db.selectFrom('snapshot').select('pdf').where('project_id', '=', p.id).where('location_id', '=', id).where('status', '=', 'approved').executeTakeFirstOrThrow();
+    expect(pa.buffer.equals((await stored(p.s1.id)).pdf!)).toBe(true);
+    expect(pb.buffer.equals((await stored(p.s2.id)).pdf!)).toBe(true);
+  });
+
+  it('neue Freigabe wechselt, Neu ausstellen entwertet den alten Link', async () => {
+    const p = await plant();
+    const first = (await p.admin.req('POST', p.link(p.s1.id))).json.token as string;
+    await p.approve(p.s1.id, 'A');
+    const before = await fetchLink(first);
+    expect((await p.admin.req('POST', `${p.url}/locations/${p.s1.id}/reopen`)).status).toBe(200);
+    // Zweite Freigabe mit geänderter Seite: derselbe Link liefert jetzt das neue PDF.
+    const page = p.admin.open(p.id, new Y.Doc(), `p/${p.id}/page/${p.s1.pageId}`);
+    await until(() => page.state.synced);
+    S.createText(page.doc, cmd('a'), [9000, 9000], 'Neu');
+    await until(async () => S.readPage(await ctx.app.collab.snapshot(`p/${p.id}/page/${p.s1.pageId}`)).texts.size === 2);
+    await p.approve(p.s1.id, 'B');
+    const after = await fetchLink(first);
+    expect(after.status).toBe(200);
+    expect(after.buffer.equals(before.buffer)).toBe(false);
+    const second = (await p.admin.req('POST', p.link(p.s1.id))).json.token as string;
+    expect(second).not.toBe(first);
+    expect((await fetchLink(first)).status).toBe(404);
+    expect((await fetchLink(second)).status).toBe(200);
+    expect((await p.admin.req('GET', p.link(p.s1.id))).json.token).toBe(second);
+  });
+
+  it('Widerrufen und gelöschtes Projekt ergeben 404', async () => {
+    const p = await plant();
+    const token = (await p.admin.req('POST', p.link(p.s1.id))).json.token as string;
+    await p.approve(p.s1.id, 'A');
+    expect((await fetchLink(token)).status).toBe(200);
+    expect((await p.admin.req('DELETE', p.link(p.s1.id))).status).toBe(200);
+    expect((await fetchLink(token)).status).toBe(404);
+    expect((await p.admin.req('GET', p.link(p.s1.id))).json).toEqual({ active: false });
+    const again = (await p.admin.req('POST', p.link(p.s1.id))).json.token as string;
+    expect((await fetchLink(again)).status).toBe(200);
+    expect((await p.admin.req('DELETE', p.url)).status).toBe(200);
+    expect((await fetchLink(again)).status).toBe(404);
+  });
+
+  it('Zurückweisen und Wiedereröffnen lässt die letzte Freigabe stehen', async () => {
+    const p = await plant();
+    const token = (await p.admin.req('POST', p.link(p.s1.id))).json.token as string;
+    await p.approve(p.s1.id, 'A');
+    const first = await fetchLink(token);
+    expect((await p.admin.req('POST', `${p.url}/locations/${p.s1.id}/reopen`)).status).toBe(200);
+    const made = await p.admin.req('POST', `${p.url}/revisions`, { locationId: p.s1.id, label: 'B', note: '' });
+    expect((await p.admin.req('POST', `${p.url}/revisions/${made.json.id}/reject`, { reason: 'Nein' })).status).toBe(200);
+    const after = await fetchLink(token);
+    expect(after.status).toBe(200);
+    expect(after.buffer.equals(first.buffer)).toBe(true);
+  });
+
+  it('nur Bearbeiter und Admin verwalten, Unbekannte und Fremde erhalten 404', async () => {
+    const p = await plant();
+    const editor = await p.member('editor');
+    expect((await editor.req('POST', p.link(p.s1.id))).status).toBe(201);
+    for (const role of ['reader', 'reviewer'] as const) {
+      const who = await p.member(role);
+      expect((await who.req('POST', p.link(p.s1.id))).status).toBe(403);
+      expect((await who.req('GET', p.link(p.s1.id))).status).toBe(403);
+      expect((await who.req('DELETE', p.link(p.s1.id))).status).toBe(403);
+    }
+    expect((await anonymous().req('POST', p.link(p.s1.id))).status).toBe(401);
+    expect((await (await project(ctx)).admin.req('GET', p.link(p.s1.id))).status).toBe(404);
+    expect((await p.admin.req('POST', p.link(S.newId()))).status).toBe(404);
+  });
+
+  it('protokolliert Verwaltung ohne das Token', async () => {
+    const p = await plant();
+    const token = (await p.admin.req('POST', p.link(p.s1.id))).json.token as string;
+    await p.admin.req('DELETE', p.link(p.s1.id));
+    const rows = await ctx.db.selectFrom('audit_log').select(['action', 'detail']).where('action', 'like', 'share.%').execute();
+    expect(rows.map((r) => r.action)).toEqual(expect.arrayContaining(['share.issued', 'share.revoked']));
+    expect(JSON.stringify(rows)).not.toContain(token);
+  });
+
+  it('begrenzt Abrufe je Minute auf 60', async () => {
+    const own = await start();
+    try {
+      const statuses: number[] = [];
+      for (let i = 0; i < 62; i++) statuses.push((await new Client(own).req('GET', `/s/${S.newId()}`)).status);
+      expect(statuses.slice(0, 60).every((s) => s === 404)).toBe(true);
+      expect(statuses[60]).toBe(429);
+    } finally { await own.stop(); }
+  }, 30_000);
+});

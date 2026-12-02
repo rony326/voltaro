@@ -39,6 +39,10 @@ const RULES: Record<string, Rule> = {
   'GET /api/projects/:id/snapshots/:snapshotId/pdf': 'read',
   'POST /api/projects/:id/snapshots/:snapshotId/restore': 'edit',
   'GET /api/projects/:id/compare': 'read',
+  'POST /api/projects/:id/locations/:locationId/share-link': 'edit',
+  'GET /api/projects/:id/locations/:locationId/share-link': 'edit',
+  'DELETE /api/projects/:id/locations/:locationId/share-link': 'edit',
+  'GET /s/:token': 'public',
   'PATCH /api/projects/:id': 'manage',
   // Bibliotheken eines Projekts; globale prüft libraries.test.ts.
   'GET /api/libraries': 'read',

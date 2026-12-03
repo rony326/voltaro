@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
-import { addCabinet, expect, team, test, tree } from './helpers';
+import { addCabinet, expect, team, test, tree, showTab } from './helpers';
 import { canvas, click, elements, openPage, place, wire } from './editor';
 
 type Open = Parameters<typeof team>[0];
@@ -87,8 +87,10 @@ test('Kabel anlegen, Ader belegen, Doppelbelegung wird gemeldet', async ({ open 
     await click(page, (longest[0][0] + longest[1][0]) / 200, (longest[0][1] + longest[1][1]) / 200);
     await page.getByLabel('Kabelader').selectOption({ label: i === 0 ? '-W1/1' : '-W1/1 •' });
   }
+  await showTab(page, /^Prüfungen/);
   await expect(page.getByText('Ader -W1/1 ist mehrfach belegt')).toBeVisible();
   await expect(canvas(page).getByText(/-W1\/1/).first()).toBeVisible();
+  await showTab(page, 'Eigenschaften');
   await page.getByLabel('Kabelader').selectOption({ label: '-W1/2' });
   await expect(page.getByText('Ader -W1/1 ist mehrfach belegt')).toHaveCount(0);
 });
@@ -115,7 +117,10 @@ test('zwei ordnen offline dieselbe Klemme zu: Doppelbelegung wird sichtbar; Lese
   }
   await admin.context.setOffline(false);
   await expect(a.getByTestId('status')).toHaveText('Verbunden', { timeout: 20_000 });
-  for (const p of [a, b]) await expect(p.getByText('Klemme -1X2:1 ist mehrfach belegt')).toBeVisible();
+  for (const p of [a, b]) {
+    await showTab(p, /^Prüfungen/);
+    await expect(p.getByText('Klemme -1X2:1 ist mehrfach belegt')).toBeVisible();
+  }
   const r = reader!.page;
   await r.getByRole('button', { name: 'Klemmen', exact: true }).click();
   await expect(r.getByRole('dialog').getByTestId('terminal-row')).toHaveCount(3);

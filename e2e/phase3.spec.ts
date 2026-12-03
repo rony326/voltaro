@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { addCabinet, expect, setField, team, test, tree } from './helpers';
+import { addCabinet, expect, setField, team, test, tree, showTab } from './helpers';
 import { canvas, click, elements, notes, openPage, place, wire } from './editor';
 
 type Open = Parameters<typeof team>[0];
@@ -31,8 +31,10 @@ test('Verweise über Schränke: setzen, springen, umbenennen, trennen', async ({
   await place(a, 'Abbruchstelle', 100, 100);
   await openPage(a, 0);
   await place(a, 'Abbruchstelle', 100, 100);
+  await showTab(a, /^Prüfungen/);
   await expect(a.getByText('Offener Verweis: Abbruchstelle ohne Ziel')).toHaveCount(2);
   await click(a, 100, 100);
+  await showTab(a, 'Eigenschaften');
   await a.getByRole('button', { name: 'Ziel anklicken' }).click();
   await openPage(a, 1);
   await click(a, 100, 100);
@@ -50,12 +52,17 @@ test('Verweise über Schränke: setzen, springen, umbenennen, trennen', async ({
   await expect(b.getByRole('region', { name: 'Verweis' })).toBeVisible();
   await b.getByRole('button', { name: 'Verweis trennen' }).count().then(async (n) => { if (n === 0) await notes(b).filter({ hasText: '+S2/1.3' }).click(); });
   await b.getByRole('button', { name: 'Verweis trennen' }).click();
+  await showTab(b, /^Prüfungen/);
   await expect(b.getByText('Offener Verweis: Abbruchstelle ohne Ziel')).toHaveCount(2);
+  await showTab(b, 'Eigenschaften');
   await b.getByLabel('Freitext-Verweis').fill('Halle 2');
   await b.getByLabel('Freitext-Verweis').press('Enter');
+  await showTab(b, /^Prüfungen/);
   await expect(b.getByText('Ungeprüfter Verweis: Halle 2')).toBeVisible();
+  await showTab(b, 'Eigenschaften');
   await b.getByRole('button', { name: 'Ziel suchen' }).click();
   await b.getByRole('region', { name: 'Verweis' }).getByRole('button', { name: /\+S2\/1\.3/ }).click();
+  await showTab(b, /^Prüfungen/);
   await expect(b.getByText('Ungeprüfter Verweis: Halle 2')).toHaveCount(0);
 });
 
@@ -105,6 +112,7 @@ test('Kontaktspiegel über Schränke und Potenzialkonflikt', async ({ open }) =>
     await page.getByLabel('Neues Potenzial').fill(name);
     await page.getByLabel('Neues Potenzial').press('Enter');
   }
+  await showTab(page, /^Prüfungen/);
   await expect(page.getByText('Widersprüchliche Potenziale in einem Netz: L1 / N')).toBeVisible();
 });
 
@@ -178,7 +186,11 @@ test('gleichzeitig offline gesetzte Verweisziele werden angezeigt und aufgelöst
   }
   await admin.context.setOffline(false);
   await expect(a.getByTestId('status')).toHaveText('Verbunden', { timeout: 20_000 });
-  for (const p of [a, b]) await expect(p.getByText(/Verweis: gleichzeitig gesetzt/)).toBeVisible();
+  for (const p of [a, b]) {
+    await showTab(p, /^Prüfungen/);
+    await expect(p.getByText(/Verweis: gleichzeitig gesetzt/)).toBeVisible();
+  }
+  await showTab(b, 'Eigenschaften');
   await b.getByRole('group', { name: /Gleichzeitig gesetzt/ }).getByRole('button', { name: /1\.4/ }).click();
   for (const p of [a, b]) await expect(p.getByText(/Verweis: gleichzeitig gesetzt/)).toHaveCount(0);
 });

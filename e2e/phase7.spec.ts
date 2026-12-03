@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import type { Page } from '@playwright/test';
-import { addCabinet, api, confirmAsk, expect, login, openProject, PASSWORD, setField, team, test, tree } from './helpers';
+import { addCabinet, api, confirmAsk, expect, login, openProject, PASSWORD, setField, team, test, tree, showTab } from './helpers';
 import { canvas, click, elements, openPage, place } from './editor';
 
 type Open = Parameters<typeof team>[0];
@@ -41,10 +41,13 @@ test('Einreichen, kommentieren, freigeben: der Schrank ist für alle gesperrt, b
   // Prüfer kommentiert am Element; die anderen sehen Marke und Text sofort.
   await click(p, 100, 60);
   const comments = (page: Page) => page.getByRole('region', { name: 'Kommentare' });
+  await showTab(p, 'Kommentare');
   await comments(p).getByLabel('Kommentar zur Auswahl').fill('Charakteristik prüfen');
   await comments(p).getByRole('button', { name: 'Kommentieren' }).click();
+  await showTab(e, 'Kommentare');
   await expect(comments(e)).toContainText('Charakteristik prüfen');
   await expect(canvas(e).getByTestId('comment-mark')).toHaveCount(1);
+  await showTab(r, 'Kommentare');
   await expect(comments(r)).toContainText('Charakteristik prüfen');
   await expect(comments(r).getByRole('button')).toHaveCount(0);
   await expect(comments(r).getByRole('textbox')).toHaveCount(0);
@@ -137,6 +140,7 @@ test('Offline: Kommentare warten, Änderungen an inzwischen Freigegebenem werden
   await editor!.context.setOffline(true);
   await expect(e.getByTestId('status')).toContainText('Offline');
   const comments = e.getByRole('region', { name: 'Kommentare' });
+  await showTab(e, 'Kommentare');
   await comments.getByLabel('Kommentar zur Seite').fill('Von unterwegs');
   await comments.getByRole('button', { name: 'Kommentieren' }).click();
   await expect(comments).toContainText('wartet auf Verbindung');
@@ -152,6 +156,7 @@ test('Offline: Kommentare warten, Änderungen an inzwischen Freigegebenem werden
   await close(a);
 
   await editor!.context.setOffline(false);
+  await showTab(a, 'Kommentare');
   await expect(a.getByRole('region', { name: 'Kommentare' })).toContainText('Von unterwegs');
   await expect(comments).not.toContainText('wartet auf Verbindung');
   await expect(e.getByRole('alert')).toContainText('nicht übernommen', { timeout: 20_000 });

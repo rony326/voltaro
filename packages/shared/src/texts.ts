@@ -159,7 +159,7 @@ export const T = {
   deviceTag: 'Betriebsmittelkennzeichen', device: 'Betriebsmittel', coreNumber: 'Adernummer', coreColor: 'Aderfarbe (IEC 60757)', crossSection: 'Querschnitt in mm²', net: 'Netz', openNet: 'offen', moved: 'verschoben',
   pageNotLocal: 'Diese Seite ist nicht lokal gespeichert. Sie erscheint, sobald wieder eine Verbindung besteht.',
   addPlant: 'Anlage', addLocation: 'Schrank', addPage: 'Seite', delete: 'Löschen', up: 'Nach oben', down: 'Nach unten', emptyTree: 'Noch keine Anlage. Lege die erste an.',
-  select: 'Wähle links ein Objekt aus.', tree: 'Projektbaum', properties: 'Eigenschaften', checks: 'Prüfungen', noIssues: 'Keine Hinweise.', online: 'Online',
+  select: 'Wähle links ein Objekt aus.', tree: 'Projektbaum', sidePages: 'Seiten', sideCollapse: 'Einklappen', sideAreas: 'Seitenbereiche', properties: 'Eigenschaften', checks: 'Prüfungen', noIssues: 'Keine Hinweise.', online: 'Online',
   pinned: 'Von Hand gesetzt und fixiert', unlock: 'Fixierung aufheben', automatic: 'Automatischer Vorschlag', conflict: 'Gleichzeitig gesetzt. Welcher Wert gilt?', use: 'Übernehmen',
   changedMeanwhile: (v: string) => `Inzwischen geändert auf «${v}».`, keepMine: 'Meinen Wert setzen', discardMine: 'Verwerfen',
   editing: (name: string) => `${name} bearbeitet dieses Feld gerade.`, overrideReason: 'Begründung', override: 'Doppelte Vergabe übersteuern', overridden: 'übersteuert',

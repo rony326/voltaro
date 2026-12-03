@@ -8,6 +8,7 @@ import { Canvas, type FieldSnap, type Navigation } from './Canvas';
 import { ElementDetails } from './ElementDetails';
 import { Palette } from './Palette';
 import { RailChooser } from './Rails';
+import { closeRight, showTab, type SideState, type SideTab } from './side-state';
 import { usePage, type Tool } from './usePage';
 
 /** Schalter «Zeile mittig» und «Spalte mittig», je Browser gemerkt. */
@@ -26,9 +27,11 @@ interface Props {
   session: ProjectSession; snap: Snapshot; page: Page; nav: Navigation; onIssue: (issue: CheckIssue) => void;
   /** Element, das nach einem Sprung ausgewählt werden soll. */
   focus: string | null; onFocused: () => void;
+  /** Seitenbereiche rechts: Zustand, schmale Ansicht (immer offen) und Änderung. */
+  side: SideState; narrow: boolean; onSide: (change: (s: SideState) => SideState) => void;
 }
 
-export function PageWorkspace({ session, snap: current, page, nav, onIssue, focus, onFocused }: Props) {
+export function PageWorkspace({ session, snap: current, page, nav, onIssue, focus, onFocused, side, narrow, onSide }: Props) {
   // Auf freigegebenen Seiten verhält sich der Editor wie ohne Schreibrecht.
   const lock = current.locks.get(page.locationId) ?? [...current.locks.values()].find((l) => l.docs.includes(`page/${page.id}`));
   const snap = useMemo(() => (lock ? { ...current, readOnly: true, canUndo: false, canRedo: false } : current), [current, lock]);
@@ -49,6 +52,9 @@ export function PageWorkspace({ session, snap: current, page, nav, onIssue, focu
   const [fields, setFields] = useState(readFieldSnap);
   const toggle = (key: keyof FieldSnap) => { const next = { ...fields, [key]: !fields[key] }; setFields(next); writeFieldSnap(next); };
   const { tool } = state;
+  const issues = [...state.issues.map((i) => ({ ...i, pageId: page.id })), ...snap.project.issues];
+  const openIssues = issues.filter((i) => !i.overridden).length;
+  const tabs: [SideTab, string][] = [['properties', T.properties], ['comments', T.comments], ['checks', `${T.checks}${openIssues > 0 ? ` (${openIssues})` : ''}`]];
   const { ready, select } = state;
   useEffect(() => {
     if (!focus || !ready) return;
@@ -69,7 +75,7 @@ export function PageWorkspace({ session, snap: current, page, nav, onIssue, focu
           {tool.name === 'rail' && <RailChooser session={session} snap={snap} state={state} tool={tool} />}
           {!snap.readOnly && tool.name !== 'rail' && <Palette session={session} tool={state.tool} symbols={state.symbols} onPick={(fragment, label, symbolId) => state.setTool({ name: 'place', fragment, label, symbolId })} />}
           <div className="canvas-area">
-            {state.ready ? <Canvas key={page.id} session={session} snap={snap} state={state} title={title} nav={nav} fields={fields} />
+            {state.ready ? <Canvas key={page.id} session={session} snap={snap} state={state} title={title} nav={nav} fields={fields} onProperties={() => onSide((s) => showTab(s, 'properties'))} />
               : <p className="center">{snap.status === 'connected' ? T.loading : T.pageNotLocal}</p>}
             {/* Über der Zeichnung, damit ein langer Hinweis die Werkzeugleiste nicht umbricht und das Blatt nicht springt. */}
             <div className="tool-hint" data-testid="tool-hint">
@@ -81,13 +87,28 @@ export function PageWorkspace({ session, snap: current, page, nav, onIssue, focu
           </div>
         </div>
       </section>
-      <div className="pane side">
-        <section aria-label={T.properties}><h2>{T.properties}</h2>
-          {state.selection.size > 0 ? <ElementDetails key={[...state.selection].join()} session={session} snap={snap} state={state} nav={nav} /> : <Details key={page.id} session={session} snap={snap} selected={page.id} />}
-        </section>
-        <PageComments session={session} snap={snap} pageId={page.id} element={state.selection.size === 1 ? [...state.selection][0] : undefined} />
-        <Checks issues={[...state.issues.map((i) => ({ ...i, pageId: page.id })), ...snap.project.issues]} onSelect={onIssue} text={issueText} />
-      </div>
+      {side.right || narrow ? (
+        <div className="pane side" onKeyDown={(e) => { if (e.key === 'Escape' && !narrow && !(e.target as HTMLElement).closest('input, textarea, select')) { onSide(closeRight); } }}>
+          {!narrow && (
+            <div className="side-tabs" role="tablist" aria-label={T.sideAreas}>
+              {tabs.map(([id, label]) => <button key={id} role="tab" id={`side-tab-${id}`} aria-selected={side.tab === id} aria-controls="side-panel" onClick={() => onSide((s) => showTab(s, id))}>{label}</button>)}
+              <span className="spacer" />
+              <button className="fold" onClick={() => onSide(closeRight)}>{T.sideCollapse} ›</button>
+            </div>
+          )}
+          <div id="side-panel" role={narrow ? undefined : 'tabpanel'} aria-labelledby={narrow ? undefined : `side-tab-${side.tab}`}>
+            {(narrow || side.tab === 'properties') && <section aria-label={T.properties}><h2>{T.properties}</h2>
+              {state.selection.size > 0 ? <ElementDetails key={[...state.selection].join()} session={session} snap={snap} state={state} nav={nav} /> : <Details key={page.id} session={session} snap={snap} selected={page.id} />}
+            </section>}
+            {(narrow || side.tab === 'comments') && <PageComments session={session} snap={snap} pageId={page.id} element={state.selection.size === 1 ? [...state.selection][0] : undefined} />}
+            {(narrow || side.tab === 'checks') && <Checks issues={issues} onSelect={onIssue} text={issueText} />}
+          </div>
+        </div>
+      ) : (
+        <nav className="pane strip" aria-label={T.sideAreas}>
+          {tabs.map(([id, label]) => <button key={id} aria-expanded={false} onClick={() => onSide((s) => showTab(s, id))}>{label}</button>)}
+        </nav>
+      )}
     </>
   );
 }

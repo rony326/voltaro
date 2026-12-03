@@ -12,6 +12,8 @@ import { ProjectSession } from './session';
 import { Tree } from './Tree';
 import { UndoOffer } from './UndoOffer';
 import { ask } from './ask-state';
+import { readSide, toggleLeft, workClass, writeSide, type SideState } from './editor/side-state';
+import { useNarrow } from './editor/useNarrow';
 
 interface Props { project: ProjectInfo; user: User; onLeave: () => void; onRefresh: () => Promise<void>; onLogout: () => void }
 
@@ -37,6 +39,9 @@ function Workspace({ project, user, session, onLeave, onRefresh, onLogout }: Pro
   const [colorFocus, setColorFocus] = useState<string | null>(null);
   const [picking, setPicking] = useState<Navigation['picking']>(null);
   const [searching, setSearching] = useState(false);
+  const [side, setSideState] = useState(readSide);
+  const setSide = useCallback((change: (s: SideState) => SideState) => setSideState((s) => { const next = change(s); writeSide(next); return next; }), []);
+  const narrow = useNarrow();
   const select = useCallback((id: string | null) => { setSelected(id); session.present('selection', id); }, [session]);
   const focused = useCallback(() => setFocus(null), []);
   const jump = (pageId: string, element: string) => { select(pageId); setFocus(element); };
@@ -136,9 +141,14 @@ function Workspace({ project, user, session, onLeave, onRefresh, onLogout }: Pro
       {snap.notice && <p className="alert" role="alert">{snap.notice}</p>}
       <Rejected session={session} snap={snap} />
       {!snap.ready ? <main className="center">{T.loading}</main> : (
-        <main className={page && !page.deleted ? 'work drawing-open' : 'work'}>
-          <section className="pane" aria-label={T.tree}><Tree session={session} snap={snap} selected={selected} onSelect={select} /></section>
-          {page && !page.deleted ? <PageWorkspace key={page.id} session={session} snap={snap} page={page} nav={nav} onIssue={show} focus={focus} onFocused={focused} /> : <>
+        <main className={page && !page.deleted ? workClass(side, narrow) : 'work'}>
+          {page && !page.deleted && !narrow && !side.left
+            ? <nav className="pane strip" aria-label={T.sideAreas}><button aria-expanded={false} onClick={() => setSide(toggleLeft)}>{T.sidePages}</button></nav>
+            : <section className="pane" aria-label={T.tree}>
+              {page && !page.deleted && !narrow && <button className="fold" onClick={() => setSide(toggleLeft)}>‹ {T.sideCollapse}</button>}
+              <Tree session={session} snap={snap} selected={selected} onSelect={select} />
+            </section>}
+          {page && !page.deleted ? <PageWorkspace key={page.id} session={session} snap={snap} page={page} nav={nav} onIssue={show} focus={focus} onFocused={focused} side={side} narrow={narrow} onSide={setSide} /> : <>
             <section className="pane main" aria-label={T.properties}><h2>{T.properties}</h2><Details key={selected} session={session} snap={snap} selected={selected} /></section>
             <div className="pane"><Checks issues={snap.project.issues} onSelect={show} text={issueText} /></div>
           </>}

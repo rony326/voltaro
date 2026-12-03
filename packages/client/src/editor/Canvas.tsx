@@ -29,9 +29,9 @@ export interface Navigation {
   picking: { pageId: Id; placementId: Id } | null;
   pick: (pageId: Id, placementId: Id) => void; cancelPick: () => void; startPick: (pageId: Id, placementId: Id) => void;
 }
-interface Props { session: ProjectSession; snap: Snapshot; state: PageState; title: TitleInfo; nav: Navigation; fields: FieldSnap }
+interface Props { session: ProjectSession; snap: Snapshot; state: PageState; title: TitleInfo; nav: Navigation; fields: FieldSnap; onProperties: () => void }
 
-export function Canvas({ session, snap, state, title, nav, fields }: Props) {
+export function Canvas({ session, snap, state, title, nav, fields, onProperties }: Props) {
   const { page, handle, location, model, symbols, devices, selection, select, tool, setTool, peers } = state;
   const host = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
@@ -367,7 +367,7 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
 
   return (
     <>
-    <div className={`canvas tool-${tool.name}${snap.readOnly ? ' readonly' : ''}`} ref={host} tabIndex={0} data-testid="canvas" aria-label={T.sheet} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onContextMenu={contextMenu}
+    <div className={`canvas tool-${tool.name}${snap.readOnly ? ' readonly' : ''}`} ref={host} tabIndex={0} data-testid="canvas" aria-label={T.sheet} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onContextMenu={contextMenu} onDoubleClick={() => { if (tool.name === 'select' && selection.size > 0) onProperties(); }}
       onPointerLeave={() => { pointer.current = null; drawCross(); handle.present('cursor', null); }}>
       <svg ref={svg} width={size.w} height={size.h} viewBox={`${view.x} ${view.y} ${size.w / view.scale} ${size.h / view.scale}`} stroke="currentColor" strokeLinecap="round" strokeLinejoin="round"
         data-view={`${view.x},${view.y},${view.scale}`}>
@@ -427,7 +427,7 @@ export function Canvas({ session, snap, state, title, nav, fields }: Props) {
       </svg>
       <PoleHints missing={missing.length} skipped={skipped.length} />
     </div>
-    {menu && <QuickMenu session={session} snap={snap} state={state} placementId={menu.id} at={menu.at} focusPurpose={menu.fresh === true} onClose={() => setMenu(null)} onAll={() => document.querySelector(`[aria-label="${T.properties}"]`)?.scrollIntoView()} />}
+    {menu && <QuickMenu session={session} snap={snap} state={state} placementId={menu.id} at={menu.at} focusPurpose={menu.fresh === true} onClose={() => setMenu(null)} onAll={onProperties} />}
     </>
   );
 }

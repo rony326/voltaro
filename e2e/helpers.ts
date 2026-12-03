@@ -10,6 +10,8 @@ export const test = base.extend<{ open: () => Promise<{ context: BrowserContext;
     const contexts: BrowserContext[] = [];
     await use(async () => {
       const context = await browser.newContext();
+      // Seitenbereiche aufgeklappt, wie bisher; das Einklappen prüft `sidebars.spec.ts` ohne diesen Wert.
+      await context.addInitScript(() => { try { if (!localStorage.getItem('voltaro:side')) localStorage.setItem('voltaro:side', JSON.stringify({ left: true, right: true, tab: 'properties' })); } catch { /* Frame ohne Speicherzugriff */ } });
       contexts.push(context);
       context.on('request', (r) => { const u = new URL(r.url()); if (!['data:', 'blob:'].includes(u.protocol) && u.host !== 'localhost:4173' && u.host !== '127.0.0.1:4179') problems.push(`Fremder Host: ${r.url()}`); });
       context.on('console', (m) => { if (/Content Security Policy/i.test(m.text())) problems.push(m.text()); });
@@ -80,4 +82,10 @@ export const confirmAsk = async (page: Page, action: string) => {
   const ask = page.getByTestId('ask');
   await ask.getByRole('button', { name: action, exact: true }).click();
   await expect(ask).toHaveCount(0);
+};
+
+/** Klappt in der geöffneten Seite den Reiter des rechten Seitenbereichs auf; ohne offene Seite gibt es keine Reiter. */
+export const showTab = async (page: Page, name: string | RegExp) => {
+  const tab = page.getByRole('tab', { name });
+  if (await tab.count()) await tab.click();
 };

@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import type { Locator, Page } from '@playwright/test';
-import { addCabinet, expect, team, test, tree } from './helpers';
+import { addCabinet, expect, team, test, tree, showTab } from './helpers';
 import { at, canvas, click, elements, openPage, place, wire } from './editor';
 
 type Open = Parameters<typeof team>[0];
@@ -48,6 +48,7 @@ async function plan(open: Open, roles: string[]) {
 async function selectLower(page: Page) {
   await click(page, 200, 185);
   await expect(selected(page)).toHaveCount(1);
+  await showTab(page, 'Eigenschaften');
   await expect(props(page).getByRole('heading', { name: 'Verbindung' })).toBeVisible();
 }
 /** Klickt auf die Mitte des ersten Stücks einer Linie. */
@@ -176,6 +177,7 @@ test('Farbtabelle pflegen: anlegen, verschieben, löschen; Hinweise führen zur 
   // Doppeltes Kürzel: Der Hinweis führt zur Zeile.
   await fill(row(a, 'TQ').getByLabel('Kürzel', { exact: true }), 'VI');
   await close(a);
+  await showTab(a, /^Prüfungen/);
   await checks(a).getByRole('button', { name: 'Kürzel VI ist mehrfach vergeben' }).first().click();
   await expect(colors(a)).toBeVisible();
   const marked = colors(a).locator('tr[aria-current="true"]');
@@ -183,6 +185,7 @@ test('Farbtabelle pflegen: anlegen, verschieben, löschen; Hinweise führen zur 
   await expect(marked).toBeInViewport();
   await fill(marked.getByLabel('Kürzel', { exact: true }), 'PK');
   await close(a);
+  await showTab(a, /^Prüfungen/);
   await expect(checks(a).getByRole('button', { name: /mehrfach vergeben/ })).toHaveCount(0);
 
   // Gelöschter Eintrag an der Leitung: Der Hinweis wählt die Leitung.
@@ -194,22 +197,27 @@ test('Farbtabelle pflegen: anlegen, verschieben, löschen; Hinweise führen zur 
   await close(a);
   await canvas(a).click({ position: { x: 5, y: 5 } });
   await expect(selected(a)).toHaveCount(0);
+  await showTab(a, /^Prüfungen/);
   await checks(a).getByRole('button', { name: 'Farbe ist gelöscht oder unbekannt' }).click();
   await expect(selected(a)).toHaveCount(1);
+  await showTab(a, 'Eigenschaften');
   await expect(shownOption(line)).toHaveText('gelöschte Farbe');
   await line.selectOption({ label: 'keine' });
+  await showTab(a, /^Prüfungen/);
   await expect(checks(a).getByRole('button', { name: 'Farbe ist gelöscht oder unbekannt' })).toHaveCount(0);
 
   // Gelöschter Eintrag am Potenzial: Der Hinweis führt zu dessen Eigenschaften.
   await openData(a);
   await row(a, 'BR').getByRole('button', { name: 'Löschen' }).click();
   await close(a);
+  await showTab(a, /^Prüfungen/);
   await checks(a).getByRole('button', { name: 'Farbe ist gelöscht oder unbekannt' }).click();
   await expect(props(a).getByRole('heading', { name: 'Potenzial' })).toBeVisible();
   await expect(props(a).getByLabel('Potenzialname', { exact: true }).or(props(a).getByLabel('Name', { exact: true }))).toHaveValue('L1');
   const own = props(a).getByLabel('Farbe', { exact: true });
   await expect(shownOption(own)).toHaveText('gelöschte Farbe');
   await own.selectOption({ label: 'SW – L2, Laststromkreise' });
+  await showTab(a, /^Prüfungen/);
   await expect(checks(a).getByRole('button', { name: 'Farbe ist gelöscht oder unbekannt' })).toHaveCount(0);
   await openPage(a);
   await expect(elements(a, 'connection').filter({ hasText: 'SW' })).toHaveCount(2);
@@ -237,6 +245,7 @@ test('Gleichzeitig geändertes Kürzel: nichts wird überschrieben, der Konflikt
   await admin.context.setOffline(false);
   await expect(a.getByTestId('status')).toHaveText('Verbunden', { timeout: 20_000 });
   await close(a);
+  await showTab(a, /^Prüfungen/);
   const hint = checks(a).getByRole('button', { name: /^Kürzel: gleichzeitig gesetzt/ });
   await expect(hint).toHaveCount(1);
   await hint.click();

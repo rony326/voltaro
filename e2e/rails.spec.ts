@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import type { Page } from '@playwright/test';
 import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs';
-import { addCabinet, expect, team, test, tree } from './helpers';
+import { addCabinet, expect, team, test, tree, showTab } from './helpers';
 import { at, canvas, click, drag, elements, notes, openPage, place, wire } from './editor';
 
 type Open = Parameters<typeof team>[0];
@@ -325,6 +325,7 @@ test('Schiene auswählen, Eigenschaften ändern und Prüfhinweis anspringen', as
   await page.keyboard.press('Escape');
   await expect(canvas(page).locator('[data-kind="rail"].selected')).toHaveCount(0);
   const checks = page.getByRole('region', { name: 'Prüfungen' });
+  await showTab(page, /^Prüfungen/);
   await checks.getByRole('button', { name: /überlappt/ }).first().click();
   await expect(canvas(page).locator('[data-kind="rail"].selected')).toHaveCount(1);
 });
@@ -850,6 +851,7 @@ test('Gleichnamige Potenziale: Hinweis führt zum Namen und lässt sich lösen',
 
   const checks = page.getByRole('region', { name: 'Prüfungen' });
   const hint = checks.getByRole('button', { name: 'Potenzialname L ist mehrfach vergeben' });
+  await showTab(page, /^Prüfungen/);
   await expect(hint).toHaveCount(2);
   await hint.last().click();
   const props = page.getByRole('region', { name: 'Eigenschaften' });

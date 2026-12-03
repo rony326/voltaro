@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import * as Y from 'yjs';
 import * as S from '../packages/shared/src/index';
-import { addCabinet, confirmAsk, expect, team, test, tree } from './helpers';
+import { addCabinet, confirmAsk, expect, team, test, tree, showTab } from './helpers';
 import { at, canvas, click, drag, elements, openPage, place, wire } from './editor';
 
 type Open = Parameters<typeof team>[0];
@@ -113,6 +113,7 @@ test('Offline auf derselben Seite, mit Neuladen: beides bleibt, doppeltes Kennze
   for (const p of [a, b]) {
     await expect(elements(p, 'placement')).toHaveCount(4);
     await expect(elements(p, 'connection')).toHaveCount(1);
+    await showTab(p, /^Prüfungen/);
     await expect(p.getByText('Kennzeichen -1F3 ist mehrfach vergeben').first()).toBeVisible();
   }
 });
@@ -225,6 +226,7 @@ test('Leitung mit unbekannter Farbe: Die Seite meldet sie in den Prüfungen', as
   await expect(tree(page).locator('.node.pages')).toHaveCount(1);
   await openPage(page);
   const hint = page.getByRole('region', { name: 'Prüfungen' }).getByRole('button', { name: 'Farbe ist gelöscht oder unbekannt' });
+  await showTab(page, /^Prüfungen/);
   await expect(hint).toHaveCount(1);
   await hint.click();
   await expect(canvas(page).locator('[data-kind="connection"].selected')).toHaveCount(1);

@@ -1,4 +1,4 @@
-import { addCabinet, api, expect, labels, login, openProject, setField, team, test, tree } from './helpers';
+import { addCabinet, api, expect, labels, login, openProject, setField, team, test, tree, showTab } from './helpers';
 
 test('zwei Browser bearbeiten den Projektbaum gleichzeitig', async ({ open }) => {
   const { admin, members: [editor] } = await team(open, ['editor']);
@@ -64,6 +64,7 @@ test('Offline-Phase mit Neuladen: nichts geht verloren, Konflikt wird sichtbar u
   await expect(a.getByTestId('status')).toHaveText('Verbunden', { timeout: 20_000 });
   for (const p of [a, b]) {
     await expect(tree(p).locator('.node.pages')).toHaveCount(1);
+    await showTab(p, /^Prüfungen/);
     await expect(p.getByText(/Kennzeichen: gleichzeitig gesetzt/)).toBeVisible();
   }
   await tree(b).locator('.node.locations .label').click();

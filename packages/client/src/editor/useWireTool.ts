@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type RefObject } from 'react';
 import {
   asPinTarget, canConnect, connect, connectionRoute, connectPoles, defaultPolesBetween, findRoute, fullEnds, nearestOnPolyline, planPoles, poles,
-  resolveEndpoint, route, routedVia, skippedPoles, snap as toGrid, snapPoint, type PolePlan, type Pt, type RouteEnd, type WireTarget,
+  resolveEndpoint, route, routedVia, singlePole, skippedPoles, snap as toGrid, snapPoint, splitAtDevice, type PolePlan, type Pt, type RouteEnd, type WireTarget,
 } from '@voltaro/shared';
 import type { DocHandle, ProjectSession, Snapshot } from '../session';
 import { segments } from './gestures';
@@ -78,7 +78,11 @@ export function useWireTool({ session, snap, state, handle, cursor, live, paths 
     (tool.name === 'wire' && tool.poles) || defaultPolesBetween(model, symbols, from, to);
   const plan = (from: WireTarget, to: WireTarget, via: Pt[]): PolePlan | null => {
     const count = poleCount(from, to);
-    return count > 1 && to.type !== 'free' ? planPoles(model, symbols, snap.index, terminals, from, to, count, via, field ?? undefined) : null;
+    if (to.type === 'free') return null;
+    const base = count > 1 ? planPoles(model, symbols, snap.index, terminals, from, to, count, via, field ?? undefined) : null;
+    // Liegt zwischen Anschluss und Schiene ein Gerät, läuft die Leitung über dessen Anschlüsse.
+    const basis = base ?? singlePole(model, symbols, snap.index, terminals, from, to);
+    return (basis && splitAtDevice(model, symbols, basis)) ?? base;
   };
 
   /** Der Anschluss unter dem Ziel trägt schon so viele Leiter, wie er aufnimmt. */

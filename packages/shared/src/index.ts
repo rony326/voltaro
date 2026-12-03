@@ -14,6 +14,7 @@ export * from './wiring';
 export * from './routing';
 export * from './search';
 export * from './multipole';
+export * from './through-device';
 export * from './rails';
 export * from './wire-colors';
 export * from './pass-through';

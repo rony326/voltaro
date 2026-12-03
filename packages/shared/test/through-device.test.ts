@@ -1,0 +1,65 @@
+import { describe, expect, it } from 'vitest';
+import * as S from '../src';
+import { A, plant } from './plant';
+
+/** Klemmen unten, Schienen oben, ein Gerät dazwischen: Leitungen von der Klemme zur Schiene laufen über das Gerät. */
+function setup(device = 'ls-3p-nt', rails = ['L1', 'L2', 'L3', 'N', 'PE']) {
+  const p = plant(), page = p.page(p.s1, '1');
+  const railIds = Object.fromEntries(rails.map((name, i) => [name, p.rail(page, name, 3000 + i * 750)]));
+  const symbols = () => S.readSymbols(p.index);
+  const dev = page.place(device, 100, 150);
+  const pos = (pin: string) => S.resolveEndpoint(page.model(), symbols(), { placement: dev, pin })!.pos;
+  /** Klemme unter dem Gerät in der Spalte des Anschlusses `pin`; `kind` bestimmt N und PE. */
+  const terminal = (pin: string, kind?: S.TerminalKind, dx = 0) => {
+    const id = page.place('klemme', pos(pin)[0] / 100 + dx, 260);
+    if (kind) S.setPlain(p.s1.doc, A, { kind: 'terminals', id: page.model().placements.get(id)!.terminalId!, field: 'kind' }, kind);
+    return id;
+  };
+  const plan = (from: S.WireTarget, to: S.WireTarget, count: number) => {
+    const base = S.planPoles(page.model(), symbols(), S.readIndex(p.index), S.readTerminals(p.s1.doc), from, to, count, []);
+    return S.splitAtDevice(page.model(), symbols(), base);
+  };
+  const rail = (n: string, x = 10000): S.WireTarget => ({ type: 'rail', rail: railIds[n]!, x });
+  const pin = (placement: string, id: string): S.WireTarget => ({ type: 'pin', placement, pin: id });
+  const label = (pole: S.Pole, names: Record<string, string>) => {
+    const t = pole.target;
+    return t.type === 'pin' ? `${names[t.placement] ?? '?'}${names[t.placement] === 'F' ? t.pin : ''}` : t.type === 'rail' ? [...Object.entries(railIds)].find(([, id]) => id === t.rail)![0] : t.type;
+  };
+  return { p, page, dev, symbols, terminal, plan, rail, pin, label, railIds };
+}
+
+describe('Leitung über ein Gerät', () => {
+  it('teilt vier Pole und lässt PE direkt: Klemme → Gerät und Gerät → Schiene', () => {
+    const t = setup();
+    const terms = [t.terminal('1'), t.terminal('3'), t.terminal('5'), t.terminal('N', 'n'), t.terminal('N', 'pe', 7.5)];
+    const names = Object.fromEntries([...terms.map((id, i) => [id, `X${i}`]), [t.dev, 'F']]);
+    const plan = t.plan(t.pin(terms[0]!, '1'), t.rail('L1'), 5);
+    expect(plan).not.toBeNull();
+    expect(plan!.pairs.map(({ from, to }) => `${t.label(from, names)}>${t.label(to, names)}`)).toEqual([
+      'X0>F2', 'F1>L1', 'X1>F4', 'F3>L2', 'X2>F6', 'F5>L3', 'X3>FN2', 'FN>N', 'X4>PE',
+    ]);
+    S.connectPoles(t.page.doc, A, t.symbols(), plan!);
+    expect(t.page.model().connections.size).toBe(9);
+  });
+
+  it('teilt auch eine einzelne Leitung und nimmt das Gerät in der Spalte', () => {
+    const t = setup('hauptkontakte-3p', ['L1', 'L2', 'L3']);
+    const term = t.terminal('3');
+    const plan = S.splitAtDevice(t.page.model(), t.symbols(), S.singlePole(t.page.model(), t.symbols(), S.readIndex(t.p.index), S.readTerminals(t.p.s1.doc), t.pin(term, '1'), t.rail('L2'))!);
+    expect(plan!.pairs).toHaveLength(2);
+    expect(plan!.pairs[0]!.to.target).toEqual({ type: 'pin', placement: t.dev, pin: '4' });
+    expect(plan!.pairs[1]!.from.target).toEqual({ type: 'pin', placement: t.dev, pin: '3' });
+  });
+
+  it('lässt alles beim Alten ohne Gerät in der Spalte, bei Schienen auf beiden Seiten und bei vollen Anschlüssen', () => {
+    const t = setup();
+    const off = t.page.place('klemme', 300, 260);
+    expect(t.plan(t.pin(off, '1'), t.rail('L1'), 1)).toBeNull();
+    const term = t.terminal('1');
+    // Anschluss 2 des Geräts trägt schon die höchste Zahl an Leitungen.
+    const full = [t.page.place('sicherung', 200, 120), t.page.place('sicherung', 220, 120)];
+    for (const f of full) S.connect(t.page.doc, A, t.symbols(), t.pin(t.dev, '2'), t.pin(f, '1'));
+    const plan = t.plan(t.pin(term, '1'), t.rail('L1'), 1);
+    expect(plan).toBeNull();
+  });
+});

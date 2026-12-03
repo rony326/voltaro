@@ -82,7 +82,7 @@ export function useWireTool({ session, snap, state, handle, cursor, live, paths 
     const base = count > 1 ? planPoles(model, symbols, snap.index, terminals, from, to, count, via, field ?? undefined) : null;
     // Liegt zwischen Anschluss und Schiene ein Gerät, läuft die Leitung über dessen Anschlüsse.
     const basis = base ?? singlePole(model, symbols, snap.index, terminals, from, to);
-    return (basis && splitAtDevice(model, symbols, basis)) ?? base;
+    return (basis && splitAtDevice(model, symbols, basis, field ?? undefined)) ?? base;
   };
 
   /** Der Anschluss unter dem Ziel trägt schon so viele Leiter, wie er aufnimmt. */

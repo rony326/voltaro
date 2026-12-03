@@ -6,6 +6,8 @@ import type { Id } from './ids';
 import type { ProjectIndex } from './index-doc';
 import { MAX_WIRES, pinWires, resolveEndpoint, type PageModel } from './page';
 import { passThrough } from './pass-through';
+import { route } from './geometry';
+import { findRoute, withPaths, type RouteEnd, type RouteField } from './routing';
 import { poleRole, poles, type Pole, type PolePair, type PolePlan } from './multipole';
 import { isBlockBox, keyFunction, type SymbolDef } from './symbols';
 import type { Terminal } from './terminals';
@@ -33,7 +35,7 @@ const SLACK = 1000;
  * bleibt direkt. Pole ohne freien Anschluss bleiben, wie sie sind. `null`, wenn nichts zu teilen ist. Mehrere
  * Geräte: das mit den meisten Treffern, dann das nächste zum Anfang.
  */
-export function splitAtDevice(model: PageModel, symbols: Map<string, SymbolDef>, plan: PolePlan): PolePlan | null {
+export function splitAtDevice(model: PageModel, symbols: Map<string, SymbolDef>, plan: PolePlan, field?: RouteField): PolePlan | null {
   const isRail = (p: Pole) => p.target.type === 'rail';
   const eligible = (pair: PolePair) => isRail(pair.from) !== isRail(pair.to) && pair.from.role !== 'pe' && pair.to.role !== 'pe';
   const pinEnd = (pair: PolePair) => (isRail(pair.from) ? pair.to : pair.from);
@@ -103,5 +105,32 @@ export function splitAtDevice(model: PageModel, symbols: Map<string, SymbolDef>,
     const via = chosen.get(pair);
     return via ? [{ from: pair.from, to: via[0], via: [], routed: false }, { from: via[1], to: pair.to, via: [], routed: false }] : [pair];
   });
-  return { pairs, missing: plan.missing };
+  return { pairs: field ? straightened(model, symbols, pairs, chosen, field) : pairs, missing: plan.missing };
+}
+
+/** Lage und Richtung eines Pols für die Wegsuche. */
+function endOf(model: PageModel, symbols: Map<string, SymbolDef>, pole: Pole): RouteEnd {
+  const e = pole.target.type === 'pin' ? resolveEndpoint(model, symbols, pole.target) : null;
+  return { at: e?.pos ?? pole.at, dir: e?.dir ?? null };
+}
+
+/**
+ * Pole, die am Gerät vorbeilaufen (PE), folgten dem Weg der ungeteilten Leitungen um das Gerät herum. Nach dem Teilen
+ * werden sie neu geführt, hinter den Wegen der geteilten; ohne freien Weg bleibt die einfache Führung.
+ */
+function straightened(model: PageModel, symbols: Map<string, SymbolDef>, pairs: PolePair[], split: ReadonlyMap<PolePair, unknown>, field: RouteField): PolePair[] {
+  // Geteilte Teilstücke haben `via` leer und `routed` falsch; es bleiben die ungeteilten mit eigenem Umweg.
+  const direct = new Set(pairs.filter((p) => !split.has(p) && (p.via.length > 0 || p.routed)));
+  if (!direct.size) return pairs;
+  const [done, rest] = [pairs.filter((p) => !direct.has(p)), pairs.filter((p) => direct.has(p))];
+  let planned = withPaths(field, done.map((p) => route(p.from.at, endOf(model, symbols, p.from).dir, p.to.at, endOf(model, symbols, p.to).dir, p.via)));
+  const redone = new Map<PolePair, PolePair>();
+  for (const pair of rest) {
+    const [a, b] = [endOf(model, symbols, pair.from), endOf(model, symbols, pair.to)];
+    const found = findRoute(planned, a, b);
+    const next: PolePair = found ? { ...pair, via: found.slice(1, -1), routed: true } : { ...pair, via: [], routed: false };
+    redone.set(pair, next);
+    planned = withPaths(planned, [found ?? route(a.at, a.dir, b.at, b.dir, [])]);
+  }
+  return pairs.map((p) => redone.get(p) ?? p);
 }

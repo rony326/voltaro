@@ -59,6 +59,20 @@ describe('Leitung über ein Gerät', () => {
     ]);
   });
 
+  it('führt PE gerade an Gerät und Beschriftungen vorbei, statt dem Umweg der durchgehenden Leitungen zu folgen', () => {
+    const t = setup('ls-3p-nt', ['L1', 'L2', 'L3', 'N', 'PE']);
+    const terms = [t.terminal('1'), t.terminal('3'), t.terminal('5'), t.terminal('N', 'n'), t.terminal('N', 'pe', 5)];
+    const area = S.drawingArea('A3L');
+    const field = S.routeField(t.page.model(), t.symbols(), () => ({ tag: '-1F1', rating: '', purpose: '', notes: [] }), [area.x, area.y, area.right, area.bottom], new Set());
+    const base = S.planPoles(t.page.model(), t.symbols(), S.readIndex(t.p.index), S.readTerminals(t.p.s1.doc), t.pin(terms[0]!, '1'), t.rail('L1'), 5, [], field);
+    // Ohne Aufteilen umgehen alle Pole das Gerät, auch PE.
+    expect(base.pairs.at(-1)!.via.length).toBeGreaterThan(0);
+    const plan = S.splitAtDevice(t.page.model(), t.symbols(), base, field)!;
+    const pe = plan.pairs.at(-1)!;
+    expect(pe.from.role).toBe('pe');
+    expect(pe.via).toEqual([]);
+  });
+
   it('teilt auch eine einzelne Leitung und nimmt das Gerät in der Spalte', () => {
     const t = setup('hauptkontakte-3p', ['L1', 'L2', 'L3']);
     const term = t.terminal('3');

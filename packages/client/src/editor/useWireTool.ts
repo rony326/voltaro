@@ -75,7 +75,7 @@ export function useWireTool({ session, snap, state, handle, cursor, live, paths 
   const search = (from: WireTarget, fromAt: Pt, to: WireTarget, toAt: Pt, via: Pt[]) => (field ? findRoute(field, routeEnd(from, fromAt), routeEnd(to, toAt), via) : null);
   /** Polzahl: gewählt, sonst aus beiden Zielen (`defaultPolesBetween`). */
   const poleCount = (from: WireTarget, to: WireTarget | null) =>
-    (tool.name === 'wire' && tool.poles) || defaultPolesBetween(model, symbols, from, to);
+    (tool.name === 'wire' && tool.poles) || defaultPolesBetween(model, symbols, from, to, terminals);
   const plan = (from: WireTarget, to: WireTarget, via: Pt[]): PolePlan | null => {
     const count = poleCount(from, to);
     if (to.type === 'free') return null;

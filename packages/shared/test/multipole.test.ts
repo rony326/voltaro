@@ -281,6 +281,30 @@ describe('Mehrpolige Leitung', () => {
     }
   });
 
+  it('defaultPolesBetween: Klemmenblock aus Leiterklemmen an Schienen verbindet alle Leiter ab der angeklickten Klemme', () => {
+    const block = (names: string[], rails: string[]) => {
+      const t = setup(rails);
+      const ids = S.insertFragment(t.page.target, A, S.blockFragment(names, '', false), [9500, 26000]).ids;
+      const model = () => t.page.model();
+      const pin = (i: number): S.WireTarget => ({ type: 'pin', placement: ids[i]!, pin: '1' });
+      const d = (a: S.WireTarget, b: S.WireTarget | null) => S.defaultPolesBetween(model(), t.symbols(), a, b, t.terminals());
+      return { t, pin, d };
+    };
+    const five = block(['L1', 'L2', 'L3', 'N', 'PE'], ['L1', 'L2', 'L3', 'N', 'PE']);
+    expect([0, 1, 3, 4].map((i) => five.d(five.pin(i), five.t.rail('L1', 9500)))).toEqual([5, 4, 2, 2]);
+    // Ab PE zählen N und PE (wie `poles`: danach die davor liegenden N und PE). In beide Richtungen, ohne Ziel und an eine einzelne Schiene bleibt es bei der Vorgabe.
+    expect(five.d(five.t.rail('L1', 9500), five.pin(0))).toBe(5);
+    expect(five.d(five.pin(0), null)).toBe(1);
+    expect(S.defaultPolesBetween(five.t.page.model(), five.t.symbols(), five.pin(0), five.t.rail('L1', 9500))).toBe(1);
+    // Weniger Leiter als Schienen: so viele wie Klemmen. Nummerierte Klemmen bleiben bei einem Pol.
+    const three = block(['L1', 'L2', 'L3'], ['L1', 'L2', 'L3', 'N', 'PE']);
+    expect(three.d(three.pin(0), three.t.rail('L1', 9500))).toBe(3);
+    const numbered = block(['1', '2', '3'], ['L1', 'L2', 'L3']);
+    expect(numbered.d(numbered.pin(0), numbered.t.rail('L1', 9500))).toBe(1);
+    const lone = block(['L1', 'L2', 'L3'], ['L1']);
+    expect(lone.d(lone.pin(0), lone.t.rail('L1', 9500))).toBe(1);
+  });
+
   it('defaultPolesBetween: Gerätekasten mit Leiteranschlüssen an Schienen verbindet alle Pole', () => {
     const t = setup(['L1', 'L2', 'L3', 'N', 'PE']);
     const def = S.POWER_LIBRARY.find((s) => s.name.startsWith('Weidmüller PRO TOP3 480W'))!;

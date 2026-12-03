@@ -66,16 +66,42 @@ function railStack(model: PageModel, t: WireTarget): number {
   return r.type === 'rail' && model.rails.has(r.rail) ? [...model.rails.values()].filter((x) => x.x1 <= r.x && r.x <= x.x2).length : 0;
 }
 
+/** Leiterklemme: eine Klemmenart ausser «standard» (N, PE …) oder eine Nummer wie L, L1 bis L3, N, PE. */
+const conductorTerminal = (t: Terminal) => t.kind !== 'standard' || /^(L[1-3]?|N|PE)$/i.test(t.number.value.trim());
+
+/**
+ * Anzahl Leiterklemmen, die von der angeklickten Klemme aus zusammen verbunden werden (2 bis 5): die lückenlose Reihe
+ * von Leiterklemmen derselben Leiste auf gleicher Höhe nach rechts, dazu N und PE davor wie bei `candidates`; sonst 0.
+ */
+function terminalSide(model: PageModel, terminals: Map<Id, Terminal>, t: WireTarget): number {
+  if (t.type !== 'pin') return 0;
+  const p = model.placements.get(t.placement);
+  if (!p?.terminalId || !p.deviceId) return 0;
+  const row = [...model.placements.values()].filter((q) => q.terminalId && q.deviceId === p.deviceId && q.pos[1] === p.pos[1]).sort((a, b) => a.pos[0] - b.pos[0]);
+  const at = row.findIndex((q) => q.id === p.id);
+  const kind = (id: Id | null | undefined) => (id ? terminals.get(id) : undefined);
+  let run = 0;
+  for (const q of row.slice(at)) { const terminal = kind(q.terminalId); if (!terminal || !conductorTerminal(terminal)) break; run++; }
+  const before = row.slice(0, at).filter((q) => { const terminal = kind(q.terminalId); return terminal && conductorTerminal(terminal) && poleRole(terminal.kind !== 'standard' ? terminal.kind : undefined, terminal.number.value) !== 'phase'; }).length;
+  const count = run + before;
+  return run >= 1 && count >= 2 && count <= MAX_POLES ? count : 0;
+}
+
 /**
  * Polzahl einer Leitung zwischen zwei Zielen, wenn keine gewählt ist: die grössere der beiden `defaultPoles`. Dazu
  * verbindet ein Gerät (auch ein Gerätekasten), dessen angeklickte Seite nur aus verschiedenen Leiteranschlüssen besteht,
- * mit mehreren übereinanderliegenden Schienen alle diese Leiter. An eine Klemme, eine einzelne Schiene oder ohne Ziel
- * bleibt es bei der Vorgabe.
+ * mit mehreren übereinanderliegenden Schienen alle diese Leiter, ebenso eine Klemme aus einer Reihe von Leiterklemmen
+ * (mit `terminals`), höchstens so viele wie Schienen. An eine einzelne Schiene oder ohne Ziel bleibt es bei der Vorgabe.
  */
-export function defaultPolesBetween(model: PageModel, symbols: Map<string, SymbolDef>, from: WireTarget, to: WireTarget | null): number {
+export function defaultPolesBetween(model: PageModel, symbols: Map<string, SymbolDef>, from: WireTarget, to: WireTarget | null, terminals?: Map<Id, Terminal>): number {
   const base = Math.max(defaultPoles(model, symbols, from), to ? defaultPoles(model, symbols, to) : 1);
   if (!to) return base;
-  const toRails = (device: WireTarget, rails: WireTarget) => (railStack(model, rails) >= 2 ? conductorSide(model, symbols, device) : 0);
+  const toRails = (device: WireTarget, rails: WireTarget) => {
+    const stack = railStack(model, rails);
+    if (stack < 2) return 0;
+    const side = conductorSide(model, symbols, device) || (terminals ? Math.min(terminalSide(model, terminals, device), stack) : 0);
+    return side >= 2 ? side : 0;
+  };
   return Math.max(base, toRails(from, to), toRails(to, from));
 }
 

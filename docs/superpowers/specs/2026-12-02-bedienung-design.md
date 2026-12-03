@@ -150,3 +150,7 @@ Zusammenfassen im Verlauf technisch gelöst wird, solange Rückgängig ein Schri
   linksbündig, 12 px Abstand; fehlt unten der Platz, darüber; danach in den sichtbaren Bereich geklemmt
   (`quickMenuPos`). Gilt gleich für den Rechtsklick (Rahmen des Symbols, nicht die Mausposition). Das nächste
   Symbol lässt sich so rechts oder links davon setzen, ohne vom Fenster verdeckt zu werden.
+
+## Stand Paket 3 (03.12.2026)
+
+Umgesetzt und vom Auftraggeber abgenommen (Commit `f7ffc6a`). Abweichung vom Entwurf: Der Doppelklick klappt «Eigenschaften» anhand der Auswahl aus, nicht anhand des Elements unter dem Zeiger (das Blatt hält den Zeiger fest). Offen bleibt Paket 4.

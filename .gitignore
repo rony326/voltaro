@@ -13,3 +13,16 @@ backups/
 # Datenblätter der Hersteller, nie ins Repo
 /datenblaetter/
 .superpowers/
+# Testabdeckung und Logs
+coverage/
+*.log
+npm-debug.log*
+# Editor und Betriebssystem
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
+.DS_Store
+Thumbs.db
+# Lokale Claude-Einstellungen
+.claude/settings.local.json

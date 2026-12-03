@@ -8,6 +8,7 @@ const L3 = ['1', '2', '3', '4', '5', '6'];
 const CASES: [id: string, category: string, letter: string, pins: string[]][] = [
   ['notaus-oe', 'Taster und Schalter', 'S', ['11', '12']],
   ['notaus-s', 'Taster und Schalter', 'S', ['13', '14']],
+  ['schalter-oe', 'Taster und Schalter', 'S', ['21', '22']],
   ['endschalter-s', 'Taster und Schalter', 'B', ['13', '14']],
   ['endschalter-oe', 'Taster und Schalter', 'B', ['21', '22']],
   ['schluesselschalter', 'Taster und Schalter', 'S', ['13', '14']],

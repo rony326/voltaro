@@ -321,6 +321,8 @@ export const LIBRARY: SymbolDef[] = [
   redraw(bump(sym('taster-s', 'Taster Schliesser', 'Taster und Schalter', 'S', [up('13'), down('14')], [...makeContact(0), D(-5, 0.2, -1.1, 0.2), L(-4.4, -1.5, -5, -1.5, -5, 1.9, -4.4, 1.9)], -6.5))),
   redraw(bump(sym('taster-oe', 'Taster Öffner', 'Taster und Schalter', 'S', [up('21'), down('22')], [...breakContact(0), D(-5, 0, 0.6, 0), L(-4.4, -1.8, -5, -1.8, -5, 1.8, -4.4, 1.8)], -6.5))),
   bump(sym('schalter', 'Schalter rastend', 'Taster und Schalter', 'S', [up('13'), down('14')], [...makeContact(0), D(-5, 0.2, -1.1, 0.2), L(-5, -1.5, -5, 1.9), L(-4, 0.2, -3.4, 1.2, -2.8, 0.2)], -6.5)),
+  // Rastender Schalter mit Öffner: Betätigung und Rastung wie `schalter`, auf der Wirklinie des Öffners (Auftraggeber 03.12.2026).
+  fresh(sym('schalter-oe', 'Schalter rastend Öffner', 'Taster und Schalter', 'S', [up('21'), down('22')], [...breakContact(0), D(-5, 0, breakBladeX(0, 0), 0), L(-5, -1.8, -5, 1.8), L(-4, 0, -3.4, 1, -2.8, 0)], -6.5)),
   fresh(sym('notaus-oe', 'Not-Halt Öffner', 'Taster und Schalter', 'S', [up('11'), down('12')], actuated('break', mushroom, true), -7)),
   fresh(sym('notaus-s', 'Not-Halt Schliesser', 'Taster und Schalter', 'S', [up('13'), down('14')], actuated('make', mushroom, true), -7)),
   // Positionsschalter: Kennbuchstabe B nach IEC 81346-2:2019 (Erfassen einer Position), Auftraggeber 02.12.2026.

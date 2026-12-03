@@ -42,6 +42,23 @@ describe('Leitung über ein Gerät', () => {
     expect(t.page.model().connections.size).toBe(9);
   });
 
+  it('teilt mehrere Pole auch, wenn Klemmen und Geräteanschlüsse nicht in denselben Spalten liegen', () => {
+    const t = setup();
+    // Klemmen im Abstand von 7,5 mm, nur die erste liegt unter Pol 1 des Geräts (Pole im Abstand von 5 mm).
+    const x0 = S.resolveEndpoint(t.page.model(), t.symbols(), { placement: t.dev, pin: '1' })!.pos[0] / 100;
+    const terms = [0, 1, 2, 3, 4].map((i) => {
+      const id = t.page.place('klemme', x0 + i * 7.5, 260);
+      const kind = i === 3 ? 'n' : i === 4 ? 'pe' : null;
+      if (kind) S.setPlain(t.p.s1.doc, A, { kind: 'terminals', id: t.page.model().placements.get(id)!.terminalId!, field: 'kind' }, kind);
+      return id;
+    });
+    const names = Object.fromEntries([...terms.map((id, i) => [id, `X${i}`]), [t.dev, 'F']]);
+    const plan = t.plan(t.pin(terms[0]!, '1'), t.rail('L1'), 5);
+    expect(plan!.pairs.map(({ from, to }) => `${t.label(from, names)}>${t.label(to, names)}`)).toEqual([
+      'X0>F2', 'F1>L1', 'X1>F4', 'F3>L2', 'X2>F6', 'F5>L3', 'X3>FN2', 'FN>N', 'X4>PE',
+    ]);
+  });
+
   it('teilt auch eine einzelne Leitung und nimmt das Gerät in der Spalte', () => {
     const t = setup('hauptkontakte-3p', ['L1', 'L2', 'L3']);
     const term = t.terminal('3');

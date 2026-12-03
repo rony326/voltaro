@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { qrFor, shareUrl } from '../src/qr';
+import * as Y from 'yjs';
+import * as S from '@voltaro/shared';
+import { coverCodes, qrFor, shareUrl } from '../src/qr';
 
 describe('QR-Code', () => {
   const url = 'https://plan.example.ch/s/abc';
@@ -29,5 +31,28 @@ describe('QR-Code', () => {
   });
   it('shareUrl hängt /s/ und das Token an den Ursprung', () => {
     expect(shareUrl('https://plan.example.ch', 'tok')).toBe('https://plan.example.ch/s/tok');
+  });
+});
+
+describe('Codes für das Deckblatt', () => {
+  const index = (urls: Record<string, unknown>) => {
+    const doc = new Y.Doc();
+    for (const [id, url] of Object.entries(urls)) doc.getMap('settings').set(S.qrUrlKey(id), url);
+    return doc;
+  };
+  const link = qrFor('https://plan.example.ch/s/tok');
+  const own = 'https://files.example.ch/S1.pdf';
+  it('eigene Adresse gewinnt über den Freigabelink', () => {
+    expect(coverCodes(index({ s1: own }), { s1: link })).toEqual({ s1: qrFor(own) });
+  });
+  it('eigene Adresse auch ohne Freigabelink, andere Schränke behalten ihren Link', () => {
+    expect(coverCodes(index({ s1: own }), { s2: link })).toEqual({ s1: qrFor(own), s2: link });
+    expect(coverCodes(index({ s1: own }), undefined)).toEqual({ s1: qrFor(own) });
+  });
+  it('ungültige Adresse zählt nicht', () => {
+    expect(coverCodes(index({ s1: 'javascript:alert(1)', s2: 'ftp://a.ch/x' }), { s1: link })).toEqual({ s1: link });
+  });
+  it('nur gewählte Schränke', () => {
+    expect(coverCodes(index({ s1: own, s2: own }), {}, ['s2'])).toEqual({ s2: qrFor(own) });
   });
 });

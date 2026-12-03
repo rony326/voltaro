@@ -1,5 +1,6 @@
 import qrcode from 'qrcode-generator';
-import type { Id, QrCode } from '@voltaro/shared';
+import type * as Y from 'yjs';
+import { parseQrUrl, type Id, type QrCode } from '@voltaro/shared';
 import type { ShareService } from './share';
 
 /** Adresse des Freigabelinks. */
@@ -25,5 +26,17 @@ export async function qrCodes(share: ShareService, origin: string, projectId: Id
 export function qrCodesOf(origin: string, tokens: Map<Id, string>): Record<Id, QrCode> {
   const codes: Record<Id, QrCode> = {};
   for (const [locationId, token] of tokens) codes[locationId] = qrFor(shareUrl(origin, token));
+  return codes;
+}
+
+/** Codes für die Deckblätter: Die eigene Adresse eines Schranks gewinnt über den Freigabelink. */
+export function coverCodes(indexDoc: Y.Doc, links: Record<Id, QrCode> | undefined, locationIds?: Id[]): Record<Id, QrCode> {
+  const codes: Record<Id, QrCode> = { ...links };
+  for (const [key, raw] of indexDoc.getMap('settings')) {
+    const id = /^loc:(.+):qrUrl$/.exec(key)?.[1];
+    if (!id || (locationIds && !locationIds.includes(id))) continue;
+    const url = parseQrUrl(raw);
+    if (url) codes[id] = qrFor(url);
+  }
   return codes;
 }

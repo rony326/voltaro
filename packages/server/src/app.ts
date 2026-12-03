@@ -215,7 +215,7 @@ export async function buildApp(config: Config, db: Db, options: { storeDebounce?
     const pages = query.page ? [query.page] : query.pages;
     const locations = query.location ? [query.location] : query.locations;
     const project = await db.selectFrom('project').select('name').where('id', '=', projectId).executeTakeFirstOrThrow();
-    // Das Token ist geheim: Nur Bearbeiter und Admins bekommen den Code auf das Deckblatt.
+    // Das Token ist geheim: Nur Bearbeiter und Admins bekommen den Code des Freigabelinks; eine eigene Adresse setzt der PDF-Erzeuger für alle ein.
     const qr = can(role, 'edit') ? await qrCodes(share, config.PUBLIC_ORIGIN, projectId, locations) : {};
     const result = await pdf.export(projectId, project.name, {
       ...(Object.keys(qr).length ? { qr } : {}),

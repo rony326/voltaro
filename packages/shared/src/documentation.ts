@@ -274,27 +274,33 @@ function cover(projectName: string, heading: string, subtitle: string, fields: R
     part: 'cover', format: 'A3L', name: 'Deckblatt', number: 'D1',
     body: (title) => {
       const shapes: Shape[] = [];
-      const line = (x: number, y: number, text: string, size: number) => wrapText(text, 36000 - (x - 4000), size, 2).forEach((l, i) => shapes.push({ t: 'text', at: [x, y + i * size * 1.2], text: l, size, anchor: 'start' }));
+      // Oben rechts auf der Höhe des Logos, mindestens 25 mm Kantenlänge; die Ruhezone von 4 Modulen bleibt frei.
+      const code = qr && qr.size > 0 && qr.dark.length === qr.size * qr.size ? qr : null;
+      const module = code ? Math.max(100, Math.ceil(2500 / code.size)) : 0;
+      const edge = code ? code.size * module : 0, left = 38000 - edge, top = 2500;
+      // Der Code samt Ruhezone und Beschriftung ist für Texte gesperrt: Zeilen in seinem Höhenband enden davor.
+      const blocked = code ? { x: left - 4 * module - 500, y0: top - 4 * module, y1: top + edge + 4 * module + 500 } : null;
+      const room = (x: number, y: number, size: number, width: number) =>
+        (blocked && y - size < blocked.y1 && y + size * 0.3 > blocked.y0 ? Math.min(width, blocked.x - x) : width);
+      // Höchstens zwei Zeilen; liegt eine davon im Band des Codes, wird der ganze Text schmaler umgebrochen.
+      const line = (x: number, y: number, text: string, size: number) => {
+        const full = 36000 - (x - 4000), width = Math.min(room(x, y, size, full), room(x, y + size * 1.2, size, full));
+        if (width > 0) wrapText(text, width, size, 2).forEach((l, i) => shapes.push({ t: 'text', at: [x, y + i * size * 1.2], text: l, size, anchor: 'start' }));
+      };
       line(4000, 9000, projectName, 1200);
       line(4000, 12000, heading, 800);
       line(4000, 13500, subtitle, 500);
-      // Mindestens 25 mm Kantenlänge; die Ruhezone von 4 Modulen bleibt frei (Rahmen und Text liegen weiter weg).
-      const code = qr && qr.size > 0 && qr.dark.length === qr.size * qr.size ? qr : null;
-      const module = code ? Math.max(100, Math.ceil(2500 / code.size)) : 0;
-      const edge = code ? code.size * module : 0, left = 38000 - edge, top = 25500 - edge;
-      // Der Code samt Ruhezone ist für Feldtexte gesperrt: Zeilen in seinem Höhenband enden davor.
-      const blocked = code ? { x: left - 4 * module - 500, y0: top - 4 * module, y1: 25500 + 4 * module } : null;
       Object.entries(fields).forEach(([key, value], i) => {
         const column = Math.floor(i / 10), y = 17000 + (i % 10) * 850;
         const x = 4000 + column * 18000;
         const valueX = x + Math.max(5000, textWidth(labels[key] ?? key, 350) + 400);
-        const limit = blocked && y - 400 < blocked.y1 && y + 150 > blocked.y0 ? Math.min(11000, blocked.x - valueX) : 11000;
+        const limit = room(valueX, y, 400, 11000);
         shapes.push({ t: 'text', at: [x, y], text: labels[key] ?? key, size: 350, anchor: 'start' });
         shapes.push({ t: 'text', at: [valueX, y], text: limit > 0 ? wrapText(value, limit, 400, 1)[0] ?? '' : '', size: 400, anchor: 'start' });
       });
       if (code) {
         shapes.push(...qrShapes(code, left, top, module));
-        shapes.push({ t: 'text', at: [left + edge / 2, 25500 + 4 * module + 500], text: T.qrCaption, size: 350, anchor: 'middle' });
+        shapes.push({ t: 'text', at: [left + edge / 2, top + edge + 4 * module + 500], text: T.qrCaption, size: 350, anchor: 'middle' });
       }
       return framed('A3L', title, shapes, logo ? [fitImage(logo, 4000, 2500, 12000, 4500)] : []);
     },

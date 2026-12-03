@@ -1,6 +1,6 @@
 import { useRef, useState, useSyncExternalStore } from 'react';
 import {
-  DEFAULT_TITLE, FIELD_LABELS, FIELDS, fieldSettingKey, LOGO_MAX_CHARS, newEntryKey, parseLogo, readCustomFields, readField, readLogo, readRevisions, setSetting, T, titleSchema, titleTemplate,
+  DEFAULT_TITLE, FIELD_LABELS, FIELDS, fieldSettingKey, LOGO_MAX_CHARS, newEntryKey, parseLogo, parseQrUrl, QR_URL_MAX, qrUrlKey, readCustomFields, readField, readLogo, readRevisions, setSetting, T, titleSchema, titleTemplate,
   type Id, type Logo, type TitleCell,
 } from '@voltaro/shared';
 import type { ProjectSession } from './session';
@@ -41,6 +41,7 @@ export function ProjectData({ session, colorFocus }: { session: ProjectSession; 
   const [custom, setCustom] = useState('');
   const [revision, setRevision] = useState({ index: '', date: new Date().toLocaleDateString('de-CH'), text: '', by: '' });
   const [error, setError] = useState<string | null>(null);
+  const [qrError, setQrError] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const cabinets = snap.tree.plants.flatMap((p) => p.locations.map((l) => ({ id: l.id, name: `${p.tag.value}${l.tag.value} ${l.name.value}` })));
   const customs = readCustomFields(doc);
@@ -56,7 +57,7 @@ export function ProjectData({ session, colorFocus }: { session: ProjectSession; 
 
   return (
     <>
-      <label className="plain">{T.scope}<select aria-label={T.scope} value={scope} onChange={(e) => setScope(e.target.value)}><option value="">{T.wholeProject}</option>{cabinets.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+      <label className="plain">{T.scope}<select aria-label={T.scope} value={scope} onChange={(e) => { setScope(e.target.value); setQrError(false); }}><option value="">{T.wholeProject}</option>{cabinets.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
       <section aria-label={T.projectFields}><h3>{scope ? T.cabinetFields : T.projectFields}</h3>
         <div className="fields">{fields.map(([key, label]) => (
           <label className="plain" key={`${scope}${key}`}>{label}
@@ -64,6 +65,12 @@ export function ProjectData({ session, colorFocus }: { session: ProjectSession; 
             {scope && !readField(doc, key, scope) && readField(doc, key) && <span className="muted">{T.likeProject}: {readField(doc, key)}</span>}
           </label>))}
         </div>
+        {scope && <label className="plain" key={`${scope}qr`}>{T.qrUrl}
+          <ValueInput label={T.qrUrl} value={(() => { const raw: unknown = doc.getMap('settings').get(qrUrlKey(scope)); return typeof raw === 'string' ? raw : ''; })()} readOnly={readOnly} maxLength={QR_URL_MAX} placeholder="https://"
+            onSave={(v) => { const url = parseQrUrl(v); setQrError(Boolean(v) && !url); if (!v || url) set(qrUrlKey(scope), url); }} />
+          <span className="muted">{T.qrUrlHint}</span>
+          {qrError && <span className="alert" role="alert">{T.qrUrlInvalid}</span>}
+        </label>}
         {!scope && !readOnly && <>
           <form className="row" onSubmit={(e) => { e.preventDefault(); set(newEntryKey('custom'), { label: custom.trim() }); setCustom(''); }}><input aria-label={T.newField} placeholder={T.newField} required maxLength={60} value={custom} onChange={(e) => setCustom(e.target.value)} /><button>{T.add}</button></form>
           {customs.map((c) => <button key={c.id} onClick={() => set(`custom:${c.id}`, { label: c.label, deletedAt: Date.now() })}>{T.remove}: {c.label}</button>)}

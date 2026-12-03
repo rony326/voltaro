@@ -21,6 +21,23 @@ export function readField(doc: Y.Doc, name: string, locationId?: Id | null): str
   return typeof value === 'string' ? value.slice(0, 200) : '';
 }
 
+/**
+ * Eigene Adresse für den QR-Code auf dem Deckblatt eines Schranks, z. B. das PDF auf einem eigenen Server.
+ * Gewinnt über den Freigabelink. Nur http und https ohne Anmeldedaten; Ungültiges zählt nicht.
+ */
+export const QR_URL_MAX = 500;
+export const qrUrlKey = (locationId: Id): string => `loc:${locationId}:qrUrl`;
+export function parseQrUrl(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const text = raw.trim();
+  if (!text || text.length > QR_URL_MAX) return null;
+  let url: URL;
+  try { url = new URL(text); } catch { return null; }
+  if ((url.protocol !== 'https:' && url.protocol !== 'http:') || !url.hostname || url.username || url.password) return null;
+  return url.href.length <= QR_URL_MAX ? url.href : null;
+}
+export const readQrUrl = (doc: Y.Doc, locationId: Id): string | null => parseQrUrl(settings(doc).get(qrUrlKey(locationId)));
+
 export interface CustomField { id: Id; label: string }
 const entries = <T>(doc: Y.Doc, prefix: string, schema: z.ZodType<T>): (T & { id: Id })[] =>
   [...settings(doc)].flatMap(([key, raw]) => {

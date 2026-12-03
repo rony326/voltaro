@@ -560,7 +560,7 @@ Abweichungen innerhalb der vorgegebenen Reihenfolge [Vorschlag]: Das Format der 
 - Eine Klemmenleiste ist ein Betriebsmittel; Klemmen liegen im Schrankdokument, Kabel und Adern im Strukturdokument. Dateiformat Version 4.
 - Konvention: Anschluss 2 des Klemmensymbols ist extern, Anschluss 1 intern.
 - Jede Stockwerksebene einer Mehrstockklemme ist eine eigene Klemmenzeile mit Stockangabe.
-- Der Klemmenplan wird abgeleitet, nicht gezeichnet; er erscheint im Klemmeneditor und im PDF (je Schrank nach den Stromlaufplänen oder je Leiste). «Orientierung an DIN EN 61082-1» ist nicht gegen die Norm geprüft; Spaltenauswahl und Reihenfolge bitte bestätigen.
+- Der Klemmenplan wird abgeleitet, nicht gezeichnet; er erscheint im Klemmeneditor und im PDF (je Schrank nach den Stromlaufplänen oder je Leiste). **Im PDF eines Schranks werden die Leisten gepackt** (Auftraggeber, 03.12.2026): Sie stehen nach Kennzeichen sortiert hintereinander auf denselben Blättern (33 Zeilen), jede mit einer Kopfzeile mit ihrem Kennzeichen; so füllen drei Klemmen nicht mehr ein ganzes Blatt. Eine Leiste, die auf ein Blatt passt, wird nie geteilt, sondern beginnt sonst auf dem nächsten Blatt; längere laufen über mehrere Blätter (Kopfzeile wiederholt). Der Export einer einzelnen Leiste und der Klemmeneditor bleiben je Leiste ohne Kopfzeile. «Orientierung an DIN EN 61082-1» ist nicht gegen die Norm geprüft; Spaltenauswahl und Reihenfolge bitte bestätigen.
 - Lange Zieltexte werden im Klemmenplan gekürzt (mit «…»), nicht umbrochen.
 - Belegung: je Klemmenanschluss eine Verbindung; je Ader höchstens einmal je Schrank und in höchstens zwei Schränken.
 - Klemmensymbole aus Plänen vor Phase 4 haben keine Klemme und werden gemeldet; Zuordnung über die Eigenschaften.

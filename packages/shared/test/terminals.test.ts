@@ -234,3 +234,33 @@ describe('Projektdatei Version 4', () => {
     expect([S.readIndex(back.index).cables, S.readIndex(back.index).cores]).toEqual([S.readIndex(p.index).cables, S.readIndex(p.index).cores]);
   });
 });
+
+describe('Klemmenplan packen', () => {
+  const fake = (n: number, bridge?: string): S.TerminalRow[] => Array.from({ length: n }, (_, i) => ({
+    terminal: { number: { value: String(i + 1) }, kind: 'standard', level: 0, bridge: bridge ?? '' },
+    external: { targets: [], cable: '', core: '' }, internal: { targets: [], cable: '', core: '' }, pages: [], reserve: false, purpose: { text: '', derived: false },
+  }) as unknown as S.TerminalRow);
+  const title = { project: '', plant: '', location: '' };
+  const texts = (sheet: { body: S.Shape[] }) => sheet.body.flatMap((s) => (s.t === 'text' ? [s.text] : []));
+
+  it('legt kleine Leisten auf ein gemeinsames Blatt mit Kopfzeile je Leiste', () => {
+    const sheets = S.packedTerminalSheets([{ strip: '-X1', rows: fake(3) }, { strip: '-X2', rows: fake(3) }, { strip: '-X3', rows: fake(5) }], title);
+    expect(sheets).toHaveLength(1);
+    expect(texts(sheets[0]!)).toEqual(expect.arrayContaining(['-X1', '-X2', '-X3']));
+  });
+  it('teilt eine Leiste, die auf ein Blatt passt, nicht, sondern schiebt sie aufs nächste', () => {
+    const sheets = S.packedTerminalSheets([{ strip: '-X1', rows: fake(20) }, { strip: '-X2', rows: fake(20) }], title);
+    expect(sheets).toHaveLength(2);
+    expect(texts(sheets[0]!)).not.toContain('-X2');
+    expect(texts(sheets[1]!)).toContain('-X2');
+  });
+  it('lässt lange Leisten über mehrere Blätter laufen und wiederholt die Kopfzeile', () => {
+    const sheets = S.packedTerminalSheets([{ strip: '-X1', rows: fake(40) }, { strip: '-X2', rows: fake(2) }], title);
+    expect(sheets).toHaveLength(2);
+    expect(texts(sheets[1]!).filter((t) => t === '-X1')).toHaveLength(1);
+    expect(texts(sheets[1]!)).toContain('-X2');
+  });
+  it('einzelne Leiste bleibt ohne Kopfzeile wie bisher', () => {
+    expect(S.terminalPlanSheets(fake(3), title, '-X1')[0]!.body.flatMap((s) => (s.t === 'text' ? [s.text] : [])).filter((t) => t === '-X1')).toEqual([]);
+  });
+});

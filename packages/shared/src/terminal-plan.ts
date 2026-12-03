@@ -76,26 +76,68 @@ const clip = (text: string, width: number, size: number) => {
   return text.length > max ? `${text.slice(0, Math.max(0, max - 1))}…` : text;
 };
 
-/** Blätter des Klemmenplans (A3 quer), in Anlehnung an DIN EN 61082-1, fachlich ungeprüft. */
+/** Eine Zeile eines Blatts: Kopfzeile einer Leiste oder Klemmenzeile (`group` trennt Brücken verschiedener Leisten). */
+type Line = { head: string } | { row: TerminalRow; group: number };
+
+/** Verteilt Leisten der Reihe nach auf Blätter: Eine Leiste, die auf ein Blatt passt, wird nicht geteilt; längere laufen über mehrere Blätter, die Kopfzeile wiederholt sich. */
+function packLines(groups: { strip: string; rows: TerminalRow[] }[], labelled: boolean): Line[][] {
+  const sheets: Line[][] = [[]];
+  const open = () => sheets[sheets.length - 1]!;
+  const fresh = () => { if (open().length) sheets.push([]); };
+  groups.forEach(({ strip, rows }, group) => {
+    const head = labelled ? 1 : 0;
+    if (head + rows.length <= ROWS_PER_SHEET) { if (open().length + head + rows.length > ROWS_PER_SHEET) fresh(); }
+    else fresh();
+    let next = 0;
+    do {
+      if (open().length >= ROWS_PER_SHEET) fresh();
+      if (labelled) open().push({ head: strip });
+      const room = Math.max(1, ROWS_PER_SHEET - open().length);
+      for (const row of rows.slice(next, next + room)) open().push({ row, group });
+      next += room;
+    } while (next < rows.length);
+  });
+  return sheets;
+}
+
+/** Blätter des Klemmenplans einer einzelnen Leiste, ohne Kopfzeile. */
 /** `format`: Verweisformat für die Überschrift «Seite.Pfad» bzw. «Seite/Pfad». */
 export function terminalPlanSheets(rows: TerminalRow[], title: Omit<TitleInfo, 'pageNumber' | 'pageName'>, strip: string, format: RefFormat = '.'): { name: string; shapes: Shape[]; body: Shape[] }[] {
-  const count = Math.max(1, Math.ceil(rows.length / ROWS_PER_SHEET));
-  return Array.from({ length: count }, (_, page) => {
-    const name = `Klemmenplan ${strip}${count > 1 ? ` (${page + 1}/${count})` : ''}`;
-    const frame = sheetShapes('A3L', 0, { ...title, pageName: name, pageNumber: `${strip}/${page + 1}`, docType: 'Klemmenplan' });
+  return planSheets([{ strip, rows }], title, format, false);
+}
+
+/** Klemmenplan mehrerer Leisten, hintereinander gepackt, mit Kopfzeile je Leiste. */
+export function packedTerminalSheets(groups: { strip: string; rows: TerminalRow[] }[], title: Omit<TitleInfo, 'pageNumber' | 'pageName'>, format: RefFormat = '.'): { name: string; shapes: Shape[]; body: Shape[] }[] {
+  return planSheets(groups, title, format, true);
+}
+
+/** Blätter des Klemmenplans (A3 quer), in Anlehnung an DIN EN 61082-1, fachlich ungeprüft. */
+function planSheets(groups: { strip: string; rows: TerminalRow[] }[], title: Omit<TitleInfo, 'pageNumber' | 'pageName'>, format: RefFormat, labelled: boolean): { name: string; shapes: Shape[]; body: Shape[] }[] {
+  const sheets = packLines(groups, labelled);
+  const count = sheets.length;
+  const tags = groups.map((g) => g.strip);
+  const label = labelled ? (tags.length > 2 ? `${tags[0]} – ${tags[tags.length - 1]}` : tags.join(', ')) : tags[0] ?? '';
+  return sheets.map((chunk, page) => {
+    const name = `Klemmenplan${label ? ` ${label}` : ''}${count > 1 ? ` (${page + 1}/${count})` : ''}`;
+    const frame = sheetShapes('A3L', 0, { ...title, pageName: name, pageNumber: `${labelled ? 'T' : tags[0] ?? ''}/${page + 1}`, docType: 'Klemmenplan' });
     const shapes: Shape[] = [];
     const top = 2400;
     let x = 2000;
-    const columns = COLUMNS.map(([label, width], i) => { const c = { label: i === PAGE_COLUMN ? T.pageRef(format) : label, x, width }; x += width; return c; });
+    const columns = COLUMNS.map(([columnLabel, width], i) => { const c = { label: i === PAGE_COLUMN ? T.pageRef(format) : columnLabel, x, width }; x += width; return c; });
     const text = (column: number, y: number, value: string, size = 250) => {
       if (value) shapes.push({ t: 'text', at: [columns[column]!.x + 150, y], text: clip(value, columns[column]!.width, size), size, anchor: 'start' });
     };
     columns.forEach((c, i) => text(i, top - 200, c.label, 280));
     shapes.push({ t: 'line', pts: [[2000, top], [41000, top]] });
-    const chunk = rows.slice(page * ROWS_PER_SHEET, (page + 1) * ROWS_PER_SHEET);
     const bridgeX = columns[3]!.x + columns[3]!.width / 2;
-    chunk.forEach((row, i) => {
+    chunk.forEach((line, i) => {
       const base = top + (i + 1) * ROW - 200;
+      if ('head' in line) {
+        text(0, base, line.head, 300);
+        shapes.push({ t: 'line', w: 30, pts: [[2000, top + (i + 1) * ROW], [41000, top + (i + 1) * ROW]] });
+        return;
+      }
+      const { row } = line;
       text(0, base, row.external.targets.join(', '));
       text(1, base, row.external.cable);
       text(2, base, row.external.core);
@@ -111,8 +153,8 @@ export function terminalPlanSheets(rows: TerminalRow[], title: Omit<TitleInfo, '
       if (!bridge) return;
       const centre = top + i * ROW + ROW / 2;
       shapes.push({ t: 'circle', c: [bridgeX, centre], r: 90, fill: true });
-      // Linie zum nächsten gebrückten Nachbarn auf diesem Blatt.
-      const next = chunk.findIndex((other, j) => j > i && other.terminal.bridge === bridge);
+      // Linie zum nächsten gebrückten Nachbarn derselben Leiste auf diesem Blatt.
+      const next = chunk.findIndex((other, j) => j > i && 'row' in other && other.group === line.group && other.row.terminal.bridge === bridge);
       if (next > i) shapes.push({ t: 'line', w: 50, pts: [[bridgeX, centre], [bridgeX, top + next * ROW + ROW / 2]] });
     });
     for (const c of columns.slice(1)) shapes.push({ t: 'line', w: 15, pts: [[c.x, top - 600], [c.x, top + chunk.length * ROW]] });

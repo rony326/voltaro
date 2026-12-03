@@ -11,7 +11,7 @@ import { pageShapes, sheetImages, sheetShapes, type TitleInfo } from './scene';
 import { symbolLetter } from './fragment';
 import { entryLook, readWireCodes, sortedWireColors } from './wire-colors';
 import type { Shape, SymbolDef } from './symbols';
-import { terminalPlan, terminalPlanSheets } from './terminal-plan';
+import { packedTerminalSheets, terminalPlan, terminalPlanSheets } from './terminal-plan';
 import { T } from './texts';
 
 export const DOC_PARTS = ['cover', 'toc', 'revisions', 'symbols', 'schematics', 'terminals', 'legends', 'parts', 'colors', 'cables'] as const;
@@ -348,10 +348,17 @@ export function buildDocumentation(context: DocContext, options: DocOptions = {}
         },
       });
     }
-    if (parts.has('terminals')) for (const strip of project.strips().filter((d) => d.locationId === location.id && (!options.strip || d.id === options.strip)).sort((a, b) => natural(a.tag.value, b.tag.value))) {
-      const sheets = terminalPlanSheets(terminalPlan(project, strip.id), { project: projectName, plant: cabinet.plant.tag.value, location: location.tag.value }, strip.tag.value, refFormat(context.indexDoc));
+    if (parts.has('terminals')) {
+      const strips = project.strips().filter((d) => d.locationId === location.id && (!options.strip || d.id === options.strip)).sort((a, b) => natural(a.tag.value, b.tag.value));
+      const info = { project: projectName, plant: cabinet.plant.tag.value, location: location.tag.value };
+      const format = refFormat(context.indexDoc);
+      // Eine einzelne Leiste bleibt für sich; sonst teilen sich die Leisten eines Schranks die Blätter.
+      const single = strips.length === 1 ? strips[0]! : undefined;
+      const sheets = single
+        ? terminalPlanSheets(terminalPlan(project, single.id), info, single.tag.value, format)
+        : strips.length ? packedTerminalSheets(strips.map((strip) => ({ strip: strip.tag.value, rows: terminalPlan(project, strip.id) })), info, format) : [];
       sheets.forEach((s, i) => content.push({
-        part: 'terminals', format: 'A3L', name: s.name, number: `${strip.tag.value}/${i + 1}`,
+        part: 'terminals', format: 'A3L', name: s.name, number: `${single ? single.tag.value : 'T'}/${i + 1}`,
         // Tabelle ohne den vorläufigen Rahmen des Klemmenplans; Rahmen und Schriftfeld kommen von hier.
         body: (title) => framed('A3L', title, s.body),
       }));

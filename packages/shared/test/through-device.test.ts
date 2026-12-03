@@ -68,6 +68,15 @@ describe('Leitung über ein Gerät', () => {
     expect(plan!.pairs[1]!.from.target).toEqual({ type: 'pin', placement: t.dev, pin: '3' });
   });
 
+  it('teilt eine einzelne Leitung auch, wenn die Klemme leicht neben dem Anschluss des Geräts liegt', () => {
+    const t = setup();
+    for (const dx of [-3, 2.5, 4]) {
+      const term = t.terminal('1', undefined, dx);
+      const plan = S.splitAtDevice(t.page.model(), t.symbols(), S.singlePole(t.page.model(), t.symbols(), S.readIndex(t.p.index), S.readTerminals(t.p.s1.doc), t.pin(term, '1'), t.rail('L1'))!);
+      expect(plan?.pairs, `dx ${dx}`).toHaveLength(2);
+    }
+  });
+
   it('lässt alles beim Alten ohne Gerät in der Spalte, bei Schienen auf beiden Seiten und bei vollen Anschlüssen', () => {
     const t = setup();
     const off = t.page.place('klemme', 300, 260);

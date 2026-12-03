@@ -4,6 +4,7 @@ import {
   SHEETS, printScale, type DocOptions, type Id, type ProjectDevice, type ProjectTerminal, type Shape,
 } from '@voltaro/shared';
 import { renderPdf, type PdfPage } from './pdf-render';
+import { coverCodes } from './qr';
 
 export const MAX_SHEETS = 4000;
 export interface ExportRequest extends DocOptions { controlMark?: boolean }
@@ -45,7 +46,9 @@ export async function createDocumentPdf({ projectId, projectName, documents, req
   }
   const symbols = readSymbols(indexDoc);
   const project = resolveProject({ indexDoc, index: readIndex(indexDoc), symbols, devices, terminals, extracts: new Map([...pages].map(([id, m]) => [id, extractPage(m)])) });
-  const sheets = buildDocumentation({ projectName, indexDoc, project, symbols, pages }, request);
+  // Aus demselben Stand wie das PDF: Die eigene Adresse eines Schranks gewinnt über den Freigabelink.
+  const qr = coverCodes(indexDoc, request.qr, request.locations);
+  const sheets = buildDocumentation({ projectName, indexDoc, project, symbols, pages }, { ...request, qr });
   if (sheets.length === 0) return 'empty';
   if (sheets.length > MAX_SHEETS) return 'too-large';
   const destinations = new Set(sheets.flatMap((s) => (s.pageId ? [s.pageId] : [])));

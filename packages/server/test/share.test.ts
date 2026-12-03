@@ -287,6 +287,22 @@ describe('Freigabelink', () => {
     expect(createHash('sha256').update(pdf).digest('hex')).toBe(before[0]);
   });
 
+  it('eigene Adresse: Code im freigegebenen PDF ohne Link und im Export für alle Rollen', async () => {
+    const p = await plant();
+    const index = p.admin.open(p.id);
+    await until(() => index.state.synced);
+    S.setSetting(index.doc, cmd('a'), S.qrUrlKey(p.s1.id), 'https://files.example.ch/S1.pdf');
+    await until(async () => S.readQrUrl(await ctx.app.collab.snapshot(S.indexDocName(p.id)), p.s1.id) !== null);
+    const id = await p.approve(p.s1.id, 'A');
+    const stored = await ctx.db.selectFrom('snapshot').select('pdf').where('id', '=', id).executeTakeFirstOrThrow();
+    expect(await coverText(stored.pdf!)).toContain(S.T.qrCaption);
+    for (const role of ['reader', 'reviewer'] as const) {
+      const r = await (await p.member(role)).req('GET', `${p.url}/pdf?location=${p.s1.id}`);
+      expect(await coverText(r.buffer)).toContain(S.T.qrCaption);
+    }
+    expect(await coverText((await p.admin.req('GET', `${p.url}/pdf?location=${p.s2.id}`)).buffer)).not.toContain(S.T.qrCaption);
+  });
+
   it('Export zeigt den Code nur Bearbeitern, nie Lesern und Prüfern', async () => {
     const p = await plant();
     await p.admin.req('POST', p.link(p.s1.id));

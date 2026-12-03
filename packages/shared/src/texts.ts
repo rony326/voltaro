@@ -193,6 +193,8 @@ export const T = {
   /** Projekteinstellung `wireCodes`. */
   wireCodes: 'Farbkürzel anzeigen',
   qrCaption: 'Aktuelles PDF: Code scannen',
+  qrUrl: 'Adresse für den QR-Code', qrUrlInvalid: 'Bitte eine vollständige Adresse mit http:// oder https:// eingeben, ohne Benutzername und Passwort.',
+  qrUrlHint: 'Leer: Der QR-Code auf dem Deckblatt führt zum Link für Vor-Ort-Ansicht, falls einer ausgestellt ist. Mit Adresse führt er immer dorthin, z. B. zum PDF auf einem eigenen Server. Gilt für PDF, die danach entstehen.',
   colorTable: 'Farben', secondColor: 'Zweite Farbe', colorUsage: 'Nutzung', colorCode: 'Kürzel', applyColorTemplate: 'Standardtabelle übernehmen',
   colorUsageHint: 'Die Angaben zur Nutzung sind gegen keine Norm geprüft.',
   newColorCode: 'Neues Kürzel', newColorValue: 'Neuer Farbwert', newColorUsage: 'Neue Nutzung', addColor: 'Farbe anlegen',

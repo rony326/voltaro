@@ -215,6 +215,8 @@ Bearbeiter und Admin können je Schrank einen Link ausstellen (Prüfung, beim Sc
 - «Neu ausstellen» und «Widerrufen» fragen vorher nach: **Bereits gedruckte Codes werden ungültig.**
 - Leser und Prüfer sehen den Bereich nicht.
 
+**Eigene Adresse für den QR-Code:** Wer Voltaro nicht ins Internet stellen will, legt das PDF selbst auf einem anderen Server ab und trägt dessen Adresse ein (Projektdaten, Bereich: der Schrank, «Adresse für den QR-Code»). Erlaubt sind vollständige Adressen mit `http://` oder `https://`, höchstens 500 Zeichen, ohne Benutzername und Passwort. Ist eine Adresse eingetragen, führt der QR-Code auf dem Deckblatt immer dorthin, auch ohne Link für Vor-Ort-Ansicht und auch im Export für Leser und Prüfer. Sie gilt für PDF, die danach entstehen; bereits freigegebene PDF bleiben unverändert. Am besten eine feste Adresse wählen und bei jeder neuen Revision die Datei dort ersetzen, dann bleibt der gedruckte Code gültig.
+
 **Versionsstände** sichern jederzeit das ganze Projekt. «Vergleichen» zeigt Unterschiede je Objekt und je Seite, «Wiederherstellen» schreibt den alten Stand als neue Änderung und sichert vorher den jetzigen. «In Revisionsliste übernehmen» (Bearbeiter, Admin) trägt einen Stand als Zeile in die Revisionstabelle der Projektdaten ein (Revision für ihren Schrank, Versionsstand für das ganze Projekt); die Zeile lässt sich dort bearbeiten oder löschen und danach erneut übernehmen. Freigaben tragen sich selbst ein.
 
 ## Bibliotheken

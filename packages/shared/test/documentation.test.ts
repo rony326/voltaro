@@ -111,10 +111,57 @@ describe('QR-Code auf dem Deckblatt', () => {
       expect(hit, `${t.text} bei ${t.at.join(',')}`).toBe(false);
     }
   });
+  it('steht oben rechts, auf der Höhe von Logo und Projektname', () => {
+    const p = plant();
+    const [plain, withCode] = [undefined, { [p.s1.id]: code }].map((qr) => S.buildDocumentation(p.context(), { locations: [p.s1.id], ...(qr ? { qr } : {}) })[0]!);
+    const base = rects(plain!);
+    const added = rects(withCode!).filter((r) => !base.some((b) => b.x0 === r.x0 && b.x1 === r.x1 && b.y0 === r.y0 && b.y1 === r.y1));
+    expect(Math.min(...added.map((r) => r.y0))).toBe(2500);
+    expect(Math.max(...added.map((r) => r.x1))).toBe(38000);
+    const caption = withCode!.draw().shapes.find((s) => s.t === 'text' && s.text === T_QR);
+    expect(caption?.t === 'text' && caption.at[1]).toBeLessThan(9000 - 1200);
+  });
+  it('lange Überschriften laufen nicht in einen grossen Code', () => {
+    const p = plant();
+    // Sehr lange Adresse: grosser Code, der bis zur Überschrift hinunter reicht.
+    const big = (() => { const size = 85, dark = new Array<boolean>(size * size).fill(false); dark[0] = dark[size * size - 1] = true; return { size, dark }; })();
+    const context = { ...p.context(), projectName: 'Ein sehr langer Projektname '.repeat(6) };
+    const [plain, withCode] = [undefined, { [p.s1.id]: big }].map((qr) => S.buildDocumentation(context, { locations: [p.s1.id], ...(qr ? { qr } : {}) })[0]!);
+    const base = rects(plain!);
+    const added = rects(withCode!).filter((r) => !base.some((b) => b.x0 === r.x0 && b.x1 === r.x1 && b.y0 === r.y0 && b.y1 === r.y1));
+    const quiet = 4 * 100;
+    const box = { x0: Math.min(...added.map((r) => r.x0)) - quiet, y0: 2500 - quiet, y1: 2500 + 85 * 100 + quiet };
+    for (const t of withCode!.draw().shapes) {
+      if (t.t !== 'text' || t.text === T_QR) continue;
+      const hit = t.at[0] + S.textWidth(t.text, t.size) > box.x0 && t.at[1] - t.size < box.y1 && t.at[1] + t.size * 0.3 > box.y0;
+      expect(hit, `${t.text} bei ${t.at.join(',')}`).toBe(false);
+    }
+  });
   it('Gesamtdeckblatt ohne Code', () => {
     const p = plant();
     const plain = S.buildDocumentation(p.context())[0]!.draw();
     expect(S.buildDocumentation(p.context(), { qr: { [p.s1.id]: code, [p.s2.id]: code } })[0]!.draw()).toEqual(plain);
+  });
+});
+
+describe('Eigene QR-Adresse', () => {
+  it('nimmt nur http- und https-Adressen bis 500 Zeichen ohne Anmeldedaten', () => {
+    expect(S.parseQrUrl(' https://files.example.ch/plaene/S1.pdf ')).toBe('https://files.example.ch/plaene/S1.pdf');
+    expect(S.parseQrUrl('http://192.168.1.20/S1.pdf')).toBe('http://192.168.1.20/S1.pdf');
+    for (const bad of ['', '   ', 'files.example.ch/S1.pdf', 'javascript:alert(1)', 'data:text/html,x', 'ftp://files.example.ch/a.pdf', 'file:///etc/passwd',
+      'https://user:secret@files.example.ch/a.pdf', 'https://user@files.example.ch/a.pdf', `https://files.example.ch/${'x'.repeat(480)}`, 42, null, undefined, { href: 'https://a.ch' }])
+      expect(S.parseQrUrl(bad), JSON.stringify(bad) ?? 'undefined').toBeNull();
+    expect(S.parseQrUrl(`https://a.ch/${'x'.repeat(500 - 'https://a.ch/'.length)}`)).not.toBeNull();
+  });
+  it('liegt je Schrank in den Einstellungen; Ungültiges zählt nicht', () => {
+    const p = plant();
+    expect(S.readQrUrl(p.index, p.s1.id)).toBeNull();
+    p.setting(S.qrUrlKey(p.s1.id), 'https://files.example.ch/S1.pdf');
+    expect(S.readQrUrl(p.index, p.s1.id)).toBe('https://files.example.ch/S1.pdf');
+    expect(S.readQrUrl(p.index, p.s2.id)).toBeNull();
+    p.setting(S.qrUrlKey(p.s2.id), 'javascript:alert(1)');
+    expect(S.readQrUrl(p.index, p.s2.id)).toBeNull();
+    expect(S.qrUrlKey(p.s1.id).startsWith(`loc:${p.s1.id}:`)).toBe(true);
   });
 });
 

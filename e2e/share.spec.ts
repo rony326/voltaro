@@ -1,4 +1,6 @@
+import fs from 'node:fs';
 import type { Page } from '@playwright/test';
+import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { request } from '@playwright/test';
 import { addCabinet, confirmAsk, expect, team, test, tree } from './helpers';
 import { canvas, openPage } from './editor';
@@ -70,4 +72,32 @@ test('Vor-Ort-Link: ausstellen, vor Freigabe 404, danach PDF, Widerruf, Leser si
   const readerDialog = await review(r);
   await expect(readerDialog.getByTestId('cabinet-+S1')).toBeVisible();
   await expect(readerDialog.getByText('Link für Vor-Ort-Ansicht')).toHaveCount(0);
+});
+
+test('Eigene QR-Adresse je Schrank: prüft die Eingabe, Leser erhalten den Code im PDF', async ({ open }) => {
+  const { admin, members: [reader] } = await sheet(open, ['reader']);
+  const a = admin.page;
+  await a.getByRole('button', { name: 'Projektdaten' }).click();
+  const dialog = a.getByRole('dialog');
+  await expect(dialog.getByLabel('Adresse für den QR-Code')).toHaveCount(0);
+  await dialog.getByLabel('Bereich').selectOption({ index: 1 });
+  const field = dialog.getByLabel('Adresse für den QR-Code');
+  await field.fill('javascript:alert(1)');
+  await field.press('Enter');
+  await expect(dialog.getByRole('alert')).toContainText('vollständige Adresse');
+  await expect(field).toHaveValue('');
+  await field.fill('https://files.example.ch/plaene/S1.pdf');
+  await field.press('Enter');
+  await expect(dialog.getByRole('alert')).toHaveCount(0);
+  await expect(field).toHaveValue('https://files.example.ch/plaene/S1.pdf');
+  await dialog.getByRole('button', { name: 'Schliessen', exact: true }).click();
+
+  const r = reader!.page;
+  await r.getByRole('button', { name: 'Drucken / PDF' }).click();
+  const print = r.getByRole('dialog');
+  await print.getByLabel('Ausgewählte Schränke').check();
+  const [download] = await Promise.all([r.waitForEvent('download'), print.getByRole('link', { name: 'PDF erstellen' }).click()]);
+  const pdf = await getDocument({ data: new Uint8Array(fs.readFileSync(await download.path())), verbosity: 0 }).promise;
+  const cover = (await (await pdf.getPage(1)).getTextContent()).items.map((x) => ('str' in x ? x.str : '')).join('|');
+  expect(cover).toContain('Aktuelles PDF: Code scannen');
 });

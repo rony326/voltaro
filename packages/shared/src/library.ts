@@ -253,6 +253,17 @@ export const BLOCK_BOX: SymbolDef = bump(sym('klemmenkasten', 'Klemmenkasten', '
   [R(-2.5, -2.5, 5, 5)]));
 delete BLOCK_BOX.tagAt;
 
+/**
+ * RJ45-Buchse als Klemme (einpolig, eine Linie steht für das ganze Kabel): Kästchen 5 × 5 mm wie im Klemmenblock, Anschluss 1
+ * (intern) oben, 2 (extern) unten am Rand. Darin die Buchsenöffnung von vorn mit Rastnase unten und vier Kontaktstrichen oben,
+ * eigene Zeichnung in dünner Linie.
+ */
+const rj45Jack = (): Shape[] => {
+  const thin = (s: Shape): Shape => ({ ...(s as Extract<Shape, { t: 'line' }>), w: 20 });
+  const opening: Shape = { t: 'line', closed: true, pts: [p(-1.6, -1.5), p(1.6, -1.5), p(1.6, 0.7), p(0.7, 0.7), p(0.7, 1.5), p(-0.7, 1.5), p(-0.7, 0.7), p(-1.6, 0.7)] };
+  return [R(-2.5, -2.5, 5, 5), thin(opening), ...[-1.05, -0.35, 0.35, 1.05].map((x) => thin(L(x, -1.5, x, -0.7)))];
+};
+
 export const LIBRARY: SymbolDef[] = [
   redraw(bump(sym('ls-1p', 'Leitungsschutzschalter 1-polig', 'Schutzorgane', 'F', polePins([['1', '2']]), protector(0, { latch: true }), protectorTag(1)))),
   redraw(bump(v2(sym('ls-3p', 'Leitungsschutzschalter 3-polig', 'Schutzorgane', 'F', polePins(three), [...protector(-P, { latch: true }), ...followers(3), ...link(3)], protectorTag(3))))),
@@ -348,6 +359,7 @@ export const LIBRARY: SymbolDef[] = [
   selector('schluesseltaster-h0a', 'Schlüsseltaster Hand-0-Auto', 'schluessel', false, ['H', '0', 'A']),
   bump(sym('klemme', 'Klemme', 'Klemmen und Stecker', 'X', [top('1', 0, -2.5), bottom('2', 0, 2.5)], [L(0, -2.5, 0, -1), C(0, 0, 1), L(0, 1, 0, 2.5)], -2)),
   bump(sym('steckverbinder', 'Steckverbinder', 'Klemmen und Stecker', 'X', [up('1'), down('2')], [L(0, -H, 0, -1.5), A(0, 0, 1.5, 180, 360), L(0, 0, 0, H), C(0, 0, 0.5, true)])),
+  fresh(sym('rj45', 'RJ45-Buchse', 'Klemmen und Stecker', 'X', [top('1', 0, -2.5), bottom('2', 0, 2.5)], rj45Jack())),
   networkSwitch(5),
   networkSwitch(8),
   // Netzteil: L und N auf den einphasigen Plätzen (0 und 5 mm), die Ausgänge darunter.

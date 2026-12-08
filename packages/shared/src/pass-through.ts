@@ -29,6 +29,7 @@ const POLES: Record<string, readonly [string, string][]> = {
   'basis:klemme': ONE,
   'basis:klemmenkasten': ONE,
   'basis:steckverbinder': ONE,
+  'basis:rj45': ONE,
 };
 
 /** Polpaare eines Symbols nach seinem Schlüssel (`basis:ls-1p@1`); ohne Version keine. */

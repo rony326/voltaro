@@ -2,7 +2,7 @@
 import { contactDigits } from '../contacts';
 import { transform, type Pt } from '../geometry';
 import type { Id } from '../ids';
-import { isBlockBox, isChannelCarrier } from '../symbols';
+import { RJ45_SYMBOL, isBlockBox, isChannelCarrier } from '../symbols';
 import { blockGroups } from '../terminal-blocks';
 import type { ViewContext } from './context';
 import type { RailViews } from './rails';
@@ -74,10 +74,11 @@ export function annotationViews(v: ViewContext, { railTargets }: RailViews, { go
       }
       else if (fn(l) === 'contact') annotate('coil', [-350, 300], `(${refText(l.pageId, coil)})`, 'ref', { anchor: 'end', jump: jumpTo(coil) });
     }
-    // Einzelne Klemme: ihr Verwendungszweck rechts neben dem Klemmenkreis (Kästchen eines Blocks: kein Platz).
+    // Einzelne Klemme: ihr Verwendungszweck 2 mm rechts neben dem Klemmenkreis, bei der RJ45-Buchse 2 mm rechts ihres
+    // Kästchens (Kästchen eines Blocks: kein Platz). Importierte Klemmensymbole bleiben bei 3 mm ab der Mitte.
     if (fn(l) === 'terminal' && l.placement.t && !isBlockBox(l.placement.s)) {
       const { text } = terminalPurpose(l.placement.t);
-      if (text) annotate('purpose', [300, 80], text, 'info', { rotate: true });
+      if (text) annotate('purpose', [l.placement.s.startsWith(`${RJ45_SYMBOL}@`) ? 450 : 300, 80], text, 'info', { rotate: true });
     }
     // Klemmenblock: Kennzeichen links vom ersten Kästchen, Zweck der Leiste mittig darunter; ohne eigenen der übernommene der Kästchen.
     if (isBlockBox(l.placement.s) && l.placement.d) {

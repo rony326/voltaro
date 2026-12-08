@@ -264,6 +264,41 @@ const rj45Jack = (): Shape[] => {
   return [R(-2.5, -2.5, 5, 5), thin(opening), ...[-1.05, -0.35, 0.35, 1.05].map((x) => thin(L(x, -1.5, x, -0.7)))];
 };
 
+/**
+ * Leuchttaster und Leuchtschalter (Auftraggeber, 08.12.2026): Betätigung, ein oder zwei Kontakte und der Leuchtmelder als ein
+ * Symbol, im Polabstand nebeneinander im selben Strompfad. Kontakt 1 steht auf der Pfadmitte, der Leuchtmelder als Letzter
+ * rechts. Die Wirklinie reicht von der Betätigung bis zum Schaltstück des letzten Kontakts; der Leuchtmelder (Kreis mit
+ * Kreuz, 4 mm) hängt nicht daran. Anschlüsse: allein Schliesser 13/14 bzw. Öffner 21/22 wie bei den Tastern, zu zweit nach
+ * Ordnungsziffer (11/12 oder 13/14, dann 21/22 oder 23/24); Leuchtmelder X1/X2.
+ */
+type IlluminatedContact = 'make' | 'break';
+const LAMP_R = 2;
+function illuminated(id: string, name: string, latching: boolean, contacts: IlluminatedContact[]): SymbolDef {
+  const names = (kind: IlluminatedContact, i: number): [string, string] => {
+    if (contacts.length === 1) return kind === 'make' ? ['13', '14'] : ['21', '22'];
+    return kind === 'make' ? [`${i + 1}3`, `${i + 1}4`] : [`${i + 1}1`, `${i + 1}2`];
+  };
+  // Höhe der Wirklinie wie bei den Tastern: am Schliesser 0,2 mm, am Öffner auf der Mitte.
+  const y = BLADES[contacts[0]!].y;
+  const last = contacts.length - 1, lampX = contacts.length * P;
+  const leg = LAMP_R / Math.SQRT2;
+  const drive: Shape[] = latching
+    ? [L(-5, y - 1.7, -5, y + 1.7), L(-4, y, -3.4, y + 1, -2.8, y)]
+    : [L(-4.4, y - 1.7, -5, y - 1.7, -5, y + 1.7, -4.4, y + 1.7)];
+  return fresh(sym(id, name, 'Taster und Schalter', 'S', [
+    ...contacts.flatMap((kind, i) => { const [a, b] = names(kind, i); return [up(a, i * P), down(b, i * P)]; }),
+    up('X1', lampX, true), down('X2', lampX, true),
+  ], [
+    ...contacts.flatMap((kind, i) => BLADES[kind].draw(i * P)),
+    D(-5, y, BLADES[contacts[last]!].at(last * P, y), y), ...drive,
+    L(lampX, -H, lampX, -LAMP_R), C(lampX, 0, LAMP_R), L(lampX - leg, -leg, lampX + leg, leg), L(lampX + leg, -leg, lampX - leg, leg), L(lampX, LAMP_R, lampX, H),
+  ], -6.5));
+}
+const ILLUMINATED: [suffix: string, name: string, contacts: IlluminatedContact[]][] = [
+  ['s', 'Schliesser', ['make']], ['oe', 'Öffner', ['break']], ['s-s', 'Schliesser und Schliesser', ['make', 'make']],
+  ['s-oe', 'Schliesser und Öffner', ['make', 'break']], ['oe-oe', 'Öffner und Öffner', ['break', 'break']],
+];
+
 export const LIBRARY: SymbolDef[] = [
   redraw(bump(sym('ls-1p', 'Leitungsschutzschalter 1-polig', 'Schutzorgane', 'F', polePins([['1', '2']]), protector(0, { latch: true }), protectorTag(1)))),
   redraw(bump(v2(sym('ls-3p', 'Leitungsschutzschalter 3-polig', 'Schutzorgane', 'F', polePins(three), [...protector(-P, { latch: true }), ...followers(3), ...link(3)], protectorTag(3))))),
@@ -334,6 +369,9 @@ export const LIBRARY: SymbolDef[] = [
   bump(sym('schalter', 'Schalter rastend', 'Taster und Schalter', 'S', [up('13'), down('14')], [...makeContact(0), D(-5, 0.2, -1.1, 0.2), L(-5, -1.5, -5, 1.9), L(-4, 0.2, -3.4, 1.2, -2.8, 0.2)], -6.5)),
   // Rastender Schalter mit Öffner: Betätigung und Rastung wie `schalter`, auf der Wirklinie des Öffners (Auftraggeber 03.12.2026).
   fresh(sym('schalter-oe', 'Schalter rastend Öffner', 'Taster und Schalter', 'S', [up('21'), down('22')], [...breakContact(0), D(-5, 0, breakBladeX(0, 0), 0), L(-5, -1.8, -5, 1.8), L(-4, 0, -3.4, 1, -2.8, 0)], -6.5)),
+  // Leuchttaster und rastende Leuchtschalter: Kontakte und Leuchtmelder nebeneinander im selben Pfad (Auftraggeber 08.12.2026).
+  ...ILLUMINATED.map(([suffix, contacts, kinds]) => illuminated(`leuchttaster-${suffix}`, `Leuchttaster ${contacts}`, false, kinds)),
+  ...ILLUMINATED.map(([suffix, contacts, kinds]) => illuminated(`leuchtschalter-${suffix}`, `Leuchtschalter rastend ${contacts}`, true, kinds)),
   fresh(sym('notaus-oe', 'Not-Halt Öffner', 'Taster und Schalter', 'S', [up('11'), down('12')], actuated('break', mushroom, true), -7)),
   fresh(sym('notaus-s', 'Not-Halt Schliesser', 'Taster und Schalter', 'S', [up('13'), down('14')], actuated('make', mushroom, true), -7)),
   // Positionsschalter: Kennbuchstabe B nach IEC 81346-2:2019 (Erfassen einer Position), Auftraggeber 02.12.2026.

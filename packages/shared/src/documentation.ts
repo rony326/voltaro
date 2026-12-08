@@ -1,6 +1,6 @@
 import type * as Y from 'yjs';
-import type { DeviceData, PageFormat } from './entities';
-import { buildTree, byOrder, type LocationNode, type PlantNode } from './index-doc';
+import { sheetFormat, type DeviceData, type PageFormat } from './entities';
+import { buildTree, byOrder, projectFormat, type LocationNode, type PlantNode } from './index-doc';
 import type { Pt } from './geometry';
 import type { Id } from './ids';
 import { fitImage, textWidth, wrapText, type Image } from './layout';
@@ -268,10 +268,10 @@ function tableSheets(part: DocPart, format: PageFormat, name: string, short: str
   }));
 }
 
-function cover(projectName: string, heading: string, subtitle: string, fields: Record<string, string>, logo: Logo | null, qr?: QrCode): Pending {
+function cover(format: PageFormat, projectName: string, heading: string, subtitle: string, fields: Record<string, string>, logo: Logo | null, qr?: QrCode): Pending {
   const labels: Record<string, string> = { ...FIELD_LABELS, ...SITE_LABELS };
   return {
-    part: 'cover', format: 'A3L', name: 'Deckblatt', number: 'D1',
+    part: 'cover', format, name: 'Deckblatt', number: 'D1',
     body: (title) => {
       const shapes: Shape[] = [];
       // Oben rechts auf der Höhe des Logos, mindestens 25 mm Kantenlänge; die Ruhezone von 4 Modulen bleibt frei.
@@ -302,7 +302,7 @@ function cover(projectName: string, heading: string, subtitle: string, fields: R
         shapes.push(...qrShapes(code, left, top, module));
         shapes.push({ t: 'text', at: [left + edge / 2, top + edge + 4 * module + 500], text: T.qrCaption, size: 350, anchor: 'middle' });
       }
-      return framed('A3L', title, shapes, logo ? [fitImage(logo, 4000, 2500, 12000, 4500)] : []);
+      return framed(format, title, shapes, logo ? [fitImage(logo, 4000, 2500, 12000, 4500)] : []);
     },
   };
 }
@@ -313,6 +313,8 @@ export function buildDocumentation(context: DocContext, options: DocOptions = {}
   const logo = readLogo(indexDoc);
   const template = titleTemplate(indexDoc);
   const narrowed = Boolean(options.pages || options.strip || options.legend);
+  // Erzeugte Blätter nehmen das Projektformat, ohne Einstellung A3 quer.
+  const fixed = projectFormat(context.indexDoc), own: PageFormat = fixed ?? 'A3L';
   const parts = new Set<DocPart>(options.pages ? ['schematics'] : options.strip ? ['terminals'] : options.legend ? ['legends'] : (options.parts ?? DOC_PARTS));
   const cabinets: CabinetRef[] = buildTree(project.index).plants.flatMap((plant) => plant.locations.map((location) => ({ plant, location })))
     .filter((c) => !options.locations || options.locations.includes(c.location.id));
@@ -331,15 +333,15 @@ export function buildDocumentation(context: DocContext, options: DocOptions = {}
   const documents = cabinets.map((cabinet) => {
     const { location } = cabinet;
     const before: Pending[] = [], content: Pending[] = [];
-    if (parts.has('cover')) before.push(cover(projectName, `${cabinet.plant.tag.value}${location.tag.value} ${location.name.value}`, cabinet.plant.name.value, fieldValues(indexDoc, location.id), logo, options.qr?.[location.id]));
+    if (parts.has('cover')) before.push(cover(own, projectName, `${cabinet.plant.tag.value}${location.tag.value} ${location.name.value}`, cabinet.plant.name.value, fieldValues(indexDoc, location.id), logo, options.qr?.[location.id]));
     if (parts.has('revisions')) {
       const revisions = readRevisions(indexDoc, location.id);
-      if (revisions.length) content.push(...tableSheets('revisions', 'A3L', PART_NAMES.revisions, 'R', {
+      if (revisions.length) content.push(...tableSheets('revisions', own, PART_NAMES.revisions, 'R', {
         columns: [{ label: 'Index', width: 8 }, { label: 'Datum', width: 12 }, { label: 'Änderung', width: 62 }, { label: 'Name', width: 18 }],
         rows: revisions.map((r) => ({ cells: [r.index, r.date, r.text, r.by] })),
       }));
     }
-    if (parts.has('symbols')) { const table = symbolLegend(context, location.id); if (table.rows.length) content.push(...tableSheets('symbols', 'A3L', PART_NAMES.symbols, 'Y', table)); }
+    if (parts.has('symbols')) { const table = symbolLegend(context, location.id); if (table.rows.length) content.push(...tableSheets('symbols', own, PART_NAMES.symbols, 'Y', table)); }
     if (parts.has('schematics')) for (const page of location.pages) {
       if (page.type !== 'schematic' || (options.pages && !options.pages.includes(page.id))) continue;
       const paths = pathCount(indexDoc, location, page.format), rows = rowCount(indexDoc, location, page.format);
@@ -364,27 +366,27 @@ export function buildDocumentation(context: DocContext, options: DocOptions = {}
         ? terminalPlanSheets(terminalPlan(project, single.id), info, single.tag.value, format)
         : strips.length ? packedTerminalSheets(strips.map((strip) => ({ strip: strip.tag.value, rows: terminalPlan(project, strip.id) })), info, format) : [];
       sheets.forEach((s, i) => content.push({
-        part: 'terminals', format: 'A3L', name: s.name, number: `${single ? single.tag.value : 'T'}/${i + 1}`,
+        part: 'terminals', format: own, name: s.name, number: `${single ? single.tag.value : 'T'}/${i + 1}`,
         // Tabelle ohne den vorläufigen Rahmen des Klemmenplans; Rahmen und Schriftfeld kommen von hier.
-        body: (title) => framed('A3L', title, s.body),
+        body: (title) => framed(own, title, s.body),
       }));
     }
     if (parts.has('legends')) for (const [i, legend] of readLegends(indexDoc).entries()) {
       if (options.legend && legend.id !== options.legend) continue;
       const table = legendTable(context, location.id, legend);
-      if (table.rows.length) content.push(...tableSheets('legends', legend.format, legend.name, `G${i + 1}.`, table));
+      if (table.rows.length) content.push(...tableSheets('legends', sheetFormat(legend.format, fixed), legend.name, `G${i + 1}.`, table));
     }
-    if (parts.has('parts')) { const table = partsList(context, location.id); if (table.rows.length) content.push(...tableSheets('parts', 'A3L', PART_NAMES.parts, 'S', table)); }
+    if (parts.has('parts')) { const table = partsList(context, location.id); if (table.rows.length) content.push(...tableSheets('parts', own, PART_NAMES.parts, 'S', table)); }
     if (parts.has('colors')) {
       const table = colorTable(context);
       const rows = options.blackWhite ? table.rows.map(({ swatch: _swatch, ...row }) => row) : table.rows;
-      if (rows.length) content.push(...tableSheets('colors', 'A3L', PART_NAMES.colors, 'F', { columns: table.columns, rows }));
+      if (rows.length) content.push(...tableSheets('colors', own, PART_NAMES.colors, 'F', { columns: table.columns, rows }));
     }
-    if (parts.has('cables')) { const table = cableList(context, location.id); if (table.rows.length) content.push(...tableSheets('cables', 'A3L', PART_NAMES.cables, 'K', table)); }
+    if (parts.has('cables')) { const table = cableList(context, location.id); if (table.rows.length) content.push(...tableSheets('cables', own, PART_NAMES.cables, 'K', table)); }
     return { cabinet, before, content };
   });
 
-  const toc = (list: { section: string; sheet: Pending; position: string; key?: string }[], withCabinet: boolean): Pending[] => tableSheets('toc', 'A3L', PART_NAMES.toc, 'I', {
+  const toc = (list: { section: string; sheet: Pending; position: string; key?: string }[], withCabinet: boolean): Pending[] => tableSheets('toc', own, PART_NAMES.toc, 'I', {
     columns: [...(withCabinet ? [{ label: 'Schrank', width: 24 }] : []), { label: 'Folge', width: 8 }, { label: 'Seite', width: 10 }, { label: 'Titel', width: 44 }, { label: 'Art', width: 22 }],
     rows: list.map((e) => ({ cells: [...(withCabinet ? [e.section] : []), e.position, e.sheet.number, e.sheet.name, PART_NAMES[e.sheet.part]], ...(e.sheet.pageId ? { to: e.sheet.pageId } : {}) })),
   });
@@ -402,7 +404,7 @@ export function buildDocumentation(context: DocContext, options: DocOptions = {}
 
   // Gesamtdeckblatt und Gesamtverzeichnis, wenn die ganze Anlage ausgegeben wird.
   if (!options.locations && !narrowed && (parts.has('cover') || parts.has('toc'))) {
-    const head: Pending[] = parts.has('cover') ? [cover(projectName, 'Gesamtanlage', buildTree(project.index).plants.map((p) => `${p.tag.value} ${p.name.value}`).join(', '), fieldValues(indexDoc), logo)] : [];
+    const head: Pending[] = parts.has('cover') ? [cover(own, projectName, 'Gesamtanlage', buildTree(project.index).plants.map((p) => `${p.tag.value} ${p.name.value}`).join(', '), fieldValues(indexDoc), logo)] : [];
     if (parts.has('toc')) head.push(...toc(assembled.flatMap((d) => d.sheets.map((sheet, i) => ({ section: section(d.cabinet), sheet, position: String(i + 1) }))), true));
     emit(null, head);
   }

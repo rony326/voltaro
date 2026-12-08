@@ -8,6 +8,14 @@ export const PAGE_TYPES = ['schematic', 'terminals', 'cover', 'toc', 'parts', 'c
 export const PAGE_FORMATS = ['A3L', 'A4P', 'A4L'] as const;
 export type PageType = (typeof PAGE_TYPES)[number];
 export type PageFormat = (typeof PAGE_FORMATS)[number];
+/** Formate, die ein Projekt für alle Blätter festlegen kann (Einstellung `sheetFormat`). A4 hoch hat eine andere Zeichenfläche und gehört nicht dazu. */
+export const PROJECT_FORMATS = ['A3L', 'A4L'] as const;
+export type ProjectFormat = (typeof PROJECT_FORMATS)[number];
+/**
+ * Geltendes Format eines Blatts: Querformat folgt dem Projektformat, ohne dieses gilt das gespeicherte. Ein als A4 hoch
+ * gespeichertes Blatt bleibt A4 hoch, sonst läge sein unterer Teil ausserhalb der Zeichenfläche.
+ */
+export const sheetFormat = (stored: PageFormat, project: ProjectFormat | null): PageFormat => (project && stored !== 'A4P' ? project : stored);
 
 export const coord = z.number().int().min(-1_000_000).max(1_000_000);
 export const point = z.tuple([coord, coord]);

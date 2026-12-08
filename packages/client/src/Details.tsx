@@ -1,5 +1,5 @@
 import {
-  deleteRailSet, FIELD_NAMES, firstParent, KIND_NAMES, MAX_PATHS, MAX_ROWS, rowCount, moveEntity, PAGE_FORMAT_NAMES, PAGE_FORMATS, PAGE_TYPE_NAMES, pathCount, setPlain, SITE_FIELDS, siteSuggestions, T, validFormat, type MvValue,
+  deleteRailSet, FIELD_NAMES, firstParent, KIND_NAMES, MAX_PATHS, MAX_ROWS, rowCount, moveEntity, PAGE_FORMAT_NAMES, PAGE_FORMATS, PAGE_TYPE_NAMES, pathCount, projectFormat, setPlain, SITE_FIELDS, siteSuggestions, T, validFormat, type MvValue,
 } from '@voltaro/shared';
 import type * as Y from 'yjs';
 import { NumberingFields } from './NumberingFields';
@@ -28,6 +28,8 @@ export function Details({ session, snap, selected }: { session: ProjectSession; 
   );
   if (!item || item.deleted) return <p className="muted">{T.select}</p>;
   const orphan = snap.tree.orphans.find((o) => o.id === item.id);
+  // Mit festem Blattformat des Projekts entfällt die Wahl je Seite.
+  const fixed = projectFormat(session.doc);
   const released = item.kind === 'pages' ? snap.locks.get(item.locationId) : item.kind === 'locations' ? snap.locks.get(item.id) : undefined;
   const readOnly = snap.readOnly || released !== undefined;
   const fields: [string, MvValue][] = item.kind === 'pages' ? [['number', item.number], ['name', item.name]] : [['tag', item.tag], ['name', item.name]];
@@ -38,11 +40,18 @@ export function Details({ session, snap, selected }: { session: ProjectSession; 
       {orphan && !readOnly && <button onClick={() => { const parentId = firstParent(session.doc, orphan.kind); if (parentId) session.run(() => moveEntity(session.doc, session.ctx, orphan.kind, orphan.id, { parentId })); }}>{T.reattach}</button>}
       {fields.map(([field, value]) => <MvField key={field} session={session} handle={session.main} peers={snap.peers} issues={snap.issues} readOnly={readOnly} kind={item.kind} id={item.id} field={field} value={value} />)}
       {item.kind === 'pages' && <>
-        <label className="plain">{T.format}
-          <select value={item.format} disabled={readOnly} onChange={(e) => session.run(() => setPlain(session.doc, session.ctx, { kind: 'pages', id: item.id, field: 'format' }, e.target.value))}>
-            {PAGE_FORMATS.map((f) => <option key={f} value={f}>{PAGE_FORMAT_NAMES[f]}</option>)}
-          </select>
-        </label>
+        {fixed === null
+          ? <label className="plain">{T.format}
+            <select value={item.storedFormat} disabled={readOnly} onChange={(e) => session.run(() => setPlain(session.doc, session.ctx, { kind: 'pages', id: item.id, field: 'format' }, e.target.value))}>
+              {PAGE_FORMATS.map((f) => <option key={f} value={f}>{PAGE_FORMAT_NAMES[f]}</option>)}
+            </select>
+          </label>
+          : item.storedFormat === 'A4P'
+            ? <>
+              <p className="muted">{T.format}: {PAGE_FORMAT_NAMES[item.format]}. {T.portraitKept}</p>
+              {!readOnly && <button onClick={() => void ask.run(T.confirmToProjectFormat, T.askChange, () => session.run(() => setPlain(session.doc, session.ctx, { kind: 'pages', id: item.id, field: 'format' }, fixed)))}>{T.toProjectFormat}</button>}
+            </>
+            : <p className="muted">{T.format}: {T.sheetFormatProject(PAGE_FORMAT_NAMES[item.format])}</p>}
         <p className="muted">{FIELD_NAMES.type}: {PAGE_TYPE_NAMES[item.type]}</p>
       </>}
       {item.kind === 'locations' && <>

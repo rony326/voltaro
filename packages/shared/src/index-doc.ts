@@ -1,5 +1,5 @@
 import * as Y from 'yjs';
-import { isLazyField, KINDS, readColor, ENTITY_KINDS, mvFields, plainFields, type EntityKind, type LineStyle, type PageFormat, type PageType, type TapStyle } from './entities';
+import { isLazyField, KINDS, readColor, ENTITY_KINDS, mvFields, plainFields, PROJECT_FORMATS, sheetFormat, type EntityKind, type LineStyle, type PageFormat, type PageType, type ProjectFormat, type TapStyle } from './entities';
 import { isId, type Id } from './ids';
 import { flatEntries, resolveMv, type MvValue } from './mv';
 
@@ -24,7 +24,11 @@ export interface Location {
   rows: Partial<Record<PageFormat, number>>;
 }
 export interface Page {
-  kind: 'pages'; id: Id; locationId: Id; number: MvValue; name: MvValue; order: string; deleted: boolean; type: PageType; format: PageFormat;
+  kind: 'pages'; id: Id; locationId: Id; number: MvValue; name: MvValue; order: string; deleted: boolean; type: PageType;
+  /** Geltendes Format: mit festem Projektformat dieses (ausser bei A4 hoch), sonst das gespeicherte. */
+  format: PageFormat;
+  /** Format, wie es an der Seite gespeichert ist. */
+  storedFormat: PageFormat;
 }
 export interface Potential { kind: 'potentials'; id: Id; name: MvValue; order: string; deleted: boolean; style: LineStyle; tap: TapStyle; color: string | null; colorId: Id | null }
 /** Eintrag der Farbtabelle. Ein ungültiger Farbwert wird übergangen: `color` ist dann leer, `color2` null. */
@@ -82,7 +86,14 @@ export function readEntities(doc: Y.Doc, kind: EntityKind, invalid: InvalidEntit
   return result;
 }
 
+/** Fest eingestelltes Blattformat des Projekts (`sheetFormat`); ohne Eintrag oder mit ungültigem Wert `null`: Format je Seite. */
+export function projectFormat(doc: Y.Doc): ProjectFormat | null {
+  const value: unknown = doc.getMap('settings').get('sheetFormat');
+  return (PROJECT_FORMATS as readonly unknown[]).includes(value) ? (value as ProjectFormat) : null;
+}
+
 export function readIndex(doc: Y.Doc): ProjectIndex {
+  const fixed = projectFormat(doc);
   const version = doc.getMap('meta').get('schemaVersion');
   const result: ProjectIndex = {
     schemaVersion: typeof version === 'number' ? version : 0,
@@ -107,7 +118,7 @@ export function readIndex(doc: Y.Doc): ProjectIndex {
       } else
         result.pages.set(id, {
           kind, ...common, locationId: plain.locationId as Id, number: mv('number'), name: mv('name'),
-          type: plain.type as PageType, format: plain.format as PageFormat,
+          type: plain.type as PageType, format: sheetFormat(plain.format as PageFormat, fixed), storedFormat: plain.format as PageFormat,
         });
     }
   }

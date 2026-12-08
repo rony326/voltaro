@@ -189,6 +189,10 @@ export const T = {
   pinJoin: 'Am Anschluss', pinJoinDefault: 'Vorgabe', pinJoinHint: 'Hängen mehrere Leitungen am selben Anschluss, läuft nach der Vorgabe jede weitere schräg und ohne Punkt weiter.',
   color: 'Farbe', noColor: 'Keine Farbe', setBlack: 'Schwarz setzen', lineColor: 'Linienfarbe', potentialStyleHint: 'Gilt für das ganze Potenzial: alle Schienen und Leitungen darauf.',
   rows: 'Zeilen je Blatt', rowsHint: '0 = keine Zeilen. Gilt auch für bestehende Seiten; freigegebene Revisionen bleiben unverändert.',
+  sheetFormat: 'Blattformat', sheetFormatPerPage: 'Je Seite wählbar', sheetFormatProject: (name: string) => `${name} (Projekt)`,
+  sheetFormatHint: 'Ein festes Blattformat gilt für alle Seiten und alle erzeugten Blätter (Deckblatt, Verzeichnisse, Listen, Klemmenplan). A4 quer wird auf der Fläche von A3 gezeichnet und rund 71 % gross gedruckt. Sind für A3 und A4 verschieden viele Pfade eingestellt, ändern sich die Querverweise.',
+  portraitKept: 'Diese Seite ist als A4 hoch gespeichert und folgt dem Projektformat nicht.', toProjectFormat: 'Auf Projektformat umstellen',
+  confirmToProjectFormat: 'Das Blatt wird quer. Was tiefer als 297 mm liegt, steht danach ausserhalb des Blatts. Umstellen?',
   refFormat: 'Verweisformat', refFormatNames: { '.': '13.1 (Seite.Pfad)', '/': '13/1 (Seite/Pfad)' },
   /** Projekteinstellung `wireCodes`. */
   wireCodes: 'Farbkürzel anzeigen',

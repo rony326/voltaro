@@ -269,11 +269,12 @@ const rj45Jack = (): Shape[] => {
  * Symbol, im Polabstand nebeneinander im selben Strompfad. Kontakt 1 steht auf der Pfadmitte, der Leuchtmelder als Letzter
  * rechts. Die Wirklinie reicht von der Betätigung bis zum Schaltstück des letzten Kontakts; der Leuchtmelder (Kreis mit
  * Kreuz, 4 mm) hängt nicht daran. Anschlüsse: allein Schliesser 13/14 bzw. Öffner 21/22 wie bei den Tastern, zu zweit nach
- * Ordnungsziffer (11/12 oder 13/14, dann 21/22 oder 23/24); Leuchtmelder X1/X2.
+ * Ordnungsziffer (11/12 oder 13/14, dann 21/22 oder 23/24); Leuchtmelder X1/X2. Ohne Leuchtmelder (`lamp` aus) bleibt
+ * dieselbe Zeichnung aus Betätigung und Kontakten: Taster und Schalter mit zwei Kontakten.
  */
 type IlluminatedContact = 'make' | 'break';
 const LAMP_R = 2;
-function illuminated(id: string, name: string, latching: boolean, contacts: IlluminatedContact[]): SymbolDef {
+function illuminated(id: string, name: string, latching: boolean, contacts: IlluminatedContact[], lamp = true): SymbolDef {
   const names = (kind: IlluminatedContact, i: number): [string, string] => {
     if (contacts.length === 1) return kind === 'make' ? ['13', '14'] : ['21', '22'];
     return kind === 'make' ? [`${i + 1}3`, `${i + 1}4`] : [`${i + 1}1`, `${i + 1}2`];
@@ -287,11 +288,11 @@ function illuminated(id: string, name: string, latching: boolean, contacts: Illu
     : [L(-4.4, y - 1.7, -5, y - 1.7, -5, y + 1.7, -4.4, y + 1.7)];
   return fresh(sym(id, name, 'Taster und Schalter', 'S', [
     ...contacts.flatMap((kind, i) => { const [a, b] = names(kind, i); return [up(a, i * P), down(b, i * P)]; }),
-    up('X1', lampX, true), down('X2', lampX, true),
+    ...(lamp ? [up('X1', lampX, true), down('X2', lampX, true)] : []),
   ], [
     ...contacts.flatMap((kind, i) => BLADES[kind].draw(i * P)),
     D(-5, y, BLADES[contacts[last]!].at(last * P, y), y), ...drive,
-    L(lampX, -H, lampX, -LAMP_R), C(lampX, 0, LAMP_R), L(lampX - leg, -leg, lampX + leg, leg), L(lampX + leg, -leg, lampX - leg, leg), L(lampX, LAMP_R, lampX, H),
+    ...(lamp ? [L(lampX, -H, lampX, -LAMP_R), C(lampX, 0, LAMP_R), L(lampX - leg, -leg, lampX + leg, leg), L(lampX + leg, -leg, lampX - leg, leg), L(lampX, LAMP_R, lampX, H)] : []),
   ], -6.5));
 }
 const ILLUMINATED: [suffix: string, name: string, contacts: IlluminatedContact[]][] = [
@@ -370,6 +371,9 @@ export const LIBRARY: SymbolDef[] = [
   // Rastender Schalter mit Öffner: Betätigung und Rastung wie `schalter`, auf der Wirklinie des Öffners (Auftraggeber 03.12.2026).
   fresh(sym('schalter-oe', 'Schalter rastend Öffner', 'Taster und Schalter', 'S', [up('21'), down('22')], [...breakContact(0), D(-5, 0, breakBladeX(0, 0), 0), L(-5, -1.8, -5, 1.8), L(-4, 0, -3.4, 1, -2.8, 0)], -6.5)),
   // Leuchttaster und rastende Leuchtschalter: Kontakte und Leuchtmelder nebeneinander im selben Pfad (Auftraggeber 08.12.2026).
+  // Taster und rastende Schalter mit zwei Kontakten, ohne Leuchtmelder (Auftraggeber 08.12.2026).
+  ...ILLUMINATED.filter(([, , kinds]) => kinds.length === 2).map(([suffix, contacts, kinds]) => illuminated(`taster-${suffix}`, `Taster ${contacts}`, false, kinds, false)),
+  ...ILLUMINATED.filter(([, , kinds]) => kinds.length === 2).map(([suffix, contacts, kinds]) => illuminated(`schalter-${suffix}`, `Schalter rastend ${contacts}`, true, kinds, false)),
   ...ILLUMINATED.map(([suffix, contacts, kinds]) => illuminated(`leuchttaster-${suffix}`, `Leuchttaster ${contacts}`, false, kinds)),
   ...ILLUMINATED.map(([suffix, contacts, kinds]) => illuminated(`leuchtschalter-${suffix}`, `Leuchtschalter rastend ${contacts}`, true, kinds)),
   fresh(sym('notaus-oe', 'Not-Halt Öffner', 'Taster und Schalter', 'S', [up('11'), down('12')], actuated('break', mushroom, true), -7)),

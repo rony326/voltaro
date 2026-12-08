@@ -91,3 +91,39 @@ describe('Leuchttaster und Leuchtschalter', () => {
     expect(S.LIBRARY.find((x) => x.id === 'basis:leuchttaster-s-oe')!.pins.filter((q) => q.required).map((q) => q.name)).toEqual(['X1', 'X2']);
   });
 });
+
+/** Dieselben Taster und Schalter mit zwei Kontakten, ohne Leuchtmelder (Auftraggeber, 08.12.2026). */
+const PLAIN = [['taster', 'Taster'], ['schalter', 'Schalter rastend']].flatMap(([id, name]) =>
+  CONTACTS.filter(([, , pins]) => pins.length === 4).map(([suffix, contacts, pins]) => [`${id}-${suffix}`, `${name} ${contacts}`, pins] as [string, string, string[]]));
+
+describe('Taster und Schalter mit zwei Kontakten ohne Leuchtmelder', () => {
+  it('sechs Symbole: Taster und rastender Schalter, je mit zwei Kontakten', () => {
+    expect(PLAIN.map(([id]) => id)).toEqual(['taster-s-s', 'taster-s-oe', 'taster-oe-oe', 'schalter-s-s', 'schalter-s-oe', 'schalter-oe-oe']);
+    for (const [id] of PLAIN) expect(lib(id), id).toBeDefined();
+  });
+
+  it.each(PLAIN)('%s: Name, Gruppe, Kennbuchstabe, Herkunft, Anschlüsse ohne X1/X2', (id, name, pins) => {
+    const s = lib(id)!;
+    expect([s.name, s.category, s.letter, s.review, s.source, s.version, s.pathX]).toEqual([name, 'Taster und Schalter', 'S', 'unverified', 'Voltaro, eigene Zeichnung', 1, 0]);
+    expect(s.pins.map((p) => p.name)).toEqual(pins);
+    expect(s.pins.map((p) => [p.x, p.y, p.dir])).toEqual([[0, -500, 'up'], [0, 500, 'down'], [500, -500, 'up'], [500, 500, 'down']]);
+    expect(s.pins.some((p) => p.required)).toBe(false);
+    expect(S.symbolSchema.safeParse(s).success).toBe(true);
+    expect(S.symbolFunction(s)).toBe('other');
+    expect(S.passThrough(S.symbolKey(s))).toEqual([]);
+  });
+
+  it.each(PLAIN)('%s: gleiche Zeichnung wie mit Leuchtmelder, nur ohne dessen Kreis, Kreuz und Zuleitungen', (id) => {
+    const s = lib(id)!, lit = lib(`leucht${id}`)!;
+    expect(s.geometry.some((g) => g.t === 'circle')).toBe(false);
+    // Der Leuchtmelder steht an der dritten Stelle (x = 10 mm ± 2 mm); alles links davon ist dieselbe Zeichnung.
+    const left = (x: S.SymbolDef) => x.geometry.filter((g) => !(g.t === 'circle' || (g.t === 'line' && g.pts.every((p) => p[0] >= 800))));
+    expect(s.geometry).toEqual(left(lit));
+    expect(left(lit).length).toBe(lit.geometry.length - 5);
+    expect(s.tagAt).toEqual(lit.tagAt);
+  });
+
+  it('die bestehenden Taster und Schalter mit einem Kontakt bleiben unverändert', () => {
+    expect(['taster-s', 'taster-oe', 'schalter', 'schalter-oe'].map((id) => [lib(id)!.version, lib(id)!.pins.map((p) => p.name).join(' ')])).toEqual([[3, '13 14'], [3, '21 22'], [2, '13 14'], [1, '21 22']]);
+  });
+});

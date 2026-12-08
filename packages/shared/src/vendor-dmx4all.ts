@@ -52,7 +52,7 @@ const group = (category: string, rows: Line[]): SymbolDef[] => rows.map(([id, na
   }),
   // Version 1 ohne Gruppen, Version 2 mit Balken bei gleichen Anschlüssen, Version 3 kompakt und mittig im Pfad bei
   // gleichen Kennungen, Version 4 mit Anschlusslinie auch oben. Projekte behalten ihre eingefrorenen Symbole.
-  version: 4,
+  version: 5,
 }));
 
 const numbered = (prefix: string, count: number) => Array.from({ length: count }, (_, i) => `${prefix}${i + 1}`);

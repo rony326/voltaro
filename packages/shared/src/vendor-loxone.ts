@@ -80,7 +80,7 @@ const group = (category: string, arrow: string, specs: Spec[]): SymbolDef[] => s
     // Version 1 waren Platzhalter, Version 2 die abgelesenen Anschlüsse, Version 3 das Aussehen nach Muster bei
     // gleichen Anschlüssen, Version 4 dieselbe Zeichnung mit Pfadmitte, Version 5 alle Kästen 40 mm hoch (Anschlüsse
     // oben und unten verschoben). Projekte behalten ihre eingefrorenen Symbole.
-    version: 5,
+    version: 6,
   };
 });
 

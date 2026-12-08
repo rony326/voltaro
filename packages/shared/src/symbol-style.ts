@@ -15,8 +15,12 @@ export const BOX_HEIGHT = 1250;
 export const SLOT_3PH: Readonly<Record<'L1' | 'L2' | 'L3' | 'N' | 'PE', number>> = { L1: -POLE, L2: 0, L3: POLE, N: 2 * POLE, PE: 3 * POLE };
 /** Feste Plätze einphasiger Geräte (wie 1P+N): L auf der Mitte, N und PE rechts davon. */
 export const SLOT_1PH: Readonly<Record<'L' | 'N' | 'PE', number>> = { L: 0, N: POLE, PE: 2 * POLE };
-/** Schriftgrösse des Gerätenamens im Kasten. */
-export const NAME_SIZE = 180;
+/**
+ * Schriftgrösse des Gerätenamens im Kasten: seit dem 08.12.2026 bis 2,25 mm, wo der Kasten Platz hat, mindestens 1,8 mm.
+ * Die Kastenbreite rechnet weiter mit 1,8 mm, damit kein Rahmen und kein seitlicher Anschluss wandert.
+ */
+export const NAME_SIZE = 225;
+export const NAME_MIN = 180;
 
 /**
  * Plätze einer Anschlussreihe, wenn alle Namen Netzleiter derselben Art sind: zuerst dreiphasig geprüft (eine Reihe

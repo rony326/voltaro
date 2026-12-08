@@ -5,7 +5,8 @@ import * as S from '../src';
 
 /**
  * Stände der Gerätekästen: Anschlüsse der Loxone-Symbole vor dem Muster (Commit ff699a4); Prüfsummen aller übrigen
- * Gerätekästen ausser DMX4ALL im kompakten Look (Version 2, bewusst neu geschrieben, Entwurf «Symbol-Look kompakt und
+ * Gerätekästen ausser DMX4ALL mit der grösseren Schrift vom 08.12.2026 (bewusst neu geschrieben, Entwurf
+ * 2026-12-08-schriftgroesse-design.md; was sich dabei nicht ändern durfte, prüft `lettering.test.ts`), davor im kompakten Look (Entwurf «Symbol-Look kompakt und
  * mittig im Pfad»; die WAGO-Fronten sind seit dem Muster unverändert); Anschlüsse der Loxone-Symbole vor dem kompakten
  * Look (Version 3, Commit 4bf5024).
  */
@@ -93,10 +94,10 @@ describe('Gerätekasten nach Muster', () => {
     expect(layout('nano-2-relay-tree')).toEqual({ size: [25, 40], top: at(['24V', 'GND', 'Tree +', 'Tree -']), bottom: at(['UP', 'COMMON', 'DOWN'], 7.5) });
   });
 
-  it('zeichnet alle Loxone-Kästen gleich hoch (40 mm, Oberkante −20 mm), Version 5', () => {
+  it('zeichnet alle Loxone-Kästen gleich hoch (40 mm, Oberkante −20 mm), Version 6', () => {
     for (const s of S.LOXONE_LIBRARY) {
       const ys = lines(s)[0]!.pts.map((p) => p[1]);
-      expect([Math.min(...ys), Math.max(...ys), s.version], s.id).toEqual([-2000, 2000, 5]);
+      expect([Math.min(...ys), Math.max(...ys), s.version], s.id).toEqual([-2000, 2000, 6]);
     }
   });
 
@@ -107,7 +108,7 @@ describe('Gerätekasten nach Muster', () => {
   it('zeichnet jedes Loxone-Gerät gestrichelt, mit Pfeilschild, Kennzeichen links oben und bleibt ungeprüft', () => {
     for (const s of S.LOXONE_LIBRARY) {
       expect(S.symbolSchema.safeParse(s).error, s.id).toBeUndefined();
-      expect([s.review, s.version], s.id).toEqual(['unverified', 5]);
+      expect([s.review, s.version], s.id).toEqual(['unverified', 6]);
       const frame = lines(s)[0]!;
       expect([frame.closed, frame.dash], s.id).toEqual([true, true]);
       const left = Math.min(...frame.pts.map((p) => p[0])), top = Math.min(...frame.pts.map((p) => p[1]));
@@ -157,13 +158,13 @@ describe('Gerätekasten nach Muster', () => {
     // Doppelklemmen gleichen Potenzials sind kein Relaisausgang.
     expect(contacts(loxone('nano-io-air'))).toHaveLength(0);
     // Relaisbalken ohne Gruppenname.
-    expect(texts(s).filter((t) => t.size === 200).map((t) => t.text)).toEqual(['Power', 'Link']);
+    expect(texts(s).filter((t) => t.size === 250).map((t) => t.text)).toEqual(['Power', 'Link']);
   });
 
   it('Tree Extension und KNX Extension: Bus schwarz, Tree grün', () => {
     const knx = loxone('knx-extension');
     expect(bars(knx).map((b) => b.color)).toEqual([bus, supply, link]);
-    expect(texts(knx).filter((t) => t.size === 200).map((t) => t.text)).toEqual(['KNX', 'Power', 'Link']);
+    expect(texts(knx).filter((t) => t.size === 250).map((t) => t.text)).toEqual(['KNX', 'Power', 'Link']);
     expect(arrowText(knx)).toMatchObject({ text: 'KNX', size: 340 });
     const tree = loxone('miniserver-compact');
     expect(bars(tree).map((b) => b.color).slice(0, 4)).toEqual([supply, link, supply, supply]);
@@ -171,7 +172,7 @@ describe('Gerätekasten nach Muster', () => {
     expect(arrowText(dali).text).toBe('DALI');
     // Im Muster heisst die Gruppe der Modbus Extension «RS485», das Pfeilschild «Modbus».
     const modbus = loxone('modbus-extension');
-    expect([texts(modbus).filter((t) => t.size === 200).map((t) => t.text), arrowText(modbus).text]).toEqual([['RS485', 'Power', 'Link'], 'Modbus']);
+    expect([texts(modbus).filter((t) => t.size === 250).map((t) => t.text), arrowText(modbus).text]).toEqual([['RS485', 'Power', 'Link'], 'Modbus']);
   });
 
   it('Balken reicht über die Anschlüsse seiner Gruppe', () => {
@@ -226,17 +227,17 @@ describe('DMX4ALL: einfache Variante mit Gruppen', () => {
     ? t.at[0] === p.x && t.at[1] - p.y === (p.dir === 'up' ? 470 : -350)
     : t.at[1] === p.y + 50));
   /** Gruppennamen: Texte der Grösse bis 200 ausser Anschluss- und Gerätenamen. */
-  const groupTexts = (s: S.SymbolDef) => texts(s).filter((t) => t.size <= 200 && !t.vertical && !pinLabel(s, t) && t.text !== s.name);
+  const groupTexts = (s: S.SymbolDef) => texts(s).filter((t) => t.size <= 250 && !t.vertical && !pinLabel(s, t) && t.text !== s.name);
 
   it('lässt Kennungen, Namen und Seiten aller Anschlüsse wie in Version 1', () => {
     expect(S.DMX4ALL_LIBRARY.map((s) => s.id)).toEqual(Object.keys(BEFORE.dmx4allPins));
     for (const s of S.DMX4ALL_LIBRARY) expect(s.pins.map((p) => [p.id, p.name, p.dir]), s.id).toEqual(BEFORE.dmx4allPins[s.id]!.map(([id, name, , , dir]) => [id, name, dir]));
   });
 
-  it('Version 4, durchgezogener Rahmen, kein Pfeilschild, Kennzeichen links oben', () => {
+  it('Version 5, durchgezogener Rahmen, kein Pfeilschild, Kennzeichen links oben', () => {
     for (const s of S.DMX4ALL_LIBRARY) {
       expect(S.symbolSchema.safeParse(s).error, s.id).toBeUndefined();
-      expect([s.version, s.review, s.pathX], s.id).toEqual([4, 'unverified', 0]);
+      expect([s.version, s.review, s.pathX], s.id).toEqual([5, 'unverified', 0]);
       const frame = lines(s)[0]!;
       expect([frame.closed, frame.dash], s.id).toEqual([true, undefined]);
       expect(lines(s).some((l) => l.pts.length === 5 && !l.closed), s.id).toBe(false);

@@ -20,7 +20,7 @@ const device = (id: string, vendor: string, category: string, letter: string, s:
   source: `Datenblatt ${s.document}: ${s.note ?? READ}`,
   // Version 2: kompakter Look, mittig im Pfad, bei gleichen Anschlusskennungen. Projekte behalten ihre eingefrorenen Symbole.
   // Version 3: Anschlusslinie auch oben.
-  version: 3,
+  version: 4,
 });
 
 // Aufgedruckt sind 1 bis 8; welcher Aussenleiter wo liegt, hängt vom Netz ab (im 3-Leiter-Netz L2 an 4 und 8).

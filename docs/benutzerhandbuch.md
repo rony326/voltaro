@@ -144,6 +144,7 @@ Unter «Projektdaten», Abschnitt **Farben** (nur im Bereich «Ganzes Projekt»)
 
 - Links vom Rahmen stehen die **Zeilen A, B, …** zur Orientierung; Spalten sind die Pfade oben. Unter «Einstellungen» je Format (0 bis 10, 0 = aus; Vorgabe 6 bei A3 quer, A4 hoch und A4 quer), je Schrank übersteuerbar. Auch bestehende Seiten zeigen sie; freigegebene Revisionen bleiben unverändert. Verweise nennen keine Zeile.
 - «Verweisformat» (Einstellungen, je Projekt): `13.1` oder `13/1`, überall gleich (Blatt, Klemmenplan, Listen, PDF). In einen anderen Schrank heisst es bei `/` `+S2 13/1`.
+- «Blattformat» (Einstellungen, je Projekt): «A3 quer» oder «A4 quer» gilt für alle Seiten und alle erzeugten Blätter (Deckblatt, Verzeichnisse, Listen, Klemmenplan); bei der Seite steht dann das Format mit dem Zusatz «(Projekt)» statt der Auswahl. «Je Seite wählbar» ist die Vorgabe und stellt die Formate der Seiten wieder her. A4 quer wird auf der Fläche von A3 gezeichnet und rund 71 % gross gedruckt, beim Umstellen verschiebt sich nichts. Eine Seite, die als A4 hoch angelegt wurde, bleibt A4 hoch, bis man sie in ihren Eigenschaften «Auf Projektformat umstellen» lässt. Legenden im Querformat folgen dem Projekt, «A4 hoch» bleibt wählbar.
 
 ## Bezeichnungen und Verweise
 

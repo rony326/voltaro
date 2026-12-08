@@ -1,6 +1,6 @@
 import { useState, useSyncExternalStore } from 'react';
 import {
-  asLines, cableList, DEVICE_DATA, LEGEND_FIELD_NAMES, LEGEND_FIELDS, LEGEND_FORMATS, legendColumn, legendColumns, legendTable, LIBRARY, newEntryKey, PAGE_FORMAT_NAMES, partsList, readLegends, readSymbols, setSetting, setValue, T, tableCsv,
+  asLines, cableList, DEVICE_DATA, LEGEND_FIELD_NAMES, LEGEND_FIELDS, LEGEND_FORMATS, legendColumn, legendColumns, legendTable, LIBRARY, newEntryKey, PAGE_FORMAT_NAMES, partsList, projectFormat, readLegends, readSymbols, setSetting, setValue, sheetFormat, T, tableCsv,
   type DeviceData, type DocContext, type Legend, type LegendColumn, type LegendField, type ListTable,
 } from '@voltaro/shared';
 import type { ProjectSession } from './session';
@@ -50,6 +50,8 @@ export function Lists({ session, selected }: { session: ProjectSession; selected
 export function Legends({ session, selected }: { session: ProjectSession; selected: string | null }) {
   const { snap, cabinet, context, select } = useCabinet(session, selected);
   const legends = readLegends(session.doc);
+  // Querformat-Legenden folgen einem festen Blattformat des Projekts; A4 hoch bleibt wählbar.
+  const fixed = projectFormat(session.doc);
   const [chosen, setChosen] = useState<string | null>(null);
   const [name, setName] = useState('');
   const legend = legends.find((l) => l.id === chosen) ?? legends[0];
@@ -90,7 +92,7 @@ export function Legends({ session, selected }: { session: ProjectSession; select
         {categories.map((c) => <label key={c} className="check inline"><input type="checkbox" checked={legend.categories.includes(c)} onChange={(e) => change({ categories: e.target.checked ? [...legend.categories, c] : legend.categories.filter((x) => x !== c) })} /> {c}</label>)}
         <div className="row">
           <ValueInput key={legend.id} label={`${T.legendName} ändern`} value={legend.name} readOnly={readOnly} onSave={(v) => { if (v) change({ name: v.slice(0, 100) }); }} />
-          <select aria-label={T.format} value={legend.format} onChange={(e) => change({ format: e.target.value as Legend['format'] })}>{LEGEND_FORMATS.map((f) => <option key={f} value={f}>{PAGE_FORMAT_NAMES[f]}</option>)}</select>
+          <select aria-label={T.format} value={sheetFormat(legend.format, fixed)} onChange={(e) => change({ format: e.target.value as Legend['format'] })}>{(fixed ? (['A4P', fixed] as const) : LEGEND_FORMATS).map((f) => <option key={f} value={f}>{PAGE_FORMAT_NAMES[f]}</option>)}</select>
           <button type="button" onClick={() => {
             const { id, ...value } = legend;
             session.remove(T.deletedNamed(legend.name), () => setSetting(session.doc, session.ctx, `legend:${id}`, { ...value, deletedAt: Date.now() }));

@@ -1,5 +1,5 @@
 import { useState, useSyncExternalStore } from 'react';
-import { LIBRARY, MAX_PATHS, MAX_ROWS, refFormat, rowCount, PAGE_FORMAT_NAMES, PAGE_FORMATS, PAGE_PATH, pathCount, setSetting, readSymbols, symbolLetter, T, validFormat } from '@voltaro/shared';
+import { LIBRARY, MAX_PATHS, MAX_ROWS, PROJECT_FORMATS, projectFormat, refFormat, rowCount, PAGE_FORMAT_NAMES, PAGE_FORMATS, PAGE_PATH, pathCount, setSetting, readSymbols, symbolLetter, T, validFormat } from '@voltaro/shared';
 import { NumberingFields } from './NumberingFields';
 import type { ProjectSession } from './session';
 import { ask } from './ask-state';
@@ -11,6 +11,14 @@ export function Settings({ session }: { session: ProjectSession }) {
   const set = (key: string, value: unknown) => { session.run(() => setSetting(session.doc, session.ctx, key, value)); force((n) => n + 1); };
   return (
     <>
+      <h3>{T.sheetFormat}</h3>
+      <p className="muted">{T.sheetFormatHint}</p>
+      <label className="plain">{T.sheetFormat}
+        <select aria-label={T.sheetFormat} value={projectFormat(session.doc) ?? ''} disabled={snap.readOnly} onChange={(e) => set('sheetFormat', e.target.value || null)}>
+          <option value="">{T.sheetFormatPerPage}</option>
+          {PROJECT_FORMATS.map((f) => <option key={f} value={f}>{PAGE_FORMAT_NAMES[f]}</option>)}
+        </select>
+      </label>
       <h3>{T.paths}</h3>
       {PAGE_FORMATS.map((f) => (
         <label className="plain" key={f}>{PAGE_FORMAT_NAMES[f]}

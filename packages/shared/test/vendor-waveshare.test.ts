@@ -17,7 +17,7 @@ describe('Waveshare', () => {
   it('sind gültig, ungeprüft und nennen Herstellerbild, Artikel und eigene Namen', () => {
     for (const s of S.WAVESHARE_LIBRARY) {
       expect(S.symbolSchema.safeParse(s).error, s.id).toBeUndefined();
-      expect([s.review, s.version, s.letter, s.category, S.symbolFunction(s)], s.id).toEqual(['unverified', 3, 'K', 'Waveshare Relais', 'other']);
+      expect([s.review, s.version, s.letter, s.category, S.symbolFunction(s)], s.id).toEqual(['unverified', 4, 'K', 'Waveshare Relais', 'other']);
       expect(new Set(s.pins.map((p) => p.id)).size, s.id).toBe(s.pins.length);
       expect(s.pins.every((p) => p.x % S.GRID === 0 && p.y % S.GRID === 0), s.id).toBe(true);
       expect(s.source, s.id).toMatch(/^Herstellerbild waveshare\.com, Artikel (24964|27876|30544), abgerufen 30\.11\.2026: .*eigene Namen.*nicht gegengeprüft$/);

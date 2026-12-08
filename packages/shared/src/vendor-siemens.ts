@@ -21,7 +21,7 @@ const group = (category: string, document: string, rows: Row[]): SymbolDef[] => 
   source: `Datenblatt Siemens ${document}, abgerufen 01.12.2026 (${order}): ${note}`,
   // Version 2: kompakter Look, mittig im Pfad, bei gleichen Anschlusskennungen. Projekte behalten ihre eingefrorenen Symbole.
   // Version 3: Anschlusslinie auch oben.
-  version: 3,
+  version: 4,
 }));
 
 const inputs = (count: number) => Array.from({ length: count }, (_, i) => `I${i + 1}`);

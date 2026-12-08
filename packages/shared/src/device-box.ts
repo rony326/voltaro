@@ -1,6 +1,6 @@
 import { GRID } from './entities';
 import { textWidth } from './layout';
-import { BOX_HEIGHT, DEVICE_PIN_Y, NAME_SIZE, POLE, slotRow } from './symbol-style';
+import { BOX_HEIGHT, DEVICE_PIN_Y, NAME_MIN, NAME_SIZE, POLE, slotRow } from './symbol-style';
 import type { Pt } from './geometry';
 import type { Pin, SymbolShape as Shape, SymbolDef } from './symbols';
 
@@ -43,26 +43,28 @@ export interface BoxInput {
 /** Farben der Gruppenbalken, abgelesen aus dem Muster. */
 export const BOX_COLORS = { supply: '#92d050', link: '#1414e6', relay: '#f01414', analog: '#9a9a9a', bus: '#111111' } as const;
 
-const PITCH = 2 * GRID, STUB = GRID, SIZE = 180;
+/** `SIZE`: Schrift seitlicher Anschlussnamen im Kasten nach Muster (seit dem 08.12.2026 2,25 statt 1,8 mm). */
+const PITCH = 2 * GRID, STUB = GRID, SIZE = 225;
 const up = (v: number) => Math.ceil(v / GRID) * GRID;
 
 /** Masse des Musters in 1/100 mm, gemessen vom Rand nach innen. */
 const PATTERN = {
   /** Anschlusslinie reicht so weit in den Kasten, dahinter die Klemme. */ lead: 110, terminal: 200, radius: 85,
   /** Grundlinie des Anschlussnamens oben bzw. unten. */ nameTop: 490, nameBottom: 350,
-  /** Grundlinie des Gruppennamens. */ groupTop: 820, groupBottom: 600, groupSize: 200,
+  /** Grundlinie des Gruppennamens. */ groupTop: 820, groupBottom: 600, groupSize: 250, groupMin: 200,
   /** Höhe des Schliesser-Zeichens. */ contactTop: 820, contactBottom: 660,
   /** Halbe Balkendicke und Überstand über die äusseren Anschlüsse. */ bar: 60, barOver: 215,
   /** Platz, den Anschlussnamen und Gruppen oben und unten belegen. */ busyTop: 900, busyBottom: 800,
-  arrowSize: 340, arrowHalf: 300, tagSize: 300, nameSize: 170,
+  arrowSize: 340, arrowHalf: 300, tagSize: 300, nameSize: 210,
+  /** Grundlinie des Gerätenamens unter dem Kennzeichen; darunter beginnt der Kontaktspiegel. */ nameBase: 540,
   /** Höhe jedes Kastens, auch ohne Schliesser-Zeichen. */ height: 4000,
 };
 
 /** Masse der einfachen Variante (kompakter Look) in 1/100 mm, gemessen vom Rand nach innen. */
 const SIMPLE = {
   /** Grundlinie des Anschlussnamens oben bzw. unten. */ nameTop: 220, nameBottom: 100,
-  /** Grundlinie des Gruppennamens oben bzw. unten. */ groupTop: 430, groupBottom: 260,
-  /** Schriftgrösse seitlicher Anschlussnamen, Abstand vom Rand. */ sideSize: 140, sideInset: 100,
+  /** Grundlinie und Grösse des Gruppennamens oben bzw. unten: bleibt 2 mm, weil er zwischen Anschluss- und Gerätenamen steht. */ groupTop: 450, groupBottom: 300, groupSize: 200,
+  /** Schriftgrösse seitlicher Anschlussnamen, Abstand vom Rand. */ sideSize: 175, sideMin: 140, sideInset: 100,
   /**
    * Erster seitlicher Anschluss unter der Oberkante, unter Anschluss- und Gruppennamen; der letzte liegt mindestens 5 mm
    * über der Unterkante. So bleibt der Kasten mit einem Anschluss je Seite 12,5 mm hoch und wächst je weiteren um 5 mm.
@@ -76,8 +78,12 @@ const MIN_GROUP_SIZE = 100;
 /** `a` und `b` sind die Klemmen `….1` und `….2` desselben Ausgangs. */
 const isPair = (a: string, b: string | undefined) => { const m = /^(.+)\.1$/.exec(a); return !!m && b === `${m[1]}.2`; };
 
-/** Schriftgrösse eines waagrechten Anschlussnamens: wie im Muster 1,4 mm, längere kleiner, damit sie ins Raster passen. */
-const pinSize = (name: string) => (name.length <= 4 ? 140 : name.length === 5 ? 120 : Math.max(70, Math.min(98, Math.floor(480 / textWidth(name, 1)))));
+/**
+ * Schriftgrösse eines waagrechten Anschlussnamens (seit dem 08.12.2026 rund 25 % grösser als im Muster): bis vier Zeichen
+ * 1,75 mm, fünf 1,5 mm, längere höchstens 1,2 mm; immer so, dass der Name im 5-mm-Raster bleibt (höchstens 4,6 mm breit,
+ * damit er auch neben einem überlangen Nachbarn frei steht), aber nie unter 0,7 mm.
+ */
+const pinSize = (name: string) => Math.max(70, Math.min(name.length <= 4 ? 175 : name.length === 5 ? 150 : 120, Math.floor(460 / textWidth(name, 1))));
 
 type Sides = Record<Side, string[]>;
 
@@ -153,15 +159,22 @@ function simpleBox(input: BoxInput, sides: Sides, ids: Record<Side, string[]>): 
   const bars = input.bars ?? [];
   const xs = { top: topRow(sides.top), bottom: centred(sides.bottom.length) };
   const name = input.name.slice(0, 100);
-  const nameWidth = textWidth(name, NAME_SIZE);
-  const longest = (names: string[]) => Math.max(0, ...names.map((n) => textWidth(n.slice(0, 40), SIMPLE.sideSize)));
-  const inner = Math.max(...(['left', 'right'] as const).map((s) => (sides[s].length ? up(longest(sides[s]) + 2 * SIMPLE.sideInset) : 0)));
+  // Die Breite rechnet mit der kleinen Schrift (Gerätename 1,8 mm, seitliche Namen 1,4 mm), wie vor dem 08.12.2026.
+  const nameWidth = textWidth(name, NAME_MIN);
+  const longest = (names: string[], size: number) => Math.max(0, ...names.map((n) => textWidth(n.slice(0, 40), size)));
+  const inner = Math.max(...(['left', 'right'] as const).map((s) => (sides[s].length ? up(longest(sides[s], SIMPLE.sideMin) + 2 * SIMPLE.sideInset) : 0)));
 
   // Waagrecht: beide Reihen mit 2,5 mm Rand, breiter, wenn der Gerätename (und seitliche Namen) es verlangen.
   const row = [...xs.top, ...xs.bottom];
   let [x0, x1] = row.length ? [Math.min(...row) - GRID, Math.max(...row) + GRID] : [-GRID, GRID];
   const need = 2 * inner + nameWidth + 400;
   if (x1 - x0 < need) { const grow = up((need - (x1 - x0)) / 2); x0 -= grow; x1 += grow; }
+
+  // Schrift so gross, wie der Kasten zulässt: seitliche Namen 1,75 mm, wenn der Gerätename daneben Platz behält, der
+  // Gerätename bis 2,25 mm mit 1 mm Rand.
+  const room = (size: number) => x1 - x0 - 200 - 2 * Math.max(...(['left', 'right'] as const).map((s) => (sides[s].length ? longest(sides[s], size) + 2 * SIMPLE.sideInset : 0)));
+  const sideSize = room(SIMPLE.sideSize) >= nameWidth ? SIMPLE.sideSize : SIMPLE.sideMin;
+  const nameSize = nameWidth ? Math.max(NAME_MIN, Math.min(NAME_SIZE, Math.floor((NAME_MIN * room(sideSize)) / nameWidth / 5) * 5)) : NAME_SIZE;
 
   // Senkrecht: Oberkante auf der oberen Anschlusshöhe.
   const y0 = -DEVICE_PIN_Y;
@@ -177,7 +190,7 @@ function simpleBox(input: BoxInput, sides: Sides, ids: Record<Side, string[]>): 
   };
   const geometry: Shape[] = [
     { t: 'line', closed: true, pts: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], ...(input.dashed ? { dash: true } : {}) },
-    { t: 'text', at: [Math.round((x0 + x1) / 2), Math.round(y0 + height / 2 + NAME_SIZE * 0.35)], text: name, size: NAME_SIZE, anchor: 'middle' },
+    { t: 'text', at: [Math.round((x0 + x1) / 2), Math.round(y0 + height / 2 + nameSize * 0.35)], text: name, size: nameSize, anchor: 'middle' },
     ...groupBars(bars, sides, edgeAt),
   ];
 
@@ -192,7 +205,7 @@ function simpleBox(input: BoxInput, sides: Sides, ids: Record<Side, string[]>): 
       geometry.push({ t: 'line', pts: [at, edge] });
       geometry.push(side === 'top' || side === 'bottom'
         ? { t: 'text', at: [edge[0], side === 'top' ? y0 + SIMPLE.nameTop : y1 - SIMPLE.nameBottom], text, size: pinSize(n), anchor: 'middle' }
-        : { t: 'text', at: [side === 'left' ? x0 + SIMPLE.sideInset : x1 - SIMPLE.sideInset, edge[1] + 50], text, size: SIMPLE.sideSize, anchor: side === 'left' ? 'start' : 'end' });
+        : { t: 'text', at: [side === 'left' ? x0 + SIMPLE.sideInset : x1 - SIMPLE.sideInset, edge[1] + 50], text, size: sideSize, anchor: side === 'left' ? 'start' : 'end' });
     });
   }
 
@@ -204,7 +217,7 @@ function simpleBox(input: BoxInput, sides: Sides, ids: Record<Side, string[]>): 
     const [a, b] = [edgeAt(g.side, from), edgeAt(g.side, to)];
     const text = g.label.slice(0, 40);
     const room = b[0] - a[0] + 2 * PATTERN.barOver;
-    const size = Math.min(PATTERN.groupSize, Math.floor((PATTERN.groupSize * room) / textWidth(text, PATTERN.groupSize) / 10) * 10);
+    const size = Math.min(SIMPLE.groupSize, Math.floor((SIMPLE.groupSize * room) / textWidth(text, SIMPLE.groupSize) / 10) * 10);
     if (size < MIN_GROUP_SIZE) continue;
     geometry.push({ t: 'text', at: [Math.round((a[0] + b[0]) / 2), g.side === 'top' ? y0 + SIMPLE.groupTop : y1 - SIMPLE.groupBottom], text, size, anchor: 'middle' });
   }
@@ -226,7 +239,7 @@ function patternBox(input: BoxInput, groups: BoxGroup[], sides: Sides, ids: Reco
   const geometry: Shape[] = [
     { t: 'line', closed: true, pts: [[x, y], [x + width, y], [x + width, y + height], [x, y + height]], ...(input.dashed ? { dash: true } : {}) },
     input.arrow !== undefined
-      ? { t: 'text', at: [x - 150, y + 240 + PATTERN.nameSize + 130], text: name, size: PATTERN.nameSize, anchor: 'end' }
+      ? { t: 'text', at: [x - 150, y + PATTERN.nameBase], text: name, size: PATTERN.nameSize, anchor: 'end' }
       : { t: 'text', at: [x + width / 2, y + (sides.top.length ? up(Math.max(0, ...sides.top.map((n) => textWidth(n, SIZE))) + 200) : 0) + 400].map(Math.round) as Pt, text: name, size: 250, anchor: 'middle' },
   ];
   const first = (count: number, length: number) => Math.round((length - (count - 1) * PITCH) / 2 / GRID) * GRID;
@@ -272,7 +285,10 @@ function patternBox(input: BoxInput, groups: BoxGroup[], sides: Sides, ids: Reco
     const [a, b] = [edgeAt(g.side, from), edgeAt(g.side, to)];
     const text = g.label.slice(0, 40);
     if (g.side === 'top' || g.side === 'bottom') {
-      geometry.push({ t: 'text', at: [Math.round((a[0] + b[0]) / 2), g.side === 'top' ? y + PATTERN.groupTop : y + height - PATTERN.groupBottom], text, size: PATTERN.groupSize, anchor: 'middle' });
+      // 2,5 mm, wenn der Name über seinem Balken Platz hat, sonst bis hinunter zu den 2 mm des Musters.
+      const room = b[0] - a[0] + 2 * PATTERN.barOver;
+      const size = Math.max(PATTERN.groupMin, Math.min(PATTERN.groupSize, Math.floor((PATTERN.groupSize * room) / textWidth(text, PATTERN.groupSize) / 10) * 10));
+      geometry.push({ t: 'text', at: [Math.round((a[0] + b[0]) / 2), g.side === 'top' ? y + PATTERN.groupTop : y + height - PATTERN.groupBottom], text, size, anchor: 'middle' });
     } else {
       const along = a[0] + inward[g.side][0] * PATTERN.groupTop;
       geometry.push({ t: 'text', at: [along, Math.round((a[1] + b[1]) / 2)], text, size: PATTERN.groupSize, anchor: 'middle', vertical: true });

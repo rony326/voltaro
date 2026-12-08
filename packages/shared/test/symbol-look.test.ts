@@ -117,12 +117,12 @@ describe('Gerätekästen kompakt und mittig', () => {
   const all = Object.values(S.VENDOR_LIBRARIES).flat();
   const boxes = all.filter((s) => !s.id.startsWith('wago-view:'));
 
-  it('alle Gerätekästen: Pfadmitte, neue Version (einfache Kästen zwei Schritte: kompakt, Anschlusslinie oben), gleiche Kennungen, Raster, keine doppelten Lagen', () => {
+  it('alle Gerätekästen: Pfadmitte, neue Version (drei Schritte: kompakt, Anschlusslinie oben, grössere Schrift), gleiche Kennungen, Raster, keine doppelten Lagen', () => {
     expect(boxes.length).toBeGreaterThan(400);
     for (const s of boxes) {
       const was = before[s.id]!;
       expect(was, s.id).toBeDefined();
-      expect([s.pathX !== undefined && s.pathX % 250 === 0, s.version], s.id).toEqual([true, was.version + 2]);
+      expect([s.pathX !== undefined && s.pathX % 250 === 0, s.version], s.id).toEqual([true, was.version + 3]);
       expect(s.pins.map((p) => p.id), s.id).toEqual(was.pins);
       expect(s.pins.filter((p) => p.x % 250 !== 0 || p.y % 250 !== 0), s.id).toEqual([]);
       const spots = s.pins.map((p) => `${p.dir}@${p.x},${p.y}`);
@@ -146,12 +146,12 @@ describe('Gerätekästen kompakt und mittig', () => {
     // Kasten umschliesst beide Reihen mit 2,5 mm Rand, breiter nur für den Gerätenamen.
     const [first, last] = [Math.min(...s.pins.map((p) => p.x)) - 250, Math.max(...s.pins.map((p) => p.x)) + 250];
     expect([f.left <= first, f.right >= last, f.left + f.right === first + last]).toEqual([true, true, true]);
-    if (f.right - f.left > last - first) expect(f.right - f.left - 500).toBeLessThan(S.textWidth(s.name, S.NAME_SIZE) + 400);
+    if (f.right - f.left > last - first) expect(f.right - f.left - 500).toBeLessThan(S.textWidth(s.name, S.NAME_MIN) + 400);
     const short = S.deviceBox({ id: 'box:k', name: 'PRO TOP3', category: 'K', letter: 'T', top: ['L1', 'L2', 'L3', 'PE'], bottom: ['+', '+', '-', '-', '13', '14', 'NO'] });
     expect([frame(short).left, frame(short).right]).toEqual([-1750, 1750]);
-    // Gerätename in der Mitte, 1,8 mm; Anschlussnamen innen, waagrecht.
+    // Gerätename in der Mitte, 1,8 bis 2,25 mm je nach Platz; Anschlussnamen innen, waagrecht.
     const name = s.geometry.find((g): g is Text => g.t === 'text' && g.text === s.name)!;
-    expect([name.size, name.anchor, name.at[0]]).toEqual([S.NAME_SIZE, 'middle', (f.left + f.right) / 2]);
+    expect([name.size >= S.NAME_MIN && name.size <= S.NAME_SIZE, name.anchor, name.at[0]]).toEqual([true, 'middle', (f.left + f.right) / 2]);
     expect(name.at[1] > f.top && name.at[1] < f.bottom).toBe(true);
     for (const p of s.pins) {
       const label = s.geometry.find((g): g is Text => g.t === 'text' && g.text === p.name && g.at[0] === p.x)!;
@@ -191,7 +191,7 @@ describe('Gerätekästen kompakt und mittig', () => {
       const tall = old.some(([, , , y, dir]) => dir === 'up' ? y === -2250 : dir === 'down' && y === 2250);
       const shift = (y: number, dir: string) => (tall ? y : dir === 'up' ? y - 250 : dir === 'down' ? y + 500 : y);
       expect(s.pins.map((p) => [p.id, p.name, p.x, p.y, p.dir]), s.id).toEqual(old.map(([id, name, x, y, dir]) => [id, name, x, shift(y, dir), dir]));
-      if (tall) expect(hash(s), s.id).toBe(before[s.id]!.geometry);
+      // Dass die Zeichnung der hohen Kästen ausser der Schrift dieselbe geblieben ist, prüft seit der grösseren Schrift `lettering.test.ts`.
     }
   });
 
@@ -207,7 +207,7 @@ describe('Gerätekästen kompakt und mittig', () => {
       expect(Math.abs(s.pathX! - centre), s.id).toBeLessThanOrEqual(250);
       // Bei Gleichstand die linke Stelle.
       if (row.length && Math.abs(s.pathX! - centre) === 250) expect(s.pathX, s.id).toBeLessThan(centre);
-      expect(s.version, s.id).toBe(5);
+      expect(s.version, s.id).toBe(6);
     }
   });
 

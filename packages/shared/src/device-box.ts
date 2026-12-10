@@ -29,6 +29,14 @@ export interface BoxInput {
   bars?: BoxGroup[];
   /** Nur mit `groups`: Funktion im Pfeilschild am rechten Rand (`KNX`, `Relay` …); der Gerätename rückt dann unter das Kennzeichen. */
   arrow?: string;
+  /**
+   * Nur im einfachen Kasten: Beschriftung je Anschluss oben bzw. unten in Zeilen, vom Rand nach innen (WAGO: Klemmennummer,
+   * dahinter die Bezeichnung). Jede Zeile wird für sich eingepasst (bis 1,75 mm, höchstens 4,6 mm breit); die Zeile
+   * `EARTH_SIGN` zeichnet das Schutzleiterzeichen. Ohne Angabe für einen Anschluss steht sein Name in einer Zeile. Der
+   * Anschlussname selbst (für Listen) bleibt, wie er ist. Der Gerätename steht mittig im freien Band; reicht es nicht, wächst
+   * der Kasten in Schritten von 2,5 mm.
+   */
+  lines?: { top?: string[][]; bottom?: string[][] };
   /** Gestrichelter Rahmen. */
   dashed?: boolean;
   /** Nur mit `groups`: Schliesser-Zeichen zwischen benachbarten Klemmen `….1` und `….2` oben und unten (Relaisausgänge). */
@@ -72,6 +80,32 @@ const SIMPLE = {
   sideFirst: 750, sideLast: 500,
 };
 
+/** Zeile, die im Kasten mit Zeilen (`lines`) als Schutzleiterzeichen gezeichnet wird. */
+export const EARTH_SIGN = '⏚';
+
+/** Masse der Beschriftung in Zeilen (einfacher Kasten mit `lines`) in 1/100 mm. */
+const LINES = {
+  /** Grundlinie der ersten Zeile unter der Ober- bzw. über der Unterkante, Zeilenabstand, grösste Schrift. */ top: 220, bottom: 100, pitch: 210, size: 175,
+  /** Platz unter der Grundlinie und über ihr (Unterlänge, Versalhöhe). */ below: 40, above: 135,
+  /** Rand des Gerätenamens zu den Zeilen. */ gap: 150,
+  /** Schutzleiterzeichen: Halbmesser, Mitte über der Grundlinie, Strichstärke. */ sign: 100, signUp: 70, signW: 18,
+};
+/** Schriftgrösse einer Zeile: so gross wie möglich bis 1,75 mm, höchstens 4,6 mm breit, nie unter 0,7 mm. */
+export const lineSize = (text: string) => Math.max(70, Math.min(LINES.size, Math.floor(460 / textWidth(text, 1))));
+/**
+ * Schutzleiterzeichen um `c`: Kreis (als dünner Linienzug, ein Kreis hätte die volle Strichstärke) mit Stiel und drei
+ * kürzer werdenden Strichen, wie das Symbol «Schutzleiter PE» der Grundbibliothek im Kleinen. Eigene Zeichnung.
+ */
+function earthSign([x, y]: Pt): Shape[] {
+  const r = LINES.sign, w = LINES.signW;
+  const ring: Pt[] = Array.from({ length: 24 }, (_, i) => [Math.round(x + r * Math.cos((i * Math.PI) / 12)), Math.round(y + r * Math.sin((i * Math.PI) / 12))]);
+  return [
+    { t: 'line', closed: true, pts: ring, w },
+    { t: 'line', pts: [[x, y - r], [x, y - 45]], w }, { t: 'line', pts: [[x - 62, y - 45], [x + 62, y - 45]], w },
+    { t: 'line', pts: [[x - 40, y], [x + 40, y]], w }, { t: 'line', pts: [[x - 18, y + 45], [x + 18, y + 45]], w },
+  ];
+}
+
 /** Unterhalb dieser Grösse entfällt ein Gruppenname. */
 const MIN_GROUP_SIZE = 100;
 
@@ -107,6 +141,7 @@ function pinIds(sides: Sides, idOrder: Side[] | undefined): Record<Side, string[
 export function deviceBox(input: BoxInput): SymbolDef {
   if (input.groups !== undefined && input.bars !== undefined) throw new Error(`${input.id}: groups und bars schliessen sich aus`);
   if (input.groups === undefined && (input.arrow !== undefined || input.contactsBetween)) throw new Error(`${input.id}: arrow und contactsBetween nur mit groups`);
+  if (input.groups !== undefined && input.lines !== undefined) throw new Error(`${input.id}: lines nur im einfachen Kasten`);
   const sides: Sides = { top: input.top ?? [], bottom: input.bottom ?? [], left: input.left ?? [], right: input.right ?? [] };
   const ids = pinIds(sides, input.idOrder);
   const drawn = input.groups !== undefined ? patternBox(input, input.groups, sides, ids) : simpleBox(input, sides, ids);
@@ -176,12 +211,22 @@ function simpleBox(input: BoxInput, sides: Sides, ids: Record<Side, string[]>): 
   const sideSize = room(SIMPLE.sideSize) >= nameWidth ? SIMPLE.sideSize : SIMPLE.sideMin;
   const nameSize = nameWidth ? Math.max(NAME_MIN, Math.min(NAME_SIZE, Math.floor((NAME_MIN * room(sideSize)) / nameWidth / 5) * 5)) : NAME_SIZE;
 
+  // Beschriftung in Zeilen: Platz, den die Zeilen oben und unten belegen, gemessen vom Rand.
+  const stacked = input.lines;
+  const linesOf = (side: 'top' | 'bottom', i: number): string[] => stacked?.[side]?.[i]?.map((l) => l.slice(0, 40)) ?? [sides[side][i]!.slice(0, 40)];
+  const rows = (side: 'top' | 'bottom') => Math.max(0, ...sides[side].map((_, i) => linesOf(side, i).length));
+  const busyTop = rows('top') ? LINES.top + (rows('top') - 1) * LINES.pitch + LINES.below : 0;
+  const busyBottom = rows('bottom') ? LINES.bottom + (rows('bottom') - 1) * LINES.pitch + LINES.above : 0;
+
   // Senkrecht: Oberkante auf der oberen Anschlusshöhe.
   const y0 = -DEVICE_PIN_Y;
   const sideCount = Math.max(sides.left.length, sides.right.length);
   const sideNeed = sideCount ? SIMPLE.sideFirst + (sideCount - 1) * POLE + SIMPLE.sideLast : 0;
-  const height = BOX_HEIGHT + Math.ceil(Math.max(0, sideNeed - BOX_HEIGHT) / POLE) * POLE;
+  const lineNeed = stacked ? up(busyTop + busyBottom + (nameWidth ? Math.round(nameSize * 0.95) + 2 * LINES.gap : 0)) : 0;
+  const height = Math.max(BOX_HEIGHT + Math.ceil(Math.max(0, sideNeed - BOX_HEIGHT) / POLE) * POLE, lineNeed);
   const y1 = y0 + height;
+  // Gerätename: mittig im Kasten, mit Zeilen mittig im freien Band dazwischen.
+  const nameY = stacked ? Math.round((y0 + (busyTop || 100) + y1 - (busyBottom || 100)) / 2 + nameSize * 0.28) : Math.round(y0 + height / 2 + nameSize * 0.35);
 
   const edgeAt = (side: Side, i: number): Pt => {
     if (side === 'top') return [xs.top[i]!, y0];
@@ -190,7 +235,7 @@ function simpleBox(input: BoxInput, sides: Sides, ids: Record<Side, string[]>): 
   };
   const geometry: Shape[] = [
     { t: 'line', closed: true, pts: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], ...(input.dashed ? { dash: true } : {}) },
-    { t: 'text', at: [Math.round((x0 + x1) / 2), Math.round(y0 + height / 2 + nameSize * 0.35)], text: name, size: nameSize, anchor: 'middle' },
+    { t: 'text', at: [Math.round((x0 + x1) / 2), nameY], text: name, size: nameSize, anchor: 'middle' },
     ...groupBars(bars, sides, edgeAt),
   ];
 
@@ -203,6 +248,14 @@ function simpleBox(input: BoxInput, sides: Sides, ids: Record<Side, string[]>): 
       const text = n.slice(0, 40);
       pins.push({ id: ids[side][i]!, name: text, x: at[0], y: at[1], dir: ({ top: 'up', bottom: 'down', left: 'left', right: 'right' } as const)[side], required: false });
       geometry.push({ t: 'line', pts: [at, edge] });
+      if (stacked && (side === 'top' || side === 'bottom')) {
+        linesOf(side, i).forEach((line, row) => {
+          const base = side === 'top' ? y0 + LINES.top + row * LINES.pitch : y1 - LINES.bottom - row * LINES.pitch;
+          if (line === EARTH_SIGN) geometry.push(...earthSign([edge[0], base - LINES.signUp]));
+          else geometry.push({ t: 'text', at: [edge[0], base], text: line, size: lineSize(line), anchor: 'middle' });
+        });
+        return;
+      }
       geometry.push(side === 'top' || side === 'bottom'
         ? { t: 'text', at: [edge[0], side === 'top' ? y0 + SIMPLE.nameTop : y1 - SIMPLE.nameBottom], text, size: pinSize(n), anchor: 'middle' }
         : { t: 'text', at: [side === 'left' ? x0 + SIMPLE.sideInset : x1 - SIMPLE.sideInset, edge[1] + 50], text, size: sideSize, anchor: side === 'left' ? 'start' : 'end' });

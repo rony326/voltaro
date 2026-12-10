@@ -17,9 +17,8 @@ describe('WAGO 750', () => {
     expect(new Set(schematic().map((s) => s.name)).size).toBe(schematic().length);
     for (const s of S.WAGO_LIBRARY) {
       expect(S.symbolSchema.safeParse(s).error, s.id).toBeUndefined();
-      // Schemasymbole Version 4 (kompakter Look, Anschlusslinie oben, grössere Schrift), Controller mit Steckern Version 5
-      // (Stecker als ein Anschluss), Fronten unverändert Version 1.
-      expect([s.review, s.version, s.letter], s.id).toEqual(['unverified', s.id.startsWith('wago-view:') ? 1 : PLUGGED.includes(s.id.split(':')[1]!) ? 5 : 4, 'K']);
+      // Schemasymbole Version 5 (Beschriftung in Zeilen, Stecker als ein Anschluss), Fronten unverändert Version 1.
+      expect([s.review, s.version, s.letter], s.id).toEqual(['unverified', s.id.startsWith('wago-view:') ? 1 : 5, 'K']);
       expect(s.name, s.id).toMatch(/^WAGO 75[03]-\d/);
       expect(s.source, s.id).toMatch(/^(Datenblatt WAGO d07[53]\w+|Handbuch WAGO m0750\w+)_0de\.pdf, abgerufen 01\.12\.2026: .*nicht gegengeprüft$/);
     }
@@ -58,11 +57,11 @@ describe('WAGO 750', () => {
   });
   it('gibt Controller, KNX und Endmodule wieder', () => {
     const feed = ['1 24 V', '2 +', '3 -', '4 Erde', '5 0 V', '6 +', '7 -', '8 Erde'];
-    expect(pins('750-8101')).toEqual(['X1 ETHERNET', 'X2 ETHERNET', ...feed]);
-    expect(pins('750-8100')).toEqual(['X1 ETHERNET', 'X2 ETHERNET', '1 24 V', '2 0 V']);
-    expect(pins('750-8203')).toEqual(['X1 ETHERNET', 'X2 ETHERNET', 'X4 CAN', ...feed]);
-    expect(pins('750-8210').slice(0, 4)).toEqual(['X1 ETHERNET', 'X2 ETHERNET', 'X11 ETHERNET', 'X12 ETHERNET']);
-    expect(pins('750-8302')).toEqual(['X1 ETHERNET', 'X2 ETHERNET', 'X3 RS', ...feed]);
+    expect(pins('750-8101')).toEqual(['X1 ETH', 'X2 ETH', ...feed]);
+    expect(pins('750-8100')).toEqual(['X1 ETH', 'X2 ETH', '1 24 V', '2 0 V']);
+    expect(pins('750-8203')).toEqual(['X1 ETH', 'X2 ETH', 'X4 CAN', ...feed]);
+    expect(pins('750-8210').slice(0, 4)).toEqual(['X1 ETH', 'X2 ETH', 'X11 ETH', 'X12 ETH']);
+    expect(pins('750-8302')).toEqual(['X1 ETH', 'X2 ETH', 'X3 RS485', ...feed]);
     expect(pins('753-646')).toEqual(['2 Prog', '3 +KNX', '4 -KNX', '6 Prog', '7 +KNX', '8 -KNX']);
     expect(pins('750-600')).toEqual([]);
     expect(pins('750-600-000-001')).toEqual(['1', '2', '3', '4', '5', '6', '7', '8']);
@@ -71,25 +70,23 @@ describe('WAGO 750', () => {
   it('fasst jeden Stecker der Controller zu einem Anschluss zusammen (Auftraggeber, 10.12.2026)', () => {
     const feed = ['1 24 V', '2 +', '3 -', '4 Erde', '5 0 V', '6 +', '7 -', '8 Erde'];
     // Ein Stecker ist ein Anschluss wie die Netzwerkbuchse, nicht jeder Kontakt einzeln; Reihenfolge nach Steckernummer.
-    expect(pins('750-8212')).toEqual(['X1 ETHERNET', 'X2 ETHERNET', 'X3 RS', ...feed]);
-    expect(pins('750-8102')).toEqual(['X1 ETHERNET', 'X2 ETHERNET', 'X3 RS', ...feed]);
-    expect(pins('750-8204')).toEqual(['X1 ETHERNET', 'X2 ETHERNET', 'X3 RS', 'X4 CAN', ...feed]);
-    expect(pins('750-8206')).toEqual(['X1 ETHERNET', 'X2 ETHERNET', 'X3 RS', 'X4 CAN', 'X5 DP', ...feed]);
-    expect(pins('750-8207')).toEqual(['X1 ETHERNET', 'X2 ETHERNET', 'X3 RS', 'ANT', ...feed]);
-    expect(pins('750-8215')).toEqual(['X1 ETHERNET', 'X2 ETHERNET', 'X11 ETHERNET', 'X12 ETHERNET', 'X4 CAN', 'X6 USB', ...feed]);
+    expect(pins('750-8212')).toEqual(['X1 ETH', 'X2 ETH', 'X3 RS232/RS485', ...feed]);
+    expect(pins('750-8102')).toEqual(['X1 ETH', 'X2 ETH', 'X3 RS232/RS485', ...feed]);
+    expect(pins('750-8204')).toEqual(['X1 ETH', 'X2 ETH', 'X3 RS232/RS485', 'X4 CAN', ...feed]);
+    expect(pins('750-8206')).toEqual(['X1 ETH', 'X2 ETH', 'X3 RS232/RS485', 'X4 CAN', 'X5 DP', ...feed]);
+    expect(pins('750-8207')).toEqual(['X1 ETH', 'X2 ETH', 'X3 RS232/RS485', 'ANT', ...feed]);
+    expect(pins('750-8215')).toEqual(['X1 ETH', 'X2 ETH', 'X11 ETH', 'X12 ETH', 'X4 CAN', 'X6 USB', ...feed]);
     // Kein einzelner Kontakt (`X3.2 RxD`) und kein Schirm eines Steckers mehr.
     const names = schematic().flatMap((s) => s.pins.map((p) => p.name));
     expect(names.filter((n) => /^X\d+\.\d|^X\d+ Schirm$/.test(n))).toEqual([]);
-    // Dieselben Namen wie an der Front.
+    // CAN und PROFIBUS heissen wie an der Front; der serielle Stecker ist dort `X3 RS`, im Schema ausgeschrieben.
     for (const slug of PLUGGED) {
       const texts = front(slug).geometry.flatMap((g) => (g.t === 'text' ? [g.text] : []));
-      for (const n of pins(slug).filter((p) => /^X[345] /.test(p))) expect(texts, `${slug} ${n}`).toContain(n);
+      for (const n of pins(slug).filter((p) => /^X[345] /.test(p))) expect(texts, `${slug} ${n}`).toContain(n.replace(/^X3 .*/, 'X3 RS'));
       expect(find(slug).source, slug).toContain('Stecker als ein Anschluss');
       expect(find(slug).source, slug).not.toContain('Kontaktnamen eigen');
     }
-    expect(schematic().filter((s) => s.version === 5).map((s) => s.id.split(':')[1])).toEqual(PLUGGED);
-    // Controller ohne Stecker bleiben, wie sie waren.
-    expect([find('750-8101').version, find('750-8101').source.includes('Stecker')]).toEqual([4, false]);
+    expect(schematic().filter((s) => s.source.includes('Stecker als ein Anschluss, Steckernamen eigen')).map((s) => s.id.split(':')[1])).toEqual(PLUGGED);
   });
   it('zeichnet Fronten ohne Anschlüsse, bündig im Raster und 100 mm hoch', () => {
     for (const s of fronts()) {

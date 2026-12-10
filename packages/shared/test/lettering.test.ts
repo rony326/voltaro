@@ -78,7 +78,7 @@ describe('Grössere Schrift der Gerätekästen', () => {
     expect(sizeOf(logo, 'I1')).toBe(175);
     expect(sizeOf(logo, 'Q1.1')).toBe(175);
     expect(sizeOf(find('loxone:relay-extension'), 'Q10.1')).toBe(150);
-    expect(sizeOf(find('wago:750-430'), '1 DI 1')).toBe(120);
+    // WAGO steht seit dem 10.12.2026 in Zeilen (`wago-lettering.test.ts`).
     for (const s of boxes) for (const pin of s.pins.filter((p) => p.dir === 'up' || p.dir === 'down')) {
       const label = texts(s).find((t) => t.text === pin.name && t.anchor === 'middle' && Math.abs(t.at[0] - pin.x) < 1);
       if (!label) continue;

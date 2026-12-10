@@ -4,13 +4,16 @@
  * sind nur Bezeichnungen. Zu jedem Modul gibt es das Schemasymbol und die Front (`wago-front.ts`).
  *
  * - Ein Symbol je Grundnummer; Varianten mit denselben Klemmen (Temperaturbereich, Voreinstellung) stehen nicht einzeln.
- * - Klemmennummer und Bezeichnung sind zu einem Namen zusammengezogen (`1 DI 1`).
- * - Klemmen ohne Bezeichnung und die seitlichen Leistungskontakte entfallen. Das Erdzeichen heisst `Erde`.
+ * - Klemmennummer und Bezeichnung sind zu einem Namen zusammengezogen (`1 DI 1`); im Schema stehen sie in zwei Zeilen,
+ *   die Nummer am Rand (Auftraggeber, 10.12.2026, Variante 1), damit beide mit 1,75 mm Platz haben.
+ * - Klemmen ohne Bezeichnung und die seitlichen Leistungskontakte entfallen. Das Erdzeichen heisst `Erde`; im Schema steht
+ *   dafür das Schutzleiterzeichen (Auftraggeber, 10.12.2026).
  * - Ein Stecker der Controller (SUB-D für RS-232/RS-485, CAN, PROFIBUS) ist ein Anschluss wie eine Netzwerkbuchse, nicht
- *   jeder Kontakt einzeln (Auftraggeber, 10.12.2026); er heisst wie an der Front (`X3 RS`, `X4 CAN`, `X5 DP`).
+ *   jeder Kontakt einzeln (Auftraggeber, 10.12.2026): `X3 RS232/RS485` (zwei Zeilen), `X4 CAN`, `X5 DP`. Netzwerkbuchsen
+ *   heissen `X1 ETH` statt ETHERNET.
  * - Abgelesen heisst nicht geprüft: Alle Symbole bleiben `unverified`.
  */
-import { deviceBox } from './device-box';
+import { deviceBox, EARTH_SIGN, lineSize } from './device-box';
 import type { SymbolDef } from './symbols';
 import { wagoFront, type Clamp, type FrontSpec } from './wago-front';
 
@@ -18,7 +21,8 @@ const READ = 'nicht gegengeprüft', JOINED = `Klemmennummer und Bezeichnung zusa
 
 /** Zählweise der Klemmen: spaltenweise (links 1 bis 4, rechts 5 bis 8), zeilenweise (links ungerade) oder ohne Nummern. */
 type Count = 'cols' | 'rows' | 'none';
-interface Module extends FrontSpec { title: string; top: string[]; bottom: string[]; document: string; note: string; /** Version des Schemasymbols, ohne Angabe 4. */ version?: number }
+/** `lines`: Beschriftung je Anschluss in Zeilen, vom Rand nach innen; ohne Angabe der Name in einer Zeile. */
+interface Module extends FrontSpec { title: string; top: string[]; bottom: string[]; lines?: { top?: string[][]; bottom?: string[][] }; document: string; note: string }
 interface Extra { count?: Count; width?: number; variant?: string; low?: boolean }
 type Row = [type: string, title: string, clamps: string, extra?: Extra];
 
@@ -40,18 +44,30 @@ function namesOf(clamps: Clamp[][], count: Count): string[] {
   const ordered = count === 'rows' ? clamps.flat() : (clamps[0] ?? []).flatMap((_, c) => clamps.map((row) => row[c]!));
   return ordered.filter((c) => c.label).map((c) => (c.number ? `${c.number} ${c.label}` : c.label));
 }
+/** Eine Bezeichnung, die in einer Zeile unter 1,2 mm fiele (`+Sense AO 1`), am ersten Leerzeichen geteilt, in Leserichtung. */
+const wrap = (text: string): string[] => { const at = text.indexOf(' '); return at > 0 && lineSize(text) < 120 ? [text.slice(0, at), text.slice(at + 1)] : [text]; };
+/**
+ * Dazu die Zeilen im Schema, vom unteren Rand nach oben: Klemmennummer, darüber die Bezeichnung (von oben nach unten zu
+ * lesen); das Erdzeichen als Schutzleiterzeichen.
+ */
+function linesOf(clamps: Clamp[][], count: Count): string[][] {
+  const ordered = count === 'rows' ? clamps.flat() : (clamps[0] ?? []).flatMap((_, c) => clamps.map((row) => row[c]!));
+  return ordered.filter((c) => c.label).map((c) => [...(c.number ? [c.number] : []), ...(c.label === 'Erde' ? [EARTH_SIGN] : wrap(c.label).reverse())]);
+}
+/** Zeilen eines Anschlusses oben, vom Rand nach unten: Bezeichner des Steckers (`X3`), dahinter die Art, bei `/` auf zwei Zeilen. */
+const plugLines = (name: string): string[] => { const [head, ...rest] = name.split(' '); return rest.length && /^X\d+$/.test(head!) ? [head!, ...rest.join(' ').split('/')] : wrap(name); };
 const sheet = (type: string, variant: string) => {
   const [series, number] = type.split('/')[0]!.split('-') as [string, string];
   return `Datenblatt WAGO d0${series}${number.padStart(4, '0')}_${variant}_0de.pdf`;
 };
 function module([type, title, text, { count = 'cols', width, variant = '00000000', low = false } = {}]: Row): Module {
   const clamps = clampsOf(text, count), bottom = namesOf(clamps, count);
-  return { type, title, clamps, width: width ?? ((clamps[0]?.length ?? 0) > 2 ? 24 : 12), low, top: [], bottom, document: sheet(type, variant), note: count === 'none' || !bottom.length ? READ : JOINED };
+  return { type, title, clamps, width: width ?? ((clamps[0]?.length ?? 0) > 2 ? 24 : 12), low, top: [], bottom, lines: { bottom: linesOf(clamps, count) }, document: sheet(type, variant), note: count === 'none' || !bottom.length ? READ : JOINED };
 }
 /** Modul mit 20-poligem Flachbandstecker. */
 const flat = (type: string, title: string): Module => ({
   ...module([type, title, '']), low: true, plug: true, clamps: [[{ number: '21', label: '24 V' }, { number: '22', label: '0 V' }]],
-  bottom: ['Stecker 1–20', '21 24 V', '22 0 V'], note: `Stecker als ein Anschluss, ${JOINED}`,
+  bottom: ['Stecker 1–20', '21 24 V', '22 0 V'], lines: { bottom: [['1–20', 'Stecker'], ['21', '24 V'], ['22', '0 V']] }, note: `Stecker als ein Anschluss, ${JOINED}`,
 });
 
 const list = (count: number, row: (n: number) => string) => Array.from({ length: count }, (_, i) => row(i + 1)).join('|');
@@ -244,19 +260,18 @@ const AO = rows(
 // ---------------------------------------------------------------- Controller
 const ETH = ['X1', 'X2'], ETH2 = ['X11', 'X12'];
 /**
- * `plugs`: SUB-D-Stecker in der Reihenfolge der Front (von links), im Schema je ein Anschluss in der Reihenfolge der
- * Steckernummern. `pins`: weitere Anschlüsse oben (Antenne, USB).
+ * `plugs`: SUB-D-Stecker mit dem Namen der Front, in deren Reihenfolge (von links); im Schema je ein Anschluss in der
+ * Reihenfolge der Steckernummern, der serielle mit `serial` ausgeschrieben. `pins`: weitere Anschlüsse oben (Antenne, USB).
  */
-interface Pfc { width: number; plugs?: string[]; pins?: string[]; jacks?: string[]; upper?: string[]; eco?: boolean; manual?: string; /** Breite nicht im Handbuch. */ guess?: boolean }
-function pfc(type: string, title: string, { width, plugs = [], pins = [], jacks = ETH, upper = [], eco, manual = 'xxxxxxxx', guess }: Pfc): Module {
-  const clamps = clampsOf(eco ? '24 V,0 V' : FEED, eco ? 'rows' : 'cols');
+interface Pfc { width: number; plugs?: string[]; serial?: string; pins?: string[]; jacks?: string[]; upper?: string[]; eco?: boolean; manual?: string; /** Breite nicht im Handbuch. */ guess?: boolean }
+function pfc(type: string, title: string, { width, plugs = [], serial = 'RS232/RS485', pins = [], jacks = ETH, upper = [], eco, manual = 'xxxxxxxx', guess }: Pfc): Module {
+  const count = eco ? 'rows' : 'cols', clamps = clampsOf(eco ? '24 V,0 V' : FEED, count);
   const notes = [...(plugs.length ? ['Stecker als ein Anschluss, Steckernamen eigen'] : []), ...(guess ? ['Frontbreite angenommen'] : []), JOINED];
+  const top = [...[...upper, ...jacks].map((n) => `${n} ETH`), ...[...plugs].sort().map((p) => (p === 'X3 RS' ? `X3 ${serial}` : p)), ...pins];
   return {
     type, title, width, clamps, controller: { plugs, jacks, upper },
-    top: [...[...upper, ...jacks].map((n) => `${n} ETHERNET`), ...[...plugs].sort(), ...pins], bottom: namesOf(clamps, eco ? 'rows' : 'cols'),
+    top, bottom: namesOf(clamps, count), lines: { top: top.map(plugLines), bottom: linesOf(clamps, count) },
     document: `Handbuch WAGO m0${type.replace('-', '')}_${manual}_0de.pdf`, note: notes.join(', '),
-    // Version 5: Stecker als ein Anschluss statt einzelner Kontakte.
-    ...(plugs.length ? { version: 5 } : {}),
   };
 }
 const single = '00000000';
@@ -282,12 +297,14 @@ const PFC = [
   pfc('750-8215', 'PFC200 G2 4ETH CAN USB', { width: 112, plugs: ['X4 CAN'], upper: ETH, jacks: ETH2, pins: ['X6 USB'], manual: single, guess: true }),
   pfc('750-8216', 'PFC200 G2 2ETH RS CAN DPS', { width: 112, plugs: ['X5 DP', 'X4 CAN', 'X3 RS'], guess: true }),
   pfc('750-8217', 'PFC200 G2 2ETH RS 4G', { width: 102.5, plugs: ['X3 RS'], pins: ['ANT'], guess: true }),
-  pfc('750-8302', 'PFC300 2ETH RS485', { width: 78.6, plugs: ['X3 RS'], manual: single, guess: true }),
+  pfc('750-8302', 'PFC300 2ETH RS485', { width: 78.6, plugs: ['X3 RS'], serial: 'RS485', manual: single, guess: true }),
 ];
 
 /** Einspeisung ohne Klemmennummern im Blatt, Netzwerkbuchsen oben im Schema. */
-const coupler = (type: string, title: string, width: number, top: string[], jacks: string[]): Module =>
-  ({ ...module([type, title, FEED, { ...none, width }]), top, controller: { plugs: [], jacks } });
+const coupler = (type: string, title: string, width: number, top: string[], jacks: string[]): Module => {
+  const m = module([type, title, FEED, { ...none, width }]);
+  return { ...m, top, lines: { ...m.lines, top: top.map(plugLines) }, controller: { plugs: [], jacks } };
+};
 const KNX = [
   // Das Blatt nennt beide Buchsen nur RJ-45.
   { ...coupler('750-849', 'Controller KNX IP', 51, ['RJ-45 1', 'RJ-45 2'], ['1', '2']), note: `Buchsennamen eigen, ${READ}` },
@@ -306,6 +323,6 @@ const MODULES = GROUPS.flatMap(([group, modules]) => modules.map((m) => ({
 })));
 
 export const WAGO_LIBRARY: SymbolDef[] = [
-  ...MODULES.map(({ m, category, slug, name, source }) => deviceBox({ id: `wago:${slug}`, name, category, letter: 'K', top: m.top, bottom: m.bottom, source, version: m.version ?? 4 })),
+  ...MODULES.map(({ m, category, slug, name, source }) => deviceBox({ id: `wago:${slug}`, name, category, letter: 'K', top: m.top, bottom: m.bottom, lines: m.lines ?? {}, source, version: 5 })),
   ...MODULES.map(({ m, category, slug, name, source }) => wagoFront({ id: `wago-view:${slug}`, name, category: `Front ${category}`, letter: 'K', source }, m)),
 ];

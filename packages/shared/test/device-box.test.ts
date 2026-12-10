@@ -37,7 +37,7 @@ describe('Gerätekasten nach Muster', () => {
     // Seither umgebaute Symbole (`rebuilt.ts`) sind ausgenommen.
     const now = Object.fromEntries(Object.entries(S.VENDOR_LIBRARIES).filter(([k]) => k !== 'loxone' && k !== 'dmx4all').flatMap(([, lib]) => lib.filter((s) => !rebuilt(s.id)).map((s) => [s.id, digest(s)])));
     expect(now).toEqual(Object.fromEntries(Object.entries(BEFORE.otherBoxes).filter(([id]) => !rebuilt(id))));
-    expect(Object.keys(BEFORE.otherBoxes).filter(rebuilt)).toHaveLength(15);
+    expect(Object.keys(BEFORE.otherBoxes).filter(rebuilt)).toHaveLength(173);
   });
 
   it('behält Namen und Kennungen aller Loxone-Anschlüsse, nur die Lage folgt dem Muster', () => {

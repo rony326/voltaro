@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import { createHash } from 'node:crypto';
 import * as S from '../src';
+import { rebuilt } from './rebuilt';
 import { lookVersion } from './redrawn';
 
 describe('Pfadmitte, Schemaversion 10', () => {
@@ -122,8 +123,9 @@ describe('Gerätekästen kompakt und mittig', () => {
     for (const s of boxes) {
       const was = before[s.id]!;
       expect(was, s.id).toBeDefined();
-      expect([s.pathX !== undefined && s.pathX % 250 === 0, s.version], s.id).toEqual([true, was.version + 3]);
-      expect(s.pins.map((p) => p.id), s.id).toEqual(was.pins);
+      // Seither umgebaute Symbole (`rebuilt.ts`) haben eine weitere Version und andere Anschlüsse.
+      expect([s.pathX !== undefined && s.pathX % 250 === 0, s.version], s.id).toEqual([true, was.version + (rebuilt(s.id) ? 4 : 3)]);
+      if (!rebuilt(s.id)) expect(s.pins.map((p) => p.id), s.id).toEqual(was.pins);
       expect(s.pins.filter((p) => p.x % 250 !== 0 || p.y % 250 !== 0), s.id).toEqual([]);
       const spots = s.pins.map((p) => `${p.dir}@${p.x},${p.y}`);
       expect(spots.length, s.id).toBe(new Set(spots).size);

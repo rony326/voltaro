@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as S from '../src';
+import { rebuilt } from './rebuilt';
 
 /**
  * Grössere Schrift der Gerätekästen (Entwurf 2026-12-08-schriftgroesse-design.md, Variante A): Anschluss- und Gerätenamen
@@ -36,6 +37,8 @@ const overlaps = (s: S.SymbolDef) => {
   return n;
 };
 const find = (id: string) => boxes.find((s) => s.id === id)!;
+/** Ohne die seither umgebauten Symbole (`rebuilt.ts`): nur für sie gilt der Vergleich mit dem Stand davor nicht mehr. */
+const kept = boxes.filter((s) => !rebuilt(s.id));
 const sizeOf = (s: S.SymbolDef, text: string) => texts(s).find((t) => t.text === text)?.size;
 
 describe('Grössere Schrift der Gerätekästen', () => {
@@ -44,30 +47,30 @@ describe('Grössere Schrift der Gerätekästen', () => {
   });
 
   it('kein Anschluss wandert: Kennung, Name, Lage, Richtung und Pfadmitte wie vorher', () => {
-    const moved = boxes.filter((s) => pinHash(s) !== before[s.id]!.pins).map((s) => s.id);
+    const moved = kept.filter((s) => pinHash(s) !== before[s.id]!.pins).map((s) => s.id);
     expect(moved).toEqual([]);
   });
 
   it('jedes Symbol hat eine neue Version, weil sich die Zeichnung ändert', () => {
-    expect(boxes.filter((s) => s.version !== before[s.id]!.version + 1).map((s) => s.id)).toEqual([]);
+    expect(kept.filter((s) => s.version !== before[s.id]!.version + 1).map((s) => s.id)).toEqual([]);
   });
 
   it('nur die Schrift ändert sich: Linien, Kreise, Balken und Schliesser-Zeichen sind dieselben', () => {
-    expect(boxes.filter((s) => sha(s.geometry.filter((g) => g.t !== 'text')) !== before[s.id]!.shapes).map((s) => s.id)).toEqual([]);
+    expect(kept.filter((s) => sha(s.geometry.filter((g) => g.t !== 'text')) !== before[s.id]!.shapes).map((s) => s.id)).toEqual([]);
   });
 
   it('jeder Text steht mit gleichem Wortlaut, gleicher Ausrichtung und an gleicher x-Stelle', () => {
     const labels = (s: S.SymbolDef) => sha(s.geometry.flatMap((g) => (g.t === 'text' ? [[g.text, g.anchor, g.vertical ?? false, g.at[0]]] : [])));
-    expect(boxes.filter((s) => labels(s) !== before[s.id]!.labels).map((s) => s.id)).toEqual([]);
+    expect(kept.filter((s) => labels(s) !== before[s.id]!.labels).map((s) => s.id)).toEqual([]);
   });
 
   it('kein Symbol hat mehr sich überdeckende Texte als vorher', () => {
-    expect(boxes.filter((s) => overlaps(s) > before[s.id]!.overlaps).map((s) => s.id)).toEqual([]);
-    expect(boxes.reduce((n, s) => n + overlaps(s), 0)).toBeLessThanOrEqual(Object.values(before).reduce((n, b) => n + b.overlaps, 0));
+    expect(kept.filter((s) => overlaps(s) > before[s.id]!.overlaps).map((s) => s.id)).toEqual([]);
+    expect(kept.reduce((n, s) => n + overlaps(s), 0)).toBeLessThanOrEqual(kept.reduce((n, s) => n + before[s.id]!.overlaps, 0));
   });
 
   it('kein Rahmen ändert sich', () => {
-    expect(boxes.filter((s) => frame(s).join() !== before[s.id]!.frame.join()).map((s) => s.id)).toEqual([]);
+    expect(kept.filter((s) => frame(s).join() !== before[s.id]!.frame.join()).map((s) => s.id)).toEqual([]);
   });
 
   it('Anschlussnamen oben und unten: bis 4 Zeichen 1,75 mm, 5 Zeichen 1,5 mm, längere bis 1,2 mm; keiner breiter als 4,6 mm ausser den längsten bei 0,7 mm', () => {

@@ -6,6 +6,8 @@
  * - Ein Symbol je Grundnummer; Varianten mit denselben Klemmen (Temperaturbereich, Voreinstellung) stehen nicht einzeln.
  * - Klemmennummer und Bezeichnung sind zu einem Namen zusammengezogen (`1 DI 1`).
  * - Klemmen ohne Bezeichnung und die seitlichen Leistungskontakte entfallen. Das Erdzeichen heisst `Erde`.
+ * - Ein Stecker der Controller (SUB-D für RS-232/RS-485, CAN, PROFIBUS) ist ein Anschluss wie eine Netzwerkbuchse, nicht
+ *   jeder Kontakt einzeln (Auftraggeber, 10.12.2026); er heisst wie an der Front (`X3 RS`, `X4 CAN`, `X5 DP`).
  * - Abgelesen heisst nicht geprüft: Alle Symbole bleiben `unverified`.
  */
 import { deviceBox } from './device-box';
@@ -16,7 +18,7 @@ const READ = 'nicht gegengeprüft', JOINED = `Klemmennummer und Bezeichnung zusa
 
 /** Zählweise der Klemmen: spaltenweise (links 1 bis 4, rechts 5 bis 8), zeilenweise (links ungerade) oder ohne Nummern. */
 type Count = 'cols' | 'rows' | 'none';
-interface Module extends FrontSpec { title: string; top: string[]; bottom: string[]; document: string; note: string }
+interface Module extends FrontSpec { title: string; top: string[]; bottom: string[]; document: string; note: string; /** Version des Schemasymbols, ohne Angabe 4. */ version?: number }
 interface Extra { count?: Count; width?: number; variant?: string; low?: boolean }
 type Row = [type: string, title: string, clamps: string, extra?: Extra];
 
@@ -240,46 +242,47 @@ const AO = rows(
 );
 
 // ---------------------------------------------------------------- Controller
-/** Belegte Kontakte der SUB-D-Anschlüsse: Stecker und Kontakt, dann das Signal (RS-232/RS-485). */
-const RS = ['X3.2 RxD', 'X3.3 TxD/A', 'X3.5 FB_GND', 'X3.6 FB_5V', 'X3.7 RTS', 'X3.8 CTS/B', 'X3 Schirm'];
-const RS485 = ['X3.3 A', 'X3.5 FB_GND', 'X3.6 FB_5V', 'X3.8 B', 'X3 Schirm'];
-const CAN = ['X4.2 CAN_L', 'X4.3 GND', 'X4.5 Schirm', 'X4.7 CAN_H'];
-const DP = ['X5.3 PB+', 'X5.5 PB_GND', 'X5.6 PB_+5V', 'X5.8 PB-'];
 const ETH = ['X1', 'X2'], ETH2 = ['X11', 'X12'];
+/**
+ * `plugs`: SUB-D-Stecker in der Reihenfolge der Front (von links), im Schema je ein Anschluss in der Reihenfolge der
+ * Steckernummern. `pins`: weitere Anschlüsse oben (Antenne, USB).
+ */
 interface Pfc { width: number; plugs?: string[]; pins?: string[]; jacks?: string[]; upper?: string[]; eco?: boolean; manual?: string; /** Breite nicht im Handbuch. */ guess?: boolean }
 function pfc(type: string, title: string, { width, plugs = [], pins = [], jacks = ETH, upper = [], eco, manual = 'xxxxxxxx', guess }: Pfc): Module {
   const clamps = clampsOf(eco ? '24 V,0 V' : FEED, eco ? 'rows' : 'cols');
-  const notes = [...(pins.length ? ['Kontaktnamen eigen'] : []), ...(guess ? ['Frontbreite angenommen'] : []), JOINED];
+  const notes = [...(plugs.length ? ['Stecker als ein Anschluss, Steckernamen eigen'] : []), ...(guess ? ['Frontbreite angenommen'] : []), JOINED];
   return {
     type, title, width, clamps, controller: { plugs, jacks, upper },
-    top: [...[...upper, ...jacks].map((n) => `${n} ETHERNET`), ...pins], bottom: namesOf(clamps, eco ? 'rows' : 'cols'),
+    top: [...[...upper, ...jacks].map((n) => `${n} ETHERNET`), ...[...plugs].sort(), ...pins], bottom: namesOf(clamps, eco ? 'rows' : 'cols'),
     document: `Handbuch WAGO m0${type.replace('-', '')}_${manual}_0de.pdf`, note: notes.join(', '),
+    // Version 5: Stecker als ein Anschluss statt einzelner Kontakte.
+    ...(plugs.length ? { version: 5 } : {}),
   };
 }
 const single = '00000000';
 const PFC = [
   pfc('750-8100', 'PFC100 2ETH ECO', { width: 49.5, eco: true, manual: single }),
   pfc('750-8101', 'PFC100 2ETH', { width: 61.5 }),
-  pfc('750-8102', 'PFC100 2ETH RS', { width: 61.5, plugs: ['X3 RS'], pins: RS }),
+  pfc('750-8102', 'PFC100 2ETH RS', { width: 61.5, plugs: ['X3 RS'] }),
   pfc('750-8110', 'PFC100 G2 2ETH ECO', { width: 49.5, eco: true, manual: single, guess: true }),
   pfc('750-8111', 'PFC100 G2 2ETH', { width: 61.5, manual: single, guess: true }),
-  pfc('750-8112', 'PFC100 G2 2ETH RS', { width: 61.5, plugs: ['X3 RS'], pins: RS, guess: true }),
-  pfc('750-8202', 'PFC200 2ETH RS', { width: 78.6, plugs: ['X3 RS'], pins: RS }),
-  pfc('750-8203', 'PFC200 2ETH CAN', { width: 78.6, plugs: ['X4 CAN'], pins: CAN }),
-  pfc('750-8204', 'PFC200 2ETH RS CAN', { width: 112, plugs: ['X4 CAN', 'X3 RS'], pins: [...RS, ...CAN] }),
-  pfc('750-8206', 'PFC200 2ETH RS CAN DPS', { width: 112, plugs: ['X5 DP', 'X4 CAN', 'X3 RS'], pins: [...RS, ...CAN, ...DP] }),
-  pfc('750-8207', 'PFC200 2ETH RS 3G', { width: 102.5, plugs: ['X3 RS'], pins: [...RS, 'ANT'] }),
-  pfc('750-8208', 'PFC200 2ETH RS CAN DPM', { width: 112, plugs: ['X5 DP', 'X4 CAN', 'X3 RS'], pins: [...RS, ...CAN, ...DP] }),
+  pfc('750-8112', 'PFC100 G2 2ETH RS', { width: 61.5, plugs: ['X3 RS'], guess: true }),
+  pfc('750-8202', 'PFC200 2ETH RS', { width: 78.6, plugs: ['X3 RS'] }),
+  pfc('750-8203', 'PFC200 2ETH CAN', { width: 78.6, plugs: ['X4 CAN'] }),
+  pfc('750-8204', 'PFC200 2ETH RS CAN', { width: 112, plugs: ['X4 CAN', 'X3 RS'] }),
+  pfc('750-8206', 'PFC200 2ETH RS CAN DPS', { width: 112, plugs: ['X5 DP', 'X4 CAN', 'X3 RS'] }),
+  pfc('750-8207', 'PFC200 2ETH RS 3G', { width: 102.5, plugs: ['X3 RS'], pins: ['ANT'] }),
+  pfc('750-8208', 'PFC200 2ETH RS CAN DPM', { width: 112, plugs: ['X5 DP', 'X4 CAN', 'X3 RS'] }),
   pfc('750-8210', 'PFC200 G2 4ETH', { width: 78.6, upper: ETH, jacks: ETH2, guess: true }),
   // X1 und X2 sind SFP-Schächte.
   pfc('750-8211', 'PFC200 G2 2ETH 2SFP', { width: 78.6, upper: ETH, jacks: ETH2, manual: single, guess: true }),
-  pfc('750-8212', 'PFC200 G2 2ETH RS', { width: 78.6, plugs: ['X3 RS'], pins: RS, guess: true }),
-  pfc('750-8213', 'PFC200 G2 2ETH CAN', { width: 78.6, plugs: ['X4 CAN'], pins: CAN, manual: single, guess: true }),
-  pfc('750-8214', 'PFC200 G2 2ETH RS CAN', { width: 112, plugs: ['X4 CAN', 'X3 RS'], pins: [...RS, ...CAN], manual: single, guess: true }),
-  pfc('750-8215', 'PFC200 G2 4ETH CAN USB', { width: 112, plugs: ['X4 CAN'], upper: ETH, jacks: ETH2, pins: [...CAN, 'X6 USB'], manual: single, guess: true }),
-  pfc('750-8216', 'PFC200 G2 2ETH RS CAN DPS', { width: 112, plugs: ['X5 DP', 'X4 CAN', 'X3 RS'], pins: [...RS, ...CAN, ...DP], guess: true }),
-  pfc('750-8217', 'PFC200 G2 2ETH RS 4G', { width: 102.5, plugs: ['X3 RS'], pins: [...RS, 'ANT'], guess: true }),
-  pfc('750-8302', 'PFC300 2ETH RS485', { width: 78.6, plugs: ['X3 RS'], pins: RS485, manual: single, guess: true }),
+  pfc('750-8212', 'PFC200 G2 2ETH RS', { width: 78.6, plugs: ['X3 RS'], guess: true }),
+  pfc('750-8213', 'PFC200 G2 2ETH CAN', { width: 78.6, plugs: ['X4 CAN'], manual: single, guess: true }),
+  pfc('750-8214', 'PFC200 G2 2ETH RS CAN', { width: 112, plugs: ['X4 CAN', 'X3 RS'], manual: single, guess: true }),
+  pfc('750-8215', 'PFC200 G2 4ETH CAN USB', { width: 112, plugs: ['X4 CAN'], upper: ETH, jacks: ETH2, pins: ['X6 USB'], manual: single, guess: true }),
+  pfc('750-8216', 'PFC200 G2 2ETH RS CAN DPS', { width: 112, plugs: ['X5 DP', 'X4 CAN', 'X3 RS'], guess: true }),
+  pfc('750-8217', 'PFC200 G2 2ETH RS 4G', { width: 102.5, plugs: ['X3 RS'], pins: ['ANT'], guess: true }),
+  pfc('750-8302', 'PFC300 2ETH RS485', { width: 78.6, plugs: ['X3 RS'], manual: single, guess: true }),
 ];
 
 /** Einspeisung ohne Klemmennummern im Blatt, Netzwerkbuchsen oben im Schema. */
@@ -303,6 +306,6 @@ const MODULES = GROUPS.flatMap(([group, modules]) => modules.map((m) => ({
 })));
 
 export const WAGO_LIBRARY: SymbolDef[] = [
-  ...MODULES.map(({ m, category, slug, name, source }) => deviceBox({ id: `wago:${slug}`, name, category, letter: 'K', top: m.top, bottom: m.bottom, source, version: 4 })),
+  ...MODULES.map(({ m, category, slug, name, source }) => deviceBox({ id: `wago:${slug}`, name, category, letter: 'K', top: m.top, bottom: m.bottom, source, version: m.version ?? 4 })),
   ...MODULES.map(({ m, category, slug, name, source }) => wagoFront({ id: `wago-view:${slug}`, name, category: `Front ${category}`, letter: 'K', source }, m)),
 ];

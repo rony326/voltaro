@@ -1,13 +1,14 @@
 import type * as Y from 'yjs';
 import { combine, run, undoCommand, type AppliedCommand, type CommandContext, type Recorder } from './commands';
 import { nearestOnPolyline, route, shiftSegment, simplify, snap, eq, type Pt } from './geometry';
+import type { PurposeSide } from './entities';
 import type { Id } from './ids';
 import { readIndex } from './index-doc';
 import { autoPotential, endPotentials, endRole, poleRole } from './multipole';
 import { canConnect, connectionRoute, endpointKey, LABEL_FIELD, LABEL_KEY, LABEL_STEP, MAX_WIRES, pinSlot, pinWires, readPage, resolveEndpoint, type Connection, type Endpoint, type PageModel } from './page';
 import { shiftedRails } from './rails';
 import { findRoute, routedVia, withPaths, type RouteEnd, type Routing } from './routing';
-import { isBlockBox, type SymbolDef } from './symbols';
+import { isBlockBox, keyFunction, type SymbolDef } from './symbols';
 import type { Terminal } from './terminals';
 
 export type WireTarget =
@@ -389,6 +390,22 @@ export function moveLabel(doc: Y.Doc, ctx: CommandContext, placementId: Id, key:
   return run(doc, ctx, 'Beschriftung verschieben', (r) => {
     if (!readPage(doc).placements.has(placementId)) return;
     r.plain('placements', placementId, `${LABEL_FIELD}${key}`, value && (value[0] !== 0 || value[1] !== 0) ? value : null);
+  });
+}
+
+/**
+ * Setzt den Verwendungszweck loser Klemmen über (`top`) oder unter (`bottom`) die Klemme, `null` wieder rechts daneben.
+ * Eine Verschiebung von Hand bezog sich auf die alte Lage und entfällt. Andere Darstellungen bleiben; ein Undo-Schritt.
+ */
+export function setPurposeSide(doc: Y.Doc, ctx: CommandContext, placementIds: Id[], side: PurposeSide | null): AppliedCommand {
+  const model = readPage(doc);
+  return run(doc, ctx, 'Lage des Verwendungszwecks', (r) => {
+    for (const id of placementIds) {
+      const p = model.placements.get(id);
+      if (!p?.terminalId || keyFunction(p.symbol) !== 'terminal' || isBlockBox(p.symbol) || (p.purposeAt ?? null) === side) continue;
+      r.plain('placements', id, 'purposeAt', side);
+      if (p.labels?.purpose) r.plain('placements', id, `${LABEL_FIELD}purpose`, null);
+    }
   });
 }
 

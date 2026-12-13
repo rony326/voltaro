@@ -7,7 +7,7 @@ describe('Verwendungszweck je Klemme, Schemaversion 12', () => {
   it('liest Version 11 unverändert, Klemmen ohne eigenen Zweck', () => {
     const { docs } = S.readProjectFile(new Uint8Array(fs.readFileSync(new URL('./fixtures/v11.voltaro', import.meta.url))));
     const index = S.readIndex(docs.index);
-    expect([index.invalid, index.schemaVersion]).toEqual([[], 12]);
+    expect([index.invalid, index.schemaVersion]).toEqual([[], S.SCHEMA_VERSION]);
     const terminals = [...docs.locations.values()].flatMap((d) => [...S.readTerminals(d).values()]);
     expect(terminals.length).toBeGreaterThan(0);
     for (const t of terminals) expect(t.purpose.value).toBe('');

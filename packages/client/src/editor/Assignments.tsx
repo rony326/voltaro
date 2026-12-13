@@ -1,4 +1,4 @@
-import { cableCores, combine, createStrip, createTerminal, namingFor, pathAt, setPlain, suggestTag, symbolLetter, T, takenTags, type Id } from '@voltaro/shared';
+import { cableCores, combine, createStrip, createTerminal, isJack, namingFor, pathAt, setPlain, suggestTag, symbolLetter, T, takenTags, type Id } from '@voltaro/shared';
 import { MvField } from '../MvField';
 import type { ProjectSession, Snapshot } from '../session';
 import type { PageState } from './usePage';
@@ -31,7 +31,7 @@ export function TerminalAssignment({ session, snap, state, id }: Props) {
 
   return (
     <section aria-label={T.terminal}>
-      {strip && <p className="designation" data-testid="designation">{project.designation(strip.id)}:{alive?.number.value ?? '?'}</p>}
+      {strip && <p className="designation" data-testid="designation">{project.designation(strip.id)}{isJack(placement.symbol) ? '' : `:${alive?.number.value ?? '?'}`}</p>}
       <label className="plain">{T.strip}<select aria-label={T.strip} value={strip?.id ?? ''} disabled={snap.readOnly}
         onChange={(e) => { const next = project.devices.get(e.target.value)!; const first = project.strip(next.id)[0]; if (first) session.run(() => combine('Leiste wechseln', ...assign(next.id, next.locationId, first.id))); }}>
         {!strip && <option value="">–</option>}{strips.map((s) => <option key={s.id} value={s.id}>{project.designation(s.id)}</option>)}

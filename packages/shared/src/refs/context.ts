@@ -6,7 +6,7 @@
 import type { CheckIssue } from '../checks';
 import type { Id } from '../ids';
 import type { ProjectIndex } from '../index-doc';
-import { symbolFunction, type SymbolFunction } from '../symbols';
+import { isJack, symbolFunction, type SymbolFunction } from '../symbols';
 import { NO_TERMINALS, qualifiedRef, refFormat, type Located, type NetEntry, type PageEntry, type Project, type ProjectDevice, type ProjectTerminal, type RailRow, type ResolveInput } from './types';
 
 /** Was der Resolver einer Auswertung mitgibt: seine Verzeichnisse und die Dienste, die seinen Zustand pflegen. */
@@ -80,7 +80,8 @@ export function viewContext(r: ResolverParts, { indexDoc, index, devices, termin
   const tagOf = (l: Located) => devices.get(l.placement.d ?? '')?.tag.value;
   const terminalOf = (l: Located) => { const t = l.placement.t ? terminals.get(l.placement.t) : undefined; return t && !t.deleted ? t : undefined; };
   const pinName = (l: Located, pin: string) => l.placement.pn?.[pin] ?? terminalOf(l)?.number.value ?? l.symbol?.pins.find((p) => p.id === pin)?.name ?? pin;
-  const endName = (l: Located, pin: string) => `${tagOf(l) ?? l.symbol?.name ?? '?'}:${pinName(l, pin)}`;
+  // Eine Buchse heisst wie ihr Kennzeichen, ohne Klemmennummer.
+  const endName = (l: Located, pin: string) => (isJack(l.placement.s) && tagOf(l) ? tagOf(l)! : `${tagOf(l) ?? l.symbol?.name ?? '?'}:${pinName(l, pin)}`);
 
   return {
     ...r, indexDoc, index, devices, terminals, ordered, rank, position, fn, byDeviceGet, byDevice, placements, incoming,

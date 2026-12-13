@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   symbolFunction, blockMembers, removeWithBlocks as sharedRemoveWithBlocks, placementTag, placementRating, placementPurpose, coilRefAt, coreLabel, sheetImages, add,
   branchShapes, lineDash, placeRailSet, railBounds, railSetY, RAIL_PITCH, resizeRail, railShift, applySegmentMove, connectionRoute,
-  connectionShapes, createText, drawingArea, GRID, insertFragment, junctionDegrees, junctionShapes, moveElements, columnOffset,
+  connectionShapes, createText, drawingArea, GRID, insertFragment, jackStrips, junctionDegrees, junctionShapes, moveElements, columnOffset,
   symbolKey, moveLabel, placeLabel, placementShapes, railShapes, route, segmentAt, segmentMove, moveSegment, SHEETS, sheetShapes,
   snap as toGrid, snapPoint, snapToField, T, transform, UNKNOWN_SYMBOL, readWireCodes, wireCodes, wireLooks, wireRoutes, wireStyles, type Fragment,
   type Id, type Pt, type Rot, type Shape, type TitleInfo,
@@ -123,7 +123,7 @@ export function Canvas({ session, snap, state, title, nav, fields, onProperties 
     useWireTool({ session, snap, state, handle, cursor, live, paths: routes.paths });
 
   const removeWithBlocks = (ids: Id[]) => sharedRemoveWithBlocks({ pageDoc: handle.doc, locationDoc: location.doc, locationId: page.locationId }, session.ctx, ids, (s) => snap.project.byDevice.get(s));
-  const insert = (fragment: Fragment, at: Pt) => session.insert(() => insertFragment({ indexDoc: session.doc, locationDoc: location.doc, pageDoc: handle.doc, locationId: page.locationId, pageId: page.id }, session.ctx, fragment, at));
+  const insert = (fragment: Fragment, at: Pt) => session.insert(() => insertFragment({ indexDoc: session.doc, locationDoc: location.doc, pageDoc: handle.doc, locationId: page.locationId, pageId: page.id, jackStrips: jackStrips(snap.project) }, session.ctx, fragment, at));
 
   /** Die beiden aufliegenden Finger in Bildpunkten der Zeichenfläche. */
   const fingers = (): Fingers => {

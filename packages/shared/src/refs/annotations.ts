@@ -2,12 +2,19 @@
 import { contactDigits } from '../contacts';
 import { transform, type Pt } from '../geometry';
 import type { Id } from '../ids';
-import { RJ45_SYMBOL, isBlockBox, isChannelCarrier } from '../symbols';
+import { isBlockBox, isChannelCarrier, isJack } from '../symbols';
 import { blockGroups } from '../terminal-blocks';
 import type { ViewContext } from './context';
 import type { RailViews } from './rails';
 import type { WireViews } from './wires';
 import { parseRef, wireKey, type Annotation, type Located, type Project } from './types';
+
+/**
+ * Verwendungszweck über oder unter einer Klemme in 1/100 mm: Schriftgrösse, Abstand zu Kreis oder Kästchen, Grundlinie der
+ * senkrechten Schrift rechts der Leitung (die Schrift reicht von 0,55 bis 2,65 mm und bleibt so vor der nächsten Klemme im
+ * Abstand von 5 mm frei), Versalhöhe der waagrechten Schrift unter der Klemme.
+ */
+const PURPOSE = { size: 220, gap: 50, beside: 220, rise: 170, /** Oberkante des Kennzeichens (3 mm hoch, Grundlinie 1 mm über der Mitte) samt 0,25 mm Luft. */ aboveTag: 350 };
 
 export function annotationViews(v: ViewContext, { railTargets }: RailViews, { goalLabel, terminalPurpose, blockPurpose }: WireViews): Project['annotations'] {
   const { pages, index, devices, where, fn, incoming, refText, byDeviceGet, pinName, endName } = v;
@@ -78,7 +85,18 @@ export function annotationViews(v: ViewContext, { railTargets }: RailViews, { go
     // Kästchens (Kästchen eines Blocks: kein Platz). Importierte Klemmensymbole bleiben bei 3 mm ab der Mitte.
     if (fn(l) === 'terminal' && l.placement.t && !isBlockBox(l.placement.s)) {
       const { text } = terminalPurpose(l.placement.t);
-      if (text) annotate('purpose', [l.placement.s.startsWith(`${RJ45_SYMBOL}@`) ? 450 : 300, 80], text, 'info', { rotate: true });
+      const side = l.placement.pa;
+      if (text && side) {
+        // Oben oder unten (Auftraggeber, 13.12.2026), in Blattrichtung: 0,5 mm vor Kreis oder Kästchen. Bei stehender Klemme
+        // senkrecht rechts der Leitung, von unten nach oben zu lesen, oben erst über der Zeile der Kennzeichen (das der
+        // Nachbarklemme reicht sonst in den Text); bei liegender waagrecht mittig.
+        const reach = (isJack(l.placement.s) ? 250 : 100) + PURPOSE.gap, { x, y } = l.placement;
+        const upright = l.placement.rot === 0 || l.placement.rot === 180, top = side === 'top';
+        const shape: Annotation['shape'] = upright
+          ? { t: 'text', at: [x + PURPOSE.beside, top ? y - Math.max(reach, PURPOSE.aboveTag) : y + reach], text, size: PURPOSE.size, anchor: top ? 'start' : 'end', vertical: true }
+          : { t: 'text', at: [x, top ? y - reach : y + reach + PURPOSE.rise], text, size: PURPOSE.size, anchor: 'middle' };
+        list.push({ kind: 'info', key: 'purpose', shape });
+      } else if (text) annotate('purpose', [isJack(l.placement.s) ? 450 : 300, 80], text, 'info', { rotate: true });
     }
     // Klemmenblock: Kennzeichen links vom ersten Kästchen, Zweck der Leiste mittig darunter; ohne eigenen der übernommene der Kästchen.
     if (isBlockBox(l.placement.s) && l.placement.d) {

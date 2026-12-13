@@ -11,6 +11,8 @@
  * - Ein Stecker der Controller (SUB-D für RS-232/RS-485, CAN, PROFIBUS) ist ein Anschluss wie eine Netzwerkbuchse, nicht
  *   jeder Kontakt einzeln (Auftraggeber, 10.12.2026): `X3 RS232/RS485` (zwei Zeilen), `X4 CAN`, `X5 DP`. Netzwerkbuchsen
  *   heissen `X1 ETH` statt ETHERNET.
+ * - Reine Eingangsmodule (DI, AI) tragen im Schema alle Anschlüsse oben, Ausgangsmodule unten (Auftraggeber, 13.12.2026);
+ *   Speisung, Erde und Schirm liegen bei den Ein- bzw. Ausgängen. Module mit Ein- und Ausgängen bleiben unten.
  * - Abgelesen heisst nicht geprüft: Alle Symbole bleiben `unverified`.
  */
 import { deviceBox, EARTH_SIGN, lineSize } from './device-box';
@@ -22,7 +24,13 @@ const READ = 'nicht gegengeprüft', JOINED = `Klemmennummer und Bezeichnung zusa
 /** Zählweise der Klemmen: spaltenweise (links 1 bis 4, rechts 5 bis 8), zeilenweise (links ungerade) oder ohne Nummern. */
 type Count = 'cols' | 'rows' | 'none';
 /** `lines`: Beschriftung je Anschluss in Zeilen, vom Rand nach innen; ohne Angabe der Name in einer Zeile. */
-interface Module extends FrontSpec { title: string; top: string[]; bottom: string[]; lines?: { top?: string[][]; bottom?: string[][] }; document: string; note: string }
+interface Module extends FrontSpec {
+  title: string; top: string[]; bottom: string[]; lines?: { top?: string[][]; bottom?: string[][] }; document: string; note: string;
+  /** Zeilen der unteren Anschlüsse, falls sie oben liegen (`inputsOnTop`). */
+  raisedLines?: string[][];
+  /** Version des Schemasymbols, ohne Angabe 5. */
+  version?: number;
+}
 interface Extra { count?: Count; width?: number; variant?: string; low?: boolean }
 type Row = [type: string, title: string, clamps: string, extra?: Extra];
 
@@ -47,12 +55,13 @@ function namesOf(clamps: Clamp[][], count: Count): string[] {
 /** Eine Bezeichnung, die in einer Zeile unter 1,2 mm fiele (`+Sense AO 1`), am ersten Leerzeichen geteilt, in Leserichtung. */
 const wrap = (text: string): string[] => { const at = text.indexOf(' '); return at > 0 && lineSize(text) < 120 ? [text.slice(0, at), text.slice(at + 1)] : [text]; };
 /**
- * Dazu die Zeilen im Schema, vom unteren Rand nach oben: Klemmennummer, darüber die Bezeichnung (von oben nach unten zu
- * lesen); das Erdzeichen als Schutzleiterzeichen.
+ * Dazu die Zeilen im Schema, vom Rand nach innen: Klemmennummer, dahinter die Bezeichnung (immer von oben nach unten zu
+ * lesen, unten also in umgekehrter Folge); das Erdzeichen als Schutzleiterzeichen.
  */
-function linesOf(clamps: Clamp[][], count: Count): string[][] {
+function linesOf(clamps: Clamp[][], count: Count, side: 'top' | 'bottom' = 'bottom'): string[][] {
   const ordered = count === 'rows' ? clamps.flat() : (clamps[0] ?? []).flatMap((_, c) => clamps.map((row) => row[c]!));
-  return ordered.filter((c) => c.label).map((c) => [...(c.number ? [c.number] : []), ...(c.label === 'Erde' ? [EARTH_SIGN] : wrap(c.label).reverse())]);
+  const label = (text: string) => (side === 'top' ? wrap(text) : wrap(text).reverse());
+  return ordered.filter((c) => c.label).map((c) => [...(c.number ? [c.number] : []), ...(c.label === 'Erde' ? [EARTH_SIGN] : label(c.label))]);
 }
 /** Zeilen eines Anschlusses oben, vom Rand nach unten: Bezeichner des Steckers (`X3`), dahinter die Art, bei `/` auf zwei Zeilen. */
 const plugLines = (name: string): string[] => { const [head, ...rest] = name.split(' '); return rest.length && /^X\d+$/.test(head!) ? [head!, ...rest.join(' ').split('/')] : wrap(name); };
@@ -62,13 +71,21 @@ const sheet = (type: string, variant: string) => {
 };
 function module([type, title, text, { count = 'cols', width, variant = '00000000', low = false } = {}]: Row): Module {
   const clamps = clampsOf(text, count), bottom = namesOf(clamps, count);
-  return { type, title, clamps, width: width ?? ((clamps[0]?.length ?? 0) > 2 ? 24 : 12), low, top: [], bottom, lines: { bottom: linesOf(clamps, count) }, document: sheet(type, variant), note: count === 'none' || !bottom.length ? READ : JOINED };
+  return { type, title, clamps, width: width ?? ((clamps[0]?.length ?? 0) > 2 ? 24 : 12), low, top: [], bottom, lines: { bottom: linesOf(clamps, count) }, raisedLines: linesOf(clamps, count, 'top'), document: sheet(type, variant), note: count === 'none' || !bottom.length ? READ : JOINED };
 }
+const FLAT_LINES = [['1–20', 'Stecker'], ['21', '24 V'], ['22', '0 V']];
 /** Modul mit 20-poligem Flachbandstecker. */
 const flat = (type: string, title: string): Module => ({
   ...module([type, title, '']), low: true, plug: true, clamps: [[{ number: '21', label: '24 V' }, { number: '22', label: '0 V' }]],
-  bottom: ['Stecker 1–20', '21 24 V', '22 0 V'], lines: { bottom: [['1–20', 'Stecker'], ['21', '24 V'], ['22', '0 V']] }, note: `Stecker als ein Anschluss, ${JOINED}`,
+  bottom: ['Stecker 1–20', '21 24 V', '22 0 V'], lines: { bottom: FLAT_LINES }, raisedLines: FLAT_LINES, note: `Stecker als ein Anschluss, ${JOINED}`,
 });
+/**
+ * Reines Eingangsmodul: alle Anschlüsse oben statt unten, in derselben Reihenfolge und mit denselben Kennungen
+ * (Auftraggeber, 13.12.2026). Ein Modul, das auch Ausgänge hat (`DO`, `AO`), und eines ohne Anschlüsse bleiben.
+ */
+const isOutput = (name: string) => /(^| )[DA]O( |$)/.test(name);
+const inputsOnTop = (m: Module): Module => (!m.bottom.length || m.top.length || m.bottom.some(isOutput) ? m
+  : { ...m, top: m.bottom, bottom: [], lines: { top: m.raisedLines ?? m.lines?.bottom ?? [] }, version: 6 });
 
 const list = (count: number, row: (n: number) => string) => Array.from({ length: count }, (_, i) => row(i + 1)).join('|');
 /** Kanäle links ungerade, rechts gerade. */
@@ -317,12 +334,12 @@ const END = [
   coupler('750-628', 'Kopplerklemme Busverlängerung', 25, ['Input', 'Output'], ['IN', 'OUT']),
 ];
 
-const GROUPS: [string, Module[]][] = [['PFC', PFC], ['KNX', KNX], ['DI', DI], ['DO', DO], ['AI', AI], ['AO', AO], ['Endmodule', END]];
+const GROUPS: [string, Module[]][] = [['PFC', PFC], ['KNX', KNX], ['DI', DI.map(inputsOnTop)], ['DO', DO], ['AI', AI.map(inputsOnTop)], ['AO', AO], ['Endmodule', END]];
 const MODULES = GROUPS.flatMap(([group, modules]) => modules.map((m) => ({
   m, category: `WAGO ${group}`, slug: m.type.replace('/', '-'), name: `WAGO ${m.type} ${m.title}`, source: `${m.document}, abgerufen 01.12.2026: ${m.note}`,
 })));
 
 export const WAGO_LIBRARY: SymbolDef[] = [
-  ...MODULES.map(({ m, category, slug, name, source }) => deviceBox({ id: `wago:${slug}`, name, category, letter: 'K', top: m.top, bottom: m.bottom, lines: m.lines ?? {}, source, version: 5 })),
+  ...MODULES.map(({ m, category, slug, name, source }) => deviceBox({ id: `wago:${slug}`, name, category, letter: 'K', top: m.top, bottom: m.bottom, lines: m.lines ?? {}, source, version: m.version ?? 5 })),
   ...MODULES.map(({ m, category, slug, name, source }) => wagoFront({ id: `wago-view:${slug}`, name, category: `Front ${category}`, letter: 'K', source }, m)),
 ];

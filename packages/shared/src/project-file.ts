@@ -45,6 +45,9 @@ export const MIGRATIONS: Record<number, Migration> = {
   10: (files) => files,
   // Version 12 ergänzt den eigenen Verwendungszweck je Klemme (`terminals.purpose`, flach); ältere Stände ignorieren ihn.
   11: (files) => files,
+  // Version 13 ergänzt die Lage des Verwendungszwecks an der Klemme (`placements.purposeAt`); ältere Stände behalten das
+  // Feld und zeichnen den Zweck rechts der Klemme.
+  12: (files) => files,
 };
 
 export class ProjectFileError extends Error {}

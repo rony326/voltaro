@@ -9,7 +9,7 @@ import { textWidth, titleBlock, type Image } from './layout';
 import { DEFAULT_TITLE, type Logo, type TitleCell } from './project-data';
 import type { RailContinuation } from './refs';
 import type { Terminal } from './terminals';
-import { isBlockBox, type Shape, type SymbolDef } from './symbols';
+import { isBlockBox, isJack, type Shape, type SymbolDef } from './symbols';
 
 /** Gemeinsame Formen für Bildschirm (SVG) und PDF. */
 export const LINE_WIDTH = 35;
@@ -551,11 +551,11 @@ export function placementPurpose(p: Placement, devices: Map<Id, Device>): string
   return p.deviceId && !p.terminalId ? devices.get(p.deviceId)?.data?.purpose?.value?.trim() ?? '' : '';
 }
 
-/** Kennzeichen an einem Symbol: `-K1`, bei Klemmen `-X1:3`. */
+/** Kennzeichen an einem Symbol: `-K1`, bei Klemmen `-X1:3`, im Klemmenblock nur die Nummer, an einer Buchse nur das Kennzeichen. */
 export function placementTag(p: Placement, devices: Map<Id, Device>, terminals?: Map<Id, Terminal>): string {
   if (!p.deviceId) return '';
   const tag = devices.get(p.deviceId)?.tag.value ?? '?';
-  if (!p.terminalId) return tag;
+  if (!p.terminalId || isJack(p.symbol)) return tag;
   const terminal = terminals?.get(p.terminalId);
   const number = terminal && !terminal.deleted ? terminal.number.value : '?';
   return isBlockBox(p.symbol) ? number : `${tag}:${number}`;

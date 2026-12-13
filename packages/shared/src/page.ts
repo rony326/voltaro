@@ -1,5 +1,5 @@
 import type * as Y from 'yjs';
-import { DEVICE_DATA, GRID, readColor, type DeviceData, type EntityKind, type PageFormat, type TapStyle, TAP_STYLES } from './entities';
+import { DEVICE_DATA, GRID, readColor, readPurposeSide, type DeviceData, type EntityKind, type PageFormat, type PurposeSide, type TapStyle, TAP_STYLES } from './entities';
 import { entityMap, readEntities, type InvalidEntity, type Location } from './index-doc';
 import { route, snap, snapPoint, transform, transformDir, add, type Dir, type Pt, type Rot } from './geometry';
 import { isId, type Id } from './ids';
@@ -15,6 +15,8 @@ export interface Placement {
   terminalId?: Id | null;
   /** Verweis: `@Seite/Element` oder Freitext. */
   ref?: MvValue;
+  /** Lage des Verwendungszwecks an einer Klemme; ohne Angabe rechts daneben. */
+  purposeAt?: PurposeSide;
   /** Von Hand gesetzte Anschlussbezeichnungen je Anschluss-ID. */
   pinNames?: Record<string, MvValue>;
   /** Verschobene Beschriftungen: Versatz in Blattrichtung gegenüber der Vorgabelage, je Schlüssel (`LABEL_KEY`). */
@@ -89,6 +91,7 @@ export function readPage(doc: Y.Doc): PageModel {
       potentialId: (plain.potentialId as Id | undefined) ?? null, terminalId: (plain.terminalId as Id | undefined) ?? null, ref: mv('ref'),
       pinNames: Object.fromEntries(pins.map((k) => [k.slice(4), resolveMv(flatEntries(raw, k))])),
       ...(labels ? { labels } : {}),
+      ...(readPurposeSide(plain.purposeAt) ? { purposeAt: readPurposeSide(plain.purposeAt)! } : {}),
     });
   }
   for (const { id, plain } of live('junctions')) {

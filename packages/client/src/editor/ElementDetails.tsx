@@ -8,7 +8,7 @@ import { MvField } from '../MvField';
 import type { ProjectSession, Snapshot } from '../session';
 import type { Navigation } from './Canvas';
 import { BlockEditor } from './BlockEditor';
-import { CoreSelect, TerminalAssignment } from './Assignments';
+import { CoreSelect, PurposeSideSelect, TerminalAssignment } from './Assignments';
 import { RatingSteps, useRatingChoices } from './RatingSteps';
 import { RailDetails } from './Rails';
 import { ColorSelect } from '../WireColors';
@@ -120,10 +120,12 @@ export function ElementDetails({ session, snap, state, nav }: { session: Project
       {others.map((p) => <p key={p.clientId} className="hint" style={{ borderColor: p.color }}>{T.editingElement(p.name)}</p>)}
       {block && <BlockEditor session={session} snap={snap} state={state} boxId={id} />}
       {!placement && actions}
+      {!placement && !block && <PurposeSideSelect session={session} state={state} ids={ids} readOnly={readOnly} />}
       {placement && <>
         {device && <MvField key={device.id} session={session} handle={state.deviceHandle(device.id)} peers={state.deviceHandle(device.id).peers} issues={state.issues} readOnly={readOnly} kind="devices" id={device.id} field="tag" value={device.tag} label={T.deviceTag} />}
         {!placement.terminalId && dataField('purpose')}
         {symbol && symbolFunction(symbol) === 'terminal' && <TerminalAssignment session={session} snap={snap} state={state} id={id} />}
+        <PurposeSideSelect session={session} state={state} ids={ids} readOnly={readOnly} />
         {device && !placement.terminalId && <p className="designation" data-testid="designation">{snap.project.designation(device.id)}</p>}
         {actions}
         {device && !placement.terminalId && <>

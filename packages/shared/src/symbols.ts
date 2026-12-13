@@ -93,6 +93,11 @@ export const isBlockBox = (symbolKey: string): boolean => symbolKey.split('@')[0
 
 /** RJ45-Buchse: eine Klemme wie `basis:klemme`, gezeichnet als Kästchen 5 × 5 mm mit Buchsenöffnung. */
 export const RJ45_SYMBOL = 'basis:rj45';
+/**
+ * Buchse: ein eigenes Betriebsmittel je Symbol (Auftraggeber, 13.12.2026). Beim Einfügen entsteht je Buchse eine Leiste
+ * mit einer Klemme, benannt nach Seite und Pfad wie ein Gerät; gezeigt wird nur das Kennzeichen (`-2X3`, ohne `:1`).
+ */
+export const isJack = (symbolKey: string): boolean => symbolKey.split('@')[0] === RJ45_SYMBOL;
 
 export const symbolKey = (s: { id: string; version: number }) => `${s.id}@${s.version}`;
 

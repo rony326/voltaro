@@ -8,7 +8,7 @@ const relays = (n: number) => Array.from({ length: n }, (_, i) => [`Q${i + 1}.1`
 const transistors = (n: number) => Array.from({ length: n }, (_, i) => [`Q${i + 1}`, 'M']).flat();
 
 describe('Siemens LOGO!', () => {
-  it('liefert 19 gültige, ungeprüfte Symbole in Version 4', () => {
+  it('liefert 19 gültige, ungeprüfte Symbole in Version 4, die beiden Analogeingangsmodule in Version 5', () => {
     const count: Record<string, number> = {};
     for (const s of all()) count[s.category] = (count[s.category] ?? 0) + 1;
     expect(count).toEqual({ 'LOGO! Basismodule': 8, 'LOGO! Digitalmodule': 7, 'LOGO! Analogmodule': 3, 'LOGO! Anzeige': 1 });
@@ -16,7 +16,7 @@ describe('Siemens LOGO!', () => {
     expect(new Set(all().map((s) => s.name)).size).toBe(19);
     for (const s of all()) {
       expect(S.symbolSchema.safeParse(s).error, s.id).toBeUndefined();
-      expect([s.review, s.version, s.letter, S.symbolFunction(s)], s.id).toEqual(['unverified', 4, 'K', 'coil']);
+      expect([s.review, s.version, s.letter, S.symbolFunction(s)], s.id).toEqual(['unverified', /:logo-am2(-rtd)?$/.test(s.id) ? 5 : 4, 'K', 'coil']);
       expect(s.name, s.id).toMatch(/^Siemens LOGO! /);
       expect(new Set(s.pins.map((p) => p.id)).size, s.id).toBe(s.pins.length);
       expect(new Set(s.pins.map((p) => `${p.x},${p.y}`)).size, s.id).toBe(s.pins.length);
@@ -44,6 +44,17 @@ describe('Siemens LOGO!', () => {
     expect(pins('am2-rtd')).toEqual(['L+', 'M', 'L+', 'M', 'U1-', 'IC1', 'U1+', 'U2-', 'IC2', 'U2+', 'FE']);
     expect(pins('am2-aq')).toEqual(['L+', 'M', 'L+', 'M', 'U1+', 'M1', 'I1', 'U2+', 'M2', 'I2', 'FE']);
     expect(pins('tde')).toEqual(['P1', 'P2', 'FE', 'X1 P1', 'X1 P2']);
+  });
+  it('legt bei reinen Eingangsmodulen alle Anschlüsse oben an, Ausgänge bleiben unten (Auftraggeber, 13.12.2026)', () => {
+    const sides = (slug: string) => (['up', 'down'] as const).map((dir) => all().find((s) => s.id === `siemens:logo-${slug}`)!.pins.filter((p) => p.dir === dir).map((p) => p.name));
+    expect(sides('am2')).toEqual([['L+', 'M', 'L+', 'M', 'I1', 'M1', 'U1', 'I2', 'M2', 'U2', 'FE'], []]);
+    expect(sides('am2-rtd')).toEqual([['L+', 'M', 'L+', 'M', 'U1-', 'IC1', 'U1+', 'U2-', 'IC2', 'U2+', 'FE'], []]);
+    // Das Analogausgangsmodul: Versorgung oben wie bei allen LOGO!-Modulen, Ausgänge unten.
+    expect(sides('am2-aq')).toEqual([['L+', 'M', 'L+', 'M'], ['U1+', 'M1', 'I1', 'U2+', 'M2', 'I2', 'FE']]);
+    // Gemischte Module unverändert: Versorgung und Eingänge oben, Ausgänge unten.
+    expect(sides('dm8-24')).toEqual([['L+', 'M', ...inputs(4)], transistors(4)]);
+    // Die Kennungen bleiben bei ihrem Anschluss.
+    expect(all().find((s) => s.id === 'siemens:logo-am2')!.pins.map((p) => p.id)).toEqual(['L+', 'M', 'L+~2', 'M~2', 'I1', 'M1', 'U1', 'I2', 'M2', 'U2', 'FE']);
   });
   it('nennt Dokument, Abrufdatum und Bestellnummer und vermerkt, was nicht belegt ist', () => {
     const numbers = all().map((s) => /^Datenblatt Siemens A5E\S+, \d\d\d\d, abgerufen 01\.12\.2026 \((6ED105[25]-\d[A-Z]{2}\d\d-0BA\d)\): .*nicht gegengeprüft$/.exec(s.source)?.[1]);

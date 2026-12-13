@@ -8,6 +8,8 @@ const find = (slug: string) => S.WAGO_LIBRARY.find((s) => s.id === `wago:${slug}
 const front = (slug: string) => S.WAGO_LIBRARY.find((s) => s.id === `wago-view:${slug}`)!;
 const pins = (slug: string) => find(slug).pins.map((p) => p.name);
 const points = (s: S.SymbolDef) => s.geometry.flatMap((g) => (g.t === 'line' ? g.pts : g.t === 'text' ? [g.at] : [[g.c[0] - g.r, g.c[1] - g.r], [g.c[0] + g.r, g.c[1] + g.r]]));
+/** Anschluss eines Ausgangs (`4 DO 1`, `AO 2`). */
+const output = (name: string) => /(^| )[DA]O( |$)/.test(name);
 const corner = (s: S.SymbolDef) => { const body = s.geometry[0]!; if (body.t !== 'line') throw new Error(s.id); return body.pts[2]!; };
 
 describe('WAGO 750', () => {
@@ -17,8 +19,8 @@ describe('WAGO 750', () => {
     expect(new Set(schematic().map((s) => s.name)).size).toBe(schematic().length);
     for (const s of S.WAGO_LIBRARY) {
       expect(S.symbolSchema.safeParse(s).error, s.id).toBeUndefined();
-      // Schemasymbole Version 5 (Beschriftung in Zeilen, Stecker als ein Anschluss), Fronten unverändert Version 1.
-      expect([s.review, s.version, s.letter], s.id).toEqual(['unverified', s.id.startsWith('wago-view:') ? 1 : 5, 'K']);
+      // Schemasymbole Version 5 (Beschriftung in Zeilen, Stecker als ein Anschluss), Eingangsmodule Version 6 (Anschlüsse oben), Fronten unverändert Version 1.
+      expect([s.review, s.version, s.letter], s.id).toEqual(['unverified', s.id.startsWith('wago-view:') ? 1 : s.pins.length && /^WAGO [DA]I$/.test(s.category) && !s.pins.some((p) => output(p.name)) ? 6 : 5, 'K']);
       expect(s.name, s.id).toMatch(/^WAGO 75[03]-\d/);
       expect(s.source, s.id).toMatch(/^(Datenblatt WAGO d07[53]\w+|Handbuch WAGO m0750\w+)_0de\.pdf, abgerufen 01\.12\.2026: .*nicht gegengeprüft$/);
     }
@@ -37,6 +39,24 @@ describe('WAGO 750', () => {
       expect(new Set(s.pins.map((p) => `${p.x},${p.y}`)).size, s.id).toBe(s.pins.length);
       expect(s.pins.every((p) => p.x % S.GRID === 0 && p.y % S.GRID === 0), s.id).toBe(true);
     }
+  });
+  it('legt bei reinen Eingangsmodulen alle Anschlüsse oben an, bei Ausgangsmodulen unten (Auftraggeber, 13.12.2026)', () => {
+    const dirs = (s: S.SymbolDef) => [...new Set(s.pins.map((p) => p.dir))];
+    const mixed: string[] = [];
+    for (const s of schematic().filter((x) => /^WAGO [DA]I$/.test(x.category))) {
+      if (s.pins.some((p) => output(p.name))) { mixed.push(s.id); continue; }
+      expect(dirs(s), s.id).toEqual(['up']);
+      expect(s.pins.every((p) => p.y === -1000), s.id).toBe(true);
+    }
+    // Der Zähler hat Ein- und Ausgänge und bleibt, wie er war.
+    expect(mixed).toEqual(['wago:750-404']);
+    for (const s of schematic().filter((x) => /^WAGO [DA]O$/.test(x.category) || mixed.includes(x.id))) expect(dirs(s), s.id).toEqual(['down']);
+    // Speisung, Erde und Schirm eines Eingangsmoduls liegen mit oben; die Reihenfolge bleibt.
+    expect(find('750-400').pins.map((p) => [p.name, p.dir])).toEqual(['1 DI 1', '2 24 V', '3 0 V', '4 Erde', '5 DI 2', '6 24 V', '7 0 V', '8 Erde'].map((n) => [n, 'up']));
+    expect(dirs(find('750-1400'))).toEqual(['up']);
+    expect(dirs(find('750-1500'))).toEqual(['down']);
+    expect(dirs(find('750-1506'))).toEqual(['down']);
+    expect(dirs(find('750-493'))).toEqual(['up']);
   });
   it('gibt Digitalmodule wieder', () => {
     expect(pins('750-400')).toEqual(['1 DI 1', '2 24 V', '3 0 V', '4 Erde', '5 DI 2', '6 24 V', '7 0 V', '8 Erde']);

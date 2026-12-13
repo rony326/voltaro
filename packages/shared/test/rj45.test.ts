@@ -30,13 +30,47 @@ describe('RJ45-Buchse', () => {
     expect(S.isBlockBox('basis:rj45@1')).toBe(false);
   });
 
-  it('landet beim Setzen als Klemme in der Leiste und bekommt die nächste Nummer', () => {
+  it('ist je Buchse ein eigenes Betriebsmittel, benannt nach Seite und Pfad; am Symbol steht nur das Kennzeichen (Auftraggeber, 13.12.2026)', () => {
+    const p = plant(), one = p.page(p.s1, '1'), two = p.page(p.s1, '2');
+    const k = one.place('klemme', 50, 100), a = one.place('rj45', 55, 100), b = one.place('rj45', 60, 100), c = two.place('rj45', 55, 100);
+    // Jede Buchse hat ihre eigene Leiste mit einer Klemme; die Seitenzahl steht im Kennzeichen, die zweite im selben Pfad erhält `.1`.
+    expect(new Set([one.stripOf(k), one.stripOf(a), one.stripOf(b), two.stripOf(c)]).size).toBe(4);
+    expect([one.tag(k), one.tag(a), one.tag(b), two.tag(c)]).toEqual(['-1X1', '-1X1.1', '-1X2', '-2X1']);
+    for (const [page, id] of [[one, a], [one, b], [two, c]] as const) expect(S.stripTerminals(p.s1.doc, page.stripOf(id)).map((t) => t.number.value)).toEqual(['1']);
+    const shown = (page: typeof one, id: string) => S.placementTag(page.model().placements.get(id)!, S.readDevices(p.s1.doc), S.readTerminals(p.s1.doc));
+    // Ohne Doppelpunkt und Klemmennummer; die gewöhnliche Klemme behält beides.
+    expect([shown(one, a), shown(one, b), shown(two, c), shown(one, k)]).toEqual(['-1X1.1', '-1X2', '-2X1', '-1X1:1']);
+    expect(S.isJack('basis:rj45@1')).toBe(true);
+    expect(S.isJack('basis:klemme@2')).toBe(false);
+  });
+
+  it('nimmt keine gewöhnliche Klemme in die Leiste einer Buchse auf', () => {
+    const p = plant(), one = p.page(p.s1, '1'), two = p.page(p.s1, '2');
+    const k = one.place('klemme', 50, 100), a = one.place('rj45', 55, 100);
+    // Auf derselben Seite erkennt das Einfügen die Buchse selbst.
+    const k2 = one.place('klemme', 65, 100);
+    expect(one.stripOf(k2)).toBe(one.stripOf(k));
+    expect(one.stripOf(k2)).not.toBe(one.stripOf(a));
+    // Buchsen anderer Seiten nennt der Aufrufer aus der Auswertung.
+    const c = two.place('rj45', 55, 100);
+    expect(S.jackStrips(p.project())).toEqual(new Set([one.stripOf(a), two.stripOf(c)]));
+    const k3 = S.insertFragment({ ...one.target, jackStrips: S.jackStrips(p.project()) }, A, S.symbolFragment(S.LIBRARY.find((s) => s.id === 'basis:klemme')!), [7000, 10000]).ids[0]!;
+    expect(one.stripOf(k3)).toBe(one.stripOf(k));
+    expect(S.stripTerminals(p.s1.doc, one.stripOf(k)).map((t) => t.number.value)).toEqual(['1', '2', '3']);
+    // Gibt es im Schrank nur Buchsen, entsteht für die Klemme eine neue Leiste.
+    const other = p.page(p.s2, '1');
+    const jack = other.place('rj45', 55, 100), first = other.place('klemme', 95, 100);
+    expect(other.stripOf(first)).not.toBe(other.stripOf(jack));
+    expect([other.tag(jack), other.tag(first)]).toEqual(['-1X1', '-1X2']);
+  });
+
+  it('heisst als Ziel einer Leitung wie ihr Kennzeichen, ohne Klemmennummer', () => {
     const p = plant(), page = p.page(p.s1, '1');
-    const k = page.place('klemme', 50, 100), a = page.place('rj45', 55, 100), b = page.place('rj45', 60, 100);
-    expect(page.stripOf(a)).toBe(page.stripOf(k));
-    expect(page.stripOf(b)).toBe(page.stripOf(k));
-    expect(S.stripTerminals(p.s1.doc, page.stripOf(k)).map((t) => t.number.value)).toEqual(['1', '2', '3']);
-    expect(S.placementTag(page.model().placements.get(b)!, S.readDevices(p.s1.doc), S.readTerminals(p.s1.doc))).toBe(`${page.tag(k)}:3`);
+    const k = page.place('klemme', 50, 60), jack = page.place('rj45', 50, 100);
+    page.wire(k, '2', jack, '1');
+    const rows = S.terminalPlan(p.project(), page.stripOf(k));
+    expect(rows[0]!.external.targets).toEqual([page.tag(jack)]);
+    expect(page.tag(jack)).not.toContain(':');
   });
 
   it('steht im Klemmenplan mit internem Ziel an Anschluss 1 und externem an Anschluss 2', () => {

@@ -1,4 +1,4 @@
-import { cableCores, combine, createStrip, createTerminal, namingFor, pathAt, setPlain, suggestTag, symbolLetter, T, takenTags, type Id } from '@voltaro/shared';
+import { cableCores, combine, createStrip, createTerminal, isBlockBox, isJack, keyFunction, namingFor, pathAt, readPurposeSide, setPlain, setPurposeSide, suggestTag, symbolLetter, T, takenTags, type Id } from '@voltaro/shared';
 import { MvField } from '../MvField';
 import type { ProjectSession, Snapshot } from '../session';
 import type { PageState } from './usePage';
@@ -31,7 +31,7 @@ export function TerminalAssignment({ session, snap, state, id }: Props) {
 
   return (
     <section aria-label={T.terminal}>
-      {strip && <p className="designation" data-testid="designation">{project.designation(strip.id)}:{alive?.number.value ?? '?'}</p>}
+      {strip && <p className="designation" data-testid="designation">{project.designation(strip.id)}{isJack(placement.symbol) ? '' : `:${alive?.number.value ?? '?'}`}</p>}
       <label className="plain">{T.strip}<select aria-label={T.strip} value={strip?.id ?? ''} disabled={snap.readOnly}
         onChange={(e) => { const next = project.devices.get(e.target.value)!; const first = project.strip(next.id)[0]; if (first) session.run(() => combine('Leiste wechseln', ...assign(next.id, next.locationId, first.id))); }}>
         {!strip && <option value="">–</option>}{strips.map((s) => <option key={s.id} value={s.id}>{project.designation(s.id)}</option>)}
@@ -49,6 +49,23 @@ export function TerminalAssignment({ session, snap, state, id }: Props) {
       </div>}
       <p className="muted">{T.sideHint}</p>
     </section>
+  );
+}
+
+/** Lage des Verwendungszwecks der gewählten losen Klemmen: rechts daneben, darüber oder darunter. Gilt für alle gewählten zusammen. */
+export function PurposeSideSelect({ session, state, ids, readOnly }: Pick<Props, 'session' | 'state'> & { ids: Id[]; readOnly: boolean }) {
+  const terminals = ids.filter((i) => { const p = state.model.placements.get(i); return !!p?.terminalId && keyFunction(p.symbol) === 'terminal' && !isBlockBox(p.symbol); });
+  if (!terminals.length) return null;
+  const sides = new Set(terminals.map((i) => state.model.placements.get(i)!.purposeAt ?? ''));
+  const value = sides.size === 1 ? [...sides][0]! : 'mixed';
+  return (
+    <label className="plain">{T.purposeSide}<select aria-label={T.purposeSide} value={value} disabled={readOnly}
+      onChange={(e) => session.run(() => setPurposeSide(state.handle.doc, session.ctx, terminals, readPurposeSide(e.target.value) ?? null))}>
+      {value === 'mixed' && <option value="mixed" disabled>{T.purposeSideMixed}</option>}
+      <option value="">{T.purposeSideNames.right}</option>
+      <option value="top">{T.purposeSideNames.top}</option>
+      <option value="bottom">{T.purposeSideNames.bottom}</option>
+    </select></label>
   );
 }
 

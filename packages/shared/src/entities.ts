@@ -40,6 +40,14 @@ export type TapStyle = (typeof TAP_STYLES)[number];
 export const COLOR_PATTERN = /^#[0-9a-f]{6}$/;
 export const readColor = (value: unknown): string | null => (typeof value === 'string' && COLOR_PATTERN.test(value) ? value : null);
 
+/**
+ * Lage des Verwendungszwecks an einer einzelnen Klemme: senkrecht über oder unter ihr; ohne Angabe rechts daneben.
+ * Anderes wird beim Lesen übergangen.
+ */
+export const PURPOSE_SIDES = ['top', 'bottom'] as const;
+export type PurposeSide = (typeof PURPOSE_SIDES)[number];
+export const readPurposeSide = (value: unknown): PurposeSide | undefined => (PURPOSE_SIDES as readonly unknown[]).includes(value) ? (value as PurposeSide) : undefined;
+
 export const TERMINAL_KINDS = ['standard', 'pe', 'n'] as const;
 export type TerminalKind = (typeof TERMINAL_KINDS)[number];
 
@@ -75,8 +83,9 @@ export const KINDS = {
   devices: { doc: 'loc', mv: ['tag', 'label', 'type', 'purpose', 'manufacturer', 'article', 'busAddress', 'busLine', 'rating'], plain: z.looseObject({ deletedAt }) },
   placements: {
     // Zusätzlich je Anschluss ein Mehrwertfeld `pin:<id>` und je verschobener Beschriftung `label:<Schlüssel>` = [dx, dy].
+    // `purposeAt`: Lage des Verwendungszwecks an einer Klemme (`PURPOSE_SIDES`, sonst beim Lesen übergangen).
     doc: 'page', mv: ['ref'],
-    plain: z.looseObject({ potentialId: z.uuid().nullish(), terminalId: z.uuid().nullish(), deletedAt, pos: point, rot: rotation, mirror: z.boolean(), symbol: z.string().min(1).max(120), deviceId: z.uuid().nullish(), locationId: z.uuid().nullish() }),
+    plain: z.looseObject({ potentialId: z.uuid().nullish(), terminalId: z.uuid().nullish(), deletedAt, pos: point, rot: rotation, mirror: z.boolean(), symbol: z.string().min(1).max(120), deviceId: z.uuid().nullish(), locationId: z.uuid().nullish(), purposeAt: z.string().max(20).nullish() }),
   },
   /** Mit `railId` ein Abgriff: Die Höhe gehört der Schiene, `pos` liefert nur x. */
   junctions: { doc: 'page', mv: [], plain: z.looseObject({ deletedAt, pos: point, railId: z.uuid().nullish() }) },

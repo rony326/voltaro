@@ -19,6 +19,8 @@ const frame = (s: S.SymbolDef) => {
   const f = s.geometry.find((g) => g.t === 'line' && g.closed && !g.fill && g.pts.length === 4) as Line;
   return [Math.min(...f.pts.map((p) => p[0])), Math.min(...f.pts.map((p) => p[1])), Math.max(...f.pts.map((p) => p[0])), Math.max(...f.pts.map((p) => p[1]))];
 };
+/** Reines Eingangsmodul: alle Anschlüsse oben (Auftraggeber, 13.12.2026). */
+const raised = (s: S.SymbolDef) => /^WAGO [DA]I$/.test(s.category) && s.pins.length > 0 && s.pins.every((p) => p.dir === 'up');
 /** Alle Texte ausser dem Gerätenamen. */
 const labels = (s: S.SymbolDef) => s.geometry.filter((g): g is Text => g.t === 'text' && g.text !== s.name);
 /** Zeilen an einem Anschluss, vom Rand nach innen. */
@@ -31,15 +33,19 @@ const centre = (l: Line): [number, number] => [Math.round(l.pts.reduce((n, p) =>
 const fit = (text: string) => Math.max(70, Math.min(175, Math.floor(460 / S.textWidth(text, 1))));
 
 describe('WAGO: Beschriftung in Zeilen', () => {
-  it('alle Schemasymbole haben Version 5, die Fronten bleiben', () => {
-    expect([...new Set(schematic.map((s) => s.version))]).toEqual([5]);
+  it('alle Schemasymbole haben Version 5, Eingangsmodule mit den Anschlüssen oben Version 6, die Fronten bleiben', () => {
+    expect([...new Set(schematic.map((s) => s.version))].sort()).toEqual([5, 6]);
+    expect(schematic.filter((s) => (s.version === 6) !== raised(s)).map((s) => s.id)).toEqual([]);
     expect([...new Set(S.WAGO_LIBRARY.filter((s) => s.id.startsWith('wago-view:')).map((s) => s.version))]).toEqual([1]);
   });
 
-  it('Module: kein Anschluss wandert, Kennung und Name bleiben, kein Rahmen ändert sich', () => {
+  it('Module: kein Anschluss wandert seitlich, Kennung und Name bleiben, kein Rahmen ändert sich', () => {
     const modules = schematic.filter((s) => s.category !== 'WAGO PFC');
     expect(modules).toHaveLength(152);
-    expect(modules.filter((s) => pinHash(s) !== before[s.id]!.pins).map((s) => s.id)).toEqual([]);
+    // Eingangsmodule tragen ihre Anschlüsse seit dem 13.12.2026 oben: zurückgespiegelt an die Unterkante sind es dieselben.
+    const lowered = (s: S.SymbolDef): S.SymbolDef => (raised(s) ? { ...s, pins: s.pins.map((p) => ({ ...p, y: frame(s)[3]! + 250, dir: 'down' as const })) } : s);
+    expect(modules.filter(raised)).toHaveLength(92);
+    expect(modules.filter((s) => pinHash(lowered(s)) !== before[s.id]!.pins).map((s) => s.id)).toEqual([]);
     expect(modules.filter((s) => frame(s).join() !== before[s.id]!.frame.join()).map((s) => s.id)).toEqual([]);
   });
 
@@ -68,8 +74,14 @@ describe('WAGO: Beschriftung in Zeilen', () => {
   it('Klemmennummer am Rand, Bezeichnung dahinter, beide 1,75 mm', () => {
     const s = find('750-430');
     const pin = s.pins.find((p) => p.name === '1 DI 1')!;
+    // Eingangsmodul: Anschlüsse oben, die Nummer an der Oberkante, die Bezeichnung darunter.
+    expect(pin.dir).toBe('up');
     expect(linesAt(s, pin).map((t) => [t.text, t.size, t.anchor])).toEqual([['1', 175, 'middle'], ['DI 1', 175, 'middle']]);
     expect(labels(s).some((t) => t.text === '1 DI 1')).toBe(false);
+    // Ausgangsmodul: Anschlüsse unten, die Nummer an der Unterkante, die Bezeichnung darüber.
+    const out = find('750-530'), q = out.pins.find((p) => p.name === '1 DO 1')!;
+    expect(q.dir).toBe('down');
+    expect(linesAt(out, q).map((t) => [t.text, t.size, t.anchor])).toEqual([['1', 175, 'middle'], ['DO 1', 175, 'middle']]);
     const sixteen = find('750-1405');
     // Fünf Zeichen sind bei 1,75 mm breiter als 4,6 mm und werden eingepasst.
     expect(linesAt(sixteen, sixteen.pins.find((p) => p.name === '16 DI 16')!).map((t) => [t.text, t.size])).toEqual([['16', 175], ['DI 16', 155]]);
@@ -95,7 +107,8 @@ describe('WAGO: Beschriftung in Zeilen', () => {
     const knx = find('750-849');
     expect(linesAt(knx, knx.pins[0]!).map((t) => t.text)).toEqual(['RJ-45', '1']);
     const hart = find('750-482-000-001');
-    expect(linesAt(hart, hart.pins.find((p) => p.name === '1 +HART 1')!).map((t) => t.text)).toEqual(['1', '1', '+HART']);
+    // Oben (Eingangsmodul) folgt die geteilte Bezeichnung der Nummer in Leserichtung.
+    expect(linesAt(hart, hart.pins.find((p) => p.name === '1 +HART 1')!).map((t) => t.text)).toEqual(['1', '+HART', '1']);
   });
 
   it('jede Zeile so gross wie möglich bis 1,75 mm und höchstens 4,6 mm breit; die meisten stehen mit 1,75 mm', () => {
@@ -118,8 +131,14 @@ describe('WAGO: Beschriftung in Zeilen', () => {
       count += earth.length;
     }
     expect(count).toBe(86);
-    // 750-400: Klemme 4 unten, Nummer am Rand, das Zeichen darüber, im Kasten.
-    const s = find('750-400');
+    // 750-400 (Eingänge): Klemme 4 oben, Nummer am Rand, das Zeichen darunter, im Kasten.
+    const top = find('750-400'), upper = top.pins.find((p) => p.name === '4 Erde')!;
+    expect(linesAt(top, upper).map((t) => t.text)).toEqual(['4']);
+    const above = signs(top).find((l) => centre(l)[0] === upper.x)!.pts.map((p) => p[1]);
+    expect(Math.min(...above)).toBeGreaterThan(linesAt(top, upper)[0]!.at[1] + 175 * 0.2);
+    expect(Math.max(...above)).toBeLessThan(nameY(top) - 225 * 0.75);
+    // 750-501 (Ausgänge): Klemme 4 unten, Nummer am Rand, das Zeichen darüber, im Kasten.
+    const s = find('750-501');
     const pin = s.pins.find((p) => p.name === '4 Erde')!;
     expect(linesAt(s, pin).map((t) => t.text)).toEqual(['4']);
     const sign = signs(s).find((l) => centre(l)[0] === pin.x)!;

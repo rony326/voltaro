@@ -1,13 +1,13 @@
 import type * as Y from 'yjs';
 import { z } from 'zod';
 import { combine, run, type AppliedCommand, type CommandContext } from './commands';
-import { DEVICE_DATA, point, rotation, TAP_STYLES, TERMINAL_KINDS } from './entities';
+import { DEVICE_DATA, point, PURPOSE_SIDES, rotation, TAP_STYLES, TERMINAL_KINDS } from './entities';
 import { add, snap, snapPoint, type Pt } from './geometry';
 import { newId, type Id } from './ids';
 import type { MvValue } from './mv';
 import { byAge, columnOffset, endpointKey, LABEL_FIELD, LABEL_KEY, readDevices, readPage, type Device, type Endpoint, type PageModel, type Placement } from './page';
 import { namingFor, RUNNING, suggestTag, takenTags } from './naming';
-import { isBlockBox, freezeSymbol, keyFunction, readSymbols, symbolFunction, symbolKey, symbolSchema, type SymbolDef } from './symbols';
+import { isBlockBox, isJack, freezeSymbol, keyFunction, readSymbols, symbolFunction, symbolKey, symbolSchema, type SymbolDef } from './symbols';
 import { createTerminal, readTerminals, type Terminal } from './terminals';
 import { blockGroups, blockPathX } from './terminal-blocks';
 import { contactDigits, contactNames, contactOrdinal, nextOrdinal } from './contacts';
@@ -26,6 +26,8 @@ export const fragmentSchema = z.object({
     terminalKind: z.enum(TERMINAL_KINDS).optional(),
     /** Nummer der Klemme (Name im Klemmenblock); fehlt sie, zählt die Leiste weiter. */
     terminalNumber: z.string().max(40).optional(),
+    /** Lage des Verwendungszwecks an einer Klemme; fehlt sie, steht er rechts. */
+    purposeAt: z.enum(PURPOSE_SIDES).optional(),
     /** Verschobene Beschriftungen; Schlüssel mit Verweis auf ein Element nennen dessen `ref`. */
     labels: z.record(z.string().max(80), point).refine((l) => Object.keys(l).length <= 300).optional() })).max(2000),
   /** `rail`: Potenzial der Schiene, an der der Punkt abgreift. Schienen selbst gehören nicht zum Ausschnitt. */
@@ -79,6 +81,7 @@ export function extractFragment(model: PageModel, symbols: Map<string, SymbolDef
       ...(copiedPins(p).length ? { pins: Object.fromEntries(copiedPins(p)) } : {}),
       ...(terminalKind(p) ? { terminalKind: terminalKind(p) } : {}),
       ...(isBlockBox(p.symbol) && p.terminalId && terminals?.get(p.terminalId) ? { terminalNumber: terminals.get(p.terminalId)!.number.value } : {}),
+      ...(p.terminalId && p.purposeAt ? { purposeAt: p.purposeAt } : {}),
       ...(p.labels ? { labels: p.labels } : {}),
     })),
     junctions: junctions.map((j) => {
@@ -113,7 +116,15 @@ export function symbolLetter(indexDoc: Y.Doc, symbol: SymbolDef): string {
 }
 
 /** Ohne `pageId` wird laufend nummeriert, sonst nach dem Schema des Projekts oder Schranks. */
-export interface InsertTarget { indexDoc: Y.Doc; locationDoc: Y.Doc; pageDoc: Y.Doc; locationId: Id; pageId?: Id; stripId?: Id }
+export interface InsertTarget {
+  indexDoc: Y.Doc; locationDoc: Y.Doc; pageDoc: Y.Doc; locationId: Id; pageId?: Id; stripId?: Id;
+  /** Leisten einzelner Buchsen im Projekt (`jackStrips`); Buchsen der Seite selbst erkennt das Einfügen ohne diese Angabe. */
+  jackStrips?: ReadonlySet<Id>;
+}
+
+/** Leisten, die einer Buchse gehören (`isJack`): Gewöhnliche Klemmen kommen beim Einfügen nicht hinein. */
+export const jackStrips = (project: { byDevice: Iterable<[Id, { placement: { s: string } }[]]> }): Set<Id> =>
+  new Set([...project.byDevice].filter(([, list]) => list.some((l) => isJack(l.placement.s))).map(([id]) => id));
 
 /** Fügt einen Ausschnitt ein. Betriebsmittel werden neu angelegt, mit vorgeschlagenem Kennzeichen. */
 export function insertFragment(target: InsertTarget, ctx: CommandContext, input: Fragment, at: Pt): { applied: AppliedCommand; ids: Id[] } {
@@ -128,7 +139,9 @@ export function insertFragment(target: InsertTarget, ctx: CommandContext, input:
   const deviceRefs = new Map<string, { letter: string; x: number }>(); // Gerät im Ausschnitt -> Kennbuchstabe und Lage
   const isTerminal = (p: Fragment['placements'][number]) => symbolFunction(symbols.get(p.symbol)) === 'terminal';
   const terminalPlacements = fragment.placements.filter(isTerminal);
-  const loose = terminalPlacements.filter((p) => !isBlockBox(p.symbol));
+  // Buchsen sind je ein eigenes Betriebsmittel, die übrigen losen Klemmen teilen sich eine Leiste.
+  const jacks = terminalPlacements.filter((p) => isJack(p.symbol));
+  const loose = terminalPlacements.filter((p) => !isBlockBox(p.symbol) && !isJack(p.symbol));
   for (const p of fragment.placements) {
     // Kästchen eines Blocks behalten ihre Leiste: Je Leiste des Ausschnitts entsteht eine neue.
     if (isTerminal(p) && !isBlockBox(p.symbol)) { delete p.device; continue; }
@@ -146,24 +159,30 @@ export function insertFragment(target: InsertTarget, ctx: CommandContext, input:
       devices.set(key, r.create('devices', {}, { tag: { value: tag, mode: 'auto' }, ...Object.fromEntries(data.map(([f, v]) => [f, { value: v, mode: 'manual' as const }])) }));
     }
   });
-  // Klemmen kommen als neue Klemmen in die gewählte oder zuletzt angelegte Leiste des Schranks.
+  // Klemmen kommen als neue Klemmen in die gewählte oder zuletzt angelegte Leiste des Schranks; Leisten von Buchsen
+  // zählen dabei nicht. Jede Buchse erhält eine eigene Leiste, benannt nach Seite und Pfad wie ein Gerät.
   const terminalIds = new Map<string, Id>();
   let strip: Id | undefined;
+  const jackStrip = new Map<string, Id>();
   const stripCommand = run(target.locationDoc, ctx, 'Klemmen anlegen', (r) => {
-    if (!loose.length) return;
-    const live = readDevices(target.locationDoc);
-    const existing = [...readTerminals(target.locationDoc).values()].filter((t) => !t.deleted && live.get(t.stripId)?.deleted === false);
-    strip = target.stripId && live.has(target.stripId) ? target.stripId : existing.map((t) => t.stripId).sort().at(-1);
-    if (!strip) {
-      const symbol = symbols.get(loose[0]!.symbol)!;
-      const naming = target.pageId ? namingFor(target.indexDoc, target.pageId) : null;
-      const tag = suggestTag(naming?.scheme ?? RUNNING, { letter: symbolLetter(target.indexDoc, symbol), page: naming?.page ?? '', path: naming?.pathAt(loose[0]!.pos[0] + at[0]) ?? 0 }, takenTags(live.values()));
-      strip = r.create('devices', {}, { tag }, 'auto');
+    if (!loose.length && !jacks.length) return;
+    const naming = target.pageId ? namingFor(target.indexDoc, target.pageId) : null;
+    const taken = () => takenTags(readDevices(target.locationDoc).values());
+    const create = (p: Fragment['placements'][number]) => {
+      const tag = suggestTag(naming?.scheme ?? RUNNING, { letter: symbolLetter(target.indexDoc, symbols.get(p.symbol)!), page: naming?.page ?? '', path: naming?.pathAt(p.pos[0] + at[0]) ?? 0 }, taken());
+      return r.create('devices', {}, { tag }, 'auto');
+    };
+    if (loose.length) {
+      const live = readDevices(target.locationDoc);
+      const single = new Set([...(target.jackStrips ?? []), ...[...readPage(target.pageDoc).placements.values()].flatMap((p) => (isJack(p.symbol) && p.deviceId ? [p.deviceId] : []))]);
+      const existing = [...readTerminals(target.locationDoc).values()].filter((t) => !t.deleted && live.get(t.stripId)?.deleted === false && !single.has(t.stripId));
+      strip = target.stripId && live.has(target.stripId) ? target.stripId : existing.map((t) => t.stripId).sort().at(-1) ?? create(loose[0]!);
     }
+    for (const p of jacks) jackStrip.set(p.ref, create(p));
   });
   const terminalCommands = terminalPlacements.map((p) => {
     const box = isBlockBox(p.symbol);
-    const made = createTerminal(target.locationDoc, ctx, { stripId: box ? devices.get(p.device!)! : strip!, ...(p.terminalKind ? { kind: p.terminalKind } : {}), ...(box && p.terminalNumber ? { number: p.terminalNumber } : {}) });
+    const made = createTerminal(target.locationDoc, ctx, { stripId: box ? devices.get(p.device!)! : jackStrip.get(p.ref) ?? strip!, ...(p.terminalKind ? { kind: p.terminalKind } : {}), ...(box && p.terminalNumber ? { number: p.terminalNumber } : {}) });
     terminalIds.set(p.ref, made.id);
     return made.applied;
   });
@@ -175,8 +194,8 @@ export function insertFragment(target: InsertTarget, ctx: CommandContext, input:
       const pins: Record<string, string | { value: string; mode: 'auto' }> = Object.fromEntries(Object.entries(p.pins ?? {}).map(([pin, name]) => [`pin:${pin}`, name]));
       for (const [pin, name] of Object.entries(auto.get(p) ?? {})) pins[`pin:${pin}`] = { value: name, mode: 'auto' };
       const terminalId = terminalIds.get(p.ref);
-      const owner = terminalId && !p.device ? strip : deviceId;
-      const id = r.create('placements', { terminalId, pos: move(p.pos), rot: p.rot, mirror: p.mirror, symbol: p.symbol, deviceId: owner, locationId: owner ? target.locationId : undefined, potentialId: p.potential }, pins);
+      const owner = terminalId && !p.device ? jackStrip.get(p.ref) ?? strip : deviceId;
+      const id = r.create('placements', { terminalId, pos: move(p.pos), rot: p.rot, mirror: p.mirror, symbol: p.symbol, deviceId: owner, locationId: owner ? target.locationId : undefined, potentialId: p.potential, ...(terminalId && p.purposeAt ? { purposeAt: p.purposeAt } : {}) }, pins);
       placements.set(p.ref, id);
       ids.push(id);
     }

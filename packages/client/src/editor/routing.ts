@@ -2,7 +2,7 @@ import { drawingArea, placeLabel, placementPurpose, placementRating, placementTa
 import type { PageState } from './usePage';
 
 /** Hinweise der Auswertung, die als Hindernis gelten: der Zweck einer Klemme bzw. einer Klemmenleiste. */
-const OBSTACLE_NOTES = new Set(['purpose']);
+const OBSTACLE_NOTES = new Set(['purpose', 'boxPurpose']);
 
 /**
  * Wegsuche der Seite für Befehle und Vorschau: Kennzeichen, Kenndaten und Zweck wie gezeichnet, gesucht wird nur auf

@@ -19,8 +19,8 @@ describe('Lage des Verwendungszwecks an der Klemme, Schemaversion 13', () => {
   it('liest Version 12 unverändert: Der Zweck bleibt rechts, verschobene Texte bleiben verschoben', () => {
     const { docs } = S.readProjectFile(new Uint8Array(fs.readFileSync(new URL('./fixtures/v12.voltaro', import.meta.url))));
     const index = S.readIndex(docs.index);
-    expect([index.invalid, index.schemaVersion]).toEqual([[], 13]);
-    expect([S.SCHEMA_VERSION, S.MIN_CLIENT_SCHEMA]).toEqual([13, 6]);
+    expect([index.invalid, index.schemaVersion]).toEqual([[], 14]);
+    expect([S.SCHEMA_VERSION, S.MIN_CLIENT_SCHEMA]).toEqual([14, 6]);
     const placements = [...docs.pages.values()].flatMap((d) => [...S.readPage(d).placements.values()]);
     expect(placements.filter((x) => x.terminalId)).toHaveLength(3);
     expect(placements.every((x) => x.purposeAt === undefined)).toBe(true);
@@ -98,7 +98,7 @@ describe('Lage des Verwendungszwecks an der Klemme, Schemaversion 13', () => {
   it('steht im Seitenauszug (Aufbau 8) und kommt beim Kopieren mit', () => {
     const t = setup();
     S.setPurposeSide(t.page.doc, A, [t.k], 'top');
-    expect(S.EXTRACT_VERSION).toBe(8);
+    expect(S.EXTRACT_VERSION).toBe(9);
     const extract = S.extractPage(t.page.model());
     expect(extract.p.map((e) => e[7]?.pa)).toEqual(['top', undefined]);
     expect(S.extractSchema.parse(JSON.parse(JSON.stringify(extract)))).toEqual(extract);

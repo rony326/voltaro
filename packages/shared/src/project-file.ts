@@ -48,6 +48,9 @@ export const MIGRATIONS: Record<number, Migration> = {
   // Version 13 ergänzt die Lage des Verwendungszwecks an der Klemme (`placements.purposeAt`); ältere Stände behalten das
   // Feld und zeichnen den Zweck rechts der Klemme.
   12: (files) => files,
+  // Version 14 ergänzt die Lage des Verwendungszwecks eines Klemmenblocks (`placements.blockPurposeAt`); ältere Stände
+  // behalten das Feld und zeichnen den Text unter dem Block.
+  13: (files) => files,
 };
 
 export class ProjectFileError extends Error {}

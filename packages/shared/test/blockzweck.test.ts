@@ -11,7 +11,7 @@ const setup = () => {
   const ids = S.insertFragment(page.target, A, S.blockFragment(['L', 'N', 'PE'], '', false), [10000, 10000]).ids;
   const terminal = (i: number) => page.model().placements.get(ids[i]!)!.terminalId!;
   const own = (i: number, text: string) => S.setValue(p.s1.doc, A, { kind: 'terminals', id: terminal(i), field: 'purpose' }, text);
-  const notes = (i: number) => (p.project().annotations.get(ids[i]!) ?? []).filter((a) => a.key === 'purpose').map((a) => a.shape);
+  const notes = (i: number) => (p.project().annotations.get(ids[i]!) ?? []).filter((a) => a.key === 'purpose' || a.key === 'boxPurpose').map((a) => a.shape);
   const x = (i: number) => page.model().placements.get(ids[i]!)!.pos[0];
   const y = page.model().placements.get(ids[0]!)!.pos[1];
   return { p, page, ids, terminal, own, notes, x, y };

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { blockRow, insertBlockTerminal, moveBlockTerminal, nextTerminalNumber, removeBlockTerminal, renameBlockTerminal, setValue, stripTerminals, T, type AppliedCommand, type Id } from '@voltaro/shared';
+import { blockRow, insertBlockTerminal, moveBlockTerminal, nextTerminalNumber, removeBlockTerminal, renameBlockTerminal, setBlockPurposeSide, setValue, stripTerminals, T, type AppliedCommand, type Id } from '@voltaro/shared';
 import { MvField } from '../MvField';
 import type { ProjectSession, Snapshot } from '../session';
 import type { PageState } from './usePage';
@@ -58,6 +58,11 @@ export function BlockEditor({ session, snap, state, boxId }: { session: ProjectS
       <label className="plain">{T.blockStripTag}<NameInput label={T.blockStripTag} value={strip?.tag.value ?? ''} readOnly={readOnly} onSave={setStrip('tag')} /></label>
       <label className="plain">{T.blockPurpose}<NameInput label={T.blockPurpose} value={strip?.data?.purpose?.value ?? ''} readOnly={readOnly} onSave={setStrip('purpose')}
         placeholder={snap.project.blockPurpose(row.flatMap((q) => (q.terminalId ? [q.terminalId] : []))) || undefined} /></label>
+      <label className="plain">{T.blockPurposeSide}<select aria-label={T.blockPurposeSide} value={row[0]!.blockPurposeAt ?? ''} disabled={readOnly}
+        onChange={(e) => session.run(() => setBlockPurposeSide(state.handle.doc, session.ctx, row.map((q) => q.id), e.target.value === 'top' ? 'top' : null))}>
+        <option value="top">{T.purposeSideNames.top}</option>
+        <option value="">{T.purposeSideNames.bottom}</option>
+      </select></label>
       {!readOnly && <button onClick={() => insert(row[0]!.id, 'before')}>{T.blockFirst}</button>}
       <ol className="block-rows">
         {row.map((q, i) => (

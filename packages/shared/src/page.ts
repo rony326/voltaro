@@ -17,6 +17,8 @@ export interface Placement {
   ref?: MvValue;
   /** Lage des Verwendungszwecks an einer Klemme; ohne Angabe rechts daneben. */
   purposeAt?: PurposeSide;
+  /** Nur an Kästchen eines Klemmenblocks: Verwendungszweck des Blocks darüber statt darunter. */
+  blockPurposeAt?: 'top';
   /** Von Hand gesetzte Anschlussbezeichnungen je Anschluss-ID. */
   pinNames?: Record<string, MvValue>;
   /** Verschobene Beschriftungen: Versatz in Blattrichtung gegenüber der Vorgabelage, je Schlüssel (`LABEL_KEY`). */
@@ -43,7 +45,7 @@ export interface PageModel {
  * Querverweis je Ziel, Freitextverweis, Kontaktspiegelzeile je Kontakt und Rückverweis am Kontakt. Gespeichert als
  * flaches Feld `label:<Schlüssel>` an der Darstellung, damit zwei Benutzer verschiedene Texte gleichzeitig verschieben.
  */
-export const LABEL_KEY = /^(tag|rating|purpose|potential|note|coil|pin:[^#]{1,40}|(ref|mirror):[0-9a-f-]{36})$/;
+export const LABEL_KEY = /^(tag|rating|purpose|boxPurpose|potential|note|coil|pin:[^#]{1,40}|(ref|mirror):[0-9a-f-]{36})$/;
 export const LABEL_FIELD = 'label:';
 /** Schrittweite der Verschiebung: 0,5 mm. */
 export const LABEL_STEP = 50;
@@ -92,6 +94,7 @@ export function readPage(doc: Y.Doc): PageModel {
       pinNames: Object.fromEntries(pins.map((k) => [k.slice(4), resolveMv(flatEntries(raw, k))])),
       ...(labels ? { labels } : {}),
       ...(readPurposeSide(plain.purposeAt) ? { purposeAt: readPurposeSide(plain.purposeAt)! } : {}),
+      ...(plain.blockPurposeAt === 'top' ? { blockPurposeAt: 'top' as const } : {}),
     });
   }
   for (const { id, plain } of live('junctions')) {

@@ -410,6 +410,22 @@ export function setPurposeSide(doc: Y.Doc, ctx: CommandContext, placementIds: Id
   });
 }
 
+/**
+ * Setzt den Verwendungszweck eines Klemmenblocks über (`top`) oder unter (`null`) den Block; die Angabe steht an jedem
+ * Kästchen. Eine Verschiebung des Textes von Hand entfällt. Ein Undo-Schritt.
+ */
+export function setBlockPurposeSide(doc: Y.Doc, ctx: CommandContext, boxIds: Id[], side: 'top' | null): AppliedCommand {
+  const model = readPage(doc);
+  return run(doc, ctx, 'Lage des Verwendungszwecks', (r) => {
+    for (const id of boxIds) {
+      const p = model.placements.get(id);
+      if (!p || !isBlockBox(p.symbol) || (p.blockPurposeAt ?? null) === side) continue;
+      r.plain('placements', id, 'blockPurposeAt', side);
+      if (p.labels?.purpose) r.plain('placements', id, `${LABEL_FIELD}purpose`, null);
+    }
+  });
+}
+
 /** Stellt alle Beschriftungen der Darstellungen an ihre Vorgabelage zurück; ein Undo-Schritt. */
 export function resetLabels(doc: Y.Doc, ctx: CommandContext, placementIds: Id[]): AppliedCommand {
   const model = readPage(doc);

@@ -18,7 +18,7 @@ export function parseRef(value: string): { type: 'none' } | { type: 'link'; page
 
 export interface Located {
   pageId: Id; locationId: Id; path: number; symbol: SymbolDef | undefined;
-  placement: { id: Id; s: string; d: Id | null; x: number; y: number; rot: number; mirror: boolean; p?: string | undefined; r?: string | undefined; rc?: string[] | undefined; pn?: Record<string, string> | undefined; pf?: string[] | undefined; t?: string | undefined; pa?: PurposeSide | undefined };
+  placement: { id: Id; s: string; d: Id | null; x: number; y: number; rot: number; mirror: boolean; p?: string | undefined; r?: string | undefined; rc?: string[] | undefined; pn?: Record<string, string> | undefined; pf?: string[] | undefined; t?: string | undefined; pa?: PurposeSide | undefined; pb?: 'top' | undefined };
 }
 export interface ProjectDevice extends Device { locationId: Id }
 export interface ProjectTerminal extends Terminal { locationId: Id }

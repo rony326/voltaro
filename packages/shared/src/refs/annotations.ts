@@ -100,7 +100,7 @@ export function annotationViews(v: ViewContext, { railTargets }: RailViews, { go
         const shape: Annotation['shape'] = upright
           ? { t: 'text', at: [x + PURPOSE.beside, top ? y - Math.max(reach, PURPOSE.aboveTag) : y + reach], text, size: PURPOSE.size, anchor: top ? 'start' : 'end', vertical: true }
           : { t: 'text', at: [x, top ? y - reach : y + reach + PURPOSE.rise], text, size: PURPOSE.size, anchor: 'middle' };
-        list.push({ kind: 'info', key: 'purpose', shape });
+        list.push({ kind: 'info', key: box ? 'boxPurpose' : 'purpose', shape });
       } else if (text) annotate('purpose', [isJack(l.placement.s) ? 450 : 300, 80], text, 'info', { rotate: true });
     }
     // Klemmenblock: Kennzeichen links vom ersten Kästchen, Zweck der Leiste mittig darunter; ohne eigenen der übernommene der Kästchen.
@@ -118,7 +118,11 @@ export function annotationViews(v: ViewContext, { railTargets }: RailViews, { go
         // Unter das längste Kästchen mit Text unten rücken (senkrechte Schrift, Versalhöhe und Luft).
         const lowest = Math.max(0, ...group.map((x) => (x.placement.pa === 'bottom' && x.placement.t ? textWidth(ownPurpose(x.placement.t), PURPOSE.size) : 0)));
         const below = Math.max((reach > 250 ? 375 : 250) + 425, lowest ? PURPOSE.aboveTag + lowest + PURPOSE.size : 0);
-        if (purpose) list.push(text([(first.x + last.x) / 2, Math.max(...group.map((x) => x.placement.y)) + below], purpose, 'purpose', 220, 'middle'));
+        // Oben (Auftraggeber, 14.12.2026): über die Kästchen und deren längsten Text oben.
+        const highest = Math.max(0, ...group.map((x) => (x.placement.pa !== 'bottom' && x.placement.t ? textWidth(ownPurpose(x.placement.t), PURPOSE.size) : 0)));
+        const above = Math.max((reach > 250 ? 375 : 250) + 250, highest ? PURPOSE.aboveTag + highest + 120 : 0);
+        const at = l.placement.pb ? Math.min(...group.map((x) => x.placement.y)) - above : Math.max(...group.map((x) => x.placement.y)) + below;
+        if (purpose) list.push(text([(first.x + last.x) / 2, at], purpose, 'purpose', 220, 'middle'));
       }
     }
     return list;

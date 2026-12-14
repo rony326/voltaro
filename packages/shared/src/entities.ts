@@ -84,8 +84,9 @@ export const KINDS = {
   placements: {
     // Zusätzlich je Anschluss ein Mehrwertfeld `pin:<id>` und je verschobener Beschriftung `label:<Schlüssel>` = [dx, dy].
     // `purposeAt`: Lage des Verwendungszwecks an einer Klemme (`PURPOSE_SIDES`, sonst beim Lesen übergangen).
+    // `blockPurposeAt`: an Kästchen eines Klemmenblocks, `top` setzt den Verwendungszweck des Blocks darüber.
     doc: 'page', mv: ['ref'],
-    plain: z.looseObject({ potentialId: z.uuid().nullish(), terminalId: z.uuid().nullish(), deletedAt, pos: point, rot: rotation, mirror: z.boolean(), symbol: z.string().min(1).max(120), deviceId: z.uuid().nullish(), locationId: z.uuid().nullish(), purposeAt: z.string().max(20).nullish() }),
+    plain: z.looseObject({ potentialId: z.uuid().nullish(), terminalId: z.uuid().nullish(), deletedAt, pos: point, rot: rotation, mirror: z.boolean(), symbol: z.string().min(1).max(120), deviceId: z.uuid().nullish(), locationId: z.uuid().nullish(), purposeAt: z.string().max(20).nullish(), blockPurposeAt: z.string().max(20).nullish() }),
   },
   /** Mit `railId` ein Abgriff: Die Höhe gehört der Schiene, `pos` liefert nur x. */
   junctions: { doc: 'page', mv: [], plain: z.looseObject({ deletedAt, pos: point, railId: z.uuid().nullish() }) },

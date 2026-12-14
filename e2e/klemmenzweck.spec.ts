@@ -105,3 +105,27 @@ test('Klemmenblock: eigener Zweck je Kästchen, wahlweise über oder unter dem B
   await expect(text('Auf')).toHaveAttribute('text-anchor', 'end');
   if (process.env.SHOT) await canvas(page).screenshot({ path: `${process.env.SHOT}-unten.png` });
 });
+
+test('Klemmenblock: Verwendungszweck des Blocks über den Block setzen', async ({ open }) => {
+  const t = await team(open, []);
+  const { page } = t.admin;
+  await addCabinet(page);
+  await addPage(page);
+  const palette = page.getByRole('complementary', { name: 'Symbole' });
+  await palette.getByRole('button', { name: '+ Klemmenblock' }).click();
+  const form = palette.getByRole('form', { name: 'Klemmenblock' });
+  await form.getByLabel('Klemmen', { exact: true }).fill('L N PE');
+  await form.getByLabel('Verwendungszweck').fill('Einspeisung');
+  await form.getByRole('button', { name: 'Setzen' }).click();
+  await click(page, 100, 100);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await click(page, 100, 100);
+  const text = canvas(page).locator('text', { hasText: 'Einspeisung' });
+  const y = async () => Number(await text.getAttribute('y'));
+  const below = await y();
+  const side = page.getByRole('region', { name: 'Eigenschaften' }).getByLabel('Verwendungszweck steht', { exact: true });
+  await expect(side).toHaveValue('');
+  await side.selectOption('top');
+  await expect.poll(y).toBeLessThan(below - 500);
+});

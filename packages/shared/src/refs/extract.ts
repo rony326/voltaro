@@ -7,15 +7,15 @@ import { endpointKey, type Connection, type Endpoint, type PageModel } from '../
 import { keyFunction } from '../symbols';
 
 /** Wird erhöht, wenn sich der Aufbau der Auszüge ändert: Der Server baut sie dann neu. */
-export const EXTRACT_VERSION = 8;
+export const EXTRACT_VERSION = 9;
 const str = z.string().max(200);
 const int = z.number().int();
-const extra = z.object({ p: str.optional(), r: str.optional(), rc: z.array(str).optional(), pn: z.record(z.string(), str).optional(), pf: z.array(str).optional(), t: str.optional(), pa: z.enum(PURPOSE_SIDES).optional() });
+const extra = z.object({ p: str.optional(), r: str.optional(), rc: z.array(str).optional(), pn: z.record(z.string(), str).optional(), pf: z.array(str).optional(), t: str.optional(), pa: z.enum(PURPOSE_SIDES).optional(), pb: z.literal('top').optional() });
 /**
  * Kompakter Seitenauszug, Elemente werden über ihren Platz in `p` angesprochen.
  * p: [id, Symbol, Betriebsmittel, x, y, Drehung, gespiegelt, Zusatz?]
  *    Zusatz: p Potenzial, r Verweis, rc widersprüchliche Verweise, pn Anschlussnamen, pf fixierte oder widersprüchliche Anschlussnamen, t Klemme,
- *    pa Lage des Verwendungszwecks an der Klemme (oben oder unten)
+ *    pa Lage des Verwendungszwecks an der Klemme (oben oder unten), pb Verwendungszweck des Klemmenblocks oben
  * w: je Anschluss alle über Verbindungspunkte erreichbaren Gegenstellen [von, Anschluss, nach (-1 = offen, -2 = Schiene), Anschluss oder Schiene, Adernummer, Ader].
  *    Die Suche endet am Abgriff einer lebenden Schiene.
  * m: Anschlüsse mit mehr als einer direkten Verbindung [Element, Anschluss]
@@ -53,6 +53,7 @@ export function extractPage(model: PageModel): PageExtract {
       ...(fixed.length ? { pf: fixed } : {}),
       ...(e.terminalId ? { t: e.terminalId } : {}),
       ...(e.terminalId && e.purposeAt ? { pa: e.purposeAt } : {}),
+      ...(e.terminalId && e.blockPurposeAt ? { pb: e.blockPurposeAt } : {}),
     };
     const base = [e.id, e.symbol, e.deviceId ?? '', e.pos[0], e.pos[1], e.rot, Number(e.mirror)] as const;
     return Object.keys(more).length ? [...base, more] : [...base];

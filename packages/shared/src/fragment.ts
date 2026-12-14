@@ -28,6 +28,8 @@ export const fragmentSchema = z.object({
     terminalNumber: z.string().max(40).optional(),
     /** Lage des Verwendungszwecks an einer Klemme; fehlt sie, steht er rechts. */
     purposeAt: z.enum(PURPOSE_SIDES).optional(),
+    /** Verwendungszweck des Klemmenblocks oben. */
+    blockPurposeAt: z.literal('top').optional(),
     /** Verschobene Beschriftungen; Schlüssel mit Verweis auf ein Element nennen dessen `ref`. */
     labels: z.record(z.string().max(80), point).refine((l) => Object.keys(l).length <= 300).optional() })).max(2000),
   /** `rail`: Potenzial der Schiene, an der der Punkt abgreift. Schienen selbst gehören nicht zum Ausschnitt. */
@@ -82,6 +84,7 @@ export function extractFragment(model: PageModel, symbols: Map<string, SymbolDef
       ...(terminalKind(p) ? { terminalKind: terminalKind(p) } : {}),
       ...(isBlockBox(p.symbol) && p.terminalId && terminals?.get(p.terminalId) ? { terminalNumber: terminals.get(p.terminalId)!.number.value } : {}),
       ...(p.terminalId && p.purposeAt ? { purposeAt: p.purposeAt } : {}),
+      ...(p.terminalId && p.blockPurposeAt ? { blockPurposeAt: p.blockPurposeAt } : {}),
       ...(p.labels ? { labels: p.labels } : {}),
     })),
     junctions: junctions.map((j) => {
@@ -195,7 +198,7 @@ export function insertFragment(target: InsertTarget, ctx: CommandContext, input:
       for (const [pin, name] of Object.entries(auto.get(p) ?? {})) pins[`pin:${pin}`] = { value: name, mode: 'auto' };
       const terminalId = terminalIds.get(p.ref);
       const owner = terminalId && !p.device ? jackStrip.get(p.ref) ?? strip : deviceId;
-      const id = r.create('placements', { terminalId, pos: move(p.pos), rot: p.rot, mirror: p.mirror, symbol: p.symbol, deviceId: owner, locationId: owner ? target.locationId : undefined, potentialId: p.potential, ...(terminalId && p.purposeAt ? { purposeAt: p.purposeAt } : {}) }, pins);
+      const id = r.create('placements', { terminalId, pos: move(p.pos), rot: p.rot, mirror: p.mirror, symbol: p.symbol, deviceId: owner, locationId: owner ? target.locationId : undefined, potentialId: p.potential, ...(terminalId && p.purposeAt ? { purposeAt: p.purposeAt } : {}), ...(terminalId && p.blockPurposeAt ? { blockPurposeAt: p.blockPurposeAt } : {}) }, pins);
       placements.set(p.ref, id);
       ids.push(id);
     }

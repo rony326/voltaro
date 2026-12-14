@@ -2,6 +2,7 @@
 import { contactDigits } from '../contacts';
 import { transform, type Pt } from '../geometry';
 import type { Id } from '../ids';
+import { textWidth } from '../layout';
 import { isBlockBox, isChannelCarrier, isJack } from '../symbols';
 import { blockGroups } from '../terminal-blocks';
 import type { ViewContext } from './context';
@@ -17,7 +18,7 @@ import { parseRef, wireKey, type Annotation, type Located, type Project } from '
 const PURPOSE = { size: 220, gap: 50, beside: 220, rise: 170, /** Oberkante des Kennzeichens (3 mm hoch, Grundlinie 1 mm über der Mitte) samt 0,25 mm Luft. */ aboveTag: 350 };
 
 export function annotationViews(v: ViewContext, { railTargets }: RailViews, { goalLabel, terminalPurpose, blockPurpose }: WireViews): Project['annotations'] {
-  const { pages, index, devices, where, fn, incoming, refText, byDeviceGet, pinName, endName } = v;
+  const { pages, index, devices, terminals, where, fn, incoming, refText, byDeviceGet, pinName, endName } = v;
   // Klemme und Ader am Ziel, damit der Verweis im Einzeldruck eines Schranks verständlich bleibt.
   const targetDetail = (target: Located, fromPage: Id) => {
     const parts: string[] = [];
@@ -35,6 +36,8 @@ export function annotationViews(v: ViewContext, { railTargets }: RailViews, { go
     }
     return [...new Set(parts)].join(' ');
   };
+  /** Nur der von Hand gesetzte Zweck einer Klemme, sonst leer. */
+  const ownPurpose = (terminalId: Id) => { const p = terminals.get(terminalId)?.purpose; return p?.mode === 'manual' ? p.value.trim() : ''; };
   const annotationCache = new Map<Id, Annotation[] | undefined>();
   const annotationsOf = (l: Located): Annotation[] => {
     const list: Annotation[] = [];
@@ -82,15 +85,17 @@ export function annotationViews(v: ViewContext, { railTargets }: RailViews, { go
       else if (fn(l) === 'contact') annotate('coil', [-350, 300], `(${refText(l.pageId, coil)})`, 'ref', { anchor: 'end', jump: jumpTo(coil) });
     }
     // Einzelne Klemme: ihr Verwendungszweck 2 mm rechts neben dem Klemmenkreis, bei der RJ45-Buchse 2 mm rechts ihres
-    // Kästchens (Kästchen eines Blocks: kein Platz). Importierte Klemmensymbole bleiben bei 3 mm ab der Mitte.
-    if (fn(l) === 'terminal' && l.placement.t && !isBlockBox(l.placement.s)) {
-      const { text } = terminalPurpose(l.placement.t);
-      const side = l.placement.pa;
+    // Kästchens. Importierte Klemmensymbole bleiben bei 3 mm ab der Mitte. Kästchen eines Blocks zeigen nur ihren eigenen
+    // Text, über (Vorgabe) oder unter sich (Auftraggeber, 14.12.2026); abgeleitete Zwecke stehen unter dem Block.
+    if (fn(l) === 'terminal' && l.placement.t) {
+      const box = isBlockBox(l.placement.s);
+      const text = box ? ownPurpose(l.placement.t) : terminalPurpose(l.placement.t).text;
+      const side = l.placement.pa ?? (box ? 'top' : undefined);
       if (text && side) {
         // Oben oder unten (Auftraggeber, 13.12.2026), in Blattrichtung: 0,5 mm vor Kreis oder Kästchen. Bei stehender Klemme
         // senkrecht rechts der Leitung, von unten nach oben zu lesen, oben erst über der Zeile der Kennzeichen (das der
         // Nachbarklemme reicht sonst in den Text); bei liegender waagrecht mittig.
-        const reach = (isJack(l.placement.s) ? 250 : 100) + PURPOSE.gap, { x, y } = l.placement;
+        const reach = box ? PURPOSE.aboveTag : (isJack(l.placement.s) ? 250 : 100) + PURPOSE.gap, { x, y } = l.placement;
         const upright = l.placement.rot === 0 || l.placement.rot === 180, top = side === 'top';
         const shape: Annotation['shape'] = upright
           ? { t: 'text', at: [x + PURPOSE.beside, top ? y - Math.max(reach, PURPOSE.aboveTag) : y + reach], text, size: PURPOSE.size, anchor: top ? 'start' : 'end', vertical: true }
@@ -110,7 +115,9 @@ export function annotationViews(v: ViewContext, { railTargets }: RailViews, { go
         const purpose = strip?.data?.purpose?.value?.trim() || blockPurpose(group.flatMap((x) => (x.placement.t ? [x.placement.t] : [])));
         // Grundlinie 4,25 mm unter dem Kästchen: Kästchen mit Anschlüssen bei ±5 mm (alt) sind 7,5 mm hoch, mit ±2,5 mm 5 mm.
         const reach = Math.max(0, ...(l.symbol?.pins ?? []).map((p) => Math.abs(p.y)));
-        const below = (reach > 250 ? 375 : 250) + 425;
+        // Unter das längste Kästchen mit Text unten rücken (senkrechte Schrift, Versalhöhe und Luft).
+        const lowest = Math.max(0, ...group.map((x) => (x.placement.pa === 'bottom' && x.placement.t ? textWidth(ownPurpose(x.placement.t), PURPOSE.size) : 0)));
+        const below = Math.max((reach > 250 ? 375 : 250) + 425, lowest ? PURPOSE.aboveTag + lowest + PURPOSE.size : 0);
         if (purpose) list.push(text([(first.x + last.x) / 2, Math.max(...group.map((x) => x.placement.y)) + below], purpose, 'purpose', 220, 'middle'));
       }
     }

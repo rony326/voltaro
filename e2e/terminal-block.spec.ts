@@ -97,7 +97,7 @@ test('Block bearbeiten: umbenennen, einfügen, verschieben, entfernen, Rückgän
   await click(page, 100, 100);
   const edit = page.getByRole('region', { name: 'Klemmen des Blocks' });
   await expect(edit).toBeVisible();
-  const names = () => edit.locator('ol input').evaluateAll((all) => all.map((e) => (e as HTMLInputElement).value));
+  const names = () => edit.locator('ol li > input').evaluateAll((all) => all.map((e) => (e as HTMLInputElement).value));
   expect(await names()).toEqual(['L1', 'L3']);
   // Einfügen schlägt eine freie Nummer vor, die sich gleich umbenennen lässt.
   await edit.getByRole('button', { name: 'Danach einfügen L1' }).click();

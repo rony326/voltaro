@@ -76,3 +76,32 @@ test('Zweck der Klemme steht wahlweise oben oder unten; jede RJ45-Buchse hat ihr
   await expect(properties.getByTestId('designation')).toHaveText(/-2X\d+$/);
   await expect(canvas(page).locator('text', { hasText: /^-2X\d+$/ })).toHaveCount(1);
 });
+
+test('Klemmenblock: eigener Zweck je Kästchen, wahlweise über oder unter dem Block', async ({ open }) => {
+  const t = await team(open, []);
+  const { page } = t.admin;
+  await addCabinet(page);
+  await addPage(page);
+  const palette = page.getByRole('complementary', { name: 'Symbole' });
+  await palette.getByRole('button', { name: '+ Klemmenblock' }).click();
+  const form = palette.getByRole('form', { name: 'Klemmenblock' });
+  await form.getByLabel('Klemmen', { exact: true }).fill('L N 1 2');
+  await form.getByRole('button', { name: 'Setzen' }).click();
+  await click(page, 100, 100);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await click(page, 100, 100);
+  await setField(page, 'Zweck der Klemme L', 'Ab UV 1.1 1F13');
+  await setField(page, 'Zweck der Klemme 1', 'Auf');
+  await setField(page, 'Zweck der Klemme 2', 'Ab');
+  const text = (value: string) => note(page, value).locator('text');
+  await expect(text('Ab UV 1.1 1F13')).toHaveAttribute('transform', /^rotate\(-90 /);
+  await expect(text('Auf')).toHaveAttribute('text-anchor', 'start');
+  const side = page.getByRole('region', { name: 'Eigenschaften' }).getByLabel('Zweck steht', { exact: true });
+  await expect(side).toHaveValue('top');
+  await expect(side.locator('option')).toHaveText(['oben', 'unten']);
+  if (process.env.SHOT) await canvas(page).screenshot({ path: `${process.env.SHOT}-oben.png` });
+  await side.selectOption('bottom');
+  await expect(text('Auf')).toHaveAttribute('text-anchor', 'end');
+  if (process.env.SHOT) await canvas(page).screenshot({ path: `${process.env.SHOT}-unten.png` });
+});

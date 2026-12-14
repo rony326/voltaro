@@ -45,7 +45,7 @@ export function insertBlockTerminal(target: BlockTarget, ctx: CommandContext, bo
   const order = following[0]?.terminalId && terminals.has(following[0].terminalId) ? [moveTerminal(target.locationDoc, ctx, terminal.id, following[0].terminalId)] : [];
   let id = '';
   const placed = run(target.pageDoc, ctx, 'Kästchen einfügen', (r) => {
-    id = r.create('placements', { terminalId: terminal.id, pos: [row[0]!.pos[0] + at * BLOCK_PITCH, row[0]!.pos[1]], rot: ref.rot, mirror: false, symbol: ref.symbol, deviceId: stripId, locationId: target.locationId }, {});
+    id = r.create('placements', { terminalId: terminal.id, pos: [row[0]!.pos[0] + at * BLOCK_PITCH, row[0]!.pos[1]], rot: ref.rot, mirror: false, symbol: ref.symbol, deviceId: stripId, locationId: target.locationId, ...(ref.purposeAt ? { purposeAt: ref.purposeAt } : {}) }, {});
   });
   return { applied: combine('Klemme im Block einfügen', shift, terminal.applied, ...order, placed), id };
 }

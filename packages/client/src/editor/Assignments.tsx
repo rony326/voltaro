@@ -52,17 +52,19 @@ export function TerminalAssignment({ session, snap, state, id }: Props) {
   );
 }
 
-/** Lage des Verwendungszwecks der gewählten losen Klemmen: rechts daneben, darüber oder darunter. Gilt für alle gewählten zusammen. */
+/** Lage des Verwendungszwecks der gewählten Klemmen: rechts daneben (nicht im Block), darüber oder darunter. Gilt für alle gewählten zusammen. */
 export function PurposeSideSelect({ session, state, ids, readOnly }: Pick<Props, 'session' | 'state'> & { ids: Id[]; readOnly: boolean }) {
-  const terminals = ids.filter((i) => { const p = state.model.placements.get(i); return !!p?.terminalId && keyFunction(p.symbol) === 'terminal' && !isBlockBox(p.symbol); });
+  const terminals = ids.filter((i) => { const p = state.model.placements.get(i); return !!p?.terminalId && keyFunction(p.symbol) === 'terminal'; });
   if (!terminals.length) return null;
-  const sides = new Set(terminals.map((i) => state.model.placements.get(i)!.purposeAt ?? ''));
+  // Kästchen eines Blocks haben kein «rechts»; ihre Vorgabe ist oben.
+  const boxes = terminals.every((i) => isBlockBox(state.model.placements.get(i)!.symbol));
+  const sides = new Set(terminals.map((i) => state.model.placements.get(i)!.purposeAt ?? (boxes ? 'top' : '')));
   const value = sides.size === 1 ? [...sides][0]! : 'mixed';
   return (
     <label className="plain">{T.purposeSide}<select aria-label={T.purposeSide} value={value} disabled={readOnly}
       onChange={(e) => session.run(() => setPurposeSide(state.handle.doc, session.ctx, terminals, readPurposeSide(e.target.value) ?? null))}>
       {value === 'mixed' && <option value="mixed" disabled>{T.purposeSideMixed}</option>}
-      <option value="">{T.purposeSideNames.right}</option>
+      {!boxes && <option value="">{T.purposeSideNames.right}</option>}
       <option value="top">{T.purposeSideNames.top}</option>
       <option value="bottom">{T.purposeSideNames.bottom}</option>
     </select></label>

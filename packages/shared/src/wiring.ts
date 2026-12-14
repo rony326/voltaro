@@ -394,7 +394,8 @@ export function moveLabel(doc: Y.Doc, ctx: CommandContext, placementId: Id, key:
 }
 
 /**
- * Setzt den Verwendungszweck loser Klemmen über (`top`) oder unter (`bottom`) die Klemme, `null` wieder rechts daneben.
+ * Setzt den Verwendungszweck von Klemmen über (`top`) oder unter (`bottom`) die Klemme, `null` wieder an die Vorgabe
+ * (lose Klemme: rechts daneben; Kästchen eines Blocks: oben).
  * Eine Verschiebung von Hand bezog sich auf die alte Lage und entfällt. Andere Darstellungen bleiben; ein Undo-Schritt.
  */
 export function setPurposeSide(doc: Y.Doc, ctx: CommandContext, placementIds: Id[], side: PurposeSide | null): AppliedCommand {
@@ -402,7 +403,7 @@ export function setPurposeSide(doc: Y.Doc, ctx: CommandContext, placementIds: Id
   return run(doc, ctx, 'Lage des Verwendungszwecks', (r) => {
     for (const id of placementIds) {
       const p = model.placements.get(id);
-      if (!p?.terminalId || keyFunction(p.symbol) !== 'terminal' || isBlockBox(p.symbol) || (p.purposeAt ?? null) === side) continue;
+      if (!p?.terminalId || keyFunction(p.symbol) !== 'terminal' || (p.purposeAt ?? null) === side) continue;
       r.plain('placements', id, 'purposeAt', side);
       if (p.labels?.purpose) r.plain('placements', id, `${LABEL_FIELD}purpose`, null);
     }

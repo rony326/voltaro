@@ -112,8 +112,11 @@ export function wireViews(v: ViewContext, { railTargets }: RailViews) {
     const own = purpose?.mode === 'manual' ? purpose.value.trim() : '';
     return own ? { text: own, derived: false } : { text: derivedPurpose(terminalId), derived: true };
   };
-  /** Zweck eines Klemmenblocks aus seinen Kästchen: in deren Reihenfolge, gleiche einmal, leere nicht. */
-  const blockPurpose = (terminalIds: Id[]) => [...new Set(terminalIds.map((id) => terminalPurpose(id).text).filter(Boolean))].join(' / ');
+  /**
+   * Zweck eines Klemmenblocks aus den abgeleiteten Texten seiner Kästchen: in deren Reihenfolge, gleiche einmal, leere
+   * nicht. Eigene Texte stehen am Kästchen selbst.
+   */
+  const blockPurpose = (terminalIds: Id[]) => [...new Set(terminalIds.map(terminalPurpose).map((p) => (p.derived ? p.text : '')).filter(Boolean))].join(' / ');
   return { wiresAt, coreUses, behind, goalLabel, coreEnds, potentialUses, terminalPurpose, blockPurpose };
 }
 

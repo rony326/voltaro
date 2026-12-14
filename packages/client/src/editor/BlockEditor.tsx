@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { blockRow, insertBlockTerminal, moveBlockTerminal, nextTerminalNumber, removeBlockTerminal, renameBlockTerminal, setValue, stripTerminals, T, type AppliedCommand, type Id } from '@voltaro/shared';
+import { MvField } from '../MvField';
 import type { ProjectSession, Snapshot } from '../session';
 import type { PageState } from './usePage';
 
@@ -15,6 +16,17 @@ function NameInput({ label, value, readOnly, onSave, placeholder }: { label: str
       onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { setDraft(null); setError(null); } }} />
     {error && <span className="hint" role="alert">{error}</span>}
   </>;
+}
+
+/** Eigener Verwendungszweck eines Kästchens; der abgeleitete steht als Platzhalter da. */
+function BoxPurpose({ session, snap, terminalId, name }: { session: ProjectSession; snap: Snapshot; terminalId: Id; name: string }) {
+  const terminal = snap.project.terminals.get(terminalId);
+  if (!terminal) return null;
+  const handle = session.open('loc', terminal.locationId);
+  const purpose = snap.project.terminalPurpose(terminalId);
+  return <div className="box-purpose"><MvField session={session} handle={handle} peers={handle.peers} issues={snap.project.issues} readOnly={snap.readOnly} kind="terminals" id={terminalId} field="purpose"
+    value={terminal.purpose.mode === 'manual' ? terminal.purpose : { ...terminal.purpose, value: '' }} label={`${T.terminalOwnPurpose} ${name}`}
+    placeholder={purpose.derived ? purpose.text || undefined : undefined} /></div>;
 }
 
 /** Klemmen eines gesetzten Blocks: umbenennen, verschieben, einfügen, entfernen; dazu Kennzeichen und Verwendungszweck der Leiste. */
@@ -58,6 +70,7 @@ export function BlockEditor({ session, snap, state, boxId }: { session: ProjectS
               <button title={T.blockAfter} aria-label={`${T.blockAfter} ${name(q.terminalId)}`} onClick={() => insert(q.id, 'after')}>+</button>
               <button title={T.blockRemove} aria-label={`${T.blockRemove} ${name(q.terminalId)}`} disabled={row.length < 2} onClick={() => session.remove(T.removedBlockTerminal(name(q.terminalId)), () => removeBlockTerminal(target, session.ctx, q.id) ?? NOTHING)}>×</button>
             </span>}
+            <BoxPurpose session={session} snap={snap} terminalId={q.terminalId!} name={name(q.terminalId)} />
           </li>
         ))}
       </ol>

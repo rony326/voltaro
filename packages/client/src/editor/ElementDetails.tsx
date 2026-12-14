@@ -120,7 +120,7 @@ export function ElementDetails({ session, snap, state, nav }: { session: Project
       {others.map((p) => <p key={p.clientId} className="hint" style={{ borderColor: p.color }}>{T.editingElement(p.name)}</p>)}
       {block && <BlockEditor session={session} snap={snap} state={state} boxId={id} />}
       {!placement && actions}
-      {!placement && !block && <PurposeSideSelect session={session} state={state} ids={ids} readOnly={readOnly} />}
+      {!placement && <PurposeSideSelect session={session} state={state} ids={ids} readOnly={readOnly} />}
       {placement && <>
         {device && <MvField key={device.id} session={session} handle={state.deviceHandle(device.id)} peers={state.deviceHandle(device.id).peers} issues={state.issues} readOnly={readOnly} kind="devices" id={device.id} field="tag" value={device.tag} label={T.deviceTag} />}
         {!placement.terminalId && dataField('purpose')}

@@ -300,6 +300,27 @@ const ILLUMINATED: [suffix: string, name: string, contacts: IlluminatedContact[]
   ['s-oe', 'Schliesser und Öffner', ['make', 'break']], ['oe-oe', 'Öffner und Öffner', ['break', 'break']],
 ];
 
+/**
+ * Bauteile der Elektronik: stehend, Anschlüsse oben und unten bei ±5 mm wie die Schaltglieder, weitere Anschlüsse rechts.
+ * Darstellung gebräuchlich und ungeprüft, Kennbuchstaben nach IEC 81346-2:2019 (Vorschlag, ungeprüft).
+ */
+const part = (id: string, name: string, letter: string, [a, b]: [string, string], body: Shape[], extra: Pin[] = []) =>
+  fresh(sym(id, name, 'Elektronik', letter, [up(a), down(b), ...extra], body, -3.5));
+/** Gefüllte Pfeilspitze bei (x, y) in Richtung (dx, dy). */
+const arrowHead = (x: number, y: number, dx: number, dy: number): Shape => {
+  const n = Math.hypot(dx, dy), ux = dx / n, uy = dy / n, bx = x - ux * 0.8, by = y - uy * 0.8;
+  return { t: 'line', closed: true, fill: true, pts: [p(x, y), p(bx - uy * 0.35, by + ux * 0.35), p(bx + uy * 0.35, by - ux * 0.35)] };
+};
+const resistorBody = (): Shape[] => [L(0, -H, 0, -2.5), R(-1, -2.5, 2, 5), L(0, 2.5, 0, H)];
+/** Platten des ungepolten Kondensators; beim Elko ist die obere («+») ein hohler Balken. */
+const capacitorBody = (): Shape[] => [L(0, -H, 0, -0.6), L(-2, -0.6, 2, -0.6), L(-2, 0.6, 2, 0.6), L(0, 0.6, 0, H)];
+/** Diode von der Anode (oben) zur Kathode: offenes Dreieck mit Querstrich, bei der Z-Diode mit Haken. */
+const diodeBody = (bar: Shape = L(-1.5, 1.2, 1.5, 1.2)): Shape[] => [
+  L(0, -H, 0, -1.5), { t: 'line', closed: true, pts: [p(-1.5, -1.5), p(1.5, -1.5), p(0, 1.2)] }, bar, L(0, 1.2, 0, H),
+];
+/** Lichtpfeil der LED, vom Dreieck weg nach rechts unten. */
+const ray = (x: number, y: number): Shape[] => [L(x, y, x + 1.6, y + 1.2), arrowHead(x + 1.8, y + 1.35, 4, 3)];
+
 export const LIBRARY: SymbolDef[] = [
   redraw(bump(sym('ls-1p', 'Leitungsschutzschalter 1-polig', 'Schutzorgane', 'F', polePins([['1', '2']]), protector(0, { latch: true }), protectorTag(1)))),
   redraw(bump(v2(sym('ls-3p', 'Leitungsschutzschalter 3-polig', 'Schutzorgane', 'F', polePins(three), [...protector(-P, { latch: true }), ...followers(3), ...link(3)], protectorTag(3))))),
@@ -449,6 +470,14 @@ export const LIBRARY: SymbolDef[] = [
   fresh(sym('schwimmerschalter-oe', 'Schwimmerschalter Öffner', 'Sensoren', 'B', [up('21'), down('22')], [...breakContact(0), ...float(0, breakBlade(0))], -5)),
   sensorSwitch('naeherungsschalter', 'Näherungsschalter', proximity(false)),
   sensorSwitch('naeherungsschalter-magnet', 'Näherungsschalter magnetisch', proximity(true), -9),
+  part('widerstand', 'Widerstand', 'R', ['1', '2'], resistorBody()),
+  part('potentiometer', 'Potentiometer', 'R', ['1', '2'], [...resistorBody(), L(H, 0, 1, 0), arrowHead(1, 0, -1, 0)], [pin('3', H, 0, 'right')]),
+  part('kondensator', 'Kondensator', 'C', ['1', '2'], capacitorBody()),
+  part('elko', 'Elektrolytkondensator', 'C', ['+', '-'], [L(0, -H, 0, -1.3), R(-2, -1.3, 4, 0.8), L(-2, 0.6, 2, 0.6), L(0, 0.6, 0, H)]),
+  part('spule', 'Spule (Induktivität)', 'R', ['1', '2'], [L(0, -H, 0, -3), ...[-2.25, -0.75, 0.75, 2.25].map((y) => A(0, y, 0.75, -90, 90)), L(0, 3, 0, H)]),
+  part('diode', 'Diode', 'R', ['A', 'K'], diodeBody()),
+  part('z-diode', 'Z-Diode', 'R', ['A', 'K'], diodeBody(L(-1.5, 0.3, -1.5, 1.2, 1.5, 1.2))),
+  part('led', 'LED', 'P', ['A', 'K'], [...diodeBody(), ...ray(1.6, -1.2), ...ray(1.4, 0)]),
   bump(sym('abbruch', 'Abbruchstelle', 'Verweise', '', [bottom('1', 0, 2.5, true)], [L(0, 2.5, 0, -1), L(-1.5, -1, 0, -3.5, 1.5, -1, -1.5, -1)])),
   bump(sym('pe', 'Schutzleiter PE', 'Potenziale und Erdung', '', [top('PE', 0, -5, true)], [L(0, -5, 0, -1), C(0, 1.5, 3), L(-2, -0.5, 2, -0.5), L(0, -1, 0, -0.5), L(-1.3, 1, 1.3, 1), L(-0.6, 2.5, 0.6, 2.5)])),
   bump(sym('erde', 'Erdung', 'Potenziale und Erdung', '', [top('E', 0, -5, true)], [L(0, -5, 0, 0), L(-3, 0, 3, 0), L(-2, 1.2, 2, 1.2), L(-1, 2.4, 1, 2.4)])),

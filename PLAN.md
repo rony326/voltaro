@@ -926,6 +926,8 @@ Der 95-%-Wert lag bei «mit allem» im Zweig bis 17,6 ms (Schienen), `main` bis 
 
 **Eigene QR-Adresse und Lage des Codes (Entscheid vom 03.12.2026):** Der QR-Code steht oben rechts auf dem Deckblatt (Oberkante 25 mm, rechter Rand 380 mm), Texte im Band des Codes werden schmaler umgebrochen. Je Schrank lässt sich eine eigene Adresse eintragen (Einstellung `loc:<Schrank>:qrUrl`, Projektdaten), damit das PDF auf einem fremden Server liegen kann und Voltaro nicht öffentlich erreichbar sein muss. Die eigene Adresse gewinnt über den Freigabelink und wird auch ohne Link gedruckt. **Sicherheitsfrage, entschieden:** nur `http` und `https`, höchstens 500 Zeichen, ohne Anmeldedaten in der Adresse; Ungültiges zählt beim Lesen nicht (`parseQrUrl`). Setzen dürfen alle, die die Projektdaten ändern dürfen. Die Adresse ist nicht geheim (sie steht in den Projektdaten): Der Export zeigt den Code darum auch Lesern und Prüfern. Voltaro ruft die Adresse nie selbst ab. Der PDF-Erzeuger liest sie aus demselben Stand wie das PDF (bei der Freigabe aus dem eingefrorenen Stand).
 
+**Grundbauteile der Elektronik (Entscheid vom 15.12.2026):** Widerstand, Potentiometer, Kondensator, Elektrolytkondensator, Spule, Diode, Z-Diode und LED in der Grundbibliothek, Kategorie «Elektronik», selbst gezeichnet, `unverified`. **Zu bestätigen:** Die Kennbuchstaben (R für Widerstand, Potentiometer, Spule, Dioden; C für Kondensatoren; P für die LED) folgen IEC 81346-2:2019 als Vorschlag und sind nicht an der Norm geprüft. Entwurf: `docs/superpowers/specs/2026-12-15-elektronik-design.md`.
+
 ---
 
 ## Quellen

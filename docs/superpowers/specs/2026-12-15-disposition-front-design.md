@@ -1,6 +1,6 @@
 # Disposition und Front eines Schranks
 
-Wunsch des Auftraggebers vom 15.12.2026. Entwurf, noch nicht freigegeben. Vor der Umsetzung gehört er in `PLAN.md` (Abschnitt 7, 9 und 12) und in Abschnitt 13 (offene Fragen).
+Wunsch des Auftraggebers vom 15.12.2026. Status: freigegeben am 15.12.2026. Festgehalten in `PLAN.md`, Abschnitt 7, 12 und 13 (offene Fragen).
 
 ## Absicht
 

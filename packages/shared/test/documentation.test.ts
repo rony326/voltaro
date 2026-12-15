@@ -640,6 +640,25 @@ describe('Teil «Fronten»', () => {
     expect(texts(S.buildDocumentation(a3.p.context(), { locations: [a3.p.s1.id] }).find((s) => s.part === 'fronts')!)).toContain('Front (1:5)');
   });
 
+  it('zeichnet Pfade und Zeilen wie der Editor, im Massstab der Seite', () => {
+    const { p } = withFront();
+    p.setting('rowsA3L', 4);
+    const location = S.readIndex(p.index).locations.get(p.s1.id);
+    const [paths, rows] = [S.pathCount(p.index, location, 'A3L'), S.rowCount(p.index, location, 'A3L')];
+    expect([paths > 0, rows]).toEqual([true, 4]);
+    const sheet = S.buildDocumentation(p.context(), { locations: [p.s1.id] }).find((s) => s.part === 'fronts')!;
+    const shown = sheet.draw().shapes.filter((s): s is Extract<S.Shape, { t: 'text' }> => s.t === 'text');
+    // Pfadnummern mittig über den fünffach vergrösserten Spalten, so wie die Auswertung den Pfad bestimmt.
+    const edges = S.pathEdges('A3L', paths).map((e) => e * 5);
+    for (let i = 0; i < paths; i++) {
+      const label = shown.find((t) => t.text === String(i + 1) && t.at[0] === 5 * Math.round((edges[i]! / 5 + edges[i + 1]! / 5) / 2));
+      expect(label, `Pfad ${i + 1}`).toBeDefined();
+      expect(label!.size).toBe(5 * 300);
+    }
+    const letters = shown.filter((t) => /^[A-D]$/.test(t.text) && t.at[0] < 5 * S.FRAME.left).map((t) => t.text);
+    expect(letters).toEqual(['A', 'B', 'C', 'D']);
+  });
+
   it('gibt einzelne Front-Seiten aus', () => {
     const { p, schematic, front } = withFront();
     expect(S.buildDocumentation(p.context(), { pages: [front] }).map((s) => [s.part, s.pageId])).toEqual([['fronts', front]]);

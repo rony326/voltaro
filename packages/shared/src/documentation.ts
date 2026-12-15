@@ -369,12 +369,13 @@ export function buildDocumentation(context: DocContext, options: DocOptions = {}
     }
     if (parts.has('fronts')) for (const page of location.pages) {
       if (page.type !== 'front' || (options.pages && !options.pages.includes(page.id))) continue;
-      const { scale } = page;
+      // Pfade und Zeilen wie im Editor, vergrössert mit dem Massstab; die Auswertung bestimmt den Pfad an denselben Spalten.
+      const { scale } = page, paths = pathCount(indexDoc, location, page.format), rows = rowCount(indexDoc, location, page.format);
       content.push({
         part: 'fronts', format: page.format, name: page.name.value, number: page.number.value, pageId: page.id, scale,
         docType: frontDocType(page.format, scale), kind: PAGE_TYPE_NAMES.front,
         body: (title) => ({
-          shapes: pageShapes({ model: context.pages.get(page.id) ?? emptyPage(), symbols: context.symbols, devices: project.devices, format: page.format, paths: 0, title, scale }),
+          shapes: pageShapes({ model: context.pages.get(page.id) ?? emptyPage(), symbols: context.symbols, devices: project.devices, format: page.format, paths, rows, title, scale }),
           images: sheetImages(page.format, title, scale),
         }),
       });

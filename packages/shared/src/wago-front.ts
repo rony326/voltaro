@@ -1,6 +1,7 @@
 import { GRID } from './entities';
 import { textWidth } from './layout';
 import type { SymbolDef, SymbolShape as Shape } from './symbols';
+import { WAGO_LOGO_SIZE, wagoLogo } from './wago-logo';
 
 /** Klemme der Front: Nummer und Bezeichnung, beides darf fehlen. */
 export interface Clamp { number: string; label: string }
@@ -22,10 +23,10 @@ const tile = (label: string) => label.replace(/^Schirm/, 'S').replace(/^Masse$/,
 
 /**
  * Vereinfachte Front eines anreihbaren Moduls, selbst gezeichnet: 100 mm hoch, Breite auf das Raster gerundet, damit
- * Module bündig aneinanderstossen. Einfügepunkt oben links, keine Anschlüsse, kein Logo.
+ * Module bündig aneinanderstossen. Einfügepunkt oben links, keine Anschlüsse; das WAGO-Logo tragen nur Controller und Koppler.
  */
 export function wagoFront(meta: Pick<SymbolDef, 'id' | 'name' | 'category' | 'letter' | 'source'>, spec: FrontSpec): SymbolDef {
-  let stepped = false;
+  let stepped = false, branded = false;
   const width = Math.max(MODULE, Math.round((spec.width * 100) / GRID) * GRID);
   const geometry: Shape[] = [];
   const rect = (x: number, y: number, w: number, h: number, stroke?: number) => {
@@ -98,11 +99,13 @@ export function wagoFront(meta: Pick<SymbolDef, 'id' | 'name' | 'category' | 'le
       rect(left - 600, 4200, 350, 2800, THIN);
       rect(from + 150, 7700, 350, 1200, THIN);
       text(spec.type, from + room / 2, 9600, room - 200, 260);
+      // WAGO-Logo wie in der QElectroTech-Vorlage, wo Platz zwischen Anzeigen und Schalter bleibt (ausdrücklich verlangt, 15.12.2026).
+      if (room - 150 - WAGO_LOGO_SIZE.w >= 750) { geometry.push(...wagoLogo([from + 150, 4300])); branded = true; }
     } else text(spec.type, width / 2, 9830, width - 150, 200);
   } else text(spec.type, width / 2, 9830, width - 150, 200);
 
   return {
-    format: 1, ...meta, version: stepped ? 2 : 1, geometry, pins: [], pinLabels: 'none', tagAt: { at: [Math.round(width / 2), -150], anchor: 'middle' },
+    format: 1, ...meta, version: branded ? 3 : stepped ? 2 : 1, geometry, pins: [], pinLabels: 'none', tagAt: { at: [Math.round(width / 2), -150], anchor: 'middle' },
     license: 'proprietär', author: 'Voltaro', review: 'unverified',
   };
 }

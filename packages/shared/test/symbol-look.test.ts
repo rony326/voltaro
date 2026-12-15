@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import { createHash } from 'node:crypto';
 import * as S from '../src';
-import { raisedWago, rebuilt, steppedFront } from './rebuilt';
+import { brandedFront, raisedWago, rebuilt } from './rebuilt';
 import { lookVersion } from './redrawn';
 
 describe('Pfadmitte, Schemaversion 10', () => {
@@ -217,7 +217,7 @@ describe('Gerätekästen kompakt und mittig', () => {
     const views = all.filter((s) => s.id.startsWith('wago-view:'));
     expect(views.length).toBeGreaterThan(0);
     // Ausser den Fronten der PFC-Controller: sie haben seit dem 15.12.2026 eine Stufenlinie (`vendor-wago.test.ts`).
-    for (const s of views.filter((v) => !steppedFront(v.id))) expect([s.version, hash(s), s.pathX], s.id).toEqual([before[s.id]!.version, before[s.id]!.geometry, undefined]);
-    expect(views.filter((v) => steppedFront(v.id))).toHaveLength(21);
+    for (const s of views.filter((v) => !brandedFront(v.id))) expect([s.version, hash(s), s.pathX], s.id).toEqual([before[s.id]!.version, before[s.id]!.geometry, undefined]);
+    expect(views.filter((v) => brandedFront(v.id))).toHaveLength(23);
   });
 });

@@ -89,7 +89,7 @@ Der Produktname kommt ausschliesslich aus `app.config.json`.
 **Lizenzen und Normen**
 - Nichts aus der IEC-60617-Datenbank kopieren.
 - Keine QElectroTech-Symbole ins Repo ohne ausdrückliche Freigabe (PLAN F-05). Die Sammlung darf zum Entwickeln und Prüfen des Importers gelesen werden (Freigabe des Auftraggebers vom 01.12.2026), nur ausserhalb des Repos. Tests im Repo verwenden weiterhin selbst geschriebene `.elmt`-Dateien.
-- Keine Herstellerlogos. Anschlussbelegungen nur aus offiziellen Datenblättern mit Quelle, sonst `ungeprüft`.
+- Keine Herstellerlogos sofern nicht explizit gefordert. Anschlussbelegungen nur aus offiziellen Datenblättern mit Quelle, sonst `ungeprüft`.
 - Jedes Symbol hat Quelle, Lizenz und Prüfstatus. Jede neue Abhängigkeit: Lizenz prüfen und in `PLAN.md` ergänzen.
 
 ## Commits

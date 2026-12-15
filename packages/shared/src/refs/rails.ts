@@ -10,7 +10,7 @@ export function railViews(v: ViewContext) {
     (side === 'left' ? r.x1 < best.x1 || (r.x1 === best.x1 && r.id < best.id) : r.x2 > best.x2 || (r.x2 === best.x2 && r.id < best.id)) ? r : best);
   const railEnd = (pageId: Id, rail: RailRow, x: number): RailEnd => {
     const entry = pages.get(pageId)!;
-    return { text: pageRef(pageId, pathAt(x, entry.format, entry.paths)), pageId, railId: rail.id };
+    return { text: pageRef(pageId, pathAt(x / entry.scale, entry.format, entry.paths)), pageId, railId: rail.id };
   };
   const continuation = (railId: Id): RailContinuation => {
     const found = v.railPage.get(railId);

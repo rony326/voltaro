@@ -5,7 +5,7 @@
 import { checkIndex, type CheckIssue } from '../checks';
 import { channelsOf } from '../channels';
 import { contactDuplicates, isContact } from '../contacts';
-import type { PageFormat } from '../entities';
+import type { PageFormat, PageScale } from '../entities';
 import type { Id } from '../ids';
 import { buildTree, byOrder, type ProjectIndex } from '../index-doc';
 import { MAX_WIRES, pathAt, pathCount } from '../page';
@@ -145,9 +145,9 @@ export class ProjectResolver {
       const page = index.pages.get(pageId)!;
       const paths = pathCount(indexDoc, index.locations.get(page.locationId), page.format);
       const old = this.pages.get(pageId);
-      if (old && old.extract === extract && old.locationId === page.locationId && old.format === page.format && old.paths === paths && old.symbolCount === symbols.size) continue;
+      if (old && old.extract === extract && old.locationId === page.locationId && old.format === page.format && old.paths === paths && old.scale === page.scale && old.symbolCount === symbols.size) continue;
       if (old) this.remove(pageId, old);
-      this.add(pageId, this.build(pageId, page.locationId, page.format, paths, extract, symbols));
+      this.add(pageId, this.build(pageId, page.locationId, page.format, paths, page.scale, extract, symbols));
       this.rebuilt++;
     }
     for (const [pageId, entry] of this.pages) if (!live.has(pageId)) this.remove(pageId, entry);
@@ -157,9 +157,10 @@ export class ProjectResolver {
     return this.view(input);
   }
 
-  private build(pageId: Id, locationId: Id, format: PageFormat, paths: number, extract: PageExtract, symbols: Map<string, SymbolDef>): PageEntry {
+  private build(pageId: Id, locationId: Id, format: PageFormat, paths: number, scale: PageScale, extract: PageExtract, symbols: Map<string, SymbolDef>): PageEntry {
+    // Rahmen und Pfadspalten wachsen mit dem Massstab der Seite (Front): Der Pfad richtet sich nach den gezeichneten Spalten.
     const list: Located[] = extract.p.map((e) => ({
-      pageId, locationId, path: pathAt(e[3], format, paths), symbol: symbols.get(e[1]),
+      pageId, locationId, path: pathAt(e[3] / scale, format, paths), symbol: symbols.get(e[1]),
       placement: { id: e[0], s: e[1], d: e[2] || null, x: e[3], y: e[4], rot: e[5], mirror: e[6] === 1, ...e[7] },
     }));
     const wires = new Map<string, Wire[]>();
@@ -192,7 +193,7 @@ export class ProjectResolver {
     }
     const { parts, plain } = netParts(extract, list, locationId);
     return {
-      extract, locationId, format, paths, symbolCount: symbols.size, list, wires, local, parts, plain,
+      extract, locationId, format, paths, scale, symbolCount: symbols.size, list, wires, local, parts, plain,
       links: list.filter((l) => symbolFunction(l.symbol) === 'link'),
       special: list.filter((l) => l.placement.r !== undefined || l.placement.rc !== undefined),
       terminals: list.filter((l) => symbolFunction(l.symbol) === 'terminal'), multi,

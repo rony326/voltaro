@@ -178,4 +178,34 @@ describe('Front-Seiten und Auswertung', () => {
     expect(resolved.annotations.get(fid)).toBeUndefined();
     expect(() => S.buildDocumentation(context(x.p), { locations: [x.p.s1.id] }).map((s) => s.draw())).not.toThrow();
   });
+
+  it('der Pfad einer Front-Darstellung folgt den Spalten im Massstab der Seite', () => {
+    const x = project();
+    const only = S.createDevice(x.p.s1.doc, A, '-S5').id;
+    // 400 mm auf einer Front 1:5 (A3 quer, 10 Pfade): auf dem Blatt 80 mm, also in der Spalte, die bei 1:1 bei 80 mm läge.
+    const fid = x.put('notaus', only, 40000);
+    const paths = S.pathCount(x.p.index, S.readIndex(x.p.index).locations.get(x.p.s1.id), 'A3L');
+    const edges = S.pathEdges('A3L', paths).map((e) => e * 5);
+    const expected = edges.findIndex((e, i) => 40000 >= e && 40000 < edges[i + 1]!) + 1;
+    expect([expected, S.pathAt(40000, 'A3L', paths)]).toEqual([2, 10]);
+    const resolver = new S.ProjectResolver();
+    const input = () => {
+      const docs = x.p.docs();
+      return {
+        indexDoc: x.p.index, index: S.readIndex(x.p.index), symbols: S.readSymbols(x.p.index),
+        devices: new Map([...S.readDevices(x.p.s1.doc)].map(([id, d]) => [id, { ...d, locationId: x.p.s1.id }] as const)),
+        extracts: new Map([...docs.pages].map(([id, d]) => [id, S.extractPage(S.readPage(d))])),
+      };
+    };
+    let resolved = resolver.resolve(input());
+    expect(resolved.placements.get(fid)!.path).toBe(expected);
+    expect(S.searchProject(resolved, '-S5')[0]!.where).toBe(`+S1 / 20.${expected}`);
+    expect(S.planRenumber(resolved, x.p.index, S.readSymbols(x.p.index)).map((r) => r.to)).toEqual([`-20S${expected}`]);
+    // Ein anderer Massstab baut die Seite neu auf: Bei 1:10 sind es 40 mm.
+    S.setPlain(x.p.index, A, { kind: 'pages', id: x.front.id, field: 'scale' }, 10);
+    resolved = resolver.resolve(input());
+    expect(resolved.placements.get(fid)!.path).toBe(1);
+    // Der Stromlaufplan bleibt bei 1:1.
+    expect(resolved.placements.get(x.s1)!.path).toBe(S.pathAt(10000, 'A3L', paths));
+  });
 });

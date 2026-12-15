@@ -1,7 +1,7 @@
 /** Gemeinsame Typen und kleine Hilfen der projektweiten Auswertung (Teil von `refs.ts`). */
 import type * as Y from 'yjs';
 import type { CheckIssue } from '../checks';
-import type { EntityKind, PageFormat, PurposeSide } from '../entities';
+import type { EntityKind, PageFormat, PageScale, PurposeSide } from '../entities';
 import type { Id } from '../ids';
 import type { ProjectIndex } from '../index-doc';
 import type { Device } from '../page';
@@ -127,7 +127,9 @@ export interface NetEntry { potential: Id; kind: EntityKind; entity: Id; seq: nu
  */
 export interface NetPart { entries: NetEntry[]; members: Located[]; rails: string[] }
 export interface PageEntry {
-  extract: PageExtract; locationId: Id; format: PageFormat; paths: number; symbolCount: number;
+  extract: PageExtract; locationId: Id; format: PageFormat; paths: number;
+  /** Massstab der Seite; die Pfade liegen auf den mit ihm vergrösserten Spalten. */
+  scale: PageScale; symbolCount: number;
   list: Located[]; wires: Map<string, Wire[]>; local: LocalIssue[];
   links: Located[]; special: Located[]; terminals: Located[]; contacts: Located[]; multi: Map<string, number>; rails: RailRow[];
   /** Netzteile, die einen Widerspruch tragen oder über die Seite hinaus verbinden können. */

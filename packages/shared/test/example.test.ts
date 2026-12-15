@@ -19,7 +19,8 @@ it('das Beispielprojekt ist lesbar und ohne Hinweise', () => {
   expect(notes.some((n) => n.startsWith('→ +S2/'))).toBe(true);
   const models = new Map([...docs.pages].map(([id, d]) => [id, S.readPage(d)]));
   const sheets = S.buildDocumentation({ projectName: 'B', indexDoc: docs.index, project, symbols, pages: models });
-  expect(new Set(sheets.map((s) => s.part))).toEqual(new Set(S.DOC_PARTS));
+  // Das Beispielprojekt hat noch keine Front-Seite; alle übrigen Teile kommen vor.
+  expect(new Set(sheets.map((s) => s.part))).toEqual(new Set(S.DOC_PARTS.filter((p) => p !== 'fronts')));
   expect(S.legendTable({ projectName: 'B', indexDoc: docs.index, project, symbols, pages: models }, [...docs.locations.keys()][0]!, S.DEFAULT_LEGEND).rows).toHaveLength(10);
   const strip = project.strips().find((s) => s.locationId === [...docs.locations.keys()][1]);
   const rows = S.terminalPlan(project, strip!.id);

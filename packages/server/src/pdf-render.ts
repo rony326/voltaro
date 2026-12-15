@@ -1,7 +1,8 @@
 import PDFDocument from 'pdfkit';
-import { arcPath, LINE_WIDTH, lineStrokes, PAPER, printScale, type Image, type PageFormat, type Shape } from '@voltaro/shared';
+import { arcPath, LINE_WIDTH, lineStrokes, PAPER, printScale, type Image, type PageFormat, type PageScale, type Shape } from '@voltaro/shared';
 
-export interface PdfPage { format: PageFormat; bookmark: string; section: string; pageId?: string; shapes: Shape[]; images: Image[] }
+/** `scale`: Massstabsnenner einer Front-Seite, deren Zeichnung `scale`-mal grösser ist; ohne Angabe 1. */
+export interface PdfPage { format: PageFormat; scale?: PageScale; bookmark: string; section: string; pageId?: string; shapes: Shape[]; images: Image[] }
 /** `blackWhite`: Farben der Potenziale und Leitungen übergehen, alles schwarz; zweifarbige Linien im ursprünglichen Muster. */
 export interface PdfInput { title: string; fontPath: string; pages: Iterable<PdfPage>; destinations: ReadonlySet<string>; blackWhite?: boolean }
 
@@ -20,9 +21,9 @@ export function renderPdf({ title, fontPath, pages, destinations, blackWhite = f
   const sections = new Map<string, PDFKit.PDFOutline>();
   const images = new Map<string, PDFKit.Mixins.ImageSrc | null>();
   for (const page of pages) {
-    // Blattgrösse aus dem Papier; die Zeichnung (A4: A3-grosse Fläche) wird mit dem Druckmassstab verkleinert.
+    // Blattgrösse aus dem Papier; die Zeichnung (A4: A3-grosse Fläche, Front: `scale`-mal grösser) wird mit dem Druckmassstab verkleinert.
     const { width, height } = PAPER[page.format];
-    const k = UNIT * printScale(page.format);
+    const k = UNIT * printScale(page.format, page.scale);
     doc.addPage({ size: [width * UNIT, height * UNIT], margin: 0 });
     if (page.pageId) doc.addNamedDestination(page.pageId);
     let section = sections.get(page.section);

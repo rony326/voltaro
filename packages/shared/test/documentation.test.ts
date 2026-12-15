@@ -571,3 +571,78 @@ describe('Blatt «Symbolverzeichnis»', () => {
     });
   });
 });
+
+describe('Teil «Fronten»', () => {
+  /** Schrank +S1 mit einem Stromlaufplan und einer Front-Seite (Vorgabe Massstab 1:5). */
+  const withFront = (format?: S.PageFormat) => {
+    const p = plant();
+    const schematic = p.page(p.s1, '1');
+    schematic.place('schliesser', 100, 100);
+    const front = S.createPage(p.index, A, { locationId: p.s1.id, name: 'Tür', number: '20', type: 'front', ...(format ? { format } : {}) }).id;
+    return { p, schematic, front };
+  };
+  const lines = (sheet: S.Sheet) => sheet.draw().shapes.filter((s): s is Extract<S.Shape, { t: 'line' }> => s.t === 'line');
+
+  it('kennt den Teil und gibt Front-Seiten in der Standardausgabe aus', () => {
+    expect(S.DOC_PARTS).toContain('fronts');
+    expect(S.PART_NAMES.fronts).toBe('Fronten');
+    const { p, front } = withFront();
+    const sheets = S.buildDocumentation(p.context(), { locations: [p.s1.id] });
+    const fronts = sheets.filter((s) => s.part === 'fronts');
+    expect(fronts.map((s) => [s.pageId, s.name, s.number, s.format, s.scale])).toEqual([[front, 'Tür', '20', 'A3L', 5]]);
+    // Gleich nach den Stromlaufplänen.
+    expect(sheets.map((s) => s.part).indexOf('fronts')).toBe(sheets.map((s) => s.part).lastIndexOf('schematics') + 1);
+  });
+
+  it('lässt Front-Seiten aus, wenn der Teil fehlt', () => {
+    const { p } = withFront();
+    const parts = S.DOC_PARTS.filter((x) => x !== 'fronts');
+    expect(S.buildDocumentation(p.context(), { parts }).filter((s) => s.part === 'fronts')).toEqual([]);
+    expect(S.buildDocumentation(p.context(), { parts: ['schematics'] }).map((s) => s.part)).toEqual(['schematics']);
+  });
+
+  it('zeichnet eine leere Front mit vergrössertem Rahmen; Stromlaufpläne bleiben bei Massstab 1', () => {
+    const { p } = withFront();
+    const sheets = S.buildDocumentation(p.context(), { locations: [p.s1.id] });
+    const sheet = sheets.find((s) => s.part === 'fronts')!;
+    const right = (x: S.Sheet) => Math.max(...lines(x).flatMap((l) => l.pts.map((pt) => pt[0])));
+    const schematic = sheets.find((s) => s.part === 'schematics')!;
+    expect(schematic.scale).toBeUndefined();
+    // Der Rahmen ist fünfmal so gross wie der eines Stromlaufplans, die Linien entsprechend breiter.
+    expect(right(sheet)).toBe(5 * right(schematic));
+    expect(lines(sheet).every((l) => (l.w ?? S.LINE_WIDTH) >= 5 * 25)).toBe(true);
+  });
+
+  it('zeichnet Gehäuse und Geräte der Front', () => {
+    const { p, front } = withFront();
+    const doc = new Y.Doc();
+    S.createPanel(doc, A, { pos: [10000, 10000], w: 60000, h: 80000, kind: 'door' });
+    const context = p.context();
+    context.pages.set(front, S.readPage(doc));
+    const sheet = S.buildDocumentation(context, { locations: [p.s1.id] }).find((s) => s.part === 'fronts')!;
+    expect(lines(sheet).some((l) => l.closed && l.pts.some((pt) => pt[0] === 70000 && pt[1] === 90000))).toBe(true);
+  });
+
+  it('führt Front-Seiten im Inhaltsverzeichnis mit der Art «Front»', () => {
+    const { p } = withFront();
+    const sheets = S.buildDocumentation(p.context(), { locations: [p.s1.id] });
+    const toc = texts(sheets.find((s) => s.part === 'toc')!);
+    const at = toc.indexOf('Tür');
+    expect(toc.slice(at - 1, at + 2)).toEqual(['20', 'Tür', 'Front']);
+    expect(toc).toContain('Stromlaufpläne');
+  });
+
+  it('nennt im Schriftfeld den Gesamtmassstab: A4 quer und 1:5 ergibt 1:7,1', () => {
+    const { p } = withFront('A4L');
+    const sheet = S.buildDocumentation(p.context(), { locations: [p.s1.id] }).find((s) => s.part === 'fronts')!;
+    expect(texts(sheet)).toContain('Front (1:7,1)');
+    const a3 = withFront();
+    expect(texts(S.buildDocumentation(a3.p.context(), { locations: [a3.p.s1.id] }).find((s) => s.part === 'fronts')!)).toContain('Front (1:5)');
+  });
+
+  it('gibt einzelne Front-Seiten aus', () => {
+    const { p, schematic, front } = withFront();
+    expect(S.buildDocumentation(p.context(), { pages: [front] }).map((s) => [s.part, s.pageId])).toEqual([['fronts', front]]);
+    expect(S.buildDocumentation(p.context(), { pages: [schematic.id] }).map((s) => s.part)).toEqual(['schematics']);
+  });
+});

@@ -1,5 +1,5 @@
 import type * as Y from 'yjs';
-import { sheetFormat, type DeviceData, type PageFormat } from './entities';
+import { sheetFormat, type DeviceData, type PageFormat, type PageScale } from './entities';
 import { buildTree, byOrder, projectFormat, type LocationNode, type PlantNode } from './index-doc';
 import type { Pt } from './geometry';
 import type { Id } from './ids';
@@ -7,17 +7,17 @@ import { fitImage, textWidth, wrapText, type Image } from './layout';
 import { emptyPage, FRAME, pathCount, rowCount, SHEETS, type PageModel } from './page';
 import { FIELD_LABELS, fieldValues, LEGEND_FIELD_NAMES, legendColumns, readLegends, readLogo, readRevisions, SITE_LABELS, TITLE_HEIGHT, titleTemplate, type Legend, type Logo } from './project-data';
 import { refFormat, type Project, type ProjectDevice } from './refs';
-import { pageShapes, sheetImages, sheetShapes, type TitleInfo } from './scene';
+import { frontDocType, pageShapes, sheetImages, sheetShapes, type TitleInfo } from './scene';
 import { symbolLetter } from './fragment';
 import { entryLook, readWireCodes, sortedWireColors } from './wire-colors';
 import type { Shape, SymbolDef } from './symbols';
 import { packedTerminalSheets, terminalPlan, terminalPlanSheets } from './terminal-plan';
-import { T } from './texts';
+import { PAGE_TYPE_NAMES, T } from './texts';
 
-export const DOC_PARTS = ['cover', 'toc', 'revisions', 'symbols', 'schematics', 'terminals', 'legends', 'parts', 'colors', 'cables'] as const;
+export const DOC_PARTS = ['cover', 'toc', 'revisions', 'symbols', 'schematics', 'fronts', 'terminals', 'legends', 'parts', 'colors', 'cables'] as const;
 export type DocPart = (typeof DOC_PARTS)[number];
 export const PART_NAMES: Record<DocPart, string> = {
-  cover: 'Deckblatt', toc: 'Inhaltsverzeichnis', revisions: 'Revisionstabelle', symbols: 'Symbolverzeichnis', schematics: 'Stromlaufpläne', terminals: 'Klemmenpläne', legends: 'Legenden', parts: 'Stückliste', colors: T.colorTable, cables: 'Kabelliste',
+  cover: 'Deckblatt', toc: 'Inhaltsverzeichnis', revisions: 'Revisionstabelle', symbols: 'Symbolverzeichnis', schematics: 'Stromlaufpläne', fronts: 'Fronten', terminals: 'Klemmenpläne', legends: 'Legenden', parts: 'Stückliste', colors: T.colorTable, cables: 'Kabelliste',
 };
 
 export interface DocContext {
@@ -31,6 +31,8 @@ export interface Sheet {
   part: DocPart; format: PageFormat; section: string; name: string;
   /** Seitennummer des Anwenders bzw. Kurzzeichen des erzeugten Blatts. */
   number: string; pageId?: Id;
+  /** Massstabsnenner einer Front-Seite; die Zeichnung ist `scale`-mal grösser (`sheetSize`) und wird mit `printScale(format, scale)` gedruckt. Sonst fehlt er. */
+  scale?: PageScale;
   /** Zeichnet das Blatt, mit der Lage in der Dokumentation. */
   draw: () => SheetDrawing;
 }
@@ -223,7 +225,7 @@ export function colorTable(context: DocContext): ListTable {
 export interface DocOptions {
   /** Ohne Angabe: alle Schränke samt Gesamtdeckblatt. */
   locations?: Id[]; parts?: DocPart[];
-  /** Nur diese Stromlaufplanseiten. */
+  /** Nur diese Seiten (Stromlaufpläne und Fronten). */
   pages?: Id[];
   /** Nur diese Klemmenleiste. */
   strip?: Id;
@@ -254,7 +256,12 @@ function qrShapes(qr: QrCode, left: number, top: number, module: number): Shape[
   return shapes;
 }
 
-interface Pending { part: DocPart; format: PageFormat; name: string; number: string; pageId?: Id; paths?: number; body: (title: TitleInfo) => SheetDrawing }
+interface Pending {
+  part: DocPart; format: PageFormat; name: string; number: string; pageId?: Id; paths?: number; scale?: PageScale;
+  /** Dokumentart im Schriftfeld bzw. Art im Inhaltsverzeichnis, wenn sie vom Namen des Teils abweicht. */
+  docType?: string; kind?: string;
+  body: (title: TitleInfo) => SheetDrawing;
+}
 
 function framed(format: PageFormat, title: TitleInfo, body: Shape[], images: Image[] = [], paths = 0): SheetDrawing {
   return { shapes: [...sheetShapes(format, paths, title), ...body], images: [...sheetImages(format, title), ...images] };
@@ -315,19 +322,19 @@ export function buildDocumentation(context: DocContext, options: DocOptions = {}
   const narrowed = Boolean(options.pages || options.strip || options.legend);
   // Erzeugte Blätter nehmen das Projektformat, ohne Einstellung A3 quer.
   const fixed = projectFormat(context.indexDoc), own: PageFormat = fixed ?? 'A3L';
-  const parts = new Set<DocPart>(options.pages ? ['schematics'] : options.strip ? ['terminals'] : options.legend ? ['legends'] : (options.parts ?? DOC_PARTS));
+  const parts = new Set<DocPart>(options.pages ? ['schematics', 'fronts'] : options.strip ? ['terminals'] : options.legend ? ['legends'] : (options.parts ?? DOC_PARTS));
   const cabinets: CabinetRef[] = buildTree(project.index).plants.flatMap((plant) => plant.locations.map((location) => ({ plant, location })))
     .filter((c) => !options.locations || options.locations.includes(c.location.id));
   if (cabinets.length === 0) return [];
   const result: Sheet[] = [];
   const titleFor = (cabinet: CabinetRef | null, p: Pending, sheet: string): TitleInfo => ({
-    project: projectName, plant: cabinet?.plant.tag.value ?? '', location: cabinet?.location.tag.value ?? '', pageNumber: p.number, pageName: p.name, sheet, docType: PART_NAMES[p.part],
+    project: projectName, plant: cabinet?.plant.tag.value ?? '', location: cabinet?.location.tag.value ?? '', pageNumber: p.number, pageName: p.name, sheet, docType: p.docType ?? PART_NAMES[p.part],
     fields: fieldValues(indexDoc, cabinet?.location.id), template, logo,
   });
   const section = (c: CabinetRef | null) => (c ? `${c.plant.tag.value}${c.location.tag.value} ${c.location.name.value}` : 'Gesamtanlage');
   const emit = (cabinet: CabinetRef | null, list: Pending[]) => list.forEach((p, i) => {
     const title = titleFor(cabinet, p, `${i + 1} / ${list.length}`);
-    result.push({ part: p.part, format: p.format, section: section(cabinet), name: p.name, number: p.number, ...(p.pageId ? { pageId: p.pageId } : {}), draw: () => p.body(title) });
+    result.push({ part: p.part, format: p.format, section: section(cabinet), name: p.name, number: p.number, ...(p.pageId ? { pageId: p.pageId } : {}), ...(p.scale ? { scale: p.scale } : {}), draw: () => p.body(title) });
   });
 
   const documents = cabinets.map((cabinet) => {
@@ -354,6 +361,18 @@ export function buildDocumentation(context: DocContext, options: DocOptions = {}
             images: sheetImages(page.format, title),
           };
         },
+      });
+    }
+    if (parts.has('fronts')) for (const page of location.pages) {
+      if (page.type !== 'front' || (options.pages && !options.pages.includes(page.id))) continue;
+      const { scale } = page;
+      content.push({
+        part: 'fronts', format: page.format, name: page.name.value, number: page.number.value, pageId: page.id, scale,
+        docType: frontDocType(page.format, scale), kind: PAGE_TYPE_NAMES.front,
+        body: (title) => ({
+          shapes: pageShapes({ model: context.pages.get(page.id) ?? emptyPage(), symbols: context.symbols, devices: project.devices, format: page.format, paths: 0, title, scale }),
+          images: sheetImages(page.format, title, scale),
+        }),
       });
     }
     if (parts.has('terminals')) {
@@ -388,7 +407,7 @@ export function buildDocumentation(context: DocContext, options: DocOptions = {}
 
   const toc = (list: { section: string; sheet: Pending; position: string; key?: string }[], withCabinet: boolean): Pending[] => tableSheets('toc', own, PART_NAMES.toc, 'I', {
     columns: [...(withCabinet ? [{ label: 'Schrank', width: 24 }] : []), { label: 'Folge', width: 8 }, { label: 'Seite', width: 10 }, { label: 'Titel', width: 44 }, { label: 'Art', width: 22 }],
-    rows: list.map((e) => ({ cells: [...(withCabinet ? [e.section] : []), e.position, e.sheet.number, e.sheet.name, PART_NAMES[e.sheet.part]], ...(e.sheet.pageId ? { to: e.sheet.pageId } : {}) })),
+    rows: list.map((e) => ({ cells: [...(withCabinet ? [e.section] : []), e.position, e.sheet.number, e.sheet.name, e.sheet.kind ?? PART_NAMES[e.sheet.part]], ...(e.sheet.pageId ? { to: e.sheet.pageId } : {}) })),
   });
 
   const assembled = documents.map(({ cabinet, before, content }) => {

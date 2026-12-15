@@ -1,7 +1,7 @@
 import * as Y from 'yjs';
 import {
   buildDocumentation, extractPage, indexDocName, parseDocName, readDevices, readIndex, readLogo, readPage, readSymbols, readTerminals, resolveProject,
-  SHEETS, printScale, type DocOptions, type Id, type ProjectDevice, type ProjectTerminal, type Shape,
+  printScale, sheetSize, type DocOptions, type Id, type ProjectDevice, type ProjectTerminal, type Shape,
 } from '@voltaro/shared';
 import { renderPdf, type PdfPage } from './pdf-render';
 import { coverCodes } from './qr';
@@ -56,9 +56,10 @@ export async function createDocumentPdf({ projectId, projectName, documents, req
   function* rendered(): Generator<PdfPage> {
     for (const sheet of sheets) {
       const drawing = sheet.draw();
+      const scale = sheet.scale ?? 1;
       yield {
-        format: sheet.format, section: sheet.section, bookmark: `${sheet.number} ${sheet.name}`, ...(sheet.pageId ? { pageId: sheet.pageId } : {}),
-        shapes: request.controlMark ? [...drawing.shapes, ...controlMark(SHEETS[sheet.format].height, printScale(sheet.format))] : drawing.shapes, images: drawing.images,
+        format: sheet.format, ...(sheet.scale ? { scale: sheet.scale } : {}), section: sheet.section, bookmark: `${sheet.number} ${sheet.name}`, ...(sheet.pageId ? { pageId: sheet.pageId } : {}),
+        shapes: request.controlMark ? [...drawing.shapes, ...controlMark(sheetSize(sheet.format, scale).height, printScale(sheet.format, scale))] : drawing.shapes, images: drawing.images,
       };
     }
   }

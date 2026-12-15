@@ -169,11 +169,15 @@ export function legendTable(context: DocContext, locationId: Id, legend: Legend)
   };
 }
 
-/** Symbole der Darstellungen in diesem Schrank, je Kennung einmal (neueste Fassung), nach Gruppe und Name. */
+/**
+ * Symbole der Darstellungen in diesem Schrank, je Kennung einmal (neueste Fassung), nach Gruppe und Name. Ansichten auf
+ * Front-Seiten zählen nicht: Das Verzeichnis erklärt die Symbole der Stromlaufpläne.
+ */
 export function symbolLegend(context: DocContext, locationId: Id): ListTable {
   const chosen = new Map<string, SymbolDef>();
+  const { pages } = context.project.index;
   for (const l of context.project.placements.values()) {
-    if (l.locationId !== locationId || !l.symbol || l.symbol.id.startsWith('system:')) continue;
+    if (l.locationId !== locationId || !l.symbol || l.symbol.id.startsWith('system:') || pages.get(l.pageId)?.type === 'front') continue;
     const known = chosen.get(l.symbol.id);
     if (!known || known.version < l.symbol.version) chosen.set(l.symbol.id, l.symbol);
   }

@@ -6,7 +6,7 @@
 import type { CheckIssue } from '../checks';
 import type { Id } from '../ids';
 import type { ProjectIndex } from '../index-doc';
-import { isJack, symbolFunction, type SymbolFunction } from '../symbols';
+import { isJack, keyFunction, symbolFunction } from '../symbols';
 import { NO_TERMINALS, qualifiedRef, refFormat, type Located, type NetEntry, type PageEntry, type Project, type ProjectDevice, type ProjectTerminal, type RailRow, type ResolveInput } from './types';
 
 /** Was der Resolver einer Auswertung mitgibt: seine Verzeichnisse und die Dienste, die seinen Zustand pflegen. */
@@ -37,8 +37,9 @@ export function viewContext(r: ResolverParts, { indexDoc, index, devices, termin
   const rank = new Map(ordered.map((id, i) => [id, i]));
   const position = (a: Located, b: Located) => rank.get(a.pageId)! - rank.get(b.pageId)! || a.placement.y - b.placement.y || a.placement.x - b.placement.x || (a.placement.id < b.placement.id ? -1 : 1);
   const fn = (l: Located) => symbolFunction(l.symbol);
-  // Die Spule führt das Gerät an, Ansichten stehen zuletzt.
-  const order = (l: Located) => ({ coil: 0, view: 2 } as Partial<Record<SymbolFunction, number>>)[fn(l)] ?? 1;
+  // Die Spule führt das Gerät an, Ansichten stehen zuletzt. Die Ansicht folgt aus der Kennung, damit sie auch ohne
+  // eingefrorenes Symbol nie vor einem Schemasymbol steht.
+  const order = (l: Located) => (keyFunction(l.placement.s) === 'view' ? 2 : fn(l) === 'coil' ? 0 : 1);
   const representations = new Map<Id, Located[]>();
   const byDeviceGet = (deviceId: Id) => {
     let list = representations.get(deviceId);

@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as S from '../src';
+import { brandedFront } from './rebuilt';
 
 /**
  * Beschriftung der WAGO-Schemasymbole in Zeilen (Entwurf 2026-12-10-wago-design.md, Variante 1): Klemmennummer am
@@ -36,7 +37,8 @@ describe('WAGO: Beschriftung in Zeilen', () => {
   it('alle Schemasymbole haben Version 5, Eingangsmodule mit den Anschlüssen oben Version 6, die Fronten bleiben', () => {
     expect([...new Set(schematic.map((s) => s.version))].sort()).toEqual([5, 6]);
     expect(schematic.filter((s) => (s.version === 6) !== raised(s)).map((s) => s.id)).toEqual([]);
-    expect([...new Set(S.WAGO_LIBRARY.filter((s) => s.id.startsWith('wago-view:')).map((s) => s.version))]).toEqual([1]);
+    // Fronten: Version 1, die der PFC-Controller 2 (Stufenlinie, `vendor-wago.test.ts`).
+    expect([...new Set(S.WAGO_LIBRARY.filter((s) => s.id.startsWith('wago-view:') && !brandedFront(s.id)).map((s) => s.version))]).toEqual([1]);
   });
 
   it('Module: kein Anschluss wandert seitlich, Kennung und Name bleiben, kein Rahmen ändert sich', () => {

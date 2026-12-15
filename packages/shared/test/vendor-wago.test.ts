@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as S from '../src';
-import { PLUGGED } from './rebuilt';
+import { PLUGGED, brandedFront, steppedFront } from './rebuilt';
 
 const schematic = () => S.WAGO_LIBRARY.filter((s) => s.id.startsWith('wago:'));
 const fronts = () => S.WAGO_LIBRARY.filter((s) => s.id.startsWith('wago-view:'));
@@ -20,7 +20,7 @@ describe('WAGO 750', () => {
     for (const s of S.WAGO_LIBRARY) {
       expect(S.symbolSchema.safeParse(s).error, s.id).toBeUndefined();
       // Schemasymbole Version 5 (Beschriftung in Zeilen, Stecker als ein Anschluss), Eingangsmodule Version 6 (Anschlüsse oben), Fronten unverändert Version 1.
-      expect([s.review, s.version, s.letter], s.id).toEqual(['unverified', s.id.startsWith('wago-view:') ? 1 : s.pins.length && /^WAGO [DA]I$/.test(s.category) && !s.pins.some((p) => output(p.name)) ? 6 : 5, 'K']);
+      expect([s.review, s.version, s.letter], s.id).toEqual(['unverified', s.id.startsWith('wago-view:') ? (brandedFront(s.id) ? 3 : 1) : s.pins.length && /^WAGO [DA]I$/.test(s.category) && !s.pins.some((p) => output(p.name)) ? 6 : 5, 'K']);
       expect(s.name, s.id).toMatch(/^WAGO 75[03]-\d/);
       expect(s.source, s.id).toMatch(/^(Datenblatt WAGO d07[53]\w+|Handbuch WAGO m0750\w+)_0de\.pdf, abgerufen 01\.12\.2026: .*nicht gegengeprüft$/);
     }
@@ -107,6 +107,33 @@ describe('WAGO 750', () => {
       expect(find(slug).source, slug).not.toContain('Kontaktnamen eigen');
     }
     expect(schematic().filter((s) => s.source.includes('Stecker als ein Anschluss, Steckernamen eigen')).map((s) => s.id.split(':')[1])).toEqual(PLUGGED);
+  });
+  it('zeichnet bei den PFC-Controllern eine senkrechte Linie an der Kante des zurückliegenden Streifens mit Steckern und Buchsen (Auftraggeber, 15.12.2026)', () => {
+    const vertical = (s: S.SymbolDef) => s.geometry.filter((g) => g.t === 'line' && !g.closed && g.pts.length === 2 && g.pts[0]![0] === g.pts[1]![0] && g.pts[0]![1] === 0 && g.pts[1]![1] === 10_000);
+    const controllers = fronts().filter((s) => steppedFront(s.id));
+    expect(controllers.map((s) => s.id.split(':')[1])).toEqual(schematic().filter((s) => s.category === 'WAGO PFC').map((s) => s.id.split(':')[1]));
+    for (const s of controllers) {
+      expect(vertical(s), s.id).toHaveLength(1);
+      // Die Linie liegt rechts der Stecker und Buchsen und links der Anzeigen, nie auf einer Beschriftung.
+      const [line] = vertical(s) as Extract<S.SymbolShape, { t: 'line' }>[];
+      const x = line!.pts[0]![0];
+      const ports = s.geometry.filter((g) => g.t === 'text' && /^X\d+|^ETH/.test(g.text));
+      expect(ports.length, s.id).toBeGreaterThan(0);
+      for (const t of ports) if (t.t === 'text') expect(t.at[0] + S.textWidth(t.text, t.size) / 2, `${s.id} ${t.text}`).toBeLessThan(x);
+    }
+    // Module, Koppler und Endklemmen haben keine.
+    for (const s of fronts().filter((x) => !steppedFront(x.id))) expect(vertical(s), s.id).toHaveLength(0);
+  });
+  it('trägt auf den Fronten der Controller und Koppler das WAGO-Logo in Grün, auf den übrigen Modulen keines (Auftraggeber, 15.12.2026)', () => {
+    const logo = (s: S.SymbolDef) => s.geometry.filter((g) => g.t === 'line' && g.fill && g.color === '#008000');
+    for (const s of fronts()) {
+      if (!brandedFront(s.id)) { expect(logo(s), s.id).toHaveLength(0); continue; }
+      expect(logo(s), s.id).toHaveLength(4);
+      // Es liegt in der Front, ohne Anzeigen, Schalter oder Beschriftungen zu berühren.
+      const [w] = [(s.geometry[0] as Extract<S.SymbolShape, { t: 'line' }>).pts[2]![0]];
+      for (const g of logo(s)) if (g.t === 'line') for (const [x, y] of g.pts) { expect(x, s.id).toBeGreaterThan(0); expect(x, s.id).toBeLessThan(w); expect(y, s.id).toBeGreaterThan(4000); expect(y, s.id).toBeLessThan(7000); }
+    }
+    expect(fronts().filter((s) => brandedFront(s.id))).toHaveLength(23);
   });
   it('zeichnet Fronten ohne Anschlüsse, bündig im Raster und 100 mm hoch', () => {
     for (const s of fronts()) {

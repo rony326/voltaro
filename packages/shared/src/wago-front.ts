@@ -26,7 +26,7 @@ const tile = (label: string) => label.replace(/^Schirm/, 'S').replace(/^Masse$/,
  * Module bündig aneinanderstossen. Einfügepunkt oben links, keine Anschlüsse; das WAGO-Logo tragen nur Controller und Koppler.
  */
 export function wagoFront(meta: Pick<SymbolDef, 'id' | 'name' | 'category' | 'letter' | 'source'>, spec: FrontSpec): SymbolDef {
-  let stepped = false, branded = false;
+  let stepped = false, branded = false, laidOut = false;
   const width = Math.max(MODULE, Math.round((spec.width * 100) / GRID) * GRID);
   const geometry: Shape[] = [];
   const rect = (x: number, y: number, w: number, h: number, stroke?: number) => {
@@ -94,18 +94,50 @@ export function wagoFront(meta: Pick<SymbolDef, 'id' | 'name' | 'category' | 'le
       // Stecker und Buchsen sitzen in einem eigenen Streifen, der gegenüber der übrigen Front zurückliegt (Handbuch
       // 750-8202, Abbildung «Ansicht»): Seine Kante ist eine senkrechte Linie über die ganze Höhe (Auftraggeber, 15.12.2026).
       if (spec.step) { geometry.push({ t: 'line', w: THIN, pts: [[from - 100, 0], [from - 100, HEIGHT]] }); stepped = true; }
-      rect(from, 150, room - 100, 500, THIN);
-      for (let k = 0; k < 6; k++) rect(from + 150, 1000 + k * 350, 200, 160, THIN);
-      rect(left - 600, 4200, 350, 2800, THIN);
-      rect(from + 150, 7700, 350, 1200, THIN);
-      text(spec.type, from + room / 2, 9600, room - 200, 260);
+      const step = from - 100, wide = left - step;
+      if (wide >= 4500) {
+        laidOut = true;
+        // Breite Front (PFC200): Anordnung nach der Abbildung im Handbuch des 750-8212 (Auftraggeber, 15.12.2026).
+        const tint = (x: number, y: number, w: number, h: number, color: string) => geometry.push({ t: 'line', closed: true, fill: true, color, pts: [[x, y], [x + w, y], [x + w, y + h], [x, y + h]] });
+        const label = (value: string, x: number, y: number, anchor: 'start' | 'middle' | 'end', size = 230, vertical = false) => geometry.push({ t: 'text', at: [Math.round(x), Math.round(y)], text: value, size, anchor, ...(vertical ? { vertical } : {}) });
+        rect(step + 100, 450, wide - 200, 600, THIN);
+        // Zwei Spalten Leuchtdioden (zweifarbig), links U6 bis U1, rechts die Betriebsanzeigen.
+        ['U6', 'U5', 'U4', 'U3', 'U2', 'U1'].forEach((name, i) => {
+          const y = 1130 + i * 490;
+          label(name, step + 1000, y + 235, 'end');
+          rect(step + 1160, y, 340, 300, THIN); tint(step + 1160, y, 170, 300, '#2e9e44'); tint(step + 1330, y, 170, 300, '#d02a20');
+        });
+        ['SYS', 'RUN', 'I/O', 'MS', 'NS', 'BT'].forEach((name, i) => {
+          const y = 1130 + i * 490;
+          rect(step + 1840, y, 340, 300, THIN); tint(step + 1840, y, 170, 300, '#2e9e44'); tint(step + 2010, y, 170, 300, '#d02a20');
+          label(name, step + 2300, y + 235, 'start');
+        });
+        label('RST', left - 1250, 1380, 'middle'); tint(left - 800, 1150, 360, 290, '#3b4ec8'); rect(left - 800, 1150, 360, 290, THIN);
+        // Kartenschacht mit Pfeil und Beschriftung, darunter die Servicebuchse.
+        tint(left - 1350, 4120, 620, 3300, '#5a5a5a'); rect(left - 1350, 4120, 620, 3300, THIN);
+        label('SD', left - 540, 4450, 'middle');
+        geometry.push({ t: 'line', closed: true, fill: true, pts: [[left - 1040, 7540], [left - 900, 7800], [left - 1180, 7800]] });
+        rect(left - 1540, 7720, 1200, 1600, THIN);
+        // Betriebsartenschalter mit Beschriftung.
+        rect(step + 1200, 7720, 560, 1600, THIN);
+        for (let k = 0; k < 6; k++) geometry.push({ t: 'line', w: THIN, pts: [[step + 1330, 7950 + k * 190], [step + 1630, 7950 + k * 190]] });
+        ['RUN', 'STOP', 'RESET'].forEach((name, i) => label(name, step + 1120, 8200 + i * 290, 'end', 170));
+        label(spec.type, step + 1480, 6150, 'middle', 250, true);
+      } else {
+        rect(from, 150, room - 100, 500, THIN);
+        for (let k = 0; k < 6; k++) rect(from + 150, 1000 + k * 350, 200, 160, THIN);
+        rect(left - 600, 4200, 350, 2800, THIN);
+        rect(from + 150, 7700, 350, 1200, THIN);
+        text(spec.type, from + room / 2, 9600, room - 200, 260);
+      }
       // WAGO-Logo wie in der QElectroTech-Vorlage, wo Platz zwischen Anzeigen und Schalter bleibt (ausdrücklich verlangt, 15.12.2026).
-      if (room - 150 - WAGO_LOGO_SIZE.w >= 750) { geometry.push(...wagoLogo([from + 150, 4300])); branded = true; }
+      if (wide >= 4500) { geometry.push(...wagoLogo([step + 350, 5100])); branded = true; }
+      else if (room - 150 - WAGO_LOGO_SIZE.w >= 750) { geometry.push(...wagoLogo([from + 150, 4300])); branded = true; }
     } else text(spec.type, width / 2, 9830, width - 150, 200);
   } else text(spec.type, width / 2, 9830, width - 150, 200);
 
   return {
-    format: 1, ...meta, version: branded ? 3 : stepped ? 2 : 1, geometry, pins: [], pinLabels: 'none', tagAt: { at: [Math.round(width / 2), -150], anchor: 'middle' },
+    format: 1, ...meta, version: laidOut ? 4 : branded ? 3 : stepped ? 2 : 1, geometry, pins: [], pinLabels: 'none', tagAt: { at: [Math.round(width / 2), -150], anchor: 'middle' },
     license: 'proprietär', author: 'Voltaro', review: 'unverified',
   };
 }

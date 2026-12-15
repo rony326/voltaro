@@ -20,7 +20,7 @@ describe('WAGO 750', () => {
     for (const s of S.WAGO_LIBRARY) {
       expect(S.symbolSchema.safeParse(s).error, s.id).toBeUndefined();
       // Schemasymbole Version 5 (Beschriftung in Zeilen, Stecker als ein Anschluss), Eingangsmodule Version 6 (Anschlüsse oben), Fronten unverändert Version 1.
-      expect([s.review, s.version, s.letter], s.id).toEqual(['unverified', s.id.startsWith('wago-view:') ? (brandedFront(s.id) ? 3 : 1) : s.pins.length && /^WAGO [DA]I$/.test(s.category) && !s.pins.some((p) => output(p.name)) ? 6 : 5, 'K']);
+      expect([s.review, s.version, s.letter], s.id).toEqual(['unverified', s.id.startsWith('wago-view:') ? (brandedFront(s.id) ? (corner(s)[0] >= 7750 ? 4 : 3) : 1) : s.pins.length && /^WAGO [DA]I$/.test(s.category) && !s.pins.some((p) => output(p.name)) ? 6 : 5, 'K']);
       expect(s.name, s.id).toMatch(/^WAGO 75[03]-\d/);
       expect(s.source, s.id).toMatch(/^(Datenblatt WAGO d07[53]\w+|Handbuch WAGO m0750\w+)_0de\.pdf, abgerufen 01\.12\.2026: .*nicht gegengeprüft$/);
     }
@@ -131,7 +131,7 @@ describe('WAGO 750', () => {
       expect(logo(s), s.id).toHaveLength(4);
       // Es liegt in der Front, ohne Anzeigen, Schalter oder Beschriftungen zu berühren.
       const [w] = [(s.geometry[0] as Extract<S.SymbolShape, { t: 'line' }>).pts[2]![0]];
-      for (const g of logo(s)) if (g.t === 'line') for (const [x, y] of g.pts) { expect(x, s.id).toBeGreaterThan(0); expect(x, s.id).toBeLessThan(w); expect(y, s.id).toBeGreaterThan(4000); expect(y, s.id).toBeLessThan(7000); }
+      for (const g of logo(s)) if (g.t === 'line') for (const [x, y] of g.pts) { expect(x, s.id).toBeGreaterThan(0); expect(x, s.id).toBeLessThan(w); expect(y, s.id).toBeGreaterThan(4000); expect(y, s.id).toBeLessThan(7500); }
     }
     expect(fronts().filter((s) => brandedFront(s.id))).toHaveLength(23);
   });
@@ -143,8 +143,10 @@ describe('WAGO 750', () => {
       expect(points(s).every(([x, y]) => x! >= 0 && x! <= w && y! >= 0 && y! <= h), s.id).toBe(true);
       for (const t of s.geometry) if (t.t === 'text') {
         expect(t.size, `${s.id} ${t.text}`).toBeGreaterThanOrEqual(80);
-        const half = S.textWidth(t.text, t.size) / 2;
-        expect(t.anchor === 'middle' && t.at[0] - half >= -1 && t.at[0] + half <= w + 1, `${s.id} ${t.text}`).toBe(true);
+        // Der Text liegt ganz in der Front, gleich wie er verankert ist oder ob er steht.
+        const length = S.textWidth(t.text, t.size), from = t.anchor === 'middle' ? -length / 2 : t.anchor === 'end' ? -length : 0;
+        const [lo, hi] = t.vertical ? [t.at[1] - from - length, t.at[1] - from] : [t.at[0] + from, t.at[0] + from + length];
+        expect(lo >= -1 && hi <= (t.vertical ? h : w) + 1, `${s.id} ${t.text}`).toBe(true);
       }
     }
     expect(['750-430', '750-439', '750-628', '750-8202', '750-8206'].map((n) => corner(front(n))[0])).toEqual([1250, 2500, 2500, 7750, 11_250]);

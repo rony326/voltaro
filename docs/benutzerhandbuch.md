@@ -170,6 +170,55 @@ Unter «Projektdaten», Abschnitt **Farben** (nur im Bereich «Ganzes Projekt»)
 - «Klemmen»: Reihenfolge, Nummern, PE/N, Stockwerke, Brücken, Reserve, Klemmenplan als PDF.
 - «Kabel»: Kabel und Adern verwalten. Belegt wird eine Ader in den Eigenschaften der Verbindung.
 
+## Front
+
+Eine Front-Seite zeigt die Türe oder den Gehäusedeckel eines Schranks mit seinen Befehls- und Meldegeräten im 22-mm-Standard (Bohrung 22,5 mm). Die Geräte darauf sind **dieselben Betriebsmittel** wie im Stromlaufplan: Kennzeichen und Beschriftung kommen von dort, Umbenennen wirkt überall. Tragschienen und die Disposition (Innenaufbau) gibt es noch nicht.
+
+### Seite anlegen und Massstab
+
+- Im Projektbaum beim Schrank **«+ Front»** (neben «+ Seite»). Die Seite heisst «Front» und hat den Massstab 1:5. Ein Schrank darf mehrere Fronten haben.
+- In den Eigenschaften der Seite wählt **«Massstab»** 1:1, 1:2, 1:5 oder 1:10 (nur bei Front-Seiten; gesperrt für Leser und in freigegebenen Schränken). Masse in der Zeichnung sind immer echte Millimeter; das Blatt wird entsprechend grösser (bei 1:5 ist ein A3-Blatt 2100 × 1485 mm gross).
+- Im Schriftfeld steht als Dokumentart **«Front (1:5)»**. Bei A4 kommt die Verkleinerung des Drucks dazu und das Schriftfeld nennt den Gesamtmassstab, etwa «Front (1:7,1)» bei A4 und 1:5 oder «Front (1:14,1)» bei A4 und 1:10. Eine eigene Zelle für den Massstab im Schriftfeld gibt es nicht.
+- Rahmen, Pfadnummern und Zeilen erscheinen wie auf einem Stromlaufplan, im Massstab der Seite vergrössert; auf dem Papier sind sie gleich gross wie dort.
+- Beschriftungen (Kennzeichen, Beschriftungsschild), freie Texte und Linienbreiten behalten ihre Grösse **auf dem Papier** (2,5 mm Schrift); die Geräte selbst sind massstäblich.
+- Rasterpunkte zeigen das Papierraster (2,5 mm × Massstab); gerastet wird auf 2,5 mm echt. Wegzoomen endet beim eingepassten Blatt.
+
+### Werkzeuge
+
+Auf einer Front gibt es «Auswählen», **«Gehäuse»**, **«Ausschnitt»** und «Text». Verbinden und Schienen fehlen (W und S wirken nicht), ebenso die Schalter «Zeile mittig» und «Spalte mittig».
+
+- **Gehäuse:** Von Ecke zu Ecke aufziehen. Ein neues Gehäuse ist eine «Türe»; unter «Eigenschaften» lässt sich die Art auf «Montageplatte» oder «Gehäuse» stellen. Eine Türe zeigt zusätzlich eine gestrichelte Linie 10 mm innerhalb des Rands. Gewählt wird ein Gehäuse am **Rand**, damit Geräte darauf anklickbar bleiben.
+- **Ausschnitt:** Ein Klick setzt eine runde Bohrung 22,5 mm. Ziehen zieht den Ausschnitt **von der Mitte aus** auf. Unter «Eigenschaften»: Form «rund» oder «eckig», Breite und Höhe in mm (rund: Durchmesser). Freie Ausschnitte stehen für Kabeleinführungen, Displays oder Lüftungsgitter ohne Gerät.
+- Masse und Lage liegen im Raster von 2,5 mm und sind grösser als 0; ein Wert wie 601 mm wird mit Hinweis abgewiesen. Die Lage eines Gehäuses ist seine linke obere Ecke, die eines Ausschnitts seine Mitte.
+- Verschieben (Ziehen, Pfeiltasten), Entf, Strg+A und «Rückgängig» wirken wie bei anderen Elementen.
+
+### Geräte auf die Front
+
+- Links in der Auswahl steht zuoberst die Gruppe **«Gerät aus dem Schrank»**: alle Betriebsmittel des Schranks, die noch nicht auf dieser Front stehen (ohne Klemmenleisten). Daneben schlägt eine Auswahl die passende **Ansicht** vor, nach dem Symbol im Stromlaufplan: ein Leuchttaster wird «Leuchttaster», ein Not-Halt «Not-Halt», ein Drucktaster «Drucktaster flach» oder «erhaben». Ohne Vorschlag steht «kein Vorschlag»; jede andere Ansicht der Bibliothek «Front 22 mm» ist wählbar. Gerät anklicken, dann auf das Blatt klicken. Danach verschwindet es aus der Liste.
+- «Gerät aus dem Schrank» bietet nur Ansichten der Bibliothek «Front 22 mm» an. Ansichten anderer Bibliotheken (eigene, WAGO-Fronten) setzt man über die übrige Auswahl; das legt ein **neues** Betriebsmittel an. Zuordnen lässt es sich danach unter «Eigenschaften», «Betriebsmittel».
+- Die übrige Auswahl zeigt auf einer Front nur Ansichtssymbole: «Front 22 mm» zuerst und vorgewählt, dann die übrigen Ansichten (etwa die WAGO-Fronten). Gerätekästen, Klemmenblöcke und Makros fehlen hier.
+- **Bibliothek «Front 22 mm»:** Drucktaster flach, Drucktaster erhaben, Leuchttaster, Leuchtschalter rastend, Wahlschalter 2 und 3 Stellungen, Schlüsselschalter, Drehtaster, Not-Halt, Meldeleuchte, Summer. Jede Ansicht zeigt die Bohrung 22,5 mm; die Betätigungen sind **selbst gezeichnet, die Masse geschätzt** und alle Symbole ungeprüft. Not-Halt-Pilz und Stellungsmarken ragen über die Bohrung hinaus. Der Leuchtschalter unterscheidet sich vom Leuchttaster nur durch einen kleinen Bogen unten (bei 1:5 knapp erkennbar). Die Farbe von Knopf und Leuchtmelder wird nicht gezeichnet.
+- Über jedem Gerät steht das **Kennzeichen**, darunter das **Beschriftungsschild**: der Text aus dem Feld «Beschriftung» des Betriebsmittels (Eigenschaften, Angaben zum Betriebsmittel). Das Schild lässt sich nicht von Hand verschieben. Ist das Betriebsmittel gelöscht, steht nichts. WAGO-Fronten und eigene Ansichten zeigen stattdessen die gewohnte Beschriftung eines Symbols.
+- **Ein Betriebsmittel steht höchstens einmal auf einer Front.** Ein zweites Mal wird abgewiesen («Das Betriebsmittel steht schon auf dieser Seite.»), auch beim Zuordnen; die Auswahl «Betriebsmittel» bietet auf einer Front nichts an, was schon dort steht. Auf mehreren Fronten darf dasselbe Gerät stehen.
+- Ein Gerät, das nur auf der Front steht (etwa ein Summer ohne Plan), ist kein Fehler. Es erhält sein Kennzeichen nach Seite und Pfad der Front.
+
+### Kopieren und Einfügen
+
+- Strg+V auf einer Front nimmt aus der Zwischenablage nur Ansichten und freie Texte, je Betriebsmittel eine Ansicht. Eine eingefügte Ansicht wird ein **neues** Betriebsmittel. Enthält die Zwischenablage nichts davon (etwa einen kopierten Stromlaufplan), erscheint der Hinweis «Auf einer Front stehen nur Ansichtssymbole.» und nichts geschieht.
+- **Gehäuse und Ausschnitte werden nicht kopiert.**
+
+### Auswertung und PDF
+
+- Die Front ist **nie die Hauptdarstellung** eines Geräts: Verweise, Kontaktspiegel, Schnellsuche und Neunummerierung richten sich nach dem Stromlaufplan. Auf der Front stehen keine Querverweise.
+- Stückliste und Auswertungen zählen Betriebsmittel, nicht Darstellungen: Ein Gerät auf Plan und Front zählt einmal.
+- Das **Symbolverzeichnis** führt die Ansichten von Front-Seiten nicht auf.
+- Im PDF bilden die Fronten einen eigenen Teil **«Fronten»** nach den Stromlaufplänen; im Drucken-Dialog standardmässig an und abwählbar. Das Inhaltsverzeichnis nennt als Art «Front». Massstabsgetreu drucken mit «Tatsächliche Grösse»; das Kontrollmass misst auch auf einem Front-Blatt 100 mm.
+- Im Vergleich der Versionsstände erscheinen Gehäuse und Ausschnitte als Objekte («Türe», «Ausschnitt rund»), eine grafische Gegenüberstellung der Front-Seiten gibt es nicht.
+
+### Ältere Programmstände
+
+Ein Programmstand vor dieser Funktion zeigt eine Front-Seite nicht im Baum und meldet sie in den Prüfungen als «Seite mit ungültigen Daten». Die Daten bleiben erhalten. Er kann für eine neue Seite desselben Schranks die Nummer der Front erneut vorschlagen. Alle Beteiligten sollten darum neu laden.
+
 ## Dokumentation und Drucken
 
 - «Projektdaten»: Angaben für Deckblatt und Schriftfeld, Logo, Revisionen, Farbtabelle, Schriftfeldvorlage.
@@ -178,6 +227,7 @@ Unter «Projektdaten», Abschnitt **Farben** (nur im Bereich «Ganzes Projekt»)
 - «Legenden»: Schrank und Legende wählen, Angaben direkt in der Tabelle ergänzen, Spalten anpassen, als PDF oder CSV ausgeben.
 - «Listen»: Stückliste und Kabelliste.
 - Das Blatt **Farben** führt in der Dokumentation jedes Schranks alle Einträge der Farbtabelle mit Kürzel, Farbmuster und Nutzung (Blätter F1, F2, …, nach der Stückliste). Bei leerer Tabelle entfällt es; schwarzweiss steht anstelle des Musters das Kürzel.
+- Front-Seiten bilden den Teil «Fronten» nach den Stromlaufplänen (siehe «Front»).
 - «Drucken / PDF»: Schränke und Bestandteile wählen. Massstabsgetreu mit «Tatsächliche Grösse» (100 %) drucken. A4-Seiten werden auf A3-grosser Fläche gezeichnet und im PDF auf rund 71 % verkleinert gedruckt; das Kontrollmass von 100 mm bleibt dabei massstabsgetreu und misst auf dem Papier 100 mm.
 
 ## Zusammenarbeit
@@ -230,7 +280,7 @@ Bearbeiter und Admin können je Schrank einen Link ausstellen (Prüfung, beim Sc
 - **Sicherungsgruppe (`3×1P`):** drei einpolige LS ohne Schaltverbindung, ein Betriebsmittel mit einem Kennzeichen und einer Charakteristik. Der Neutralleitertrenner wird von Hand geschaltet und ist darum nicht mit den Polen verbunden.
 - **Kacheln oder Liste:** umschaltbar, je Browser gemerkt. Kürzt eine Kachel den Namen, erscheint er beim Überfahren vollständig; auf Touchgeräten zeigt ihn die Liste.
 - **Zuletzt verwendet:** die sechs zuletzt gesetzten Symbole, je Browser. Symbole aus Serverbibliotheken erscheinen hier in der Fassung, die das Projekt bereits verwendet.
-- Eingebaut: Grundbibliothek, KNX, Loxone, DMX4ALL, Waveshare, Siemens LOGO!, WAGO 750, Netzteile und Zähler. **Alle Darstellungen sind fachlich ungeprüft.**
+- Eingebaut: Grundbibliothek, KNX, Loxone, DMX4ALL, Waveshare, Siemens LOGO!, WAGO 750, Netzteile und Zähler, Front 22 mm (nur Ansichten für Front-Seiten, siehe «Front»). **Alle Darstellungen sind fachlich ungeprüft.**
 - **Loxone:** Anschlüsse aus den Datenblättern abgelesen, **nicht gegengeprüft**. Beim ausgewählten Symbol steht unter «Quelle» die Artikelnummer des Datenblatts und wie sicher die Angaben sind. «Nach Aderfarbe oder Foto» heisst: Im Datenblatt stehen keine Klemmennamen. Vor dem Verdrahten mit dem Datenblatt vergleichen. `.1`/`.2` und `+`/`-` unterscheiden zwei Klemmen eines Paars. Funk- und Steckergeräte haben keine Anschlüsse. Gezeichnet sind die Geräte nach dem Loxone-Muster: gestrichelter Rahmen, Kennzeichen und Name links oben, rechts ein Pfeilschild mit der Funktion (Miniserver, Relay, KNX, Tree …), farbige Balken über zusammengehörigen Klemmen (grün Versorgung, Tree und Digitaleingänge, blau Link, rot Relais, grau Analog und LAN, schwarz Busse) mit Gruppennamen und ein Schliesser-Zeichen zwischen den beiden Klemmen jedes Relaisausgangs. Auch die Lage der Anschlüsse folgt dem Muster (Namen unverändert). Bereits gesetzte Loxone-Symbole behalten Aussehen und Anschlusslage; neu gesetzte (Version 3) zeichnen nach dem Muster. Wird ein Gerät auf Version 3 umgestellt, sind die Leitungen an verschobenen Anschlüssen neu zu ziehen. Seit Version 5 sind alle Loxone-Kästen gleich hoch (40 mm), damit nebeneinander gesetzte Geräte oben und unten bündig stehen; bei Geräten ohne Relaisausgänge liegen die Anschlüsse dadurch oben 2,5 mm höher und unten 5 mm tiefer.
 - **Netzteile und Zähler:** ein Symbol je Typ (Weidmüller PRO MAX, MAX3, TOP1 bis TOP3, Pulse, Eastron SDM630, Shelly Pro 3EM), Anschlüsse **nicht gegengeprüft**. Beim SDM630 stehen die Klemmennummern 1 bis 8; welcher Aussenleiter wo liegt, hängt vom Netz ab. `P1` und `P2` an den Impulsausgängen sind eigene Namen.
 - **DMX4ALL:** ein Symbol je Produkt, Anschlüsse **nicht gegengeprüft**. Liegen DMX IN und DMX OUT an denselben Klemmen, stehen sie einmal. Relaisklemmen (`1.1`, `1.2`, beim Wechsler `1.3`) und die Vorsätze `IN`, `THRU`, `OUT1` bei Splittern sind eigene Namen; die Quelle am Symbol vermerkt es. Für den PixxSplitter DR8 fehlt das Handbuch, er hat keine Anschlüsse.

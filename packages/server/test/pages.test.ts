@@ -56,6 +56,41 @@ describe('Schrank- und Seitendokumente', () => {
     const copy = await ctx.app.collab.snapshot(`p/${imported.json.id as string}/page/${d.page}`);
     expect(S.readPage(copy).connections.size).toBe(1);
   });
+  it('Leser legen auf einer Front-Seite auch mit manipuliertem Client kein Gehäuse und keinen Ausschnitt an; Bearbeiter schon', async () => {
+    const p = await project(ctx);
+    const index = p.admin.open(p.id);
+    await until(() => index.state.synced);
+    const plant = S.createPlant(index.doc, cmd, { tag: '=A1', name: '' }).id;
+    const location = S.createLocation(index.doc, cmd, { plantId: plant, tag: '+S1', name: '' }).id;
+    const page = S.createPage(index.doc, cmd, { locationId: location, name: 'Front', type: 'front' }).id;
+    const name = `p/${p.id}/page/${page}`;
+    const owner = p.admin.open(p.id, new Y.Doc(), name);
+    await until(() => owner.state.synced);
+    S.createPanel(owner.doc, cmd, { pos: [0, 0], w: 60000, h: 90000, kind: 'door' });
+    const stored = async () => S.readPage(await ctx.app.collab.snapshot(name));
+    await until(async () => (await stored()).panels.size === 1);
+    expect(S.readIndex(await ctx.app.collab.snapshot(S.indexDocName(p.id))).pages.get(page)?.type).toBe('front');
+
+    // Der Provider prüft keine Rechte: Er sendet wie ein manipulierter Client, vor und nach dem Sync.
+    const prepared = new Y.Doc();
+    S.createCutout(prepared, cmd, { pos: [5000, 5000], w: 2250, h: 2250, shape: 'round' });
+    const reader = (await p.member('reader')).open(p.id, prepared, name);
+    await until(() => S.readPage(reader.doc).panels.size === 1);
+    S.createPanel(reader.doc, cmd, { pos: [70000, 0], w: 10000, h: 10000, kind: 'plate' });
+    S.createCutout(reader.doc, cmd, { pos: [10000, 10000], w: 2250, h: 2250, shape: 'round' });
+    reader.doc.getMap('panels').clear();
+    await pause(500);
+    const afterReader = await stored();
+    expect([afterReader.panels.size, afterReader.cutouts.size]).toEqual([1, 0]);
+    expect(S.readPage(owner.doc).cutouts.size).toBe(0);
+
+    const editor = (await p.member('editor')).open(p.id, new Y.Doc(), name);
+    await until(() => editor.state.synced && S.readPage(editor.doc).panels.size === 1);
+    S.createPanel(editor.doc, cmd, { pos: [70000, 0], w: 10000, h: 10000, kind: 'plate' });
+    S.createCutout(editor.doc, cmd, { pos: [10000, 10000], w: 2250, h: 2250, shape: 'round' });
+    await until(async () => { const s = await stored(); return s.panels.size === 2 && s.cutouts.size === 1; });
+    reader.close(); editor.close(); owner.close(); index.close();
+  });
   it('protokolliert Änderungen auf Seiten', async () => {
     const d = await drawn();
     await until(async () => (await ctx.db.selectFrom('change_log').select('doc_name').where('project_id', '=', d.p.id).execute()).some((r) => r.doc_name.includes('/page/')));

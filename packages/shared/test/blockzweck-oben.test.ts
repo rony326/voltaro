@@ -17,7 +17,7 @@ const setup = () => {
 describe('Verwendungszweck des Blocks oben oder unten', () => {
   it('liest Version 13 unverändert: Der Text bleibt unten samt Verschiebung', () => {
     const { docs } = S.readProjectFile(new Uint8Array(fs.readFileSync(new URL('./fixtures/v13.voltaro', import.meta.url))));
-    expect([S.SCHEMA_VERSION, S.MIN_CLIENT_SCHEMA, S.readIndex(docs.index).schemaVersion]).toEqual([14, 6, 14]);
+    expect([S.SCHEMA_VERSION, S.MIN_CLIENT_SCHEMA, S.readIndex(docs.index).schemaVersion]).toEqual([15, 6, 15]);
     const boxes = [...docs.pages.values()].flatMap((d) => [...S.readPage(d).placements.values()]);
     expect(boxes.map((b) => b.blockPurposeAt)).toEqual([undefined, undefined]);
     expect(boxes.flatMap((b) => (b.labels?.purpose ? [b.labels.purpose] : []))).toEqual([[100, 200]]);

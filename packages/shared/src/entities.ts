@@ -4,7 +4,7 @@ import { mvEntrySchema } from './mv';
 /** Raster 2,5 mm. Alle Koordinaten sind ganze Zahlen in 1/100 mm. */
 export const GRID = 250;
 
-export const PAGE_TYPES = ['schematic', 'terminals', 'cover', 'toc', 'parts', 'cables'] as const;
+export const PAGE_TYPES = ['schematic', 'terminals', 'cover', 'toc', 'parts', 'cables', 'front'] as const;
 export const PAGE_FORMATS = ['A3L', 'A4P', 'A4L'] as const;
 export type PageType = (typeof PAGE_TYPES)[number];
 export type PageFormat = (typeof PAGE_FORMATS)[number];
@@ -16,6 +16,12 @@ export type ProjectFormat = (typeof PROJECT_FORMATS)[number];
  * gespeichertes Blatt bleibt A4 hoch, sonst läge sein unterer Teil ausserhalb der Zeichenfläche.
  */
 export const sheetFormat = (stored: PageFormat, project: ProjectFormat | null): PageFormat => (project && stored !== 'A4P' ? project : stored);
+
+/** Massstäbe einer Frontseite, als Nenner: 5 heisst 1:5. */
+export const PAGE_SCALES = [1, 2, 5, 10] as const;
+export type PageScale = (typeof PAGE_SCALES)[number];
+/** Fehlender oder ungültiger Massstab gilt als 1:1. */
+export const readPageScale = (value: unknown): PageScale => ((PAGE_SCALES as readonly unknown[]).includes(value) ? (value as PageScale) : 1);
 
 export const coord = z.number().int().min(-1_000_000).max(1_000_000);
 export const point = z.tuple([coord, coord]);
@@ -30,6 +36,14 @@ export const rowCountValue = z.number().int().min(0).max(10);
 
 const deletedAt = z.number().nullish();
 const order = z.string().min(1).max(200);
+/** Breite oder Höhe eines Gehäuses oder Ausschnitts in 1/100 mm. */
+const size = z.number().int().min(250).max(1_000_000);
+
+/** Fläche einer Schrankfront: Montageplatte, Tür oder Gehäuse. */
+export const PANEL_KINDS = ['plate', 'door', 'enclosure'] as const;
+export type PanelKind = (typeof PANEL_KINDS)[number];
+export const CUTOUT_SHAPES = ['round', 'rect'] as const;
+export type CutoutShape = (typeof CUTOUT_SHAPES)[number];
 
 export const LINE_STYLES = ['solid', 'dash', 'dashdot'] as const;
 export const TAP_STYLES = ['dot', 'loop'] as const;
@@ -62,7 +76,8 @@ export const KINDS = {
     doc: 'index', mv: ['tag', 'name', ...SITE_FIELDS],
     plain: z.looseObject({ order, deletedAt, plantId: z.uuid(), numberFormat: z.string().max(60).nullish(), numberStart: z.number().int().min(0).nullish(), pathsA3L: pathCountValue.nullish(), pathsA4P: pathCountValue.nullish(), pathsA4L: pathCountValue.nullish(), rowsA3L: rowCountValue.nullish(), rowsA4P: rowCountValue.nullish(), rowsA4L: rowCountValue.nullish() }),
   },
-  pages: { doc: 'index', mv: ['number', 'name'], plain: z.looseObject({ order, deletedAt, locationId: z.uuid(), type: z.enum(PAGE_TYPES), format: z.enum(PAGE_FORMATS) }) },
+  /** `scale`: Massstab einer Frontseite (`PAGE_SCALES`, sonst beim Lesen 1). */
+  pages: { doc: 'index', mv: ['number', 'name'], plain: z.looseObject({ order, deletedAt, locationId: z.uuid(), type: z.enum(PAGE_TYPES), format: z.enum(PAGE_FORMATS), scale: z.number().int().nullish() }) },
   /** `color`: `#rrggbb`, sonst beim Lesen übergangen. `colorId` verweist auf die Farbtabelle. */
   potentials: { doc: 'index', mv: ['name'], plain: z.looseObject({ order, deletedAt, style: z.enum(LINE_STYLES).nullish(), tap: z.enum(TAP_STYLES).nullish(), color: z.string().max(20).nullish(), colorId: z.uuid().nullish() }) },
   /** Farbtabelle: `color`, `color2` als `#rrggbb`, sonst beim Lesen übergangen. */
@@ -104,6 +119,10 @@ export const KINDS = {
     plain: z.looseObject({ potentialId: z.uuid().nullish(), coreId: z.uuid().nullish(), deletedAt, a: endpoint, b: endpoint, via: z.array(point).max(200), color: z.string().max(20), crossSection: z.string().max(20), splitFrom: z.uuid().nullish(), lineColor: z.string().max(20).nullish(), colorId: z.uuid().nullish(), join: z.string().max(20).nullish(), origin: z.string().max(64).nullish(), routed: z.enum(['auto']).nullish() }),
   },
   texts: { doc: 'page', mv: [], plain: z.looseObject({ deletedAt, pos: point, text: z.string().max(500), size: z.number().int().min(100).max(2000) }) },
+  /** Flächen einer Frontseite; `pos` ist die linke obere Ecke. */
+  panels: { doc: 'page', mv: [], plain: z.looseObject({ deletedAt, pos: point, w: size, h: size, kind: z.enum(PANEL_KINDS) }) },
+  /** Ausschnitte in einer Fläche der Frontseite. */
+  cutouts: { doc: 'page', mv: [], plain: z.looseObject({ deletedAt, pos: point, shape: z.enum(CUTOUT_SHAPES), w: size, h: size }) },
 } as const;
 
 export type EntityKind = keyof typeof KINDS;

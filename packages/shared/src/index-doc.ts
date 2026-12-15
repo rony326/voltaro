@@ -1,9 +1,9 @@
 import * as Y from 'yjs';
-import { isLazyField, KINDS, readColor, ENTITY_KINDS, mvFields, plainFields, PROJECT_FORMATS, sheetFormat, type EntityKind, type LineStyle, type PageFormat, type PageType, type ProjectFormat, type TapStyle } from './entities';
+import { isLazyField, KINDS, readColor, ENTITY_KINDS, mvFields, plainFields, PROJECT_FORMATS, readPageScale, sheetFormat, type EntityKind, type LineStyle, type PageFormat, type PageScale, type PageType, type ProjectFormat, type TapStyle } from './entities';
 import { isId, type Id } from './ids';
 import { flatEntries, resolveMv, type MvValue } from './mv';
 
-export const SCHEMA_VERSION = 14;
+export const SCHEMA_VERSION = 15;
 /**
  * Ältester Programmstand, der sich verbinden darf. Wird nur bei einer brechenden Änderung erhöht; dann müssen
  * auch die lokalen Speichernamen getrennt werden, damit alte Offline-Daten nicht eingespielt werden.
@@ -29,6 +29,8 @@ export interface Page {
   format: PageFormat;
   /** Format, wie es an der Seite gespeichert ist. */
   storedFormat: PageFormat;
+  /** Massstab (Nenner) einer Frontseite; ohne gültige Angabe 1. */
+  scale: PageScale;
 }
 export interface Potential { kind: 'potentials'; id: Id; name: MvValue; order: string; deleted: boolean; style: LineStyle; tap: TapStyle; color: string | null; colorId: Id | null }
 /** Eintrag der Farbtabelle. Ein ungültiger Farbwert wird übergangen: `color` ist dann leer, `color2` null. */
@@ -119,6 +121,7 @@ export function readIndex(doc: Y.Doc): ProjectIndex {
         result.pages.set(id, {
           kind, ...common, locationId: plain.locationId as Id, number: mv('number'), name: mv('name'),
           type: plain.type as PageType, format: sheetFormat(plain.format as PageFormat, fixed), storedFormat: plain.format as PageFormat,
+          scale: readPageScale(plain.scale),
         });
     }
   }

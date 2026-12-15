@@ -61,6 +61,13 @@ describe('Projektdatei', () => {
     expect(S.readIndex(docs.index).railSets.size).toBe(0);
     for (const doc of docs.pages.values()) expect([S.readPage(doc).invalid, S.readPage(doc).rails.size]).toEqual([[], 0]);
   });
+  it('hebt Version 14 auf die aktuelle Version 15', () => {
+    const { docs } = S.readProjectFile(new Uint8Array(fs.readFileSync(new URL('./fixtures/v14.voltaro', import.meta.url))));
+    const index = S.readIndex(docs.index);
+    expect([S.SCHEMA_VERSION, index.schemaVersion, index.invalid]).toEqual([15, 15, []]);
+    expect(S.migrate({}, 14)).toEqual({});
+    for (const doc of docs.pages.values()) expect(S.readPage(doc).invalid).toEqual([]);
+  });
   it('prüft Schienensätze', () => {
     const plain = (entries: unknown[]) => S.KINDS.railSets.plain.safeParse({ order: 'a0', entries }).success;
     expect(plain([{ name: 'L1', style: 'solid', tap: 'dot' }])).toBe(true);

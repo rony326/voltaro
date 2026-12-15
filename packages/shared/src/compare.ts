@@ -6,7 +6,7 @@ import { entityMap, mvSource, readIndex, type ProjectIndex } from './index-doc';
 import { resolveMv } from './mv';
 import { emptyPage, LABEL_FIELD, pathCount, readDevices, readLabels, rowCount, readPage, type PageModel } from './page';
 import type { ProjectDocs } from './project-file';
-import { labelOffset, T } from './texts';
+import { KIND_NAMES, labelOffset, T } from './texts';
 import { extractPage, resolveProject, type Project, type ProjectDevice, type ProjectTerminal } from './refs';
 import { pageShapes } from './scene';
 import { readWireCodes } from './wire-colors';
@@ -106,6 +106,7 @@ function describe(state: ProjectState, kind: EntityKind, id: Id, pageId: Id | un
   };
   let text = 'Element';
   if (kind === 'placements') text = element(id);
+  if (kind === 'panels' || kind === 'cutouts') text = KIND_NAMES[kind];
   if (kind === 'texts') text = `«${model?.texts.get(id)?.text ?? ''}»`;
   if (kind === 'rails') text = `Schiene ${index.potentials.get(model?.rails.get(id)?.potentialId ?? '')?.name.value ?? ''}`.trim();
   if (kind === 'connections') {
@@ -128,7 +129,7 @@ function structure(before: ProjectDocs, after: ProjectDocs, a: ProjectState, b: 
   const index: [ProjectIndex, ProjectIndex] = [a.index, b.index];
   const left = places(before, index, location), right = places(after, index, location);
   // Verbindungspunkte tragen nur ihre Lage; sie erscheinen im grafischen Vergleich.
-  const kinds: EntityKind[] = ['plants', 'locations', 'pages', 'devices', 'terminals', 'placements', 'connections', 'texts', 'rails', 'potentials', 'cables', 'cores', 'railSets', 'wireColors'];
+  const kinds: EntityKind[] = ['plants', 'locations', 'pages', 'devices', 'terminals', 'placements', 'connections', 'texts', 'rails', 'panels', 'cutouts', 'potentials', 'cables', 'cores', 'railSets', 'wireColors'];
   for (const kind of kinds) {
     if (location && ['plants', 'potentials', 'cables', 'cores', 'railSets', 'wireColors'].includes(kind)) continue;
     const old = collect(kind, left.list(kind)), now = collect(kind, right.list(kind));

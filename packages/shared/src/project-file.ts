@@ -51,6 +51,9 @@ export const MIGRATIONS: Record<number, Migration> = {
   // Version 14 ergänzt die Lage des Verwendungszwecks eines Klemmenblocks (`placements.blockPurposeAt`); ältere Stände
   // behalten das Feld und zeichnen den Text unter dem Block.
   13: (files) => files,
+  // Version 15 ergänzt die Seitenart `front`, `pages.scale`, `panels` und `cutouts`; ältere Programmstände lassen
+  // unbekannte Seitenarten vermutlich aus.
+  14: (files) => files,
 };
 
 export class ProjectFileError extends Error {}

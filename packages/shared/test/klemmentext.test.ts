@@ -19,8 +19,8 @@ describe('Lage des Verwendungszwecks an der Klemme, Schemaversion 13', () => {
   it('liest Version 12 unverändert: Der Zweck bleibt rechts, verschobene Texte bleiben verschoben', () => {
     const { docs } = S.readProjectFile(new Uint8Array(fs.readFileSync(new URL('./fixtures/v12.voltaro', import.meta.url))));
     const index = S.readIndex(docs.index);
-    expect([index.invalid, index.schemaVersion]).toEqual([[], 14]);
-    expect([S.SCHEMA_VERSION, S.MIN_CLIENT_SCHEMA]).toEqual([14, 6]);
+    expect([index.invalid, index.schemaVersion]).toEqual([[], 15]);
+    expect([S.SCHEMA_VERSION, S.MIN_CLIENT_SCHEMA]).toEqual([15, 6]);
     const placements = [...docs.pages.values()].flatMap((d) => [...S.readPage(d).placements.values()]);
     expect(placements.filter((x) => x.terminalId)).toHaveLength(3);
     expect(placements.every((x) => x.purposeAt === undefined)).toBe(true);

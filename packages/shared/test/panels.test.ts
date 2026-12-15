@@ -88,28 +88,30 @@ describe('Ausschnitte', () => {
 
 describe('Geräte der Front', () => {
   const symbol = 'front22-view:drucktaster-flach@1';
+  const locationId = S.newId();
 
   it('steht je Seite nur einmal', () => {
     const { doc, model } = front();
     const first = S.newId(), second = S.newId();
-    const { id, applied } = S.placeFrontDevice(doc, A, { symbol, deviceId: first, pos: [5000, 2500] });
-    expect(model().placements.get(id)).toMatchObject({ symbol, deviceId: first, pos: [5000, 2500], rot: 0, mirror: false });
-    expect(() => S.placeFrontDevice(doc, A, { symbol, deviceId: first, pos: [10000, 2500] })).toThrow('Das Betriebsmittel steht schon auf dieser Seite.');
-    S.placeFrontDevice(doc, A, { symbol, deviceId: second, pos: [10000, 2500] });
+    const { id, applied } = S.placeFrontDevice(doc, A, { symbol, deviceId: first, locationId, pos: [5000, 2500] });
+    expect(model().placements.get(id)).toMatchObject({ symbol, deviceId: first, locationId, pos: [5000, 2500], rot: 0, mirror: false });
+    expect(() => S.placeFrontDevice(doc, A, { symbol, deviceId: first, locationId, pos: [10000, 2500] })).toThrow('Das Betriebsmittel steht schon auf dieser Seite.');
+    S.placeFrontDevice(doc, A, { symbol, deviceId: second, locationId, pos: [10000, 2500] });
     expect(model().placements.size).toBe(2);
     // Eine gelöschte Darstellung sperrt das Betriebsmittel nicht.
     S.undoCommand(A, applied);
-    S.placeFrontDevice(doc, A, { symbol, deviceId: first, pos: [5000, 2500] });
+    S.placeFrontDevice(doc, A, { symbol, deviceId: first, locationId, pos: [5000, 2500] });
     expect(model().placements.size).toBe(2);
   });
 
   it('nimmt nur Ansichtssymbole im Raster an', () => {
     const { doc } = front();
-    const place = (more: Partial<{ symbol: string; deviceId: S.Id; pos: S.Pt }>) => () => S.placeFrontDevice(doc, A, { symbol, deviceId: S.newId(), pos: [0, 0], ...more });
+    const place = (more: Partial<{ symbol: string; deviceId: S.Id; locationId: S.Id; pos: S.Pt }>) => () => S.placeFrontDevice(doc, A, { symbol, deviceId: S.newId(), locationId, pos: [0, 0], ...more });
     for (const key of ['basis:schliesser@1', 'basis:klemme@1', 'qet-coil:x@1']) expect(place({ symbol: key }), key).toThrow('Auf eine Front gehören nur Ansichtssymbole.');
     expect(place({ symbol: 'front22-view:drucktaster-flach' })).toThrow('Ungültige Darstellung');
     expect(place({ pos: [100, 0] })).toThrow('Ungültige Darstellung');
     expect(place({ deviceId: 'x' })).toThrow('Ungültige Darstellung');
+    expect(place({ locationId: 'x' })).toThrow('Ungültige Darstellung');
     expect(doc.getMap('placements').size).toBe(0);
   });
 });

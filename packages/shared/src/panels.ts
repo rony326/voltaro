@@ -19,7 +19,7 @@ function checked<T extends { pos: Pt; w: number; h: number }>(kind: Area, area: 
   return area;
 }
 
-function create(doc: Y.Doc, ctx: CommandContext, kind: Area, label: string, plain: Record<string, unknown>): CreateResult {
+function create(doc: Y.Doc, ctx: CommandContext, kind: Area | 'placements', label: string, plain: Record<string, unknown>): CreateResult {
   let id = '';
   const applied = run(doc, ctx, label, (r) => { id = r.create(kind, plain); });
   return { id, applied };
@@ -53,15 +53,13 @@ export const resizeCutout = (doc: Y.Doc, ctx: CommandContext, id: Id, w: number,
 export const removeCutouts = (doc: Y.Doc, ctx: CommandContext, ids: Id[]) => remove(doc, ctx, 'cutouts', ids);
 
 /**
- * Setzt ein Betriebsmittel auf die Front. `symbol` ist der Schlüssel `id@version` eines Ansichtssymbols; dieses im
+ * Setzt ein Betriebsmittel auf die Front; `locationId` ist dessen Schrank. `symbol` ist der Schlüssel `id@version` eines Ansichtssymbols; dieses im
  * Indexdokument einzufrieren ist Sache des Aufrufers.
  */
-export function placeFrontDevice(doc: Y.Doc, ctx: CommandContext, { symbol, deviceId, pos }: { symbol: string; deviceId: Id; pos: Pt }): CreateResult {
+export function placeFrontDevice(doc: Y.Doc, ctx: CommandContext, { symbol, deviceId, locationId, pos }: { symbol: string; deviceId: Id; locationId: Id; pos: Pt }): CreateResult {
   if (keyFunction(symbol) !== 'view') throw new Error('Auf eine Front gehören nur Ansichtssymbole.');
-  const plain = { pos, rot: 0, mirror: false, symbol, deviceId };
+  const plain = { pos, rot: 0, mirror: false, symbol, deviceId, locationId };
   if (!/@\d+$/.test(symbol) || !onGrid(pos) || !KINDS.placements.plain.safeParse(plain).success) throw new Error('Ungültige Darstellung: Die Lage muss im Raster liegen.');
   if ([...readPage(doc).placements.values()].some((p) => p.deviceId === deviceId)) throw new Error('Das Betriebsmittel steht schon auf dieser Seite.');
-  let id = '';
-  const applied = run(doc, ctx, 'Gerät platzieren', (r) => { id = r.create('placements', plain); });
-  return { id, applied };
+  return create(doc, ctx, 'placements', 'Gerät platzieren', plain);
 }

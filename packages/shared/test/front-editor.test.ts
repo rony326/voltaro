@@ -106,3 +106,43 @@ describe('Einfügen auf einer Front-Seite', () => {
     expect(new Set(ids).size).toBe(2);
   });
 });
+
+describe('Ein Betriebsmittel steht höchstens einmal auf einer Front', () => {
+  const view = (name: string) => S.FRONT22.find((s) => s.id === `front22-view:${name}`)!;
+  function setup() {
+    const p = plant();
+    const plan = p.page(p.s1, '1');
+    const a = plan.place('notaus-oe', 100, 100), b = plan.place('taster-s', 200, 100);
+    const id = S.createPage(p.index, A, { locationId: p.s1.id, name: 'Tür', number: '20', type: 'front' }).id;
+    const doc = new Y.Doc();
+    const put = (name: string, deviceId: S.Id, x: number) => S.placeFrontDevice(doc, A, { symbol: S.freezeSymbol(p.index, view(name)), deviceId, locationId: p.s1.id, pos: [x, 10000] }).id;
+    const device = (placement: string) => plan.model().placements.get(placement)!.deviceId!;
+    return { p, plan, doc, id, put, device: { a: device(a), b: device(b) } };
+  }
+
+  it('Zuordnen eines Betriebsmittels, das schon auf der Seite steht, wird abgewiesen', () => {
+    const { p, doc, put, device } = setup();
+    put('notaus', device.a, 10000);
+    const other = put('drucktaster-flach', device.b, 20000);
+    expect(() => S.assignToDevice(doc, A, p.project(), other, device.a, p.s1.id)).toThrow('Das Betriebsmittel steht schon auf dieser Seite.');
+    expect(S.readPage(doc).placements.get(other)!.deviceId).toBe(device.b);
+  });
+
+  it('im Stromlaufplan bleibt Zuordnen wie bisher (Kontakt und Spule auf einer Seite)', () => {
+    const { p, plan, device } = setup();
+    const contact = plan.place('schliesser', 300, 100);
+    S.assignToDevice(plan.doc, A, p.project(), contact, device.a, p.s1.id);
+    expect(plan.model().placements.get(contact)!.deviceId).toBe(device.a);
+  });
+
+  it('zwei Ansichten eines Betriebsmittels im Ausschnitt: auf der Front nur eine', () => {
+    const { p, doc, id } = setup();
+    const fragment = S.symbolFragment(view('notaus'));
+    const first = fragment.placements[0]!;
+    const twice: S.Fragment = { ...fragment, placements: [{ ...first, device: 'x' }, { ...first, ref: 'second', pos: [5000, 0], device: 'x' }] };
+    expect(S.frontFragment(twice)!.placements).toHaveLength(1);
+    expect(() => S.insertFragment({ indexDoc: p.index, locationDoc: p.s1.doc, pageDoc: doc, locationId: p.s1.id, pageId: id }, A, twice, [0, 0])).toThrow(S.T.frontOnlyViews);
+    S.insertFragment({ indexDoc: p.index, locationDoc: p.s1.doc, pageDoc: doc, locationId: p.s1.id, pageId: id }, A, S.frontFragment(twice)!, [10000, 10000]);
+    expect(S.readPage(doc).placements.size).toBe(1);
+  });
+});

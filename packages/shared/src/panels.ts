@@ -8,6 +8,8 @@ import { readPage, type Cutout, type Panel } from './page';
 import { keyFunction } from './symbols';
 
 type Area = 'panels' | 'cutouts';
+/** Ein Betriebsmittel steht höchstens einmal auf einer Front. */
+export const ALREADY_ON_PAGE = 'Das Betriebsmittel steht schon auf dieser Seite.';
 const INVALID: Record<Area, string> = {
   panels: 'Ungültiges Gehäuse: Lage und Mass müssen im Raster liegen.',
   cutouts: 'Ungültiger Ausschnitt: Lage und Mass müssen im Raster liegen.',
@@ -61,6 +63,6 @@ export function placeFrontDevice(doc: Y.Doc, ctx: CommandContext, { symbol, devi
   if (keyFunction(symbol) !== 'view') throw new Error('Auf eine Front gehören nur Ansichtssymbole.');
   const plain = { pos, rot: 0, mirror: false, symbol, deviceId, locationId };
   if (!/@\d+$/.test(symbol) || !onGrid(pos) || !KINDS.placements.plain.safeParse(plain).success) throw new Error('Ungültige Darstellung: Die Lage muss im Raster liegen.');
-  if ([...readPage(doc).placements.values()].some((p) => p.deviceId === deviceId)) throw new Error('Das Betriebsmittel steht schon auf dieser Seite.');
+  if ([...readPage(doc).placements.values()].some((p) => p.deviceId === deviceId)) throw new Error(ALREADY_ON_PAGE);
   return create(doc, ctx, 'placements', 'Gerät platzieren', plain);
 }

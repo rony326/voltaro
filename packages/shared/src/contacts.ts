@@ -5,6 +5,8 @@ import type { Id } from './ids';
 import { flatEntries, resolveMv } from './mv';
 import { readPage, type PageModel } from './page';
 import type { Located, Project } from './refs';
+import { ALREADY_ON_PAGE } from './panels';
+import { keyFunction } from './symbols';
 import { channelContactKey, chosenChannel, isChannelContactKey, keyOfChannel, type Channel } from './channels';
 
 /**
@@ -83,6 +85,11 @@ export function assignContactNames(pageDoc: Y.Doc, ctx: CommandContext, placemen
 /** Ordnet eine Darstellung einem Gerät zu; ein Kontakt erhält dabei im selben Schritt seine Anschlussnummern. */
 export function assignToDevice(pageDoc: Y.Doc, ctx: CommandContext, project: Project, placementId: Id, deviceId: Id, locationId: Id): AppliedCommand {
   const symbol = entityMap(pageDoc, 'placements').get(placementId)?.get('symbol');
+  // Auf einer Front steht ein Betriebsmittel höchstens einmal (wie `placeFrontDevice`). Ist die Darstellung noch nicht ausgewertet,
+  // gilt eine Ansicht als Frontgerät.
+  const located = project.placements.get(placementId);
+  const front = located ? project.index.pages.get(located.pageId)?.type === 'front' : typeof symbol === 'string' && keyFunction(symbol) === 'view';
+  if (front && [...readPage(pageDoc).placements.values()].some((p) => p.id !== placementId && p.deviceId === deviceId)) throw new Error(ALREADY_ON_PAGE);
   const names = typeof symbol === 'string' && contactDigits(symbol) ? contactNamesFor(project, deviceId, placementId, symbol, readPage(pageDoc)) : null;
   return combine('Betriebsmittel zuordnen',
     setPlain(pageDoc, ctx, { kind: 'placements', id: placementId, field: 'deviceId' }, deviceId),

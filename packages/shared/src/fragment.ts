@@ -135,7 +135,15 @@ export const jackStrips = (project: { byDevice: Iterable<[Id, { placement: { s: 
  * Schemasymbole und Klemmen fallen weg; `null`, wenn nichts bleibt.
  */
 export function frontFragment(fragment: Fragment): Fragment | null {
-  const placements = fragment.placements.filter((p) => keyFunction(p.symbol) === 'view');
+  // Je Betriebsmittel nur die erste Ansicht: Auf einer Front steht es höchstens einmal.
+  const seen = new Set<string>();
+  const placements = fragment.placements.filter((p) => {
+    if (keyFunction(p.symbol) !== 'view') return false;
+    if (!p.device) return true;
+    if (seen.has(p.device)) return false;
+    seen.add(p.device);
+    return true;
+  });
   if (!placements.length && !fragment.texts.length) return null;
   const used = new Set(placements.map((p) => p.symbol));
   const devices = new Set(placements.flatMap((p) => (p.device ? [p.device] : [])));

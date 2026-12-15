@@ -120,6 +120,12 @@ test('Front-Seite: Gehäuse, Ausschnitt, Gerät aus dem Schrank, Massstab; Leser
   await a.keyboard.press('Escape');
   await expect(canvas(a).locator('[data-kind="placement"] text', { hasText: tag })).toHaveCount(1);
   await expect(elements(a, 'connection')).toHaveCount(0);
+  // Die Kopie lässt sich nicht dem Betriebsmittel zuordnen, das schon auf der Front steht.
+  await click(a, 700, 800);
+  const choice = a.getByRole('region', { name: 'Eigenschaften' }).getByLabel('Betriebsmittel', { exact: true });
+  await expect(choice.locator('option')).not.toHaveCount(0);
+  await expect(choice.locator('option', { hasText: new RegExp(`${tag.replace(/[-.]/g, '\\$&')}(\\s|$)`) })).toHaveCount(0);
+  await a.keyboard.press('Escape');
   await a.keyboard.press('Control+z');
   await expect(elements(a, 'placement')).toHaveCount(1);
 

@@ -89,6 +89,9 @@ export function ElementDetails({ session, snap, state, nav }: { session: Project
     // Betriebsmittel und Struktur bestimmen die Liste; die übrige Auswertung ändert sie nicht.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [project.devices, project.index, currentDevice, deviceQuery]);
+  // Auf einer Front steht jedes Betriebsmittel höchstens einmal: Wer schon hier steht, ist keine Wahl (das eigene bleibt).
+  const onPage = state.front ? new Set([...model.placements.values()].flatMap((p) => (p.id !== id && p.deviceId ? [p.deviceId] : []))) : null;
+  const choices = onPage ? allDevices.filter((d) => !onPage.has(d.id)) : allDevices;
   /** Ein Kontakt erhält dabei im selben Schritt die nächste freie Anschlussnummer des Geräts. */
   const assign = (placementId: Id, deviceId: Id, locationId: Id) => assignToDevice(handle.doc, session.ctx, snap.project, placementId, deviceId, locationId);
   /** Trennt eine Darstellung von ihrem Betriebsmittel und gibt ihr ein eigenes. */
@@ -134,7 +137,7 @@ export function ElementDetails({ session, snap, state, nav }: { session: Project
           {!readOnly && <input type="search" aria-label={T.searchDevice} placeholder={T.searchDevice} value={deviceQuery} onChange={(e) => setDeviceQuery(e.target.value)} />}
           <label className="plain">{T.device}<select aria-label={T.device} value={device.id} disabled={readOnly}
             onChange={(e) => { const d = devices.get(e.target.value)!; session.run(() => assign(id, d.id, d.locationId)); }}>
-            {allDevices.map((d) => <option key={d.id} value={d.id}>{deviceOption(d.id)}</option>)}
+            {choices.map((d) => <option key={d.id} value={d.id}>{deviceOption(d.id)}</option>)}
           </select></label>
           {deviceTotal > DEVICE_LIMIT && <p className="muted" data-testid="device-more">{T.moreResults(DEVICE_LIMIT, deviceTotal)}</p>}
           {!readOnly && (snap.project.byDevice.get(device.id)?.length ?? 0) > 1 && <button onClick={detach}>{T.detach}</button>}

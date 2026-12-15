@@ -60,3 +60,49 @@ describe('Kennzeichenvorschlag auf einer Front-Seite', () => {
     expect([...S.readDevices(p.s1.doc).values()].map((d) => d.tag.value)).toEqual(['-20S2']);
   });
 });
+
+describe('Einfügen auf einer Front-Seite', () => {
+  /** Plan mit Not-Halt, Schütz, Leitung und Klemme; Front-Seite dazu. */
+  function setup() {
+    const p = plant();
+    const plan = p.page(p.s1, '1');
+    const s1 = plan.place('notaus-oe', 100, 100), k1 = plan.place('schuetz-spule', 200, 100);
+    plan.place('klemme', 300, 100);
+    plan.wire(s1, '12', k1, 'A1');
+    S.createText(plan.doc, A, [1000, 1000], 'Hinweis');
+    const id = S.createPage(p.index, A, { locationId: p.s1.id, name: 'Tür', number: '20', type: 'front' }).id;
+    const doc = new Y.Doc();
+    const target = { indexDoc: p.index, locationDoc: p.s1.doc, pageDoc: doc, locationId: p.s1.id, pageId: id };
+    const copy = (ids: string[], from = plan.model()) => S.extractFragment(from, S.readSymbols(p.index), ids, new Map([...S.readDevices(p.s1.doc)]), S.readTerminals(p.s1.doc));
+    return { p, plan, doc, target, copy, devices: () => S.readDevices(p.s1.doc).size };
+  }
+
+  it('frontFragment behält nur Ansichten und Texte, sonst nichts', () => {
+    const { plan, copy } = setup();
+    const all = copy([...plan.model().placements.keys(), ...plan.model().connections.keys(), ...plan.model().texts.keys()]);
+    expect(all.connections.length).toBe(1);
+    expect(S.frontFragment(all)).toMatchObject({ placements: [], connections: [], junctions: [], texts: [{ text: 'Hinweis' }] });
+    expect(S.frontFragment({ ...all, texts: [] })).toBeNull();
+    const view = S.symbolFragment(S.FRONT22[0]!);
+    expect(S.frontFragment(view)!.placements).toHaveLength(1);
+  });
+
+  it('insertFragment weist Schemainhalt auf einer Front ab, ohne etwas anzulegen', () => {
+    const { plan, doc, target, copy, devices } = setup();
+    const before = devices();
+    const fragment = copy([...plan.model().placements.keys(), ...plan.model().connections.keys()]);
+    expect(() => S.insertFragment(target, A, fragment, [0, 0])).toThrow(S.T.frontOnlyViews);
+    expect([S.readPage(doc).placements.size, S.readPage(doc).connections.size, devices()]).toEqual([0, 0, before]);
+  });
+
+  it('eine kopierte Frontansicht wird ein neues Betriebsmittel, nie dasselbe zweimal auf der Seite', () => {
+    const { p, doc, target } = setup();
+    const made = S.insertFragment(target, A, S.symbolFragment(S.FRONT22.find((s) => s.id === 'front22-view:notaus')!), [10000, 10000]);
+    const front = S.readPage(doc);
+    const fragment = S.extractFragment(front, S.readSymbols(p.index), made.ids, new Map([...S.readDevices(p.s1.doc)]), new Map());
+    S.insertFragment(target, A, fragment, [5000, 0]);
+    const ids = [...S.readPage(doc).placements.values()].map((x) => x.deviceId);
+    expect(ids).toHaveLength(2);
+    expect(new Set(ids).size).toBe(2);
+  });
+});

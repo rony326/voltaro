@@ -10,6 +10,7 @@ import { namingFor, RUNNING, suggestTag, takenTags } from './naming';
 import { isBlockBox, isJack, freezeSymbol, keyFunction, readSymbols, symbolFunction, symbolKey, symbolSchema, type SymbolDef } from './symbols';
 import { createTerminal, readTerminals, type Terminal } from './terminals';
 import { blockGroups, blockPathX } from './terminal-blocks';
+import { T } from './texts';
 import { contactDigits, contactNames, contactOrdinal, nextOrdinal } from './contacts';
 
 /** Ausschnitt einer Seite: für Kopieren, Einfügen und Makros. */
@@ -129,9 +130,35 @@ export interface InsertTarget {
 export const jackStrips = (project: { byDevice: Iterable<[Id, { placement: { s: string } }[]]> }): Set<Id> =>
   new Set([...project.byDevice].filter(([, list]) => list.some((l) => isJack(l.placement.s))).map(([id]) => id));
 
-/** Fügt einen Ausschnitt ein. Betriebsmittel werden neu angelegt, mit vorgeschlagenem Kennzeichen. */
+/**
+ * Was von einem Ausschnitt auf eine Front-Seite darf: Ansichtssymbole (Funktion `view`) und freie Texte. Leitungen, Verbindungspunkte,
+ * Schemasymbole und Klemmen fallen weg; `null`, wenn nichts bleibt.
+ */
+export function frontFragment(fragment: Fragment): Fragment | null {
+  const placements = fragment.placements.filter((p) => keyFunction(p.symbol) === 'view');
+  if (!placements.length && !fragment.texts.length) return null;
+  const used = new Set(placements.map((p) => p.symbol));
+  const devices = new Set(placements.flatMap((p) => (p.device ? [p.device] : [])));
+  const data = fragment.data && Object.fromEntries(Object.entries(fragment.data).filter(([key]) => devices.has(key)));
+  return {
+    symbols: fragment.symbols.filter((s) => used.has(symbolKey(s))), placements, junctions: [], connections: [], texts: fragment.texts,
+    ...(data ? { data } : {}),
+  };
+}
+
+/** Seitenart aus dem Strukturdokument, ohne den ganzen Index zu lesen. */
+const isFrontPage = (indexDoc: Y.Doc, pageId: Id | undefined) => !!pageId && indexDoc.getMap<Y.Map<unknown>>('pages').get(pageId)?.get('type') === 'front';
+
+/**
+ * Fügt einen Ausschnitt ein. Betriebsmittel werden neu angelegt, mit vorgeschlagenem Kennzeichen. Auf einer Front-Seite wird ein
+ * Ausschnitt mit anderem als Ansichten und Texten abgewiesen (`frontFragment` vorher anwenden), bevor etwas geschrieben ist.
+ */
 export function insertFragment(target: InsertTarget, ctx: CommandContext, input: Fragment, at: Pt): { applied: AppliedCommand; ids: Id[] } {
   const fragment = fragmentSchema.parse(input);
+  if (isFrontPage(target.indexDoc, target.pageId)) {
+    const allowed = frontFragment(fragment);
+    if (!allowed || allowed.placements.length !== fragment.placements.length || fragment.connections.length || fragment.junctions.length) throw new Error(T.frontOnlyViews);
+  }
   const own = new Map(fragment.symbols.map((s) => [symbolKey(s), s]));
   for (const s of own.values()) freezeSymbol(target.indexDoc, s);
   const symbols = readSymbols(target.indexDoc);

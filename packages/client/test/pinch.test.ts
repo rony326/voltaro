@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { pinch, WHEEL_ZOOM, wheelScale } from '../src/editor/pinch';
+import { fitScale, minScale, pinch, SCALE_LIMITS, WHEEL_ZOOM, wheelScale } from '../src/editor/pinch';
 
 const view = { x: 100, y: 50, scale: 0.1 };
 /** Blattpunkt unter einem Bildschirmpunkt. */
@@ -33,4 +33,19 @@ it('zoomt beim Spreizen auf dem Trackpad (Strg + Rad) viel feiner als beim Mausr
   expect(wheelScale(0.1, -5, true)).toBeGreaterThan(wheelScale(0.1, -5, false));
   expect(wheelScale(0.4, -10_000, false)).toBe(0.5);
   expect(wheelScale(0.01, 10_000, false)).toBe(0.005);
+});
+
+it('die kleinste Vergrösserung reicht immer bis zum ganzen Blatt, auch auf einer Front 1:10', () => {
+  // A3 quer 1:10 auf 1100 × 700 Bildpunkten: eingepasst kleiner als die feste Grenze.
+  const fit = fitScale({ w: 1100, h: 700 }, { width: 420000, height: 297000 });
+  expect(fit).toBeLessThan(SCALE_LIMITS.min);
+  const min = minScale(fit);
+  expect(min).toBe(fit);
+  // Ein Radschritt aus dem eingepassten Blatt springt nicht auf die feste Grenze, und Wegzoomen bleibt beim ganzen Blatt.
+  expect(wheelScale(fit, -1, false, min)).toBeCloseTo(fit * Math.exp(WHEEL_ZOOM.wheel));
+  expect(wheelScale(fit, 1000, false, min)).toBe(fit);
+  const start = { x: 0, y: 0, scale: fit };
+  expect(pinch(start, [[0, 0], [200, 0]], [[0, 0], [100, 0]], min).scale).toBe(fit);
+  // Stromlaufplan A3 quer: wie bisher die feste Grenze.
+  expect(minScale(fitScale({ w: 1100, h: 700 }, { width: 42000, height: 29700 }))).toBe(SCALE_LIMITS.min);
 });

@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   symbolFunction, blockMembers, removeWithBlocks as sharedRemoveWithBlocks, placementTag, placementRating, placementPurpose, coilRefAt, coreLabel, sheetImages, add,
   branchShapes, lineDash, placeRailSet, railBounds, railSetY, RAIL_PITCH, resizeRail, railShift, applySegmentMove, connectionRoute,
-  connectionShapes, createText, drawingArea, GRID, insertFragment, jackStrips, junctionDegrees, junctionShapes, moveElements, columnOffset,
+  connectionShapes, createText, drawingArea, GRID, insertFragment, frontFragment, jackStrips, junctionDegrees, junctionShapes, moveElements, columnOffset,
   symbolKey, moveLabel, placeLabel, placementShapes, railShapes, route, segmentAt, segmentMove, moveSegment, sheetShapes, sheetSize, scaleShapes, frontDocType, isFrontView, widen,
   snap as toGrid, snapPoint, snapToField, T, transform, UNKNOWN_SYMBOL, readWireCodes, wireCodes, wireLooks, wireRoutes, wireStyles, type Fragment,
   type Id, type Pt, type Rot, type Shape, type TitleInfo,
@@ -40,7 +40,7 @@ export function Canvas({ session, snap, state, title, nav, fields, onProperties,
   const sheet = useMemo(() => sheetSize(page.format, scale), [page.format, scale]);
   const host = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
-  const { size, view, live, adjusted, apply, preview, fit, world } = useViewport(host, svg, sheet);
+  const { size, view, live, adjusted, apply, preview, fit, world, min } = useViewport(host, svg, sheet);
   const [gesture, setGesture] = useState<Gesture | null>(null);
   const gestureRef = useRef<Gesture | null>(null);
   const [cursor, setCursor] = useState<Pt>([0, 0]);
@@ -128,7 +128,12 @@ export function Canvas({ session, snap, state, title, nav, fields, onProperties,
     useWireTool({ session, snap, state, handle, cursor, live, paths: routes.paths });
 
   const removeWithBlocks = (ids: Id[]) => sharedRemoveWithBlocks({ pageDoc: handle.doc, locationDoc: location.doc, locationId: page.locationId }, session.ctx, ids, (s) => snap.project.byDevice.get(s));
-  const insert = (fragment: Fragment, at: Pt) => session.insert(() => insertFragment({ indexDoc: session.doc, locationDoc: location.doc, pageDoc: handle.doc, locationId: page.locationId, pageId: page.id, jackStrips: jackStrips(snap.project) }, session.ctx, fragment, at));
+  const insert = (input: Fragment, at: Pt) => {
+    // Was auch immer zum Platzieren ansteht: Auf einer Front nur Ansichten und Texte (sonst weist `insertFragment` ab).
+    const fragment = state.front ? frontFragment(input) : input;
+    if (!fragment) { session.tell(T.frontOnlyViews); return null; }
+    return session.insert(() => insertFragment({ indexDoc: session.doc, locationDoc: location.doc, pageDoc: handle.doc, locationId: page.locationId, pageId: page.id, jackStrips: jackStrips(snap.project) }, session.ctx, fragment, at));
+  };
 
   /** Die beiden aufliegenden Finger in Bildpunkten der Zeichenfläche. */
   const fingers = (): Fingers => {
@@ -253,7 +258,7 @@ export function Canvas({ session, snap, state, title, nav, fields, onProperties,
   const move = (e: React.PointerEvent) => {
     if (touches.current.has(e.pointerId)) touches.current.set(e.pointerId, [e.clientX, e.clientY]);
     if (pinching.current && touches.current.size === 2) {
-      preview(pinch(pinching.current.view, pinching.current.from, fingers()), view);
+      preview(pinch(pinching.current.view, pinching.current.from, fingers(), min), view);
       return;
     }
     const g = gestureRef.current;

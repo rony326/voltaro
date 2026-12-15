@@ -1,5 +1,5 @@
 import { useEffect, type Dispatch, type RefObject, type SetStateAction } from 'react';
-import { extractFragment, GRID, type AppliedCommand, moveElements, orientElements, railSets, snapPoint, T, type Fragment, type Id, type Pt, type Rot, type Routing, type WireTarget } from '@voltaro/shared';
+import { extractFragment, frontFragment, GRID, type AppliedCommand, moveElements, orientElements, railSets, snapPoint, T, type Fragment, type Id, type Pt, type Rot, type Routing, type WireTarget } from '@voltaro/shared';
 import type { ProjectSession, Snapshot } from '../session';
 import type { Navigation } from './Canvas';
 import type { PageState } from './usePage';
@@ -43,7 +43,14 @@ export function useEditorKeys(k: Keys) {
       const done = () => e.preventDefault();
       if (key === 'escape') { done(); if (nav.picking) nav.cancelPick(); else if (wire) setWire(null); else if (tool.name !== 'select') setTool({ name: 'select' }); else select([]); }
       else if (command && key === 'c' && ids.length) { done(); clipboard = extractFragment(model, symbols, ids, devices, terminals); }
-      else if (command && key === 'v' && clipboard && !snap.readOnly) { done(); setRotation(0); setTool({ name: 'place', fragment: clipboard, label: T.paste }); }
+      else if (command && key === 'v' && clipboard && !snap.readOnly) {
+        done();
+        // Auf eine Front kommen nur Ansichten und Texte; bleibt nichts, ein Hinweis statt eines leeren Einfügens.
+        const fragment = state.front ? frontFragment(clipboard) : clipboard;
+        if (!fragment) { session.tell(T.frontOnlyViews); return; }
+        setRotation(0);
+        setTool({ name: 'place', fragment, label: T.paste });
+      }
       else if (command && key === 'a') { done(); select([...model.placements.keys(), ...model.connections.keys(), ...model.junctions.keys(), ...model.texts.keys(), ...model.rails.keys(), ...model.panels.keys(), ...model.cutouts.keys()]); }
       else if (command || e.altKey) return;
       else if (key === 'f') { done(); adjusted.current = false; k.fit(k.size.w, k.size.h); }

@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { addCabinet, expect, setField, team, test, tree } from './helpers';
-import { canvas, click, drag, elements, place } from './editor';
+import { at, canvas, click, drag, elements, place } from './editor';
 
 /** Fügt am ersten Schrank eine Seite an: «+ Seite» oder «+ Front». */
 async function addPage(page: Page, button: string) {
@@ -85,6 +85,43 @@ test('Front-Seite: Gehäuse, Ausschnitt, Gerät aus dem Schrank, Massstab; Leser
   await a.getByRole('region', { name: 'Eigenschaften' }).getByLabel('Massstab').selectOption('10');
   await expect(canvas(a).locator('text', { hasText: 'Front (1:10)' })).toHaveCount(1);
   expect(await paperWidth(a)).toBe(width5 * 2);
+
+  // Zoom bei 1:10: Das eingepasste Blatt liegt unter der festen Grenze; ein Radschritt springt nicht, Wegzoomen erreicht wieder das ganze Blatt.
+  const zoom = async () => Number((await canvas(a).locator('svg').first().getAttribute('data-view'))!.split(',')[2]);
+  await a.keyboard.press('f');
+  const fit = await zoom();
+  expect(fit).toBeLessThan(0.005);
+  const middle = await at(a, 1000, 700);
+  await a.mouse.move(middle.x, middle.y);
+  await a.mouse.wheel(0, -100);
+  await expect.poll(zoom).toBeGreaterThan(fit);
+  expect(await zoom()).toBeLessThan(fit * 1.3);
+  for (let i = 0; i < 5; i++) await a.mouse.wheel(0, 400);
+  await expect.poll(zoom).toBeCloseTo(fit, 6);
+
+  // Einfügen: Schemainhalt kommt nicht auf die Front, eine kopierte Frontansicht wird ein neues Betriebsmittel.
+  await tree(a).locator('.node.pages .label').nth(0).click();
+  await canvas(a).click({ position: { x: 5, y: 5 } });
+  await a.keyboard.press('Control+a');
+  await a.keyboard.press('Control+c');
+  await tree(a).locator('.node.pages .label').nth(1).click();
+  await canvas(a).click({ position: { x: 5, y: 5 } });
+  await a.keyboard.press('Control+v');
+  await expect(a.getByRole('alert').filter({ hasText: 'Auf einer Front stehen nur Ansichtssymbole.' })).toBeVisible();
+  await expect(a.getByTestId('tool-hint')).not.toContainText('Einfügen');
+  await click(a, 500, 400);
+  await expect(elements(a, 'placement')).toHaveCount(1);
+  await a.keyboard.press('Control+c');
+  await a.keyboard.press('Control+v');
+  await click(a, 700, 800);
+  await expect(elements(a, 'placement')).toHaveCount(2);
+  await a.keyboard.press('Escape');
+  await a.keyboard.press('Escape');
+  await a.keyboard.press('Escape');
+  await expect(canvas(a).locator('[data-kind="placement"] text', { hasText: tag })).toHaveCount(1);
+  await expect(elements(a, 'connection')).toHaveCount(0);
+  await a.keyboard.press('Control+z');
+  await expect(elements(a, 'placement')).toHaveCount(1);
 
   // Neu laden: alles noch da.
   await a.reload();

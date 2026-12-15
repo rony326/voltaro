@@ -323,6 +323,8 @@ export class ProjectSession extends Store {
 
   /** Hinweis, der die nächste Änderung überdauert. */
   warn(text: string): void { this.warning = text; this.refresh(); }
+  /** Hinweis sofort zeigen, bis zur nächsten Änderung. */
+  tell(text: string): void { this.notice = text; this.refresh(); }
 
   /** Mit `merge` werden aufeinanderfolgende Übernahmen desselben Felds ein Rückgängig-Schritt. */
   run(command: () => AppliedCommand, merge?: string): void {

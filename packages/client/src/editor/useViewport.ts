@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import type { Pt } from '@voltaro/shared';
-import { wheelScale, type View } from './pinch';
+import { fitScale, minScale, wheelScale, type View } from './pinch';
 
 /**
  * Ausschnitt der Zeichenfläche: Grösse, Zoom, Verschieben und Einpassen. Während einer Geste gilt `live`; die viewBox
@@ -32,7 +32,7 @@ export function useViewport(host: RefObject<HTMLDivElement | null>, svg: RefObje
 
   const { width, height } = sheet;
   const fit = useCallback((w: number, h: number) => {
-    const scale = Math.min((w - 20) / width, (h - 20) / height);
+    const scale = fitScale({ w, h }, { width, height });
     apply({ scale, x: (width - w / scale) / 2, y: (height - h / scale) / 2 });
   }, [width, height, apply]);
 
@@ -46,6 +46,8 @@ export function useViewport(host: RefObject<HTMLDivElement | null>, svg: RefObje
     return () => observer.disconnect();
   }, [fit, host]);
 
+  /** Kleinste Vergrösserung dieser Fläche und dieses Blatts; auf gewöhnlichen Blättern die feste Grenze. */
+  const min = minScale(fitScale(size, sheet));
   useEffect(() => {
     const el = host.current!;
     const onWheel = (e: WheelEvent) => {
@@ -55,12 +57,12 @@ export function useViewport(host: RefObject<HTMLDivElement | null>, svg: RefObje
       const [sx, sy] = [e.clientX - box.left, e.clientY - box.top];
       const v = live.current;
       // Das Spreizen auf dem Trackpad kommt als Strg + Rad in kleinen Schritten.
-      const scale = wheelScale(v.scale, e.deltaY, e.ctrlKey);
+      const scale = wheelScale(v.scale, e.deltaY, e.ctrlKey, min);
       preview({ scale, x: v.x + sx / v.scale - sx / scale, y: v.y + sy / v.scale - sy / scale }, view);
     };
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => el.removeEventListener('wheel', onWheel);
-  }, [view, preview, host]);
+  }, [view, preview, host, min]);
 
   /** Blattpunkt unter einem Bildschirmpunkt. */
   const world = (e: { clientX: number; clientY: number }): Pt => {
@@ -69,5 +71,5 @@ export function useViewport(host: RefObject<HTMLDivElement | null>, svg: RefObje
     return [Math.round(v.x + (e.clientX - box.left) / v.scale), Math.round(v.y + (e.clientY - box.top) / v.scale)];
   };
 
-  return { size, view, live, adjusted, apply, preview, fit, world };
+  return { size, view, live, adjusted, apply, preview, fit, world, min };
 }

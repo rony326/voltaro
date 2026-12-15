@@ -286,7 +286,7 @@ function pfc(type: string, title: string, { width, plugs = [], serial = 'RS232/R
   const notes = [...(plugs.length ? ['Stecker als ein Anschluss, Steckernamen eigen'] : []), ...(guess ? ['Frontbreite angenommen'] : []), JOINED];
   const top = [...[...upper, ...jacks].map((n) => `${n} ETH`), ...[...plugs].sort().map((p) => (p === 'X3 RS' ? `X3 ${serial}` : p)), ...pins];
   return {
-    type, title, width, clamps, controller: { plugs, jacks, upper },
+    type, title, width, clamps, controller: { plugs, jacks, upper }, step: true,
     top, bottom: namesOf(clamps, count), lines: { top: top.map(plugLines), bottom: linesOf(clamps, count) },
     document: `Handbuch WAGO m0${type.replace('-', '')}_${manual}_0de.pdf`, note: notes.join(', '),
   };

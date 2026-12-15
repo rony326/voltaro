@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import * as S from '../src';
-import { rebuilt } from './rebuilt';
+import { rebuilt, steppedFront } from './rebuilt';
 
 /**
  * Stände der Gerätekästen: Anschlüsse der Loxone-Symbole vor dem Muster (Commit ff699a4); Prüfsummen aller übrigen
@@ -35,8 +35,8 @@ const arrowText = (s: S.SymbolDef) => texts(s).at(-1)!;
 describe('Gerätekasten nach Muster', () => {
   it('zeichnet alle übrigen Gerätekästen wie im kompakten Look festgehalten', () => {
     // Seither umgebaute Symbole (`rebuilt.ts`) sind ausgenommen.
-    const now = Object.fromEntries(Object.entries(S.VENDOR_LIBRARIES).filter(([k]) => k !== 'loxone' && k !== 'dmx4all').flatMap(([, lib]) => lib.filter((s) => !rebuilt(s.id)).map((s) => [s.id, digest(s)])));
-    expect(now).toEqual(Object.fromEntries(Object.entries(BEFORE.otherBoxes).filter(([id]) => !rebuilt(id))));
+    const now = Object.fromEntries(Object.entries(S.VENDOR_LIBRARIES).filter(([k]) => k !== 'loxone' && k !== 'dmx4all').flatMap(([, lib]) => lib.filter((s) => !rebuilt(s.id) && !steppedFront(s.id)).map((s) => [s.id, digest(s)])));
+    expect(now).toEqual(Object.fromEntries(Object.entries(BEFORE.otherBoxes).filter(([id]) => !rebuilt(id) && !steppedFront(id))));
     expect(Object.keys(BEFORE.otherBoxes).filter(rebuilt)).toHaveLength(175);
   });
 

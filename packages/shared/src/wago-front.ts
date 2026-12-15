@@ -12,6 +12,8 @@ export interface FrontSpec {
   plug?: boolean;
   /** Controller und Koppler: SUB-D oben, Netzwerkbuchsen unten (`jacks`) und allenfalls oben (`upper`). */
   controller?: { plugs: string[]; jacks: string[]; upper?: string[] };
+  /** Streifen mit Steckern und Buchsen liegt zurück: senkrechte Linie an seiner Kante (Controller PFC). */
+  step?: boolean;
 }
 const HEIGHT = 10_000, MODULE = 1250, THIN = 18, JACK = 1000, COLUMN = 1150;
 
@@ -23,6 +25,7 @@ const tile = (label: string) => label.replace(/^Schirm/, 'S').replace(/^Masse$/,
  * Module bündig aneinanderstossen. Einfügepunkt oben links, keine Anschlüsse, kein Logo.
  */
 export function wagoFront(meta: Pick<SymbolDef, 'id' | 'name' | 'category' | 'letter' | 'source'>, spec: FrontSpec): SymbolDef {
+  let stepped = false;
   const width = Math.max(MODULE, Math.round((spec.width * 100) / GRID) * GRID);
   const geometry: Shape[] = [];
   const rect = (x: number, y: number, w: number, h: number, stroke?: number) => {
@@ -87,6 +90,9 @@ export function wagoFront(meta: Pick<SymbolDef, 'id' | 'name' | 'category' | 'le
     // Typ, Anzeigen, Kartenschacht und Schalter im übrigen Feld.
     const from = at + JACK + 200, room = left - from;
     if (room >= 1200) {
+      // Stecker und Buchsen sitzen in einem eigenen Streifen, der gegenüber der übrigen Front zurückliegt (Handbuch
+      // 750-8202, Abbildung «Ansicht»): Seine Kante ist eine senkrechte Linie über die ganze Höhe (Auftraggeber, 15.12.2026).
+      if (spec.step) { geometry.push({ t: 'line', w: THIN, pts: [[from - 100, 0], [from - 100, HEIGHT]] }); stepped = true; }
       rect(from, 150, room - 100, 500, THIN);
       for (let k = 0; k < 6; k++) rect(from + 150, 1000 + k * 350, 200, 160, THIN);
       rect(left - 600, 4200, 350, 2800, THIN);
@@ -96,7 +102,7 @@ export function wagoFront(meta: Pick<SymbolDef, 'id' | 'name' | 'category' | 'le
   } else text(spec.type, width / 2, 9830, width - 150, 200);
 
   return {
-    format: 1, ...meta, version: 1, geometry, pins: [], pinLabels: 'none', tagAt: { at: [Math.round(width / 2), -150], anchor: 'middle' },
+    format: 1, ...meta, version: stepped ? 2 : 1, geometry, pins: [], pinLabels: 'none', tagAt: { at: [Math.round(width / 2), -150], anchor: 'middle' },
     license: 'proprietär', author: 'Voltaro', review: 'unverified',
   };
 }

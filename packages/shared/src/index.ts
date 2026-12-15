@@ -9,6 +9,7 @@ export * from './symbol-families';
 export * from './symbols';
 export * from './symbol-style';
 export * from './library';
+export * from './front22';
 export * from './page';
 export * from './wiring';
 export * from './routing';

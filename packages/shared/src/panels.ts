@@ -14,7 +14,8 @@ const INVALID: Record<Area, string> = {
 };
 const onGrid = (values: number[]) => values.every((v) => Number.isInteger(v) && v % GRID === 0);
 
-function checked<T extends { pos: Pt; w: number; h: number }>(kind: Area, area: T): T {
+/** Prüft Lage und Mass eines Gehäuses oder Ausschnitts; wirft bei Abweichung vom Raster oder den Grenzen. */
+export function checked<T extends { pos: Pt; w: number; h: number }>(kind: Area, area: T): T {
   if (!onGrid([...area.pos, area.w, area.h]) || !KINDS[kind].plain.safeParse(area).success) throw new Error(INVALID[kind]);
   return area;
 }

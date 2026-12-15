@@ -40,10 +40,12 @@ export function schemeFor(indexDoc: Y.Doc, locationId: Id): Scheme {
   };
 }
 
+/** Kennzeichenschema, Seitennummer und Pfad einer Lage auf der Seite; `pathAt` beachtet den Massstab der Seite. */
 export function namingFor(indexDoc: Y.Doc, pageId: Id) {
   const index = readIndex(indexDoc);
   const page = index.pages.get(pageId);
   if (!page) return null;
   const count = pathCount(indexDoc, index.locations.get(page.locationId), page.format);
-  return { scheme: schemeFor(indexDoc, page.locationId), page: page.number.value, pathAt: (x: number) => pathAt(x, page.format, count) };
+  // Auf Seiten mit Massstab (Front) sind die Spalten vergrössert, wie in der Auswertung (`refs/resolver.ts`).
+  return { scheme: schemeFor(indexDoc, page.locationId), page: page.number.value, pathAt: (x: number) => pathAt(x / page.scale, page.format, count) };
 }

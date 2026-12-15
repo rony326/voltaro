@@ -10,7 +10,9 @@ export type Gesture =
   | { type: 'box'; start: Pt; end: Pt; add: boolean }
   /** Eine Beschriftung ziehen: `base` ist ihre Verschiebung beim Anfassen, `offset` die neue. Ein Klick springt bei Verweisen (`jump`). */
   | { type: 'label'; id: Id; key: string; screen: Pt; start: Pt; base: Pt; offset: Pt; moved?: boolean; jump?: { pageId: Id; placementId: Id } }
-  | { type: 'resize'; id: Id; end: 'x1' | 'x2'; x: number };
+  | { type: 'resize'; id: Id; end: 'x1' | 'x2'; x: number }
+  /** Gehäuse oder Ausschnitt aufziehen, Punkte im Raster. */
+  | { type: 'draw'; start: Pt; end: Pt };
 
 /** Welche Richtungen beim Platzieren und Verschieben auf die Feldmitte rasten. */
 export interface FieldSnap { row: boolean; column: boolean }
@@ -44,7 +46,7 @@ export function shifted(model: PageModel, ids: Set<Id>, delta: Pt): PageModel {
     if (moving === 1 && c.routed === 'auto') return [id, { ...c, via: [] }];
     return [id, moving === 2 ? { ...c, via: c.via.map((p) => add(p, delta)) } : c];
   }));
-  return { ...model, placements: move(model.placements), junctions, texts: move(model.texts), connections, rails };
+  return { ...model, placements: move(model.placements), junctions, texts: move(model.texts), connections, rails, panels: move(model.panels), cutouts: move(model.cutouts) };
 }
 
 /** Anfassfläche einer Darstellung `[x, y, Breite, Höhe]`: die Linien und Kreise mit 1 mm Rand, Texte zählen nicht. */

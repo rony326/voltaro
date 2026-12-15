@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
-  assignContactNames, assignToDevice, deviceChoices, combine, computeNets, CORE_COLORS, createDevice, planContactRenumber, extractFragment, KIND_NAMES, namingFor, orientElements, pathAt, resetLabels, resetRoute, saveMacro, setPlain, suggestTag, symbolLetter, T, takenTags,
+  assignContactNames, assignToDevice, deviceChoices, combine, computeNets, CORE_COLORS, createDevice, planContactRenumber, extractFragment, KIND_NAMES, namingFor, orientElements, resetLabels, resetRoute, saveMacro, setPlain, suggestTag, symbolLetter, T, takenTags,
   EMPTY_MV, blockMembers, isBlockBox, removeWithBlocks, DEVICE_DATA, setValue, symbolFunction, TAP_STYLES, type Connection, type EntityKind, type Id,
   channelOf, channelSource, channelsFor, channelsOf, channelSymbol, clearChannel, isChannelContactKey, keyOfChannel, setChannel, usedChannels,
 } from '@voltaro/shared';
@@ -11,6 +11,7 @@ import { BlockEditor } from './BlockEditor';
 import { CoreSelect, PurposeSideSelect, TerminalAssignment } from './Assignments';
 import { RatingSteps, useRatingChoices } from './RatingSteps';
 import { RailDetails } from './Rails';
+import { AreaDetails } from './Panels';
 import { ColorSelect } from '../WireColors';
 import { PotentialSelect, References } from './References';
 import type { PageState } from './usePage';
@@ -67,6 +68,7 @@ export function ElementDetails({ session, snap, state, nav }: { session: Project
   const connection: Connection | undefined = ids.length === 1 ? model.connections.get(id) : undefined;
   const text = ids.length === 1 ? model.texts.get(id) : undefined;
   const rail = ids.length === 1 ? model.rails.get(id) : undefined;
+  const panel = ids.length === 1 ? model.panels.get(id) : undefined, cutout = ids.length === 1 ? model.cutouts.get(id) : undefined;
   const symbol = placement && symbols.get(placement.symbol);
   const device = placement?.deviceId ? devices.get(placement.deviceId) : undefined;
   // Ein ganzer Klemmenblock ist gewählt: Seine Klemmen lassen sich hier bearbeiten.
@@ -93,7 +95,7 @@ export function ElementDetails({ session, snap, state, nav }: { session: Project
   const detach = () => session.run(() => {
     const naming = namingFor(session.doc, state.page.id)!;
     const letter = symbol ? symbolLetter(session.doc, symbol) : '';
-    const tag = suggestTag(naming.scheme, { letter, page: naming.page, path: pathAt(placement!.pos[0], state.page.format, state.paths) }, takenTags([...devices.values()].filter((d) => d.locationId === state.page.locationId)));
+    const tag = suggestTag(naming.scheme, { letter, page: naming.page, path: naming.pathAt(placement!.pos[0]) }, takenTags([...devices.values()].filter((d) => d.locationId === state.page.locationId)));
     const made = createDevice(state.location.doc, session.ctx, tag);
     return combine('Betriebsmittel trennen', made.applied, assign(id, made.id, state.page.locationId));
   });
@@ -116,7 +118,7 @@ export function ElementDetails({ session, snap, state, nav }: { session: Project
 
   return (
     <div className="details">
-      <h3>{block ? T.terminalBlockTool : ids.length > 1 ? T.selected(ids.length) : placement ? (symbol?.name ?? KIND_NAMES.placements) : connection ? KIND_NAMES.connections : text ? KIND_NAMES.texts : rail ? KIND_NAMES.rails : KIND_NAMES.junctions}</h3>
+      <h3>{block ? T.terminalBlockTool : ids.length > 1 ? T.selected(ids.length) : placement ? (symbol?.name ?? KIND_NAMES.placements) : connection ? KIND_NAMES.connections : text ? KIND_NAMES.texts : rail ? KIND_NAMES.rails : panel ? T.panelKindNames[panel.kind] : cutout ? KIND_NAMES.cutouts : KIND_NAMES.junctions}</h3>
       {others.map((p) => <p key={p.clientId} className="hint" style={{ borderColor: p.color }}>{T.editingElement(p.name)}</p>)}
       {block && <BlockEditor session={session} snap={snap} state={state} boxId={id} />}
       {!placement && actions}
@@ -175,6 +177,7 @@ export function ElementDetails({ session, snap, state, nav }: { session: Project
         <p className="muted">{T.net}: {netText(nets.find((n) => n.connections.includes(id))?.pins ?? []) || '–'}</p>
       </>}
       {rail && <RailDetails session={session} snap={snap} state={state} id={id} />}
+      {(panel || cutout) && <AreaDetails key={id} session={session} snap={snap} state={state} id={id} />}
       {text && <PlainInput key={id} label={KIND_NAMES.texts} value={text.text} readOnly={readOnly} onRevert={(m) => session.revert(m)} onSave={(v, m) => set('texts', 'text', v, m)} />}
       {!readOnly && ids.some((s) => model.placements.has(s)) && <details className="macro-save"><summary>{T.macro}</summary><form className="row" onSubmit={(e) => { e.preventDefault(); saveMacro(session.doc, name.trim(), extractFragment(model, symbols, ids, devices, snap.project.terminals)); setName(''); }}>
         <input aria-label={T.macroName} placeholder={T.macroName} required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />

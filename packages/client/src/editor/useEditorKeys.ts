@@ -44,10 +44,12 @@ export function useEditorKeys(k: Keys) {
       if (key === 'escape') { done(); if (nav.picking) nav.cancelPick(); else if (wire) setWire(null); else if (tool.name !== 'select') setTool({ name: 'select' }); else select([]); }
       else if (command && key === 'c' && ids.length) { done(); clipboard = extractFragment(model, symbols, ids, devices, terminals); }
       else if (command && key === 'v' && clipboard && !snap.readOnly) { done(); setRotation(0); setTool({ name: 'place', fragment: clipboard, label: T.paste }); }
-      else if (command && key === 'a') { done(); select([...model.placements.keys(), ...model.connections.keys(), ...model.junctions.keys(), ...model.texts.keys(), ...model.rails.keys()]); }
+      else if (command && key === 'a') { done(); select([...model.placements.keys(), ...model.connections.keys(), ...model.junctions.keys(), ...model.texts.keys(), ...model.rails.keys(), ...model.panels.keys(), ...model.cutouts.keys()]); }
       else if (command || e.altKey) return;
       else if (key === 'f') { done(); adjusted.current = false; k.fit(k.size.w, k.size.h); }
       else if (snap.readOnly) return;
+      // Auf einer Front gibt es keine Leitungen und Schienen.
+      else if (state.front && (key === 'w' || key === 's')) return;
       else if (key === 'w') { done(); if (tool.name !== 'wire') setTool({ name: 'wire', poles: null }); }
       else if (key === 's') { done(); setWire(null); if (tool.name !== 'rail') setTool({ name: 'rail', entries: railSets(snap.index)[0]!.entries }); }
       else if (tool.name === 'wire' && /^[0-5]$/.test(key)) { done(); setTool({ name: 'wire', poles: Number(key) || null }); }

@@ -96,7 +96,10 @@ function TreeView({ session, snap, selected, onSelect, onBeside }: Props) {
         {tree.plants.map((plant) => node('plants', plant, tree.plants, text(plant.tag, plant.name),
           plant.locations.map((loc) => node('locations', loc, plant.locations, text(loc.tag, loc.name),
             pages(loc),
-            <button onClick={() => create(() => createPage(doc, ctx, { locationId: loc.id, name: DEFAULTS.pageName }, 'auto'), 'page')}>+ {T.addPage}</button>)),
+            <>
+              <button onClick={() => create(() => createPage(doc, ctx, { locationId: loc.id, name: DEFAULTS.pageName }, 'auto'), 'page')}>+ {T.addPage}</button>
+              <button onClick={() => create(() => createPage(doc, ctx, { locationId: loc.id, name: T.frontPageName, type: 'front' }, 'auto'), 'page')}>+ {T.addFrontPage}</button>
+            </>)),
           <button onClick={() => create(() => createLocation(doc, ctx, { plantId: plant.id, tag: suggest(DEFAULTS.locationTag, plant.locations.map((l) => l.tag)), name: DEFAULTS.locationName }, 'auto'), 'loc')}>+ {T.addLocation}</button>))}
       </ul></>}
       {tree.orphans.length > 0 && <><h3>{T.orphans}</h3><ul className="tree">{tree.orphans.map((o) => <li key={o.id}><div className={`node ${selected === o.id ? 'selected' : ''}`}><button className="label" onClick={() => onSelect(o.id)}>{KIND_NAMES[o.kind]} {(o.kind === 'pages' ? o.number : o.tag).value} {o.name.value}</button></div></li>)}</ul></>}

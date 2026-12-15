@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
-import { SHEETS, type PageFormat, type Pt } from '@voltaro/shared';
+import type { Pt } from '@voltaro/shared';
 import { wheelScale, type View } from './pinch';
 
 /**
@@ -7,7 +7,8 @@ import { wheelScale, type View } from './pinch';
  * wird erst danach gesetzt (CSS-Transform ist flüssiger). Solange nicht selbst verschoben oder gezoomt wurde
  * (`adjusted`), bleibt das ganze Blatt eingepasst.
  */
-export function useViewport(host: RefObject<HTMLDivElement | null>, svg: RefObject<SVGSVGElement | null>, format: PageFormat) {
+/** `sheet`: Grösse des Blatts in Zeichnungseinheiten (`sheetSize`, auf einer Front im Massstab vergrössert). */
+export function useViewport(host: RefObject<HTMLDivElement | null>, svg: RefObject<SVGSVGElement | null>, sheet: { width: number; height: number }) {
   const [size, setSize] = useState({ w: 800, h: 600 });
   const [view, setView] = useState<View>({ x: 0, y: 0, scale: 0.02 });
   const live = useRef(view);
@@ -29,11 +30,11 @@ export function useViewport(host: RefObject<HTMLDivElement | null>, svg: RefObje
   }, [apply, svg]);
   useLayoutEffect(() => { if (svg.current) svg.current.style.transform = ''; }, [view, svg]);
 
+  const { width, height } = sheet;
   const fit = useCallback((w: number, h: number) => {
-    const sheet = SHEETS[format];
-    const scale = Math.min((w - 20) / sheet.width, (h - 20) / sheet.height);
-    apply({ scale, x: (sheet.width - w / scale) / 2, y: (sheet.height - h / scale) / 2 });
-  }, [format, apply]);
+    const scale = Math.min((w - 20) / width, (h - 20) / height);
+    apply({ scale, x: (width - w / scale) / 2, y: (height - h / scale) / 2 });
+  }, [width, height, apply]);
 
   useLayoutEffect(() => {
     const el = host.current!;

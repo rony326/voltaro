@@ -637,7 +637,7 @@ export function scaleShapes(shapes: Shape[], k: number): Shape[] {
 }
 
 /** Nur die Linienbreiten (und Strichmuster) um `k` vergrössert, für Zeichnungen in echten Massen auf Seiten mit Massstab. */
-function widen(shapes: Shape[], k: number): Shape[] {
+export function widen(shapes: Shape[], k: number): Shape[] {
   if (k === 1) return shapes;
   return shapes.map((s): Shape => {
     if (s.t === 'text') return s;

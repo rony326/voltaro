@@ -24,3 +24,9 @@ it('verschiebt die Vorschau wie moveElements; selbsttätig geführte Leitungen m
   const rail = shifted(model(), new Set(['rail']), [250, 500]);
   expect([rail.rails.get('rail')!.y, rail.junctions.get('j')!.pos]).toEqual([1000, [3000, 1000]]);
 });
+
+it('Gehäuse und Ausschnitte wandern in der Vorschau mit, nur die gewählten', () => {
+  const m = { ...model(), panels: new Map([['g', { id: 'g', pos: [0, 0] as [number, number], w: 1000, h: 1000, kind: 'door' as const }]]), cutouts: new Map([['c', { id: 'c', pos: [500, 500] as [number, number], w: 2250, h: 2250, shape: 'round' as const }]]) };
+  const moved = shifted(m, new Set(['g']), [250, 500]);
+  expect([moved.panels.get('g')!.pos, moved.cutouts.get('c')!.pos]).toEqual([[250, 500], [500, 500]]);
+});

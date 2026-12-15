@@ -58,7 +58,14 @@ describe('Front, Schemaversion 15', () => {
     const doc = after.pages.get(page.id)!;
     expect([doc.getMap('panels').has(panel), doc.getMap('cutouts').has(cutout)]).toEqual([true, true]);
     const changes = S.compareStates(before, after).changes.map((c) => [c.kind, c.change, c.label]);
-    expect(changes).toEqual([['panels', 'added', 'Gehäuse (Seite 1 +S1)'], ['cutouts', 'added', 'Ausschnitt (Seite 1 +S1)']]);
+    expect(changes).toEqual([['panels', 'added', 'Türe (Seite 1 +S1)'], ['cutouts', 'added', 'Ausschnitt rund (Seite 1 +S1)']]);
+    // Art und Form erscheinen deutsch, nicht als gespeicherter Wert.
+    const earlier = S.readProjectFile(S.writeProjectFile(after, 'davor', new Date(0))).docs;
+    (doc.getMap('panels').get(panel) as Y.Map<unknown>).set('kind', 'plate');
+    (doc.getMap('cutouts').get(cutout) as Y.Map<unknown>).set('shape', 'rect');
+    const later = S.readProjectFile(S.writeProjectFile(after, 'später', new Date(0))).docs;
+    const fields = S.compareStates(earlier, later).changes.map((c) => [c.label, c.fields.map((f) => [f.field, f.before, f.after])]);
+    expect(fields).toEqual([['Montageplatte (Seite 1 +S1)', [['kind', 'Türe', 'Montageplatte']]], ['Ausschnitt eckig (Seite 1 +S1)', [['shape', 'rund', 'eckig']]]]);
   });
 
   it('liest Version 14 unverändert: Alle Seiten haben Massstab 1', () => {

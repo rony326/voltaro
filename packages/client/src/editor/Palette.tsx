@@ -4,6 +4,7 @@ import { api, errorText } from '../api';
 import type { LibraryInfo } from '../Libraries';
 import type { ProjectSession } from '../session';
 import { Shapes } from './elements';
+import { frontLibraries, isView } from './front-state';
 import { chosenVariant, entriesOf, groupOpen, matches, readGroups, readUsed, readVariants, readView, recentSymbols, searchLibraries, sectionsOf, variantSymbol, writeGroups, writeVariants, writeView, type Library, type PaletteView } from './palette-state';
 import type { Tool } from './usePage';
 import { ask } from '../ask-state';
@@ -45,11 +46,18 @@ interface Props {
   symbols: ReadonlyMap<string, SymbolDef>;
   /** `symbolId` fehlt bei Makros und Klemmenblöcken. */
   onPick: (fragment: Fragment, label: string, symbolId?: string) => void;
+  /** Auf einer Front: nur Ansichtssymbole, ohne Gerätekasten, Klemmenblock und Makros; davor die Geräte aus dem Schrank. */
+  front?: ReactNode;
 }
 
-export function Palette({ session, tool, symbols: projectSymbols, onPick }: Props) {
+/** Auf einer Front zuerst die Bibliothek der Frontgeräte. */
+const FRONT_BUILT_IN = frontLibraries(BUILT_IN).sort((a, b) => Number(b.id === 'front22') - Number(a.id === 'front22'));
+
+export function Palette({ session, tool, symbols: projectSymbols, onPick, front }: Props) {
+  const onFront = front !== undefined;
+  const builtIn = onFront ? FRONT_BUILT_IN : BUILT_IN;
   const [query, setQuery] = useState('');
-  const [library, setLibrary] = useState('basis');
+  const [library, setLibrary] = useState(onFront ? FRONT_BUILT_IN[0]!.id : 'basis');
   const [libraries, setLibraries] = useState<LibraryInfo[]>([]);
   const [groups, setGroups] = useState(readGroups);
   const [view, setView] = useState(readView);
@@ -60,13 +68,14 @@ export function Palette({ session, tool, symbols: projectSymbols, onPick }: Prop
   const local = BUILT_IN.some((l) => l.id === library);
   const remote = useRemote(local ? null : library, query);
   const searching = query.trim() !== '';
-  const found = searchLibraries(BUILT_IN, library, query);
+  const found = searchLibraries(builtIn, library, query);
+  const remoteSymbols = onFront ? remote.symbols.filter(isView) : remote.symbols;
   // Eine Serverbibliothek steht vor den Treffern der eingebauten.
-  const shown = local ? found : [{ id: library, name: libraries.find((l) => l.id === library)?.name ?? T.library, symbols: remote.symbols }, ...found];
+  const shown = local ? found : [{ id: library, name: libraries.find((l) => l.id === library)?.name ?? T.library, symbols: remoteSymbols }, ...found];
   const truncated = !local && remote.total > remote.symbols.length;
   const first = found[0]?.symbols[0];
-  const recent = searching ? [] : recentSymbols(readUsed(), BUILT_IN, projectSymbols);
-  const macros = readMacros(session.doc).filter((m) => matches(query, m.name));
+  const recent = searching ? [] : recentSymbols(readUsed(), builtIn, projectSymbols).filter((s) => !onFront || isView(s));
+  const macros = onFront ? [] : readMacros(session.doc).filter((m) => matches(query, m.name));
 
   const toggle = (key: string, open: boolean) => { const next = { ...readGroups(), [key]: open }; writeGroups(next); setGroups(next); };
   const show = (next: PaletteView) => { writeView(next); setView(next); };
@@ -132,7 +141,7 @@ export function Palette({ session, tool, symbols: projectSymbols, onPick }: Prop
     <aside className="palette" aria-label={T.symbols}>
       <div className="palette-head">
         <select aria-label={T.library} value={library} onFocus={load} onChange={(e) => setLibrary(e.target.value)}>
-          {BUILT_IN.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+          {builtIn.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
           {libraries.map((l) => <option key={l.id} value={l.id}>{l.name} ({l.symbols})</option>)}
         </select>
         <div className="view-switch" role="group" aria-label={T.paletteView}>
@@ -142,9 +151,12 @@ export function Palette({ session, tool, symbols: projectSymbols, onPick }: Prop
           onKeyDown={(e) => { if (e.key === 'Enter' && local && first) { pick(first); e.currentTarget.blur(); } }} />
       </div>
       <div className="palette-list">
-        <button className="symbol" onClick={() => { void box(); }}><span>+ {T.deviceBoxTool}</span></button>
-        <button className="symbol" aria-expanded={block !== null} onClick={() => setBlock(block ? null : { names: '', purpose: '', up: false })}><span>+ {T.terminalBlockTool}</span></button>
-        {block && blockForm()}
+        {onFront && group('#cabinet', T.cabinetDevices, null, true, () => front)}
+        {!onFront && <>
+          <button className="symbol" onClick={() => { void box(); }}><span>+ {T.deviceBoxTool}</span></button>
+          <button className="symbol" aria-expanded={block !== null} onClick={() => setBlock(block ? null : { names: '', purpose: '', up: false })}><span>+ {T.terminalBlockTool}</span></button>
+          {block && blockForm()}
+        </>}
         {recent.length > 0 && group('#recent', T.recentSymbols, recent.length, true, () => items(recent))}
         {macros.length > 0 && group('#macros', T.macros, macros.length, true, () => macros.map((m) => (
           <div className="macro" key={m.id}>{item(m.id, m.name, () => onPick(m.fragment, m.name))}<button aria-label={`${T.delete} ${m.name}`} onClick={() => deleteMacro(session.doc, session.ctx, m.id)}>×</button></div>)))}

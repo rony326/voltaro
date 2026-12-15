@@ -1,5 +1,5 @@
 import type { Role } from './roles';
-import type { EntityKind, PageFormat, PageScale, PageType } from './entities';
+import type { CutoutShape, EntityKind, PageFormat, PageScale, PageType, PanelKind } from './entities';
 import type { CheckIssue } from './checks';
 import { MAX_WIRES, printScale } from './page';
 
@@ -210,6 +210,16 @@ export const T = {
   colorGone: 'Die Farbe ist gelöscht.',
   minLength: (n: number) => `Mindestens ${n} Zeichen`, role: 'Rolle', add: 'Hinzufügen', more: 'Mehr laden', unknownUser: 'System', new: 'neu', loading: 'Lade …',
   scale: 'Massstab', pageScaleNames: { 1: '1:1', 2: '1:2', 5: '1:5', 10: '1:10' } satisfies Record<PageScale, string>,
+  /** Front-Seite im Editor. */
+  addFrontPage: 'Front', frontPageName: 'Front', toolPanel: 'Gehäuse', toolCutout: 'Ausschnitt',
+  panelHint: 'Ziehen zieht das Gehäuse auf, Esc beendet', cutoutHint: 'Ziehen zieht den Ausschnitt auf, ein Klick setzt eine Bohrung 22,5 mm, Esc beendet',
+  panelKind: 'Art', cutoutShape: 'Form', widthMm: 'Breite (mm)', heightMm: 'Höhe (mm)', diameterMm: 'Durchmesser (mm)', positionMm: (x: string, y: string) => `Lage ${x} / ${y} mm`,
+  panelKindNames: { plate: 'Montageplatte', door: 'Türe', enclosure: 'Gehäuse' } satisfies Record<PanelKind, string>,
+  cutoutShapeNames: { round: 'rund', rect: 'eckig' } satisfies Record<CutoutShape, string>,
+  sizeOnGrid: 'Masse im Raster von 2,5 mm, grösser als 0.',
+  cabinetDevices: 'Gerät aus dem Schrank', cabinetDevicesHint: 'Betriebsmittel des Schranks, die noch nicht auf dieser Front stehen.', noCabinetDevices: 'Alle Betriebsmittel des Schranks stehen schon auf dieser Front.',
+  frontView: 'Ansicht', noFrontSuggestion: 'kein Vorschlag', frontPlaceHint: (tag: string) => `${tag} · Klicken setzt, Esc beendet`,
+  frontOnlyViews: 'Auf einer Front stehen nur Ansichtssymbole.',
 } as const;
 
 export const DEFAULTS = { plantTag: '=A', locationTag: '+S', plantName: 'Neue Anlage', locationName: 'Neuer Schrank', pageName: 'Neue Seite' } as const;

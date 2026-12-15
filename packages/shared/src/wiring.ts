@@ -7,6 +7,7 @@ import { readIndex } from './index-doc';
 import { autoPotential, endPotentials, endRole, poleRole } from './multipole';
 import { canConnect, connectionRoute, endpointKey, LABEL_FIELD, LABEL_KEY, LABEL_STEP, MAX_WIRES, pinSlot, pinWires, readPage, resolveEndpoint, type Connection, type Endpoint, type PageModel } from './page';
 import { shiftedRails } from './rails';
+import { checked } from './panels';
 import { findRoute, routedVia, withPaths, type RouteEnd, type Routing } from './routing';
 import { isBlockBox, keyFunction, type SymbolDef } from './symbols';
 import type { Terminal } from './terminals';
@@ -179,6 +180,7 @@ export function removeElements(doc: Y.Doc, ctx: CommandContext, ids: Selection):
       } else for (const e of ends) used.add(e);
     }
     for (const id of model.rails.keys()) if (gone.has(id)) r.plain('rails', id, 'deletedAt', now);
+    for (const kind of ['panels', 'cutouts'] as const) for (const id of model[kind].keys()) if (gone.has(id)) r.plain(kind, id, 'deletedAt', now);
     for (const kind of ['placements', 'texts', 'junctions'] as const)
       for (const id of model[kind].keys()) if (gone.has(id) || (kind === 'junctions' && touched.has(id) && !used.has(id))) r.plain(kind, id, 'deletedAt', now);
   });
@@ -193,11 +195,14 @@ export function moveElements(doc: Y.Doc, ctx: CommandContext, ids: Selection, de
   const moving = new Set(ids);
   const shift = ([x, y]: Pt): Pt => [x + delta[0], y + delta[1]];
   const rails = shiftedRails(model, moving, delta[1]);
+  // Gehäuse und Ausschnitte bleiben im Raster: geprüft, bevor etwas geschrieben wird.
+  const areas = (['panels', 'cutouts'] as const).flatMap((kind) => [...model[kind].values()].filter((a) => moving.has(a.id)).map((a) => ({ kind, id: a.id, pos: checked(kind, { ...a, pos: shift(a.pos) }).pos })));
   return rerouted(doc, ctx, model, routing, run(doc, ctx, 'Verschieben', (r) => {
     if (delta[0] === 0 && delta[1] === 0) return;
     for (const rail of rails) r.plain('rails', rail.id, 'y', rail.y);
     for (const kind of ['placements', 'texts'] as const)
       for (const e of model[kind].values()) if (moving.has(e.id)) r.plain(kind, e.id, 'pos', shift(e.pos));
+    for (const a of areas) r.plain(a.kind, a.id, 'pos', a.pos);
     for (const j of model.junctions.values()) {
       if (!moving.has(j.id)) continue;
       // Die Höhe eines Abgriffs gehört der Schiene. Nur senkrecht wird nichts geschrieben, damit gleichzeitiges waagrechtes Verschieben bleibt.

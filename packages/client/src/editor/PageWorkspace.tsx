@@ -7,6 +7,7 @@ import type { ProjectSession, Snapshot } from '../session';
 import { Canvas, type FieldSnap, type Navigation } from './Canvas';
 import { ElementDetails } from './ElementDetails';
 import { Palette } from './Palette';
+import { CabinetDevices } from './Panels';
 import { RailChooser } from './Rails';
 import { SplitDivider } from './SplitDivider';
 import { closeRight, showTab, type SideState, type SideTab } from './side-state';
@@ -58,11 +59,14 @@ export function PageWorkspace({ session, snap: current, page, nav, onIssue, focu
   const snap = useMemo(() => (lock ? { ...current, readOnly: true, canUndo: false, canRedo: false } : current), [current, lock]);
   const state = usePage(session, snap, page);
   const title = usePageTitle(session, snap, page);
-  const tools: [Tool['name'], string, Tool][] = [
-    ['select', T.toolSelect, { name: 'select' }], ['wire', T.toolWire, { name: 'wire', poles: null }], ['rail', T.toolRail, { name: 'rail', entries: railSets(snap.index)[0]!.entries }], ['text', T.toolText, { name: 'text' }],
-  ];
-  const [fields, setFields] = useState(readFieldSnap);
-  const toggle = (key: keyof FieldSnap) => { const next = { ...fields, [key]: !fields[key] }; setFields(next); writeFieldSnap(next); };
+  // Auf einer Front gibt es weder Leitungen noch Schienen, dafür Gehäuse und Ausschnitte.
+  const tools: [Tool['name'], string, Tool][] = state.front
+    ? [['select', T.toolSelect, { name: 'select' }], ['panel', T.toolPanel, { name: 'panel' }], ['cutout', T.toolCutout, { name: 'cutout' }], ['text', T.toolText, { name: 'text' }]]
+    : [['select', T.toolSelect, { name: 'select' }], ['wire', T.toolWire, { name: 'wire', poles: null }], ['rail', T.toolRail, { name: 'rail', entries: railSets(snap.index)[0]!.entries }], ['text', T.toolText, { name: 'text' }]];
+  const [stored, setFields] = useState(readFieldSnap);
+  // Feldmitten gelten nur ohne Massstab; auf einer Front rastet alles aufs Raster.
+  const fields = state.front ? { row: false, column: false } : stored;
+  const toggle = (key: keyof FieldSnap) => { const next = { ...stored, [key]: !stored[key] }; setFields(next); writeFieldSnap(next); };
   const { tool } = state;
   const issues = [...state.issues.map((i) => ({ ...i, pageId: page.id })), ...snap.project.issues];
   const openIssues = issues.filter((i) => !i.overridden).length;
@@ -80,13 +84,14 @@ export function PageWorkspace({ session, snap: current, page, nav, onIssue, focu
         <div className="toolbar" role="toolbar">
           {lock && <span className="tag released">{T.releasedPage(lock.label)}</span>}
           {!snap.readOnly && tools.map(([name, label, tool]) => <button key={name} aria-pressed={state.tool.name === name} onClick={() => { if (state.tool.name !== name) state.setTool(tool); }}>{label}</button>)}
-          {!snap.readOnly && ([['row', T.snapRow], ['column', T.snapColumn]] as const).map(([key, label]) => <button key={key} aria-pressed={fields[key]} onClick={() => toggle(key)}>{label}</button>)}
+          {!snap.readOnly && !state.front && ([['row', T.snapRow], ['column', T.snapColumn]] as const).map(([key, label]) => <button key={key} aria-pressed={fields[key]} onClick={() => toggle(key)}>{label}</button>)}
           <span className="spacer" />
           <a className="button" href={`/api/projects/${session.project.id}/pdf?page=${page.id}`} download>{T.pdfPage}</a>
         </div>
         <div className="drawing">
           {tool.name === 'rail' && <RailChooser session={session} snap={snap} state={state} tool={tool} />}
-          {!snap.readOnly && tool.name !== 'rail' && <Palette session={session} tool={state.tool} symbols={state.symbols} onPick={(fragment, label, symbolId) => state.setTool({ name: 'place', fragment, label, symbolId })} />}
+          {!snap.readOnly && tool.name !== 'rail' && <Palette key={state.front ? 'front' : 'plan'} session={session} tool={state.tool} symbols={state.symbols} onPick={(fragment, label, symbolId) => state.setTool({ name: 'place', fragment, label, symbolId })}
+            {...(state.front ? { front: <CabinetDevices snap={snap} state={state} onPick={state.setTool} /> } : {})} />}
           <div className="canvas-area">
             {state.ready ? <Canvas key={page.id} session={session} snap={snap} state={state} title={title} nav={nav} fields={fields} onProperties={() => onSide((s) => showTab(s, 'properties'))} />
               : <p className="center">{snap.status === 'connected' ? T.loading : T.pageNotLocal}</p>}
@@ -95,6 +100,9 @@ export function PageWorkspace({ session, snap: current, page, nav, onIssue, focu
               {tool.name === 'place' && <span className="tag">{tool.label} · {T.placeHint}</span>}
               {tool.name === 'wire' && <span className="tag" data-testid="wire-hint"><b>{T.poles(tool.poles, state.autoPoles)}</b> · {T.wireHint}</span>}
               {tool.name === 'rail' && <span className="tag">{T.railPlaceHint}</span>}
+              {tool.name === 'panel' && <span className="tag">{T.panelHint}</span>}
+              {tool.name === 'cutout' && <span className="tag">{T.cutoutHint}</span>}
+              {tool.name === 'front' && <span className="tag">{T.frontPlaceHint(tool.label)}</span>}
               {nav.picking && <span className="tag">{T.pickHint} <button onClick={nav.cancelPick}>{T.cancel}</button></span>}
             </div>
           </div>

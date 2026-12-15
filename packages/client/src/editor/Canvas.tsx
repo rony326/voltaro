@@ -3,7 +3,7 @@ import {
   symbolFunction, blockMembers, removeWithBlocks as sharedRemoveWithBlocks, placementTag, placementRating, placementPurpose, coilRefAt, coreLabel, sheetImages, add,
   branchShapes, lineDash, placeRailSet, railBounds, railSetY, RAIL_PITCH, resizeRail, railShift, applySegmentMove, connectionRoute,
   connectionShapes, createText, drawingArea, GRID, insertFragment, jackStrips, junctionDegrees, junctionShapes, moveElements, columnOffset,
-  symbolKey, moveLabel, placeLabel, placementShapes, railShapes, route, segmentAt, segmentMove, moveSegment, SHEETS, sheetShapes,
+  symbolKey, moveLabel, placeLabel, placementShapes, railShapes, route, segmentAt, segmentMove, moveSegment, sheetShapes, sheetSize, scaleShapes, frontDocType, isFrontView, widen,
   snap as toGrid, snapPoint, snapToField, T, transform, UNKNOWN_SYMBOL, readWireCodes, wireCodes, wireLooks, wireRoutes, wireStyles, type Fragment,
   type Id, type Pt, type Rot, type Shape, type TitleInfo,
 } from '@voltaro/shared';
@@ -19,6 +19,7 @@ import { useWireTool } from './useWireTool';
 import { useEditorKeys } from './useEditorKeys';
 import { PeerOverlay, PoleHints, WireOverlay } from './Overlay';
 import { bounds, CLICK, LABEL_DRAG, shifted, toStep, type Anchor, type FieldSnap, type Gesture } from './gestures';
+import { Areas, drawArea, frontGhost, frontPlacementShapes, placeOnFront } from './Panels';
 
 export type { FieldSnap };
 
@@ -34,10 +35,12 @@ interface Props { session: ProjectSession; snap: Snapshot; state: PageState; tit
   passive?: boolean }
 
 export function Canvas({ session, snap, state, title, nav, fields, onProperties, passive = false }: Props) {
-  const { page, handle, location, model, symbols, devices, selection, select, tool, setTool, peers } = state;
+  const { page, handle, location, model, symbols, devices, selection, select, tool, setTool, peers, scale } = state;
+  /** Blatt in Zeichnungseinheiten; auf einer Front im Massstab vergrössert. */
+  const sheet = useMemo(() => sheetSize(page.format, scale), [page.format, scale]);
   const host = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
-  const { size, view, live, adjusted, apply, preview, fit, world } = useViewport(host, svg, page.format);
+  const { size, view, live, adjusted, apply, preview, fit, world } = useViewport(host, svg, sheet);
   const [gesture, setGesture] = useState<Gesture | null>(null);
   const gestureRef = useRef<Gesture | null>(null);
   const [cursor, setCursor] = useState<Pt>([0, 0]);
@@ -174,6 +177,12 @@ export function Canvas({ session, snap, state, title, nav, fields, onProperties,
       if (made) select(made.ids);
       return;
     }
+    if (tool.name === 'panel' || tool.name === 'cutout') { const p = snapPoint(at); start({ type: 'draw', start: p, end: p }, e); return; }
+    if (tool.name === 'front') {
+      const made = placeOnFront(session, state, tool, at);
+      if (made) { select([made]); setTool({ name: 'select' }); }
+      return;
+    }
     if (tool.name === 'text') {
       const made = session.insert(() => createText(handle.doc, session.ctx, spot(at), T.newText));
       if (made) { select([made.id]); setTool({ name: 'select' }); }
@@ -277,6 +286,7 @@ export function Canvas({ session, snap, state, title, nav, fields, onProperties,
         if (!g.moved || offset[0] !== g.offset[0] || offset[1] !== g.offset[1]) update({ ...g, offset, moved: true });
       }
     } else if (g?.type === 'box') update({ ...g, end: at });
+    else if (g?.type === 'draw') { const end = snapPoint(at); if (end[0] !== g.end[0] || end[1] !== g.end[1]) update({ ...g, end }); }
     if (performance.now() - lastSent.current > 50) { lastSent.current = performance.now(); handle.present('cursor', at); }
   };
 
@@ -299,6 +309,10 @@ export function Canvas({ session, snap, state, title, nav, fields, onProperties,
       const rail = model.rails.get(g.id);
       if (rail && rail[g.end] !== g.x) session.run(() => resizeRail(handle.doc, session.ctx, g.id, g.end === 'x1' ? g.x : rail.x1, g.end === 'x2' ? g.x : rail.x2));
     }
+    if (g?.type === 'draw' && (tool.name === 'panel' || tool.name === 'cutout')) {
+      const made = drawArea(session, state, tool.name, g.start, g.end);
+      if (made) select([made]);
+    }
     if (g?.type === 'box') {
       const [x1, x2] = [g.start[0], g.end[0]].sort((a, b) => a - b), [y1, y2] = [g.start[1], g.end[1]].sort((a, b) => a - b);
       const inside = (p: Pt) => p[0] >= x1! && p[0] <= x2! && p[1] >= y1! && p[1] <= y2!;
@@ -306,6 +320,8 @@ export function Canvas({ session, snap, state, title, nav, fields, onProperties,
         ...[...model.placements.values(), ...model.junctions.values(), ...model.texts.values()].filter((el) => inside(el.pos)).map((el) => el.id),
         ...[...model.connections.values()].filter((c) => connectionRoute(model, symbols, c)?.every(inside)).map((c) => c.id),
         ...[...model.rails.values()].filter((r) => inside([r.x1, r.y]) && inside([r.x2, r.y])).map((r) => r.id),
+        ...[...model.panels.values()].filter((p) => inside(p.pos) && inside([p.pos[0] + p.w, p.pos[1] + p.h])).map((p) => p.id),
+        ...[...model.cutouts.values()].filter((c) => inside(c.pos)).map((c) => c.id),
       ];
       const whole = [...new Set(found.flatMap((i) => blockMembers(model, i)))];
       select(g.add ? [...selection, ...whole] : whole);
@@ -314,10 +330,11 @@ export function Canvas({ session, snap, state, title, nav, fields, onProperties,
 
   useEditorKeys({ passive, session, snap, state, nav, host, space, adjusted, fit, size, wire, setWire, finishWire, cursor, routing, setRotation, removeWithBlocks, railDy });
 
-  const sheet = SHEETS[page.format];
   const crossing = tool.name !== 'select' || ((gesture?.type === 'move' || gesture?.type === 'segment') && !!gesture.moved);
-  const frame = useMemo(() => sheetShapes(page.format, state.paths, title, state.rows), [page.format, state.paths, title, state.rows]);
-  const images = useMemo(() => sheetImages(page.format, title), [page.format, title]);
+  // Auf einer Front nennt das Schriftfeld die Seitenart mit dem Massstab, wie im PDF.
+  const framed = useMemo(() => (state.front ? { ...title, docType: frontDocType(page.format, scale) } : title), [state.front, title, page.format, scale]);
+  const frame = useMemo(() => scaleShapes(sheetShapes(page.format, state.paths, framed, state.rows), scale), [page.format, state.paths, framed, state.rows, scale]);
+  const images = useMemo(() => sheetImages(page.format, framed, scale), [page.format, framed, scale]);
   const marks = new Map<Id, string>();
   for (const peer of peers) for (const id of peer.selected ?? []) marks.set(id, peer.color);
   const degrees = junctionDegrees(shown);
@@ -343,7 +360,8 @@ export function Canvas({ session, snap, state, title, nav, fields, onProperties,
     const path = connection && connectionRoute(shown, symbols, connection);
     return path ? [[id, path[Math.floor(path.length / 2)]!]] : [];
   });
-  const area = drawingArea(page.format);
+  const plain = drawingArea(page.format);
+  const area = { x: plain.x * scale, y: plain.y * scale, right: plain.right * scale, bottom: plain.bottom * scale };
   const branches = useMemo(() => branchShapes(shown, symbols, looks, routes), [shown, symbols, looks, routes]);
   const branchAt = new Set(branches.flatMap((b) => (b.t === 'circle' ? [b.c.join()] : [])));
   const railGhost = tool.name === 'rail' ? tool.entries.flatMap((e, i): Shape[] => {
@@ -354,7 +372,7 @@ export function Canvas({ session, snap, state, title, nav, fields, onProperties,
   const resizable = tool.name === 'select' && !snap.readOnly && selection.size === 1 ? shown.rails.get([...selection][0]!) : undefined;
   const grip = 10 / view.scale;
   const ghostShapes = ghost ? [
-    ...ghost.placements.flatMap((p) => placementShapes({ id: p.ref, pos: add(p.pos, spot(cursor)), rot: p.rot, mirror: p.mirror, symbol: p.symbol, deviceId: null, locationId: null, ...(p.labels ? { labels: p.labels } : {}) }, ghost.symbols.find((s) => `${s.id}@${s.version}` === p.symbol) ?? UNKNOWN_SYMBOL, p.terminalNumber ?? '')),
+    ...ghost.placements.flatMap((p) => widen(placementShapes({ id: p.ref, pos: add(p.pos, spot(cursor)), rot: p.rot, mirror: p.mirror, symbol: p.symbol, deviceId: null, locationId: null, ...(p.labels ? { labels: p.labels } : {}) }, ghost.symbols.find((s) => `${s.id}@${s.version}` === p.symbol) ?? UNKNOWN_SYMBOL, p.terminalNumber ?? ''), scale)),
     ...ghost.connections.flatMap((c): Shape[] => {
       const end = (e: (typeof c)['a']): Pt | null => {
         if ('junction' in e) return ghost.junctions.find((j) => j.ref === e.junction)?.pos ?? null;
@@ -365,18 +383,20 @@ export function Canvas({ session, snap, state, title, nav, fields, onProperties,
       const a = end(c.a), b = end(c.b), o = spot(cursor);
       return a && b ? [{ t: 'line', pts: route(add(a, o), null, add(b, o), null, c.via.map((p) => add(p, o))) }] : [];
     }),
-  ] : null;
+  ] : frontGhost(tool, cursor, gesture?.type === 'draw' ? gesture : null, scale);
 
   return (
     <>
-    <div className={`canvas tool-${tool.name}${snap.readOnly ? ' readonly' : ''}`} ref={host} tabIndex={0} data-testid="canvas" aria-label={T.sheet} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onContextMenu={contextMenu} onDoubleClick={() => { if (tool.name === 'select' && selection.size > 0) onProperties(); }}
+    <div className={`canvas tool-${tool.name}${snap.readOnly ? ' readonly' : ''}${state.front ? ' front' : ''}`} ref={host} tabIndex={0} data-testid="canvas" aria-label={T.sheet} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onContextMenu={contextMenu} onDoubleClick={() => { if (tool.name === 'select' && selection.size > 0) onProperties(); }}
       onPointerLeave={() => { pointer.current = null; drawCross(); handle.present('cursor', null); }}>
       <svg ref={svg} width={size.w} height={size.h} viewBox={`${view.x} ${view.y} ${size.w / view.scale} ${size.h / view.scale}`} stroke="currentColor" strokeLinecap="round" strokeLinejoin="round"
         data-view={`${view.x},${view.y},${view.scale}`}>
-        <defs><pattern id="grid" width={GRID} height={GRID} patternUnits="userSpaceOnUse"><circle cx="0" cy="0" r="18" className="grid-dot" /></pattern></defs>
+        {/* Auf einer Front zeigen die Punkte das Raster in Papiergrösse; gerastet wird weiterhin auf GRID. */}
+        <defs><pattern id="grid" width={GRID * scale} height={GRID * scale} patternUnits="userSpaceOnUse"><circle cx="0" cy="0" r={18 * scale} className="grid-dot" /></pattern></defs>
         <rect className="paper" width={sheet.width} height={sheet.height} />
         <rect x={area.x} y={area.y} width={area.right - area.x} height={area.bottom - area.y} fill="url(#grid)" stroke="none" />
         <g className="frame"><Shapes shapes={frame} />{images.map((m, i) => <image key={i} x={m.x} y={m.y} width={m.w} height={m.h} href={m.data} preserveAspectRatio="none" />)}</g>
+        <Areas model={shown} scale={scale} selection={selection} marks={marks} />
         {rails.map(({ rail, shapes }) => <Element key={rail.id} id={rail.id} kind="rail" shapes={shapes} selected={selection.has(rail.id)} peer={marks.get(rail.id)} hit={[[rail.x1, rail.y], [rail.x2, rail.y]]} box={null} />)}
         {[...shown.connections.values()].map((c) => {
           const path = routes.paths.get(c.id);
@@ -390,10 +410,12 @@ export function Canvas({ session, snap, state, title, nav, fields, onProperties,
         <g className="branches"><Shapes shapes={branches} /></g>
         {[...shown.placements.values()].map((p) => {
           const symbol = symbols.get(p.symbol);
-          const shapes = placementShapes(p, symbol, placementTag(p, devices, snap.project.terminals), placementRating(p, devices), coilRefAt(snap.project.annotations.get(p.id)), placementPurpose(p, devices));
+          // Wie im PDF (`pageShapes`): Frontgeräte mit ihrer Beschriftung, Linien auf Seiten mit Massstab in Papierbreite.
+          const shapes = isFrontView(p.symbol) ? frontPlacementShapes(p, symbol, p.deviceId ? devices.get(p.deviceId) : undefined, scale)
+            : widen(placementShapes(p, symbol, placementTag(p, devices, snap.project.terminals), placementRating(p, devices), coilRefAt(snap.project.annotations.get(p.id)), placementPurpose(p, devices)), scale);
           return <Element key={p.id} id={p.id} kind="placement" shapes={shapes} selected={selection.has(p.id)} peer={marks.get(p.id)} hit={null} box={bounds((symbol ?? UNKNOWN_SYMBOL).geometry.length ? placementShapes(p, symbol, '') : shapes)} />;
         })}
-        {[...shown.texts.values()].map((t) => <Element key={t.id} id={t.id} kind="text" shapes={[{ t: 'text', at: t.pos, text: t.text, size: t.size, anchor: 'start' }]} selected={selection.has(t.id)} peer={marks.get(t.id)} hit={null} box={[t.pos[0] - 50, t.pos[1] - t.size, Math.max(500, t.text.length * t.size * 0.55), t.size * 1.3]} />)}
+        {[...shown.texts.values()].map((t) => <Element key={t.id} id={t.id} kind="text" shapes={[{ t: 'text', at: t.pos, text: t.text, size: t.size * scale, anchor: 'start' }]} selected={selection.has(t.id)} peer={marks.get(t.id)} hit={null} box={[t.pos[0] - 50, t.pos[1] - t.size * scale, Math.max(500, t.text.length * t.size * scale * 0.55), t.size * scale * 1.3]} />)}
         {marked.map(([id, at]) => <circle key={id} className="comment-mark" data-testid="comment-mark" cx={at[0] + 400} cy={at[1] - 400} r={180}><title>{T.comments}</title></circle>)}
         <g className="annotations">
           {[...shown.placements.values()].flatMap((p) => (snap.project.annotations.get(p.id) ?? []).map((a, i) => (

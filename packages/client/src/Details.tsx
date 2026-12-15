@@ -1,5 +1,5 @@
 import {
-  deleteRailSet, FIELD_NAMES, firstParent, KIND_NAMES, MAX_PATHS, MAX_ROWS, rowCount, moveEntity, PAGE_FORMAT_NAMES, PAGE_FORMATS, PAGE_TYPE_NAMES, pathCount, projectFormat, setPlain, SITE_FIELDS, siteSuggestions, T, validFormat, type MvValue,
+  deleteRailSet, FIELD_NAMES, firstParent, KIND_NAMES, MAX_PATHS, MAX_ROWS, rowCount, moveEntity, PAGE_FORMAT_NAMES, PAGE_FORMATS, PAGE_SCALES, PAGE_TYPE_NAMES, pathCount, projectFormat, setPlain, SITE_FIELDS, siteSuggestions, T, validFormat, type MvValue,
 } from '@voltaro/shared';
 import type * as Y from 'yjs';
 import { NumberingFields } from './NumberingFields';
@@ -53,6 +53,12 @@ export function Details({ session, snap, selected }: { session: ProjectSession; 
             </>
             : <p className="muted">{T.format}: {T.sheetFormatProject(PAGE_FORMAT_NAMES[item.format])}</p>}
         <p className="muted">{FIELD_NAMES.type}: {PAGE_TYPE_NAMES[item.type]}</p>
+        {/* Eine Front zeichnet in echten Massen; der Massstab bestimmt, wie viel aufs Blatt passt. */}
+        {item.type === 'front' && <label className="plain">{T.scale}
+          <select value={item.scale} disabled={readOnly} onChange={(e) => session.run(() => setPlain(session.doc, session.ctx, { kind: 'pages', id: item.id, field: 'scale' }, Number(e.target.value)))}>
+            {PAGE_SCALES.map((s) => <option key={s} value={s}>{T.pageScaleNames[s]}</option>)}
+          </select>
+        </label>}
       </>}
       {item.kind === 'locations' && <>
         <h3>{T.site}</h3>

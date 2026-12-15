@@ -1,4 +1,4 @@
-import { cableCores, combine, createStrip, createTerminal, isBlockBox, isJack, keyFunction, namingFor, pathAt, readPurposeSide, setPlain, setPurposeSide, suggestTag, symbolLetter, T, takenTags, type Id } from '@voltaro/shared';
+import { cableCores, combine, createStrip, createTerminal, isBlockBox, isJack, keyFunction, namingFor, readPurposeSide, setPlain, setPurposeSide, suggestTag, symbolLetter, T, takenTags, type Id } from '@voltaro/shared';
 import { MvField } from '../MvField';
 import type { ProjectSession, Snapshot } from '../session';
 import type { PageState } from './usePage';
@@ -22,7 +22,7 @@ export function TerminalAssignment({ session, snap, state, id }: Props) {
   const addStrip = () => session.run(() => {
     const symbol = state.symbols.get(placement.symbol)!;
     const naming = namingFor(session.doc, state.page.id)!;
-    const tag = suggestTag(naming.scheme, { letter: symbolLetter(session.doc, symbol), page: naming.page, path: pathAt(placement.pos[0], state.page.format, state.paths) },
+    const tag = suggestTag(naming.scheme, { letter: symbolLetter(session.doc, symbol), page: naming.page, path: naming.pathAt(placement.pos[0]) },
       takenTags([...project.devices.values()].filter((d) => d.locationId === state.page.locationId)));
     const made = createStrip(state.location.doc, session.ctx, tag);
     const first = [...state.location.doc.getMap<{ get(k: string): unknown }>('terminals')].find(([, t]) => t.get('stripId') === made.id)![0];

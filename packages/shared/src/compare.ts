@@ -1,6 +1,6 @@
 /** Vergleich zweier Projektstände: strukturell je Objekt und grafisch je Seite. */
 import * as Y from 'yjs';
-import { isMvField, kindsOf, TAP_STYLES, type EntityKind, type PageFormat, type TapStyle } from './entities';
+import { CUTOUT_SHAPES, isMvField, kindsOf, PANEL_KINDS, TAP_STYLES, type CutoutShape, type EntityKind, type PageFormat, type PanelKind, type TapStyle } from './entities';
 import type { Id } from './ids';
 import { entityMap, mvSource, readIndex, type ProjectIndex } from './index-doc';
 import { resolveMv } from './mv';
@@ -106,7 +106,8 @@ function describe(state: ProjectState, kind: EntityKind, id: Id, pageId: Id | un
   };
   let text = 'Element';
   if (kind === 'placements') text = element(id);
-  if (kind === 'panels' || kind === 'cutouts') text = KIND_NAMES[kind];
+  if (kind === 'panels') { const kindOf = model?.panels.get(id)?.kind; text = kindOf ? T.panelKindNames[kindOf] : KIND_NAMES.panels; }
+  if (kind === 'cutouts') { const shape = model?.cutouts.get(id)?.shape; text = shape ? `${KIND_NAMES.cutouts} ${T.cutoutShapeNames[shape]}` : KIND_NAMES.cutouts; }
   if (kind === 'texts') text = `«${model?.texts.get(id)?.text ?? ''}»`;
   if (kind === 'rails') text = `Schiene ${index.potentials.get(model?.rails.get(id)?.potentialId ?? '')?.name.value ?? ''}`.trim();
   if (kind === 'connections') {
@@ -146,6 +147,8 @@ function structure(before: ProjectDocs, after: ProjectDocs, a: ProjectState, b: 
         const target = REFERENCES[field];
         const show = (state: ProjectState, value: string | undefined) => {
           if (value && target) return describe(state, target, value, undefined);
+          if (kind === 'panels' && field === 'kind' && PANEL_KINDS.find((k) => k === value)) return T.panelKindNames[value as PanelKind];
+          if (kind === 'cutouts' && field === 'shape' && CUTOUT_SHAPES.find((k) => k === value)) return T.cutoutShapeNames[value as CutoutShape];
           return (field === 'join' && TAP_STYLES.find((s) => s === value) ? T.tapStyleNames[value as TapStyle] : value) ?? '';
         };
         fields.push({ field, before: show(a, from.get(field)), after: show(b, to.get(field)) });

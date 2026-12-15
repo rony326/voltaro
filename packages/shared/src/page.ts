@@ -39,7 +39,7 @@ export interface Connection { id: Id; a: Endpoint; b: Endpoint; via: Pt[]; color
 export interface PageText { id: Id; pos: Pt; text: string; size: number }
 /** Fläche einer Schrankfront; `pos` ist die linke obere Ecke. */
 export interface Panel { id: Id; pos: Pt; w: number; h: number; kind: PanelKind }
-/** Ausschnitt in einer Schrankfront. */
+/** Ausschnitt in einer Schrankfront; `pos` ist die Mitte (wie der Einfügepunkt eines Frontgeräts in der Mitte seiner Bohrung), anders als beim Gehäuse. */
 export interface Cutout { id: Id; pos: Pt; shape: CutoutShape; w: number; h: number }
 export interface PageModel {
   placements: Map<Id, Placement>; junctions: Map<Id, Junction>; connections: Map<Id, Connection>; texts: Map<Id, PageText>; rails: Map<Id, Rail>; panels: Map<Id, Panel>; cutouts: Map<Id, Cutout>; invalid: InvalidEntity[];

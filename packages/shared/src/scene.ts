@@ -1,6 +1,7 @@
 import { simplify, transform, type Dir, type Pt } from './geometry';
-import type { LineStyle, PageFormat } from './entities';
-import { branchPoints, byAge, computeNets, connectionRoute, endpointKey, FRAME, pathEdges, pinLoops, resolveEndpoint, rowEdges, SHEETS, UNKNOWN_SYMBOL, type Connection, type Device, type Endpoint, type Junction, type PageModel, type Placement, type Rail } from './page';
+import type { LineStyle, PageFormat, PageScale } from './entities';
+import { branchPoints, byAge, computeNets, connectionRoute, endpointKey, FRAME, pathEdges, pinLoops, resolveEndpoint, rowEdges, scaleText, SHEETS, UNKNOWN_SYMBOL, type Connection, type Cutout, type Device, type Endpoint, type Junction, type PageModel, type Panel, type Placement, type Rail } from './page';
+import { PAGE_TYPE_NAMES } from './texts';
 import type { Id } from './ids';
 import type { Cable, Core, Potential, WireColor } from './index-doc';
 import { displayPotentials } from './pass-through';
@@ -180,10 +181,12 @@ export interface Stroke { color?: string; dash: number[] | null; offset: number 
  * schwarz im ursprünglichen Muster (Schwarzweiss-PDF).
  */
 export function lineStrokes(s: Extract<Shape, { t: 'line' }>, mono = false): Stroke[] {
-  const dash = dashPattern(s.dash);
+  const f = s.dashScale ?? 1;
+  const pattern = dashPattern(s.dash);
+  const dash = pattern && f !== 1 ? pattern.map((v) => v * f) : pattern;
   const base: Stroke = { ...(!mono && s.color ? { color: s.color } : {}), dash, offset: 0 };
   if (mono || !s.color || !s.color2) return [base];
-  if (!dash) return [base, { color: s.color2, dash: [COLOR_STEP, COLOR_STEP], offset: COLOR_STEP }];
+  if (!dash) return [base, { color: s.color2, dash: [COLOR_STEP * f, COLOR_STEP * f], offset: COLOR_STEP * f }];
   // Mit ungerader Zahl von Strichen das Muster verdoppeln, damit jeder Strich abwechselnd gefärbt wird.
   const cycle = (dash.length / 2) % 2 ? [...dash, ...dash] : dash;
   const total = cycle.reduce((a, b) => a + b, 0);
@@ -604,8 +607,105 @@ export function sheetShapes(format: PageFormat, paths: number, title: TitleInfo,
   return shapes;
 }
 
-/** Bilder eines Blatts (das Logo im Schriftfeld). */
-export const sheetImages = (format: PageFormat, title: TitleInfo): Image[] => titleBlock(format, title.template ?? DEFAULT_TITLE, titleValues(title), title.logo ?? null).images;
+/** Bilder eines Blatts (das Logo im Schriftfeld); `scale`: Massstabsnenner der Seite, vergrössert wie `scaleShapes(sheetShapes(…), scale)`. */
+export function sheetImages(format: PageFormat, title: TitleInfo, scale: PageScale = 1): Image[] {
+  const images = titleBlock(format, title.template ?? DEFAULT_TITLE, titleValues(title), title.logo ?? null).images;
+  return scale === 1 ? images : images.map((i) => ({ ...i, x: i.x * scale, y: i.y * scale, w: i.w * scale, h: i.h * scale }));
+}
+
+// ---------------------------------------------------------------- Seiten mit Massstab (Front)
+/**
+ * Zeichenfläche einer Seite in 1/100 mm. Auf Seiten mit Massstab (Front) zeichnet man in echten Massen; Rahmen und Schriftfeld
+ * sind dafür `scale`-mal grösser und das Ganze wird beim Ausgeben um denselben Faktor verkleinert (`printScale`).
+ */
+export const sheetSize = (format: PageFormat, scale: PageScale): { width: number; height: number } =>
+  ({ width: SHEETS[format].width * scale, height: SHEETS[format].height * scale });
+
+/**
+ * Formen um `k` vergrössert: Punkte, Radien, Schriftgrössen und Linienbreiten (ohne Angabe `LINE_WIDTH`), auf ganze Zahlen gerundet.
+ * Strichmuster vergrössern sich über `dashScale` mit. Winkel bleiben. Mit `k = 1` unverändert.
+ */
+export function scaleShapes(shapes: Shape[], k: number): Shape[] {
+  if (k === 1) return shapes;
+  const n = (v: number) => Math.round(v * k);
+  const pt = ([x, y]: Pt): Pt => [n(x), n(y)];
+  return shapes.map((s): Shape => {
+    if (s.t === 'text') return { ...s, at: pt(s.at), size: n(s.size) };
+    if (s.t === 'line') return { ...s, pts: s.pts.map(pt), w: n(s.w ?? LINE_WIDTH), ...(s.dash ? { dashScale: (s.dashScale ?? 1) * k } : {}) };
+    return { ...s, c: pt(s.c), r: n(s.r), w: n(s.w ?? LINE_WIDTH) };
+  });
+}
+
+/** Nur die Linienbreiten (und Strichmuster) um `k` vergrössert, für Zeichnungen in echten Massen auf Seiten mit Massstab. */
+function widen(shapes: Shape[], k: number): Shape[] {
+  if (k === 1) return shapes;
+  return shapes.map((s): Shape => {
+    if (s.t === 'text') return s;
+    if (s.t === 'line') return { ...s, w: Math.round((s.w ?? LINE_WIDTH) * k), ...(s.dash ? { dashScale: (s.dashScale ?? 1) * k } : {}) };
+    return { ...s, w: Math.round((s.w ?? LINE_WIDTH) * k) };
+  });
+}
+
+/** Abstand der Innenlinie einer Türe vom Rand: 10 mm. */
+const DOOR_INSET = 1000;
+const rect = (x: number, y: number, w: number, h: number): Pt[] => [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
+
+/** Gehäuse, Türe oder Montageplatte: Rechteck ab der linken oberen Ecke `pos`; eine Türe zusätzlich gestrichelt 10 mm innen. */
+export function panelShapes(panel: Panel): Shape[] {
+  const [x, y] = panel.pos;
+  const shapes: Shape[] = [{ t: 'line', closed: true, w: 50, pts: rect(x, y, panel.w, panel.h) }];
+  if (panel.kind === 'door' && panel.w > 2 * DOOR_INSET && panel.h > 2 * DOOR_INSET) {
+    shapes.push({ t: 'line', closed: true, dash: true, pts: rect(x + DOOR_INSET, y + DOOR_INSET, panel.w - 2 * DOOR_INSET, panel.h - 2 * DOOR_INSET) });
+  }
+  return shapes;
+}
+
+/** Ausschnitt um seine Mitte `pos` (wie die Bohrung eines Frontgeräts um dessen Einfügepunkt): rund als Kreis mit Radius `w / 2`, eckig als Rechteck. */
+export function cutoutShapes(cutout: Cutout): Shape[] {
+  const [x, y] = cutout.pos;
+  if (cutout.shape === 'round') return [{ t: 'circle', c: [x, y], r: Math.round(cutout.w / 2) }];
+  const [hw, hh] = [Math.round(cutout.w / 2), Math.round(cutout.h / 2)];
+  return [{ t: 'line', closed: true, pts: rect(x - hw, y - hh, cutout.w, cutout.h) }];
+}
+
+/** Ansichtssymbole der Bibliothek «Front 22 mm» tragen statt Kennzeichen und Kenndaten die Beschriftung der Front (`frontLabelShapes`). */
+export const isFrontView = (symbolKey: string): boolean => symbolKey.startsWith('front22-view:');
+
+/** Schriftgrösse und Abstand der Beschriftung eines Frontgeräts auf dem Papier: 2,5 mm und 1 mm. */
+const FRONT_LABEL_SIZE = 250, FRONT_LABEL_GAP = 100;
+
+/** Senkrechte Grenzen einer Darstellung (gedreht und gespiegelt), aus ihrer Zeichnung; Texte zählen mit ihrer Grösse über der Grundlinie. */
+function verticalBounds(p: Placement, symbol: SymbolDef): [number, number] {
+  let top = Infinity, bottom = -Infinity;
+  const take = (y1: number, y2: number) => { top = Math.min(top, y1); bottom = Math.max(bottom, y2); };
+  for (const g of symbol.geometry) {
+    const s = transformShape(g, p);
+    if (s.t === 'line') for (const [, y] of s.pts) take(y, y);
+    else if (s.t === 'text') take(s.vertical ? s.at[1] - textWidth(s.text, s.size) : s.at[1] - s.size, s.at[1]);
+    else take(s.c[1] - s.r, s.c[1] + s.r);
+  }
+  return top <= bottom ? [top, bottom] : [p.pos[1], p.pos[1]];
+}
+
+/**
+ * Beschriftung eines Frontgeräts: Kennzeichen mittig über, Bezeichnung (`label` des Betriebsmittels) mittig unter der Darstellung,
+ * je 1 mm Abstand von der Zeichnung des Symbols und 2,5 mm hoch, beides auf dem Papier (`scale`: Massstabsnenner der Seite).
+ * Ohne oder mit gelöschtem Betriebsmittel keine Beschriftung; das Symbol selbst bleibt stehen. Das Kennzeichen ist mit `tag` verschiebbar.
+ */
+export function frontLabelShapes(p: Placement, device: Device | undefined, symbol?: SymbolDef, scale = 1): Shape[] {
+  if (!device || device.deleted) return [];
+  const [top, bottom] = verticalBounds(p, symbol ?? UNKNOWN_SYMBOL);
+  const size = FRONT_LABEL_SIZE * scale, gap = FRONT_LABEL_GAP * scale, x = p.pos[0];
+  const shapes: Shape[] = [];
+  const tag = device.tag.value;
+  if (tag) shapes.push(placeLabel({ t: 'text', at: [x, top - gap], text: tag, size, anchor: 'middle' }, 'tag', p));
+  const label = device.data?.label?.value?.trim() ?? '';
+  if (label) shapes.push({ t: 'text', at: [x, bottom + gap + size], text: label, size, anchor: 'middle' });
+  return shapes;
+}
+
+/** Dokumentart im Schriftfeld einer Frontseite mit dem Gesamtmassstab auf dem Papier (`scaleText`), etwa «Front (1:7,1)». */
+export const frontDocType = (format: PageFormat, scale: PageScale): string => `${PAGE_TYPE_NAMES.front} (${scaleText(format, scale)})`;
 
 export interface PageContent {
   model: PageModel; symbols: Map<string, SymbolDef>; devices: Map<Id, Device>; format: PageFormat; paths: number; title: TitleInfo;
@@ -622,11 +722,18 @@ export interface PageContent {
   wireCodes?: boolean;
   terminals?: Map<Id, Terminal>;
   cables?: { cables: Map<Id, Cable>; cores: Map<Id, Core> };
+  /**
+   * Massstabsnenner der Seite (`readPageScale(page.scale)`), ohne Angabe 1. Grösser 1: Rahmen und Schriftfeld vergrössert (`sheetSize`),
+   * Gehäuse, Ausschnitte und Symbole in echten Massen; Linienbreiten, Beschriftungen der Frontgeräte und freie Texte behalten ihre Grösse auf dem Papier.
+   */
+  scale?: PageScale;
 }
 
 /** Alle Formen einer Seite. */
-export function pageShapes({ model, symbols, devices, format, paths, title, rows = 0, continuation, annotations, potentials, wireColors, wireCodes: codesOn = true, terminals, cables }: PageContent): Shape[] {
-  const shapes = sheetShapes(format, paths, title, rows);
+export function pageShapes({ model, symbols, devices, format, paths, title, rows = 0, continuation, annotations, potentials, wireColors, wireCodes: codesOn = true, terminals, cables, scale = 1 }: PageContent): Shape[] {
+  const shapes = scaleShapes(sheetShapes(format, paths, title, rows), scale);
+  for (const panel of model.panels.values()) shapes.push(...widen(panelShapes(panel), scale));
+  for (const cutout of model.cutouts.values()) shapes.push(...widen(cutoutShapes(cutout), scale));
   for (const r of model.rails.values()) shapes.push(...railShapes(r, potentials?.get(r.potentialId), continuation?.(r.id) ?? {}, wireColors));
   const styles = wireStyles(model, potentials), looks = wireLooks(model, { potentials: potentials ?? new Map<Id, Potential>(), wireColors: wireColors ?? new Map<Id, WireColor>() });
   const routes = wireRoutes(model, symbols, potentials);
@@ -640,9 +747,14 @@ export function pageShapes({ model, symbols, devices, format, paths, title, rows
   shapes.push(...branches);
   for (const j of model.junctions.values()) if (!taken.has(j.pos.join())) shapes.push(...junctionShapes(model, potentials, j, false, wireColors));
   for (const p of model.placements.values()) {
-    shapes.push(...placementShapes(p, symbols.get(p.symbol), placementTag(p, devices, terminals), placementRating(p, devices), coilRefAt(annotations?.get(p.id)), placementPurpose(p, devices)));
+    const symbol = symbols.get(p.symbol);
+    if (isFrontView(p.symbol)) {
+      shapes.push(...widen(placementShapes(p, symbol, ''), scale), ...frontLabelShapes(p, p.deviceId ? devices.get(p.deviceId) : undefined, symbol, scale));
+    } else {
+      shapes.push(...widen(placementShapes(p, symbol, placementTag(p, devices, terminals), placementRating(p, devices), coilRefAt(annotations?.get(p.id)), placementPurpose(p, devices)), scale));
+    }
     for (const a of annotations?.get(p.id) ?? []) shapes.push(placeLabel(a.shape, a.key, p));
   }
-  for (const t of model.texts.values()) shapes.push({ t: 'text', at: t.pos, text: t.text, size: t.size, anchor: 'start' });
+  for (const t of model.texts.values()) shapes.push({ t: 'text', at: t.pos, text: t.text, size: t.size * scale, anchor: 'start' });
   return shapes;
 }

@@ -1,5 +1,5 @@
 import type { Role } from './roles';
-import type { EntityKind, PageFormat, PageType } from './entities';
+import type { EntityKind, PageFormat, PageScale, PageType } from './entities';
 import type { CheckIssue } from './checks';
 import { MAX_WIRES, printScale } from './page';
 
@@ -209,6 +209,7 @@ export const T = {
   colorValueRule: 'Farbwert der Form #rrggbb', color2ValueRule: 'zweiter Farbwert der Form #rrggbb', colorUsageRule: 'Nutzung mit höchstens 200 Zeichen',
   colorGone: 'Die Farbe ist gelöscht.',
   minLength: (n: number) => `Mindestens ${n} Zeichen`, role: 'Rolle', add: 'Hinzufügen', more: 'Mehr laden', unknownUser: 'System', new: 'neu', loading: 'Lade …',
+  scale: 'Massstab', pageScaleNames: { 1: '1:1', 2: '1:2', 5: '1:5', 10: '1:10' } satisfies Record<PageScale, string>,
 } as const;
 
 export const DEFAULTS = { plantTag: '=A', locationTag: '+S', plantName: 'Neue Anlage', locationName: 'Neuer Schrank', pageName: 'Neue Seite' } as const;

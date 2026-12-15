@@ -24,11 +24,13 @@ type Colored = { color?: string | undefined };
  * gestrichelten Linien abwechselnde Striche (`lineStrokes`). Das Symbolformat kennt eine Farbe je Form, aber keine zweite.
  */
 export type Shape =
-  | Extract<SymbolShape, { t: 'arc' }>
-  | (Extract<SymbolShape, { t: 'circle' }> & Colored)
+  /** `w` bei Kreis und Bogen nur zur Laufzeit (Seiten mit Massstab, `scaleShapes`); ohne Angabe `LINE_WIDTH`. */
+  | (Extract<SymbolShape, { t: 'arc' }> & { w?: number })
+  | (Extract<SymbolShape, { t: 'circle' }> & Colored & { w?: number })
   /** `label`: Schlüssel einer verschiebbaren Beschriftung (`LABEL_KEY`); Texte der Symbolzeichnung haben keinen. */
   | (Extract<SymbolShape, { t: 'text' }> & Colored & { label?: string })
-  | (Omit<StoredLine, 'dash'> & { dash?: boolean | 'dashdot' | undefined; color2?: string } & Colored);
+  /** `dashScale`: Faktor für Strichmuster und Farbabschnitte (`lineStrokes`), damit sie auf Seiten mit Massstab auf dem Papier gleich lang bleiben. */
+  | (Omit<StoredLine, 'dash'> & { dash?: boolean | 'dashdot' | undefined; color2?: string; dashScale?: number } & Colored);
 
 export const pinSchema = z.object({ id: z.string().min(1).max(40), name: z.string().max(40), x: coord, y: coord, dir: z.enum(['up', 'right', 'down', 'left']), required: z.boolean().default(false) });
 export type Pin = z.infer<typeof pinSchema>;

@@ -1,5 +1,5 @@
 import type * as Y from 'yjs';
-import { DEVICE_DATA, GRID, readColor, readPurposeSide, type CutoutShape, type DeviceData, type EntityKind, type PageFormat, type PanelKind, type PurposeSide, type TapStyle, TAP_STYLES } from './entities';
+import { DEVICE_DATA, GRID, readColor, readPurposeSide, type CutoutShape, type DeviceData, type EntityKind, type PageFormat, type PageScale, type PanelKind, type PurposeSide, type TapStyle, TAP_STYLES } from './entities';
 import { entityMap, readEntities, type InvalidEntity, type Location } from './index-doc';
 import { route, snap, snapPoint, transform, transformDir, add, type Dir, type Pt, type Rot } from './geometry';
 import { isId, type Id } from './ids';
@@ -288,8 +288,16 @@ export const SHEETS: Record<PageFormat, { width: number; height: number }> = {
 export const PAPER: Record<PageFormat, { width: number; height: number }> = {
   A3L: { width: 42000, height: 29700 }, A4P: { width: 21000, height: 29700 }, A4L: { width: 29700, height: 21000 },
 };
-/** Druckmassstab: das kleinere Verhältnis von Papier zu Zeichenfläche (A3 quer = 1, A4 ≈ 0,707), damit der Inhalt nie über das Papier ragt. */
-export const printScale = (format: PageFormat): number => Math.min(PAPER[format].width / SHEETS[format].width, PAPER[format].height / SHEETS[format].height);
+/**
+ * Druckmassstab: das kleinere Verhältnis von Papier zu Zeichenfläche (A3 quer = 1, A4 ≈ 0,707), damit der Inhalt nie über das Papier ragt.
+ * `scale`: Massstabsnenner der Seite (`PageScale`); die Zeichenfläche ist dann `scale`-mal grösser (`sheetSize`) und wird entsprechend verkleinert.
+ */
+export const printScale = (format: PageFormat, scale: PageScale = 1): number => Math.min(PAPER[format].width / SHEETS[format].width, PAPER[format].height / SHEETS[format].height) / scale;
+/**
+ * Gesamtmassstab auf dem Papier, etwa «1:5»: Seitenmassstab geteilt durch den Druckmassstab des Formats, auf eine Dezimale gerundet,
+ * mit Dezimalkomma und ohne «,0». A3 quer, Nenner 5 → «1:5»; A4 quer oder hoch, Nenner 5 → 5 / 0,707 → «1:7,1».
+ */
+export const scaleText = (format: PageFormat, scale: PageScale): string => `1:${String(Math.round((10 * scale) / printScale(format)) / 10).replace('.', ',')}`;
 export const FRAME = { left: 2000, top: 1000, right: 1000, bottom: 1000, pathHeader: 500, titleBlock: 2000 };
 export const MAX_PATHS = 10;
 

@@ -7,8 +7,8 @@ const tint = (color: string | undefined) => (color ? { className: 'colored', str
 export function Shapes({ shapes }: { shapes: Shape[] }) {
   return <>{shapes.map((s, i) => {
     if (s.t === 'text') return <text key={i} {...tint(s.color)} {...(s.label ? { 'data-label': s.label } : {})} x={s.at[0]} y={s.at[1]} fontSize={s.size} textAnchor={s.anchor} {...(s.vertical ? { transform: `rotate(-90 ${s.at[0]} ${s.at[1]})` } : {})} fontFamily={FONT_FAMILY} fill="currentColor" stroke="none">{s.text}</text>;
-    if (s.t === 'circle') return <circle key={i} {...tint(s.color)} cx={s.c[0]} cy={s.c[1]} r={s.r} strokeWidth={LINE_WIDTH} fill={s.fill ? 'currentColor' : 'none'} />;
-    if (s.t === 'arc') return <path key={i} d={arcPath(s)} strokeWidth={LINE_WIDTH} fill="none" />;
+    if (s.t === 'circle') return <circle key={i} {...tint(s.color)} cx={s.c[0]} cy={s.c[1]} r={s.r} strokeWidth={s.w ?? LINE_WIDTH} fill={s.fill ? 'currentColor' : 'none'} />;
+    if (s.t === 'arc') return <path key={i} d={arcPath(s)} strokeWidth={s.w ?? LINE_WIDTH} fill="none" />;
     const points = s.pts.map((p) => p.join(',')).join(' ');
     // Zweifarbige Linien aus mehreren Strichen, wie im PDF.
     const strokes = lineStrokes(s).map((stroke, j) => {

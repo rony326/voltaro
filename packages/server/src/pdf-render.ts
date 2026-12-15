@@ -48,9 +48,9 @@ export function renderPdf({ title, fontPath, pages, destinations, blackWhite = f
           links.push(s.vertical ? { x: x - s.size, y: y + offset - w, w: s.size * 1.25, h: w, to: s.to } : { x: x - offset, y: y - s.size, w, h: s.size * 1.25, to: s.to });
         }
       } else if (s.t === 'circle') {
-        doc.lineWidth(LINE_WIDTH).circle(s.c[0], s.c[1], s.r);
+        doc.lineWidth(s.w ?? LINE_WIDTH).circle(s.c[0], s.c[1], s.r);
         if (s.fill) doc.fillAndStroke(); else doc.stroke();
-      } else if (s.t === 'arc') doc.lineWidth(LINE_WIDTH).path(arcPath(s)).stroke();
+      } else if (s.t === 'arc') doc.lineWidth(s.w ?? LINE_WIDTH).path(arcPath(s)).stroke();
       else {
         doc.lineWidth(s.w ?? LINE_WIDTH);
         for (const [j, stroke] of lineStrokes(s, blackWhite).entries()) {

@@ -2,7 +2,9 @@ import { memo, useState, type ReactNode } from 'react';
 import { APP, createLocation, createPage, createPlant, DEFAULTS, deleteEntity, KIND_NAMES, moveEntity, siteTree, T, type IndexKind, type LocationNode, type MvValue, type SiteNode } from '@voltaro/shared';
 import type { ProjectSession, Snapshot } from './session';
 
-interface Props { session: ProjectSession; snap: Snapshot; selected: string | null; onSelect: (id: string | null) => void }
+interface Props { session: ProjectSession; snap: Snapshot; selected: string | null; onSelect: (id: string | null) => void;
+  /** Öffnet eine Seite im zweiten Fenster neben dem Blatt. */
+  onBeside?: ((id: string) => void) | undefined }
 
 /** Nächstes freies Kennzeichen als Vorschlag. */
 function suggest(prefix: string, used: MvValue[]): string {
@@ -23,9 +25,9 @@ function writeView(view: View): void {
 }
 
 export const Tree = memo(TreeView, (a, b) => a.session === b.session && a.selected === b.selected && a.onSelect === b.onSelect
-  && a.snap.tree === b.snap.tree && a.snap.issues === b.snap.issues && a.snap.peers === b.snap.peers && a.snap.readOnly === b.snap.readOnly && a.snap.locks === b.snap.locks);
+  && a.snap.tree === b.snap.tree && a.snap.issues === b.snap.issues && a.snap.peers === b.snap.peers && a.onBeside === b.onBeside && a.snap.readOnly === b.snap.readOnly && a.snap.locks === b.snap.locks);
 
-function TreeView({ session, snap, selected, onSelect }: Props) {
+function TreeView({ session, snap, selected, onSelect, onBeside }: Props) {
   const { doc, ctx } = session;
   const { tree, readOnly } = snap;
   const [view, setView] = useState(readView);
@@ -47,6 +49,7 @@ function TreeView({ session, snap, selected, onSelect }: Props) {
       <li key={item.id}>
         <div className={`node ${kind} ${selected === item.id ? 'selected' : ''}`}>
           <button className="label" aria-current={selected === item.id} onClick={() => onSelect(item.id)}>{label}</button>
+          {kind === 'pages' && onBeside && <button className="side-open" title={T.openBeside} aria-label={`${T.openBeside}: ${typeof label === 'string' ? label : ''}`.trim()} onClick={() => onBeside(item.id)}>⧉</button>}
           {flagged.has(item.id) && <span className={`flag ${flagged.get(item.id)}`} title={T.checks}>!</span>}
           {kind === 'locations' && snap.locks.has(item.id) && <span className="tag released" title={T.releasedPage(snap.locks.get(item.id)!.label)}>{T.releasedMark} {snap.locks.get(item.id)!.label}</span>}
           {watchers.map((p) => <span key={p.clientId} className="dot" title={p.name} style={{ background: p.color }} />)}

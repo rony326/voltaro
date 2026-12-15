@@ -179,3 +179,9 @@ dialog.search ul { list-style: none; margin: .6rem 0 0; padding: 0; max-height: 
 dialog.search li { display: flex; gap: .6rem; align-items: baseline; padding: .4rem .5rem; border-radius: 6px; cursor: pointer; }
 dialog.search li.active { background: var(--accent); color: var(--paper); }
 .search-kind { font-size: .75rem; min-width: 6.5rem; opacity: .75; } .search-detail { flex: 1; opacity: .85; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .search-where { font-size: .85rem; opacity: .75; white-space: nowrap; } .search-empty { margin: .6rem 0 0; opacity: .75; }
+
+/* Zweite Seite neben dem Blatt */
+.dual { display: flex; min-width: 0; min-height: 0; background: var(--line); } .dual > .pane.editor { flex: 1 1 0; min-width: 0; } .dual > .pane.editor.second { flex: 1 1 0; }
+.split-divider { flex: none; width: 6px; margin: 0 -2px; z-index: 1; cursor: col-resize; background: var(--line); touch-action: none; } .split-divider:hover, .split-divider:focus-visible { background: var(--accent); }
+.node .side-open { margin-left: .2rem; }
+@media (max-width: 900px) { .split-divider { display: none; } }

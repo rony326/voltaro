@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { APP, fieldValues, issueText, railSets, readLogo, T, titleTemplate, type CheckIssue, type Page } from '@voltaro/shared';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { APP, fieldValues, issueText, railSets, readLogo, T, titleTemplate, type CheckIssue, type Page, type TitleInfo } from '@voltaro/shared';
 import { Checks } from '../Checks';
 import { PageComments } from '../Comments';
 import { Details } from '../Details';
@@ -8,6 +8,7 @@ import { Canvas, type FieldSnap, type Navigation } from './Canvas';
 import { ElementDetails } from './ElementDetails';
 import { Palette } from './Palette';
 import { RailChooser } from './Rails';
+import { SplitDivider } from './SplitDivider';
 import { closeRight, showTab, type SideState, type SideTab } from './side-state';
 import { usePage, type Tool } from './usePage';
 
@@ -23,19 +24,9 @@ function writeFieldSnap(value: FieldSnap): void {
   try { localStorage.setItem(SNAP_KEY, JSON.stringify(value)); } catch { /* Speicher nicht verfügbar */ }
 }
 
-interface Props {
-  session: ProjectSession; snap: Snapshot; page: Page; nav: Navigation; onIssue: (issue: CheckIssue) => void;
-  /** Element, das nach einem Sprung ausgewählt werden soll. */
-  focus: string | null; onFocused: () => void;
-  /** Seitenbereiche rechts: Zustand, schmale Ansicht (immer offen) und Änderung. */
-  side: SideState; narrow: boolean; onSide: (change: (s: SideState) => SideState) => void;
-}
 
-export function PageWorkspace({ session, snap: current, page, nav, onIssue, focus, onFocused, side, narrow, onSide }: Props) {
-  // Auf freigegebenen Seiten verhält sich der Editor wie ohne Schreibrecht.
-  const lock = current.locks.get(page.locationId) ?? [...current.locks.values()].find((l) => l.docs.includes(`page/${page.id}`));
-  const snap = useMemo(() => (lock ? { ...current, readOnly: true, canUndo: false, canRedo: false } : current), [current, lock]);
-  const state = usePage(session, snap, page);
+/** Angaben für das Schriftfeld einer Seite. */
+export function usePageTitle(session: ProjectSession, snap: Snapshot, page: Page): TitleInfo {
   const location = snap.index.locations.get(page.locationId);
   const plant = location && snap.index.plants.get(location.plantId);
   const [project, plantTag, locationTag, pageNumber, pageName] = [session.project.name, plant?.tag.value ?? '', location?.tag.value ?? '', page.number.value, page.name.value];
@@ -46,6 +37,27 @@ export function PageWorkspace({ session, snap: current, page, nav, onIssue, focu
     fields: fieldValues(session.doc, page.locationId), template: titleTemplate(session.doc), logo: readLogo(session.doc),
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [session, project, plantTag, locationTag, pageNumber, pageName, page.locationId, revision]);
+  return title;
+}
+
+export { readFieldSnap };
+
+interface Props {
+  session: ProjectSession; snap: Snapshot; page: Page; nav: Navigation; onIssue: (issue: CheckIssue) => void;
+  /** Element, das nach einem Sprung ausgewählt werden soll. */
+  focus: string | null; onFocused: () => void;
+  /** Seitenbereiche rechts: Zustand, schmale Ansicht (immer offen) und Änderung. */
+  side: SideState; narrow: boolean; onSide: (change: (s: SideState) => SideState) => void;
+  /** Zweites Fenster rechts neben dem Blatt, `ratio` = Anteil des ersten an der Breite. */
+  second?: ReactNode; ratio: number; onRatio: (ratio: number) => void;
+}
+
+export function PageWorkspace({ session, snap: current, page, nav, onIssue, focus, onFocused, side, narrow, onSide, second, ratio, onRatio }: Props) {
+  // Auf freigegebenen Seiten verhält sich der Editor wie ohne Schreibrecht.
+  const lock = current.locks.get(page.locationId) ?? [...current.locks.values()].find((l) => l.docs.includes(`page/${page.id}`));
+  const snap = useMemo(() => (lock ? { ...current, readOnly: true, canUndo: false, canRedo: false } : current), [current, lock]);
+  const state = usePage(session, snap, page);
+  const title = usePageTitle(session, snap, page);
   const tools: [Tool['name'], string, Tool][] = [
     ['select', T.toolSelect, { name: 'select' }], ['wire', T.toolWire, { name: 'wire', poles: null }], ['rail', T.toolRail, { name: 'rail', entries: railSets(snap.index)[0]!.entries }], ['text', T.toolText, { name: 'text' }],
   ];
@@ -63,7 +75,8 @@ export function PageWorkspace({ session, snap: current, page, nav, onIssue, focu
   }, [focus, ready, select, onFocused]);
   return (
     <>
-      <section className="pane editor" aria-label={T.editor}>
+      <div className="dual" data-testid="dual">
+      <section className="pane editor" aria-label={T.editor} style={second ? { flex: `0 0 ${ratio * 100}%` } : undefined}>
         <div className="toolbar" role="toolbar">
           {lock && <span className="tag released">{T.releasedPage(lock.label)}</span>}
           {!snap.readOnly && tools.map(([name, label, tool]) => <button key={name} aria-pressed={state.tool.name === name} onClick={() => { if (state.tool.name !== name) state.setTool(tool); }}>{label}</button>)}
@@ -87,6 +100,8 @@ export function PageWorkspace({ session, snap: current, page, nav, onIssue, focu
           </div>
         </div>
       </section>
+      {second && <><SplitDivider ratio={ratio} onRatio={onRatio} />{second}</>}
+      </div>
       {side.right || narrow ? (
         <div className="pane side" onKeyDown={(e) => { if (e.key === 'Escape' && !narrow && !(e.target as HTMLElement).closest('input, textarea, select')) { onSide(closeRight); } }}>
           {!narrow && (

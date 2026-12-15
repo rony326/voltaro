@@ -9,6 +9,8 @@ import type { WireStart } from './useWireTool';
 let clipboard: Fragment | null = null;
 
 interface Keys {
+  /** Ohne Tastatur (zweites Fenster). */
+  passive: boolean;
   session: ProjectSession; snap: Snapshot; state: PageState; nav: Navigation;
   host: RefObject<HTMLDivElement | null>;
   /** Leertaste gedrückt: Ziehen verschiebt das Blatt. */
@@ -27,6 +29,7 @@ interface Keys {
 /** Tastatur der Zeichenfläche; meldet sich bei jedem Zeichnen neu an, damit sie den aktuellen Stand sieht. */
 export function useEditorKeys(k: Keys) {
   useEffect(() => {
+    if (k.passive) return;
     const { session, snap, state, nav, host, space, adjusted, wire, setWire, finishWire, cursor, routing, setRotation, removeWithBlocks, railDy } = k;
     const { handle, model, symbols, devices, selection, select, tool, setTool } = state;
     const terminals = snap.project.terminals;

@@ -29,9 +29,11 @@ export interface Navigation {
   picking: { pageId: Id; placementId: Id } | null;
   pick: (pageId: Id, placementId: Id) => void; cancelPick: () => void; startPick: (pageId: Id, placementId: Id) => void;
 }
-interface Props { session: ProjectSession; snap: Snapshot; state: PageState; title: TitleInfo; nav: Navigation; fields: FieldSnap; onProperties: () => void }
+interface Props { session: ProjectSession; snap: Snapshot; state: PageState; title: TitleInfo; nav: Navigation; fields: FieldSnap; onProperties: () => void;
+  /** Zweites Fenster: reagiert nicht auf die Tastatur. */
+  passive?: boolean }
 
-export function Canvas({ session, snap, state, title, nav, fields, onProperties }: Props) {
+export function Canvas({ session, snap, state, title, nav, fields, onProperties, passive = false }: Props) {
   const { page, handle, location, model, symbols, devices, selection, select, tool, setTool, peers } = state;
   const host = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
@@ -310,7 +312,7 @@ export function Canvas({ session, snap, state, title, nav, fields, onProperties 
     }
   };
 
-  useEditorKeys({ session, snap, state, nav, host, space, adjusted, fit, size, wire, setWire, finishWire, cursor, routing, setRotation, removeWithBlocks, railDy });
+  useEditorKeys({ passive, session, snap, state, nav, host, space, adjusted, fit, size, wire, setWire, finishWire, cursor, routing, setRotation, removeWithBlocks, railDy });
 
   const sheet = SHEETS[page.format];
   const crossing = tool.name !== 'select' || ((gesture?.type === 'move' || gesture?.type === 'segment') && !!gesture.moved);

@@ -7,6 +7,8 @@ import { Details } from './Details';
 import { Dialogs, type DialogName } from './Dialogs';
 import { SearchDialog } from './SearchDialog';
 import { PageWorkspace } from './editor/PageWorkspace';
+import { SecondPage } from './editor/SecondPage';
+import { readSecond, readSplit, shiftAtPointer, trackShift, writeSecond, writeSplit } from './editor/second-state';
 import { Rejected } from './LocalCopy';
 import { ProjectSession } from './session';
 import { Tree } from './Tree';
@@ -40,21 +42,35 @@ function Workspace({ project, user, session, onLeave, onRefresh, onLogout }: Pro
   const [picking, setPicking] = useState<Navigation['picking']>(null);
   const [searching, setSearching] = useState(false);
   const [side, setSideState] = useState(readSide);
+  // Zweites Fenster: nur im Browser gemerkt, nicht im Projekt.
+  const [secondId, setSecondId] = useState(() => readSecond(project.id));
+  const [secondFocus, setSecondFocus] = useState<string | null>(null);
+  const [ratio, setRatioState] = useState(readSplit);
+  const setRatio = useCallback((r: number) => { setRatioState(r); writeSplit(r); }, []);
+  useEffect(() => trackShift(), []);
   const setSide = useCallback((change: (s: SideState) => SideState) => setSideState((s) => { const next = change(s); writeSide(next); return next; }), []);
   const narrow = useNarrow();
   const select = useCallback((id: string | null) => { setSelected(id); session.present('selection', id); }, [session]);
   const focused = useCallback(() => setFocus(null), []);
-  const jump = (pageId: string, element: string) => { select(pageId); setFocus(element); };
+  const jumpFirst = (pageId: string, element: string) => { select(pageId); setFocus(element); };
+  const openSecond = useCallback((pageId: string, element?: string) => {
+    setSecondId(pageId); writeSecond(project.id, pageId); setSecondFocus(element ?? null);
+  }, [project.id]);
+  const closeSecond = () => { setSecondId(null); writeSecond(project.id, null); };
+  // Ohne Umschalttaste bleibt ein Sprung im eigenen Fenster; mit ihr geht er ins andere.
+  const jump = (pageId: string, element: string) => { if (shiftAtPointer() && !narrow) openSecond(pageId, element); else jumpFirst(pageId, element); };
+  const jumpInSecond = (pageId: string, element: string) => { if (shiftAtPointer()) jumpFirst(pageId, element); else openSecond(pageId, element); };
   const nav: Navigation = {
     jump, picking, cancelPick: () => setPicking(null), startPick: (pageId, placementId) => setPicking({ pageId, placementId }),
     pick: (pageId, placementId) => {
       if (!picking) return;
       const source = session.open('page', picking.pageId);
       session.run(() => setValue(source.doc, session.ctx, { kind: 'placements', id: picking.placementId, field: 'ref' }, linkValue(pageId, placementId)));
-      jump(picking.pageId, picking.placementId);
+      jumpFirst(picking.pageId, picking.placementId);
       setPicking(null);
     },
   };
+  const secondNav: Navigation = { jump: jumpInSecond, picking: null, cancelPick: () => undefined, startPick: () => undefined, pick: () => undefined };
   /** Führt von einem Hinweis zur betroffenen Stelle. */
   const show = (issue: CheckIssue) => {
     if (issue.kind === 'cables' || issue.kind === 'cores') { setDialog('cables'); return; }
@@ -62,12 +78,12 @@ function Workspace({ project, user, session, onLeave, onRefresh, onLogout }: Pro
     if (issue.kind === 'terminals' && !issue.pageId) { setDialog('terminals'); return; }
     if (issue.kind === 'terminals') {
       const drawn = [...snap.project.byDevice.values()].flat().find((l) => l.placement.t === issue.id);
-      if (drawn) jump(drawn.pageId, drawn.placement.id);
+      if (drawn) jumpFirst(drawn.pageId, drawn.placement.id);
       return;
     }
     if (!issue.pageId) { select(issue.id); return; }
     const element = issue.kind === 'devices' ? snap.project.byDevice.get(issue.id)?.find((l) => l.pageId === issue.pageId)?.placement.id : issue.id;
-    if (element) jump(issue.pageId, element); else select(issue.pageId);
+    if (element) jumpFirst(issue.pageId, element); else select(issue.pageId);
   };
 
   useEffect(() => {
@@ -90,6 +106,10 @@ function Workspace({ project, user, session, onLeave, onRefresh, onLogout }: Pro
   const status = snap.status === 'connected' ? (pending ? T.pending(snap.unsynced) : T.connected) : snap.status === 'connecting' ? T.connecting : project.offlineAllowed ? T.offline : T.offlineNoStore;
   const peers = [...new Map(snap.peers.map((p) => [p.id, p])).values()];
   const page = selected ? snap.index.pages.get(selected) : undefined;
+  const secondPage = secondId ? snap.index.pages.get(secondId) : undefined;
+  // Eine gelöschte oder fehlende Seite schliesst das Fenster still; solange der Index lädt, bleibt es gemerkt.
+  const showSecond = !!page && !page.deleted && !!secondPage && !secondPage.deleted && !narrow;
+  const swap = () => { if (!page || !secondId) return; const first = page.id; select(secondId); openSecond(first); };
   const openComments = snap.comments.filter((c) => !c.doneAt).length;
 
   return (
@@ -146,9 +166,10 @@ function Workspace({ project, user, session, onLeave, onRefresh, onLogout }: Pro
             ? <nav className="pane strip" aria-label={T.sideAreas}><button aria-expanded={false} onClick={() => setSide(toggleLeft)}>{T.sidePages}</button></nav>
             : <section className="pane" aria-label={T.tree}>
               {page && !page.deleted && !narrow && <button className="fold" onClick={() => setSide(toggleLeft)}>‹ {T.sideCollapse}</button>}
-              <Tree session={session} snap={snap} selected={selected} onSelect={select} />
+              <Tree session={session} snap={snap} selected={selected} onSelect={select} onBeside={narrow ? undefined : openSecond} />
             </section>}
-          {page && !page.deleted ? <PageWorkspace key={page.id} session={session} snap={snap} page={page} nav={nav} onIssue={show} focus={focus} onFocused={focused} side={side} narrow={narrow} onSide={setSide} /> : <>
+          {page && !page.deleted ? <PageWorkspace key={page.id} session={session} snap={snap} page={page} nav={nav} onIssue={show} focus={focus} onFocused={focused} side={side} narrow={narrow} onSide={setSide} ratio={ratio} onRatio={setRatio}
+            second={showSecond && secondPage ? <SecondPage session={session} snap={snap} page={secondPage} nav={secondNav} focus={secondFocus} onFocused={() => setSecondFocus(null)} onSwap={swap} onClose={closeSecond} /> : null} /> : <>
             <section className="pane main" aria-label={T.properties}><h2>{T.properties}</h2><Details key={selected} session={session} snap={snap} selected={selected} /></section>
             <div className="pane"><Checks issues={snap.project.issues} onSelect={show} text={issueText} /></div>
           </>}
@@ -156,12 +177,12 @@ function Workspace({ project, user, session, onLeave, onRefresh, onLogout }: Pro
       )}
       {!dialog && <UndoOffer session={session} snap={snap} />}
       {searching && <SearchDialog snap={snap} locationId={page?.locationId} onClose={() => setSearching(false)} onPick={(hit) => {
-        if (hit.target.type === 'element') jump(hit.target.pageId, hit.target.elementId);
+        if (hit.target.type === 'element') jumpFirst(hit.target.pageId, hit.target.elementId);
         else if (hit.target.type === 'page') select(hit.target.pageId);
         else setDialog('cables');
       }} />}
       {dialog && <Dialogs name={dialog} user={user} selected={selected} session={session} project={project} onClose={() => { setDialog(null); setColorFocus(null); }} onRefresh={onRefresh} colorFocus={colorFocus}
-        onShowComment={(pageId, element) => { if (element) jump(pageId, element); else select(pageId); }} />}
+        onShowComment={(pageId, element) => { if (element) jumpFirst(pageId, element); else select(pageId); }} />}
     </div>
   );
 }

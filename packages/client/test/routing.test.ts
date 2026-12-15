@@ -3,7 +3,7 @@ import { PAGE_FORMATS, type Annotation, type Page, type PageModel, type Placemen
 import { pageRouting } from '../src/editor/routing';
 
 const placement = (x: number, labels?: Placement['labels']): Placement => ({ id: 'k', pos: [x, 10000], rot: 0, mirror: false, symbol: 's@1', deviceId: null, locationId: null, ...(labels ? { labels } : {}) });
-const model = (p: Placement): PageModel => ({ placements: new Map([[p.id, p]]), junctions: new Map(), connections: new Map(), texts: new Map(), rails: new Map(), invalid: [] });
+const model = (p: Placement): PageModel => ({ placements: new Map([[p.id, p]]), junctions: new Map(), connections: new Map(), texts: new Map(), rails: new Map(), panels: new Map(), cutouts: new Map(), invalid: [] });
 const note = (key: string): Annotation => ({ kind: 'info', key, shape: { t: 'text', at: [10300, 10080], text: 'Licht Küche', size: 220, anchor: 'start' } });
 const routing = (notes: Annotation[]) => pageRouting(
   { page: { format: PAGE_FORMATS[0] } as Page, model: model(placement(10000)), symbols: new Map(), devices: new Map() },

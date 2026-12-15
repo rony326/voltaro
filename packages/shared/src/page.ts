@@ -1,5 +1,5 @@
 import type * as Y from 'yjs';
-import { DEVICE_DATA, GRID, readColor, readPurposeSide, type DeviceData, type EntityKind, type PageFormat, type PurposeSide, type TapStyle, TAP_STYLES } from './entities';
+import { DEVICE_DATA, GRID, readColor, readPurposeSide, type CutoutShape, type DeviceData, type EntityKind, type PageFormat, type PanelKind, type PurposeSide, type TapStyle, TAP_STYLES } from './entities';
 import { entityMap, readEntities, type InvalidEntity, type Location } from './index-doc';
 import { route, snap, snapPoint, transform, transformDir, add, type Dir, type Pt, type Rot } from './geometry';
 import { isId, type Id } from './ids';
@@ -37,8 +37,12 @@ export interface Connection { id: Id; a: Endpoint; b: Endpoint; via: Pt[]; color
   /** `auto`: Zwischenpunkte von der Wegsuche gesetzt, beim Verschieben neu gesucht. */
   routed?: 'auto' | null }
 export interface PageText { id: Id; pos: Pt; text: string; size: number }
+/** Fläche einer Schrankfront; `pos` ist die linke obere Ecke. */
+export interface Panel { id: Id; pos: Pt; w: number; h: number; kind: PanelKind }
+/** Ausschnitt in einer Schrankfront. */
+export interface Cutout { id: Id; pos: Pt; shape: CutoutShape; w: number; h: number }
 export interface PageModel {
-  placements: Map<Id, Placement>; junctions: Map<Id, Junction>; connections: Map<Id, Connection>; texts: Map<Id, PageText>; rails: Map<Id, Rail>; invalid: InvalidEntity[];
+  placements: Map<Id, Placement>; junctions: Map<Id, Junction>; connections: Map<Id, Connection>; texts: Map<Id, PageText>; rails: Map<Id, Rail>; panels: Map<Id, Panel>; cutouts: Map<Id, Cutout>; invalid: InvalidEntity[];
 }
 /**
  * Schlüssel einer verschiebbaren Beschriftung: Kennzeichen, Anschlussname, Potenzialname einer Abbruchstelle,
@@ -64,7 +68,7 @@ export function readLabels(entity: Y.Map<unknown>): Record<string, Pt> | undefin
   return Object.keys(result).length ? result : undefined;
 }
 
-export const emptyPage = (): PageModel => ({ placements: new Map(), junctions: new Map(), connections: new Map(), texts: new Map(), rails: new Map(), invalid: [] });
+export const emptyPage = (): PageModel => ({ placements: new Map(), junctions: new Map(), connections: new Map(), texts: new Map(), rails: new Map(), panels: new Map(), cutouts: new Map(), invalid: [] });
 
 export function readDevices(doc: Y.Doc): Map<Id, Device> {
   return new Map(readEntities(doc, 'devices', []).map((e) => {
@@ -104,6 +108,8 @@ export function readPage(doc: Y.Doc): PageModel {
   for (const { id, plain, mv } of live('connections'))
     model.connections.set(id, { id, a: plain.a as Endpoint, b: plain.b as Endpoint, via: plain.via as Pt[], color: plain.color as string, crossSection: plain.crossSection as string, number: mv('number'), splitFrom: (plain.splitFrom as Id | undefined) ?? null, potentialId: (plain.potentialId as Id | undefined) ?? null, coreId: (plain.coreId as Id | undefined) ?? null, lineColor: readColor(plain.lineColor), colorId: (plain.colorId as Id | undefined) ?? null, join: TAP_STYLES.find((s) => s === plain.join) ?? null, origin: isId(plain.origin) ? plain.origin : null, routed: plain.routed === 'auto' ? 'auto' : null });
   for (const { id, plain } of live('texts')) model.texts.set(id, { id, pos: plain.pos as Pt, text: plain.text as string, size: plain.size as number });
+  for (const { id, plain } of live('panels')) model.panels.set(id, { id, pos: plain.pos as Pt, w: plain.w as number, h: plain.h as number, kind: plain.kind as PanelKind });
+  for (const { id, plain } of live('cutouts')) model.cutouts.set(id, { id, pos: plain.pos as Pt, w: plain.w as number, h: plain.h as number, shape: plain.shape as CutoutShape });
   return model;
 }
 

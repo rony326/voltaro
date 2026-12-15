@@ -10,7 +10,7 @@ const model = (): PageModel => ({
   placements: new Map(['p', 'q', 'r'].map((id, i) => [id, placement(id, i * 1000)])),
   junctions: new Map<string, Junction>([['j', { id: 'j', pos: [3000, 500], railId: 'rail' }]]),
   connections: new Map([['auto', wire('auto', 'p', 'q', 'auto')], ['hand', wire('hand', 'p', 'r', null)], ['both', wire('both', 'p', 'q', null)]]),
-  texts: new Map(), rails: new Map<string, Rail>([['rail', { id: 'rail', potentialId: 'pot', y: 500, x1: 0, x2: 9000 }]]), invalid: [],
+  texts: new Map(), rails: new Map<string, Rail>([['rail', { id: 'rail', potentialId: 'pot', y: 500, x1: 0, x2: 9000 }]]), panels: new Map(), cutouts: new Map(), invalid: [],
 });
 
 it('verschiebt die Vorschau wie moveElements; selbsttätig geführte Leitungen mit einem bewegten Ende ohne Zwischenpunkte', () => {

@@ -16,6 +16,7 @@ export * from './search';
 export * from './multipole';
 export * from './through-device';
 export * from './rails';
+export * from './panels';
 export * from './wire-colors';
 export * from './pass-through';
 export * from './fragment';

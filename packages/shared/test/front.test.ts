@@ -27,10 +27,11 @@ describe('Front, Schemaversion 15', () => {
     const loc = p.s1.id;
     const front = S.createPage(p.index, A, { locationId: loc, name: 'Tür', type: 'front' }).id;
     const read = () => S.readIndex(p.index).pages.get(front)!;
-    expect([read().type, read().scale]).toEqual(['front', 1]);
-    S.setPlain(p.index, A, { kind: 'pages', id: front, field: 'scale' }, 5);
-    expect(read().scale).toBe(5);
-    S.setPlain(p.index, A, { kind: 'pages', id: front, field: 'scale' }, 3);
+    expect([read().type, read().scale]).toEqual(['front', 5]);
+    S.setPlain(p.index, A, { kind: 'pages', id: front, field: 'scale' }, 10);
+    expect(read().scale).toBe(10);
+    // Ein ungültig gespeicherter Wert (fremder Stand) wird beim Lesen übergangen.
+    (p.index.getMap('pages').get(front) as Y.Map<unknown>).set('scale', 3);
     expect([read().scale, S.readIndex(p.index).invalid]).toEqual([1, []]);
   });
 

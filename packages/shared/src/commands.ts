@@ -2,7 +2,7 @@ import * as Y from 'yjs';
 import { generateKeyBetween } from 'fractional-indexing';
 import { newId, type Id } from './ids';
 import { flatEntries, readMvEntries, resolveMv, writeFlat, writeMv, type MvArray, type MvEntry } from './mv';
-import { isLazyField, isMvField, type EntityKind, type IndexKind, type LineStyle, type PageFormat, type PageType, type TapStyle } from './entities';
+import { isLazyField, isMvField, readPageScale, type EntityKind, type IndexKind, type LineStyle, type PageFormat, type PageType, type TapStyle } from './entities';
 import { buildTree, byOrder, entityMap, mvSource, readIndex } from './index-doc';
 
 export interface CommandContext {
@@ -185,6 +185,8 @@ export function createPage(
     while (used.has(String(next))) next++;
     const id = r.create('pages', {
       locationId: input.locationId, order: appendOrder(siblings), type: input.type ?? 'schematic', format: input.format ?? 'A3L',
+      // Eine Front beginnt im Massstab 1:5; andere Seitenarten haben keinen.
+      scale: input.type === 'front' ? 5 : undefined,
     }, { name: input.name }, nameMode);
     const number: MvArray = new Y.Array();
     number.push([r.entry(input.number ?? String(next), input.number === undefined ? 'auto' : 'manual')]);
@@ -258,6 +260,7 @@ export function moveEntity(
 }
 
 export function setPlain(doc: Y.Doc, ctx: CommandContext, target: { kind: EntityKind; id: Id; field: string }, value: unknown): AppliedCommand {
+  if (target.kind === 'pages' && target.field === 'scale' && value != null && readPageScale(value) !== value) throw new Error('Ungültiger Massstab.');
   return run(doc, ctx, 'Wert ändern', (r) => r.plain(target.kind, target.id, target.field, value));
 }
 

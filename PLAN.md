@@ -800,13 +800,13 @@ Der 95-%-Wert lag bei «mit allem» im Zweig bis 17,6 ms (Schienen), `main` bis 
 *Was geht*
 
 - Seitenart `front` je Schrank, angelegt mit «+ Front» im Projektbaum, mehrere je Schrank möglich. Massstab je Seite 1:1, 1:2, 1:5, 1:10 (Vorgabe 1:5) unter «Massstab» in den Eigenschaften der Seite. Schema 15 mit Migration ohne Umformung und Testdatei `fixtures/v14.voltaro`; `MIN_CLIENT_SCHEMA` bleibt 6 (offener Entscheid in Abschnitt 13).
-- Gehäuse (`panels`: Türe, Montageplatte, Gehäuse) und Ausschnitte (`cutouts`: rund, eckig) mit eigenen Werkzeugen, Eigenschaften in mm, im Raster von 2,5 mm geprüft (Befehle in `shared/src/panels.ts`); Verschieben, Löschen, Strg+A und Rückgängig über die vorhandenen Abläufe. Ein Klick mit «Ausschnitt» setzt eine Bohrung 22,5 mm.
+- Gehäuse (`panels`: Türe, Montageplatte, Gehäuse) und Ausschnitte (`cutouts`: rund, eckig) mit eigenen Werkzeugen, Eigenschaften in mm, im Raster von 2,5 mm geprüft (Befehle in `shared/src/panels.ts`); Verschieben, Löschen, Strg+A und Rückgängig über die vorhandenen Abläufe. Nur ein Klick mit «Ausschnitt» setzt eine runde Bohrung 22,5 mm, Ziehen einen eckigen Ausschnitt von der Mitte aus.
 - Bibliothek «Front 22 mm» (`shared/src/front22.ts`): 11 Ansichten (`front22-view:<name>`), Bohrung 22,5 mm, Betätigungen selbst gezeichnet und geschätzt, alle `unverified`, Quelle «Voltaro, eigene Zeichnung», ohne Anschlüsse. Vorschläge aus dem Schemasymbol (`frontSuggestions`).
-- «Gerät aus dem Schrank» in der Auswahl einer Front: Betriebsmittel des Schranks, die noch nicht auf der Seite stehen, mit vorgeschlagener Ansicht. Kennzeichen über, Beschriftungsschild (Feld «Beschriftung» des Betriebsmittels) unter dem Gerät, 2,5 mm auf dem Papier. Umbenennen im Plan wirkt auf der Front.
+- «Gerät aus dem Schrank» in der Auswahl einer Front: Betriebsmittel des Schranks, die noch nicht auf der Seite stehen, mit vorgeschlagener Ansicht. Nur so kommt ein bestehendes Betriebsmittel auf die Front; jedes Symbol aus der übrigen Auswahl, auch aus «Front 22 mm», legt ein neues an (so entsteht ein Gerät ohne Plan, etwa ein Summer). Kennzeichen über, Beschriftungsschild (Feld «Beschriftung» des Betriebsmittels) unter jeder Ansicht auf einer Front (`hasFrontLabel`: Funktion `view`, auch WAGO-Fronten und eigene), 2,5 mm auf dem Papier; auf Stromlaufplänen nur bei «Front 22 mm». Umbenennen im Plan wirkt auf der Front.
 - Ein Betriebsmittel steht höchstens einmal auf einer Front (Setzen, Zuordnen, Einfügen).
-- Zeichnen aus `scene.ts`, Bildschirm und PDF gleich: Rahmen, Pfadnummern und Zeilen im Massstab vergrössert, Schriftfeld «Front (1:5)», bei A4 Gesamtmassstab («Front (1:7,1)»), Geräte massstäblich, Beschriftung und Linien in Papiergrösse. Kontrollmass auf Front-Blättern 100 mm (Servertest mit pdfjs, A3 und A4).
+- Zeichnen aus `scene.ts`, Bildschirm und PDF gleich: Rahmen, Pfadnummern und Zeilen im Massstab vergrössert, Schriftfeld «Front (1:5)», bei A4 Gesamtmassstab («Front (1:7,1)»), Geräte massstäblich, Beschriftung und Linien in Papiergrösse. Den Massstab beachtet nur eine Front; `readIndex` liest auf jeder anderen Seite 1. Unten links im Zeichenfeld, über dem Schriftfeld, die **Zahl der Ausschnitte** («Ausschnitte: 3», `openingCountShapes`), berechnet, nicht gespeichert: Ansichten «Front 22 mm» (je eine Bohrung 22,5 mm) plus freie Ausschnitte; WAGO-Fronten und eigene Ansichten zählen nicht; ohne Ausschnitt keine Zeile. Kontrollmass auf Front-Blättern 100 mm (Servertest mit pdfjs, A3 und A4).
 - PDF-Teil «Fronten» nach den Stromlaufplänen, im Drucken-Dialog abwählbar; Inhaltsverzeichnis mit Art «Front».
-- Auswertung unberührt: Die Front ist nie Hauptdarstellung, trägt keine Querverweise, zählt in der Stückliste nicht doppelt und erscheint nicht im Symbolverzeichnis. Geräte nur auf der Front sind kein Fehler; ihr Pfad richtet sich nach den vergrösserten Spalten der Front (Suche, Neunummerierung, Kennzeichenvorschlag).
+- Auswertung unberührt: Steht ein Gerät auch im Plan, ist die Front nie seine Hauptdarstellung (nur auf der Front: die Front); sie trägt keine Querverweise, zählt in der Stückliste nicht doppelt und erscheint nicht im Symbolverzeichnis. Geräte nur auf der Front sind kein Fehler; ihr Pfad richtet sich nach den vergrösserten Spalten der Front (Suche, Neunummerierung, Kennzeichenvorschlag).
 - Rechte: Ein Leser legt auf einer Front-Seite auch mit manipuliertem Client (vor und nach dem Abgleich) weder Gehäuse noch Ausschnitt an und löscht nichts; ein Bearbeiter kann es (`server/test/pages.test.ts`, neu). Der Test war sofort grün und bleibt als Nachweis; gegengeprüft, indem die Rolle vorübergehend auf Bearbeiter stand (dann rot). Keine neue HTTP-Route, `matrix.test.ts` unverändert. Oberfläche für Leser: alles sichtbar, keine Werkzeuge, Massstab gesperrt (`e2e/front.spec.ts`).
 
 *Abweichungen vom Entwurf*
@@ -816,9 +816,9 @@ Der 95-%-Wert lag bei «mit allem» im Zweig bis 17,6 ms (Schienen), `main` bis 
 - Kein eigenes Feld für den Massstab im Schriftfeld; der Massstab steht in der Dokumentart «Front (1:x)». Eigene Schriftfeldvorlagen bleiben unverändert.
 - Beschriftung, freie Texte und Linienbreiten behalten auf skalierten Seiten ihre Papiergrösse (sonst bei 1:5 unlesbar); die Geometrie der Symbole ist echt.
 - Pfadnummern und Zeilen stehen auch auf Front-Blättern (Bildschirm und PDF gleich).
-- «Gerät aus dem Schrank» bietet nur Ansichten von «Front 22 mm» an. Andere Ansichten (WAGO-Fronten, eigene Bibliotheken) stehen ebenfalls in der Front-Auswahl, legen aber ein neues Betriebsmittel an und tragen die gewöhnliche Beschriftung statt Kennzeichen und Schild.
+- «Gerät aus dem Schrank» bietet nur Ansichten von «Front 22 mm» an. Andere Ansichten (WAGO-Fronten, eigene Bibliotheken) stehen ebenfalls in der Front-Auswahl und legen wie jedes Symbol daraus ein neues Betriebsmittel an; zuordnen lassen sie sich danach unter «Betriebsmittel».
 - Kopieren und Einfügen auf einer Front nimmt nur Ansichten und freie Texte mit, je Betriebsmittel eine; die Kopie wird ein neues Betriebsmittel. Gehäuse und Ausschnitte werden nicht kopiert.
-- Die Zahl der Ausschnitte unter der Zeichnung (Entwurf, «PDF und Dokumentation») ist nicht gebaut.
+- Die Zahl der Ausschnitte steht als eine Zeile «Ausschnitte: N» unten links im Zeichenfeld, ohne Aufschlüsselung nach Form oder Grösse.
 - Kennbuchstabe des Summers `H` (offen, Abschnitt 13).
 
 *Bewusst fehlt (Stufe 2 oder später)*
@@ -827,7 +827,6 @@ Tragschienen, Seitenart Disposition (`layout`), TE-Einrasten und TE-Zählung, Zu
 
 *Bewusst offen (kleine Punkte aus den Prüfungen der Aufgaben, für Benutzer sichtbar)*
 
-- WAGO-Fronten und eigene Ansichten auf einer Front erhalten das gewöhnliche Kennzeichen, kein Schild; ggf. aus der Front-Auswahl nehmen.
 - Kommentarmarken und Notizen sind auf einer Front nicht vergrössert (klein bei 1:5 und 1:10).
 - Rasterpunkte zeigen das Papierraster (2,5 mm × Massstab), gerastet wird auf 2,5 mm echt.
 - Das Beschriftungsschild lässt sich nicht von Hand verschieben.

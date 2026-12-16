@@ -181,37 +181,39 @@ Eine Front-Seite zeigt die Türe oder den Gehäusedeckel eines Schranks mit sein
 - Im Schriftfeld steht als Dokumentart **«Front (1:5)»**. Bei A4 kommt die Verkleinerung des Drucks dazu und das Schriftfeld nennt den Gesamtmassstab, etwa «Front (1:7,1)» bei A4 und 1:5 oder «Front (1:14,1)» bei A4 und 1:10. Eine eigene Zelle für den Massstab im Schriftfeld gibt es nicht.
 - Rahmen, Pfadnummern und Zeilen erscheinen wie auf einem Stromlaufplan, im Massstab der Seite vergrössert; auf dem Papier sind sie gleich gross wie dort.
 - Beschriftungen (Kennzeichen, Beschriftungsschild), freie Texte und Linienbreiten behalten ihre Grösse **auf dem Papier** (2,5 mm Schrift); die Geräte selbst sind massstäblich.
-- Rasterpunkte zeigen das Papierraster (2,5 mm × Massstab); gerastet wird auf 2,5 mm echt. Wegzoomen endet beim eingepassten Blatt.
+- Rasterpunkte zeigen das Papierraster (2,5 mm × Massstab); gerastet wird auf 2,5 mm echt. Auch bei 1:10 lässt sich so weit wegzoomen, dass das ganze Blatt zu sehen ist.
 
 ### Werkzeuge
 
 Auf einer Front gibt es «Auswählen», **«Gehäuse»**, **«Ausschnitt»** und «Text». Verbinden und Schienen fehlen (W und S wirken nicht), ebenso die Schalter «Zeile mittig» und «Spalte mittig».
 
 - **Gehäuse:** Von Ecke zu Ecke aufziehen. Ein neues Gehäuse ist eine «Türe»; unter «Eigenschaften» lässt sich die Art auf «Montageplatte» oder «Gehäuse» stellen. Eine Türe zeigt zusätzlich eine gestrichelte Linie 10 mm innerhalb des Rands. Gewählt wird ein Gehäuse am **Rand**, damit Geräte darauf anklickbar bleiben.
-- **Ausschnitt:** Ein Klick setzt eine runde Bohrung 22,5 mm. Ziehen zieht den Ausschnitt **von der Mitte aus** auf. Unter «Eigenschaften»: Form «rund» oder «eckig», Breite und Höhe in mm (rund: Durchmesser). Freie Ausschnitte stehen für Kabeleinführungen, Displays oder Lüftungsgitter ohne Gerät.
+- **Ausschnitt:** Nur ein Klick setzt eine runde Bohrung 22,5 mm. Ziehen zieht einen **eckigen** Ausschnitt **von der Mitte aus** auf (ein Zug nur waagrecht oder nur senkrecht legt nichts an). Unter «Eigenschaften»: Form «rund» oder «eckig», Breite und Höhe in mm (rund: Durchmesser). Freie Ausschnitte stehen für Kabeleinführungen, Displays oder Lüftungsgitter ohne Gerät.
 - Masse und Lage liegen im Raster von 2,5 mm und sind grösser als 0; ein Wert wie 601 mm wird mit Hinweis abgewiesen. Die Lage eines Gehäuses ist seine linke obere Ecke, die eines Ausschnitts seine Mitte.
 - Verschieben (Ziehen, Pfeiltasten), Entf, Strg+A und «Rückgängig» wirken wie bei anderen Elementen.
 
 ### Geräte auf die Front
 
-- Links in der Auswahl steht zuoberst die Gruppe **«Gerät aus dem Schrank»**: alle Betriebsmittel des Schranks, die noch nicht auf dieser Front stehen (ohne Klemmenleisten). Daneben schlägt eine Auswahl die passende **Ansicht** vor, nach dem Symbol im Stromlaufplan: ein Leuchttaster wird «Leuchttaster», ein Not-Halt «Not-Halt», ein Drucktaster «Drucktaster flach» oder «erhaben». Ohne Vorschlag steht «kein Vorschlag»; jede andere Ansicht der Bibliothek «Front 22 mm» ist wählbar. Gerät anklicken, dann auf das Blatt klicken. Danach verschwindet es aus der Liste.
-- «Gerät aus dem Schrank» bietet nur Ansichten der Bibliothek «Front 22 mm» an. Ansichten anderer Bibliotheken (eigene, WAGO-Fronten) setzt man über die übrige Auswahl; das legt ein **neues** Betriebsmittel an. Zuordnen lässt es sich danach unter «Eigenschaften», «Betriebsmittel».
+- Links in der Auswahl steht zuoberst die Gruppe **«Gerät aus dem Schrank»**: alle Betriebsmittel des Schranks, die noch nicht auf dieser Front stehen (ohne Klemmenleisten). Daneben schlägt eine Auswahl die passende **Ansicht** vor, nach dem Symbol im Stromlaufplan: ein Leuchttaster wird «Leuchttaster», ein Not-Halt «Not-Halt», ein Drucktaster «Drucktaster flach» oder «erhaben». Ohne Vorschlag steht «kein Vorschlag»; jede andere Ansicht der Bibliothek «Front 22 mm» ist wählbar. Gerät anklicken, dann auf das Blatt klicken. Danach verschwindet es aus der Liste. **Nur so** kommt ein bestehendes Betriebsmittel auf die Front.
+- **Jedes Symbol aus der übrigen Auswahl legt ein neues Betriebsmittel an**, auch eines aus «Front 22 mm». So entsteht ein Gerät, das keinen Stromlaufplan hat (etwa ein Summer). Einem bestehenden Betriebsmittel zuordnen lässt sich die Ansicht danach unter «Eigenschaften», «Betriebsmittel».
+- «Gerät aus dem Schrank» bietet nur Ansichten der Bibliothek «Front 22 mm» an. Ansichten anderer Bibliotheken (eigene, WAGO-Fronten) für ein bestehendes Gerät: aus der übrigen Auswahl setzen und wie eben beschrieben zuordnen.
 - Die übrige Auswahl zeigt auf einer Front nur Ansichtssymbole: «Front 22 mm» zuerst und vorgewählt, dann die übrigen Ansichten (etwa die WAGO-Fronten). Gerätekästen, Klemmenblöcke und Makros fehlen hier.
 - **Bibliothek «Front 22 mm»:** Drucktaster flach, Drucktaster erhaben, Leuchttaster, Leuchtschalter rastend, Wahlschalter 2 und 3 Stellungen, Schlüsselschalter, Drehtaster, Not-Halt, Meldeleuchte, Summer. Jede Ansicht zeigt die Bohrung 22,5 mm; die Betätigungen sind **selbst gezeichnet, die Masse geschätzt** und alle Symbole ungeprüft. Not-Halt-Pilz und Stellungsmarken ragen über die Bohrung hinaus. Der Leuchtschalter unterscheidet sich vom Leuchttaster nur durch einen kleinen Bogen unten (bei 1:5 knapp erkennbar). Die Farbe von Knopf und Leuchtmelder wird nicht gezeichnet.
-- Über jedem Gerät steht das **Kennzeichen**, darunter das **Beschriftungsschild**: der Text aus dem Feld «Beschriftung» des Betriebsmittels (Eigenschaften, Angaben zum Betriebsmittel). Das Schild lässt sich nicht von Hand verschieben. Ist das Betriebsmittel gelöscht, steht nichts. WAGO-Fronten und eigene Ansichten zeigen stattdessen die gewohnte Beschriftung eines Symbols.
+- Über jedem Gerät steht das **Kennzeichen**, darunter das **Beschriftungsschild**: der Text aus dem Feld «Beschriftung» des Betriebsmittels (Eigenschaften, Angaben zum Betriebsmittel). Das Schild lässt sich nicht von Hand verschieben. Ist das Betriebsmittel gelöscht, steht nichts. Das gilt für jede Ansicht auf einer Front, auch für WAGO-Fronten und eigene Ansichten; die Schrift ist auf dem Papier 2,5 mm hoch. Auf einem Stromlaufplan zeigen WAGO-Fronten und eigene Ansichten die gewohnte Beschriftung eines Symbols.
 - **Ein Betriebsmittel steht höchstens einmal auf einer Front.** Ein zweites Mal wird abgewiesen («Das Betriebsmittel steht schon auf dieser Seite.»), auch beim Zuordnen; die Auswahl «Betriebsmittel» bietet auf einer Front nichts an, was schon dort steht. Auf mehreren Fronten darf dasselbe Gerät stehen.
 - Ein Gerät, das nur auf der Front steht (etwa ein Summer ohne Plan), ist kein Fehler. Es erhält sein Kennzeichen nach Seite und Pfad der Front.
 
 ### Kopieren und Einfügen
 
-- Strg+V auf einer Front nimmt aus der Zwischenablage nur Ansichten und freie Texte, je Betriebsmittel eine Ansicht. Eine eingefügte Ansicht wird ein **neues** Betriebsmittel. Enthält die Zwischenablage nichts davon (etwa einen kopierten Stromlaufplan), erscheint der Hinweis «Auf einer Front stehen nur Ansichtssymbole.» und nichts geschieht.
+- Strg+V auf einer Front nimmt aus der Zwischenablage nur Ansichten und freie Texte, je Betriebsmittel eine Ansicht. Eine eingefügte Ansicht wird ein **neues** Betriebsmittel. Enthält die Zwischenablage nichts davon (etwa einen kopierten Stromlaufplan ohne freie Texte), erscheint der Hinweis «Auf einer Front stehen nur Ansichtssymbole.» und nichts geschieht.
 - **Gehäuse und Ausschnitte werden nicht kopiert.**
 
 ### Auswertung und PDF
 
-- Die Front ist **nie die Hauptdarstellung** eines Geräts: Verweise, Kontaktspiegel, Schnellsuche und Neunummerierung richten sich nach dem Stromlaufplan. Auf der Front stehen keine Querverweise.
+- Steht ein Gerät auch im Stromlaufplan, ist die Front **nie seine Hauptdarstellung**: Verweise, Kontaktspiegel, Schnellsuche und Neunummerierung richten sich dann nach dem Plan. Steht es nur auf der Front (etwa ein Summer), gilt die Front. Auf der Front stehen keine Querverweise.
 - Stückliste und Auswertungen zählen Betriebsmittel, nicht Darstellungen: Ein Gerät auf Plan und Front zählt einmal.
 - Das **Symbolverzeichnis** führt die Ansichten von Front-Seiten nicht auf.
+- Unten links im Zeichenfeld, über dem Schriftfeld, steht auf jeder Front die **Zahl der Ausschnitte**, etwa «Ausschnitte: 3» (Bildschirm und PDF, 2,5 mm auf dem Papier). Gezählt werden die Ansichten der Bibliothek «Front 22 mm» (je eine Bohrung 22,5 mm) und die freien Ausschnitte; WAGO-Fronten und eigene Ansichten zählen nicht. Die Zahl wird berechnet, nicht gespeichert. Ohne Ausschnitt fehlt die Zeile.
 - Im PDF bilden die Fronten einen eigenen Teil **«Fronten»** nach den Stromlaufplänen; im Drucken-Dialog standardmässig an und abwählbar. Das Inhaltsverzeichnis nennt als Art «Front». Massstabsgetreu drucken mit «Tatsächliche Grösse»; das Kontrollmass misst auch auf einem Front-Blatt 100 mm.
 - Im Vergleich der Versionsstände erscheinen Gehäuse und Ausschnitte als Objekte («Türe», «Ausschnitt rund»), eine grafische Gegenüberstellung der Front-Seiten gibt es nicht.
 

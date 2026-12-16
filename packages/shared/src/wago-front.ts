@@ -16,6 +16,9 @@ export interface FrontSpec {
   /** Streifen mit Steckern und Buchsen liegt zurück: senkrechte Linie an seiner Kante (Controller PFC). */
   step?: boolean;
 }
+/** Farben der Einspeiseklemmen am Controller (Abbildung im Handbuch): 24 V und «+» rot, 0 V und «-» blau, Erde gelb. */
+const RED = '#d8352a', BLUE = '#2f6fd0', YELLOW = '#d6c92a', ORANGE = '#f0902a';
+const TINTS: Record<string, string> = { '24 V': RED, '+': RED, '0 V': BLUE, '-': BLUE, '−': BLUE, Erde: YELLOW };
 const HEIGHT = 10_000, MODULE = 1250, THIN = 18, JACK = 1000, COLUMN = 1150;
 
 /** Kurzform wie auf dem Schild am Modul: `S` für Schirm, `M` für Masse, `S1+` für die Fühlerleitung; `H` für HART ist eigen. */
@@ -26,7 +29,7 @@ const tile = (label: string) => label.replace(/^Schirm/, 'S').replace(/^Masse$/,
  * Module bündig aneinanderstossen. Einfügepunkt oben links, keine Anschlüsse; das WAGO-Logo tragen nur Controller und Koppler.
  */
 export function wagoFront(meta: Pick<SymbolDef, 'id' | 'name' | 'category' | 'letter' | 'source'>, spec: FrontSpec): SymbolDef {
-  let stepped = false, branded = false, laidOut = false;
+  let stepped = false, branded = false, laidOut = false, tinted = false;
   const width = Math.max(MODULE, Math.round((spec.width * 100) / GRID) * GRID);
   const geometry: Shape[] = [];
   const rect = (x: number, y: number, w: number, h: number, stroke?: number) => {
@@ -35,13 +38,15 @@ export function wagoFront(meta: Pick<SymbolDef, 'id' | 'name' | 'category' | 'le
   };
   const circle = (x: number, y: number, r: number) => { geometry.push({ t: 'circle', c: [Math.round(x), Math.round(y)], r }); };
   /** Mittiger Text; die Schrift schrumpft, bis er in `room` passt. */
-  const text = (value: string, x: number, y: number, room: number, size: number) => {
-    if (value) geometry.push({ t: 'text', at: [Math.round(x), Math.round(y)], text: value, size: Math.max(50, Math.min(size, Math.floor(room / textWidth(value, 1)))), anchor: 'middle' });
+  const text = (value: string, x: number, y: number, room: number, size: number, color?: string) => {
+    if (value) geometry.push({ t: 'text', at: [Math.round(x), Math.round(y)], text: value, size: Math.max(50, Math.min(size, Math.floor(room / textWidth(value, 1)))), anchor: 'middle', ...(color ? { color } : {}) });
   };
+  /** Farbfläche wie an den Klemmen des Controllers; die Linie zeichnet `rect` danach. */
+  const paint = (x: number, y: number, w: number, h: number, color: string) => { tinted = true; geometry.push({ t: 'line', closed: true, fill: true, color, pts: [[x, y], [x + w, y], [x + w, y + h], [x, y + h]].map((p) => p.map(Math.round) as [number, number]) }); };
   rect(0, 0, width, HEIGHT);
 
   const { controller, clamps } = spec;
-  const columns = clamps[0]?.length ?? 0;
+  const columns = clamps[0]?.length ?? 0, colored = !!controller && /^750-8/.test(spec.type);
   // Die Einspeisung eines Controllers ist ein Klemmenmodul am rechten Rand; eine einzelne Zeile (ECO) sitzt im Gehäuse.
   const strip = controller ? (clamps.length > 1 ? MODULE : 0) : width;
   const left = width - strip;
@@ -52,6 +57,7 @@ export function wagoFront(meta: Pick<SymbolDef, 'id' | 'name' | 'category' | 'le
       const x = left + i * MODULE;
       if (i) geometry.push({ t: 'line', w: THIN, pts: [[x, 0], [x, HEIGHT - 500]] });
       rect(x + 100, 150, MODULE - 200, 500, THIN);
+      if (colored) { paint(x + 100, 150, MODULE - 200, 500, ORANGE); }
       rect(x + 225, 850, MODULE - 450, 900, THIN);
       for (let r = 0; r < 4; r++) for (const dx of [425, 825]) circle(x + dx, 980 + r * 215, 60);
     }
@@ -60,8 +66,10 @@ export function wagoFront(meta: Pick<SymbolDef, 'id' | 'name' | 'category' | 'le
     const field = pitch * (dense ? 0.4 : 0.28), radius = dense ? 170 : 260;
     clamps.forEach((row, i) => row.forEach((clamp, c) => {
       const x = left + c * cell, y = top + i * pitch, mid = x + cell / 2, cy = y + pitch * 0.7;
+      const tint = colored ? TINTS[clamp.label] : undefined;
+      if (tint) paint(x + 50, y, cell - 100, field, tint);
       rect(x + 50, y, cell - 100, field, THIN);
-      text(tile(clamp.label), mid, y + field / 2 + 70, cell - 160, dense ? 170 : 200);
+      text(tile(clamp.label), mid, y + field / 2 + 70, cell - 160, dense ? 170 : 200, tint && tint !== YELLOW ? '#ffffff' : undefined);
       circle(mid, cy, radius);
       text(clamp.number, mid, cy + 60, 2 * radius - 60, 160);
     }));
@@ -137,7 +145,7 @@ export function wagoFront(meta: Pick<SymbolDef, 'id' | 'name' | 'category' | 'le
   } else text(spec.type, width / 2, 9830, width - 150, 200);
 
   return {
-    format: 1, ...meta, version: laidOut ? 4 : branded ? 3 : stepped ? 2 : 1, geometry, pins: [], pinLabels: 'none', tagAt: { at: [Math.round(width / 2), -150], anchor: 'middle' },
+    format: 1, ...meta, version: tinted ? 5 : laidOut ? 4 : branded ? 3 : stepped ? 2 : 1, geometry, pins: [], pinLabels: 'none', tagAt: { at: [Math.round(width / 2), -150], anchor: 'middle' },
     license: 'proprietär', author: 'Voltaro', review: 'unverified',
   };
 }

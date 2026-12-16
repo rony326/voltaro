@@ -181,7 +181,7 @@ Eine Front-Seite zeigt die Türe oder den Gehäusedeckel eines Schranks mit sein
 - Im Schriftfeld steht als Dokumentart **«Front (1:5)»**. Bei A4 kommt die Verkleinerung des Drucks dazu und das Schriftfeld nennt den Gesamtmassstab, etwa «Front (1:7,1)» bei A4 und 1:5 oder «Front (1:14,1)» bei A4 und 1:10. Eine eigene Zelle für den Massstab im Schriftfeld gibt es nicht.
 - Rahmen, Pfadnummern und Zeilen erscheinen wie auf einem Stromlaufplan, im Massstab der Seite vergrössert; auf dem Papier sind sie gleich gross wie dort.
 - Beschriftungen (Kennzeichen, Beschriftungsschild), freie Texte und Linienbreiten behalten ihre Grösse **auf dem Papier** (2,5 mm Schrift); die Geräte selbst sind massstäblich.
-- Rasterpunkte zeigen das Papierraster (2,5 mm × Massstab); gerastet wird auf 2,5 mm echt. Auch bei 1:10 lässt sich so weit wegzoomen, dass das ganze Blatt zu sehen ist.
+- Die Rasterpunkte zeigen das gewählte Raster der Front (siehe «Raster und Fluchten»). Auch bei 1:10 lässt sich so weit wegzoomen, dass das ganze Blatt zu sehen ist.
 
 ### Werkzeuge
 
@@ -191,6 +191,11 @@ Auf einer Front gibt es «Auswählen», **«Gehäuse»**, **«Ausschnitt»** und
 - **Ausschnitt:** Nur ein Klick setzt eine runde Bohrung 22,5 mm. Ziehen zieht einen **eckigen** Ausschnitt **von der Mitte aus** auf (ein Zug nur waagrecht oder nur senkrecht legt nichts an). Unter «Eigenschaften»: Form «rund» oder «eckig», Breite und Höhe in mm (rund: Durchmesser). Freie Ausschnitte stehen für Kabeleinführungen, Displays oder Lüftungsgitter ohne Gerät.
 - Masse und Lage liegen im Raster von 2,5 mm und sind grösser als 0; ein Wert wie 601 mm wird mit Hinweis abgewiesen. Die Lage eines Gehäuses ist seine linke obere Ecke, die eines Ausschnitts seine Mitte.
 - Verschieben (Ziehen, Pfeiltasten), Entf, Strg+A und «Rückgängig» wirken wie bei anderen Elementen.
+
+### Raster und Fluchten
+
+- **«Raster»** in der Werkzeugleiste: 2,5, 5, 10 (Vorgabe), 25 oder 50 mm, je Browser gemerkt. Darauf rasten Geräte, Ausschnitte, Gehäuse und Texte beim Setzen, Aufziehen und Ziehen; beim Gehäuse liegen die Ecken im Raster. Die Pfeiltasten verschieben um eine Rasterweite. Was schon liegt, bleibt, wo es ist. Masse, die in den Eigenschaften getippt werden, dürfen weiterhin jedes Vielfache von 2,5 mm sein; Einfügen aus der Zwischenablage rastet auf 2,5 mm.
+- **Fluchten:** Liegt beim Setzen oder Ziehen ein Gerät, ein Ausschnitt oder die Mitte eines Gehäuses auf fast gleicher Höhe oder in fast gleicher Spalte, rastet die Mitte dorthin und eine gestrichelte Hilfslinie zeigt es. Das hat Vorrang vor dem Raster. Der Fangbereich ist 6 Bildpunkte; näher heran zoomen macht ihn feiner. Ecken und Ränder von Gehäusen fangen nicht.
 
 ### Geräte auf die Front
 

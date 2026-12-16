@@ -154,3 +154,46 @@ test('Front-Seite: Gehäuse, Ausschnitt, Gerät aus dem Schrank, Massstab; Leser
   await r.keyboard.press('Delete');
   await expect(elements(r, 'panel')).toHaveCount(1);
 });
+
+test('Front-Seite: wählbares Raster und Fluchten mit Hilfslinie', async ({ open }) => {
+  const { admin: { page: a } } = await team(open, []);
+  await addCabinet(a);
+  await addPage(a, '+ Front');
+  const toolbar = a.getByRole('toolbar');
+  const props = a.getByRole('region', { name: 'Eigenschaften' });
+  const grid = toolbar.getByLabel('Raster');
+  await expect(grid).toHaveValue('1000');
+  const dots = canvas(a).locator('defs pattern');
+  await expect(dots).toHaveAttribute('width', '1000');
+
+  // Raster 50 mm: Das Gehäuse rastet beim Aufziehen darauf.
+  await grid.selectOption('5000');
+  await expect(dots).toHaveAttribute('width', '5000');
+  await toolbar.getByRole('button', { name: 'Gehäuse', exact: true }).click();
+  await drag(a, [212, 188], [788, 1212]);
+  await expect(props.getByLabel('Breite (mm)')).toHaveValue('600');
+  await expect(props.getByLabel('Höhe (mm)')).toHaveValue('1000');
+  await a.keyboard.press('Escape');
+
+  // Erster Ausschnitt im Raster; der zweite fluchtet 3 mm daneben mit ihm, die Hilfslinie zeigt es.
+  await grid.selectOption('1000');
+  await toolbar.getByRole('button', { name: 'Ausschnitt', exact: true }).click();
+  await click(a, 350, 400);
+  await expect(elements(a, 'cutout')).toHaveCount(1);
+  const near = await at(a, 353, 600);
+  await a.mouse.move(near.x, near.y);
+  await expect(a.getByTestId('guide')).toHaveCount(1);
+  await expect(a.getByTestId('guide')).toHaveAttribute('x1', '35000');
+  await a.screenshot({ path: process.env.SHOT ?? 'test-results/front-fluchten.png' });
+  await click(a, 353, 600);
+  await expect(elements(a, 'cutout')).toHaveCount(2);
+  await a.keyboard.press('Escape');
+  await a.keyboard.press('Escape');
+  await expect(a.getByTestId('guide')).toHaveCount(0);
+
+  // Die Wahl bleibt nach dem Neuladen.
+  await grid.selectOption('2500');
+  await a.reload();
+  await tree(a).locator('.node.pages .label').nth(0).click();
+  await expect(a.getByRole('toolbar').getByLabel('Raster')).toHaveValue('2500');
+});

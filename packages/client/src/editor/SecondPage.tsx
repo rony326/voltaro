@@ -2,7 +2,7 @@ import { useEffect, useMemo } from 'react';
 import { T, type Page } from '@voltaro/shared';
 import type { ProjectSession, Snapshot } from '../session';
 import { Canvas, type Navigation } from './Canvas';
-import { readFieldSnap, usePageTitle } from './PageWorkspace';
+import { readFieldSnap, readStoredFrontGrid, usePageTitle } from './PageWorkspace';
 import { usePage } from './usePage';
 
 interface Props {
@@ -17,6 +17,7 @@ export function SecondPage({ session, snap: current, page, nav, focus, onFocused
   const state = usePage(session, snap, page);
   const title = usePageTitle(session, snap, page);
   const fields = useMemo(readFieldSnap, []);
+  const grid = useMemo(readStoredFrontGrid, []);
   const { ready, select } = state;
   useEffect(() => {
     if (!focus || !ready) return;
@@ -34,7 +35,7 @@ export function SecondPage({ session, snap: current, page, nav, focus, onFocused
       </div>
       <div className="drawing">
         <div className="canvas-area">
-          {ready ? <Canvas key={page.id} passive session={session} snap={snap} state={state} title={title} nav={nav} fields={fields} onProperties={() => undefined} />
+          {ready ? <Canvas key={page.id} passive session={session} snap={snap} state={state} title={title} nav={nav} fields={fields} grid={grid} onProperties={() => undefined} />
             : <p className="center">{snap.status === 'connected' ? T.loading : T.pageNotLocal}</p>}
         </div>
       </div>

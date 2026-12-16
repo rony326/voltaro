@@ -20,7 +20,7 @@ export interface FieldSnap { row: boolean; column: boolean }
  * Lage des gegriffenen Elements; ein Abgriff einer Schiene behält deren Höhe (`row: false`). `offset`: Abstand des
  * Anschlusses, den «Spalte mittig» einrastet, rechts vom Einfügepunkt.
  */
-export interface Anchor { pos: Pt; row: boolean; offset: number }
+export interface Anchor { pos: Pt; row: boolean; offset: number; /** Gehäuse einer Front: Ins Raster fällt die Ecke, `pos` ist die Mitte. */ corner?: Pt }
 
 /** Bis zu so vielen Bildpunkten Bewegung bleibt ein Druck ein Klick (Leitungsteilstück, Einrasten auf Felder). */
 export const CLICK = 4;

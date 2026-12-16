@@ -11,6 +11,7 @@ import { CabinetDevices } from './Panels';
 import { RailChooser } from './Rails';
 import { SplitDivider } from './SplitDivider';
 import { closeRight, showTab, type SideState, type SideTab } from './side-state';
+import { FRONT_GRIDS, mmText, readFrontGrid } from './front-state';
 import { usePage, type Tool } from './usePage';
 
 /** Schalter «Zeile mittig» und «Spalte mittig», je Browser gemerkt. */
@@ -25,6 +26,11 @@ function writeFieldSnap(value: FieldSnap): void {
   try { localStorage.setItem(SNAP_KEY, JSON.stringify(value)); } catch { /* Speicher nicht verfügbar */ }
 }
 
+/** Rasterweite auf Front-Seiten, je Browser gemerkt. */
+const FRONT_GRID_KEY = `${APP.id}:front-grid`;
+export function readStoredFrontGrid(): number {
+  try { return readFrontGrid(localStorage.getItem(FRONT_GRID_KEY)); } catch { return readFrontGrid(null); }
+}
 
 /** Angaben für das Schriftfeld einer Seite. */
 export function usePageTitle(session: ProjectSession, snap: Snapshot, page: Page): TitleInfo {
@@ -67,6 +73,11 @@ export function PageWorkspace({ session, snap: current, page, nav, onIssue, focu
   // Feldmitten gelten nur ohne Massstab; auf einer Front rastet alles aufs Raster.
   const fields = state.front ? { row: false, column: false } : stored;
   const toggle = (key: keyof FieldSnap) => { const next = { ...stored, [key]: !stored[key] }; setFields(next); writeFieldSnap(next); };
+  const [grid, setGrid] = useState(readStoredFrontGrid);
+  const chooseGrid = (value: number) => {
+    setGrid(value);
+    try { localStorage.setItem(FRONT_GRID_KEY, String(value)); } catch { /* Speicher nicht verfügbar */ }
+  };
   const { tool } = state;
   const issues = [...state.issues.map((i) => ({ ...i, pageId: page.id })), ...snap.project.issues];
   const openIssues = issues.filter((i) => !i.overridden).length;
@@ -85,6 +96,9 @@ export function PageWorkspace({ session, snap: current, page, nav, onIssue, focu
           {lock && <span className="tag released">{T.releasedPage(lock.label)}</span>}
           {!snap.readOnly && tools.map(([name, label, tool]) => <button key={name} aria-pressed={state.tool.name === name} onClick={() => { if (state.tool.name !== name) state.setTool(tool); }}>{label}</button>)}
           {!snap.readOnly && !state.front && ([['row', T.snapRow], ['column', T.snapColumn]] as const).map(([key, label]) => <button key={key} aria-pressed={fields[key]} onClick={() => toggle(key)}>{label}</button>)}
+          {state.front && <label className="grid-choice">{T.frontGrid}<select aria-label={T.frontGrid} value={grid} onChange={(e) => { chooseGrid(Number(e.target.value)); e.target.blur(); }}>
+            {FRONT_GRIDS.map((g) => <option key={g} value={g}>{mmText(g)} mm</option>)}
+          </select></label>}
           <span className="spacer" />
           <a className="button" href={`/api/projects/${session.project.id}/pdf?page=${page.id}`} download>{T.pdfPage}</a>
         </div>
@@ -93,7 +107,7 @@ export function PageWorkspace({ session, snap: current, page, nav, onIssue, focu
           {!snap.readOnly && tool.name !== 'rail' && <Palette key={state.front ? 'front' : 'plan'} session={session} tool={state.tool} symbols={state.symbols} onPick={(fragment, label, symbolId) => state.setTool({ name: 'place', fragment, label, symbolId })}
             {...(state.front ? { front: <CabinetDevices snap={snap} state={state} onPick={state.setTool} /> } : {})} />}
           <div className="canvas-area">
-            {state.ready ? <Canvas key={page.id} session={session} snap={snap} state={state} title={title} nav={nav} fields={fields} onProperties={() => onSide((s) => showTab(s, 'properties'))} />
+            {state.ready ? <Canvas key={page.id} session={session} snap={snap} state={state} title={title} nav={nav} fields={fields} grid={grid} onProperties={() => onSide((s) => showTab(s, 'properties'))} />
               : <p className="center">{snap.status === 'connected' ? T.loading : T.pageNotLocal}</p>}
             {/* Über der Zeichnung, damit ein langer Hinweis die Werkzeugleiste nicht umbricht und das Blatt nicht springt. */}
             <div className="tool-hint" data-testid="tool-hint">

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useId } from 'react';
 import {
   symbolFunction, blockMembers, removeWithBlocks as sharedRemoveWithBlocks, placementTag, placementRating, placementPurpose, coilRefAt, coreLabel, sheetImages, add,
   branchShapes, lineDash, placeRailSet, railBounds, railSetY, RAIL_PITCH, resizeRail, railShift, applySegmentMove, connectionRoute,
@@ -18,6 +18,7 @@ import { useViewport } from './useViewport';
 import { useWireTool } from './useWireTool';
 import { useEditorKeys } from './useEditorKeys';
 import { PeerOverlay, PoleHints, WireOverlay } from './Overlay';
+import { alignPoints, frontSnap, guideLines, panelCentre } from './front-state';
 import { bounds, CLICK, LABEL_DRAG, shifted, toStep, type Anchor, type FieldSnap, type Gesture } from './gestures';
 import { Areas, drawArea, frontGhost, frontPlacementShapes, placeOnFront } from './Panels';
 
@@ -30,15 +31,17 @@ export interface Navigation {
   picking: { pageId: Id; placementId: Id } | null;
   pick: (pageId: Id, placementId: Id) => void; cancelPick: () => void; startPick: (pageId: Id, placementId: Id) => void;
 }
-interface Props { session: ProjectSession; snap: Snapshot; state: PageState; title: TitleInfo; nav: Navigation; fields: FieldSnap; onProperties: () => void;
+interface Props { session: ProjectSession; snap: Snapshot; state: PageState; title: TitleInfo; nav: Navigation; fields: FieldSnap; /** Rasterweite einer Front. */ grid: number; onProperties: () => void;
   /** Zweites Fenster: reagiert nicht auf die Tastatur. */
   passive?: boolean }
 
-export function Canvas({ session, snap, state, title, nav, fields, onProperties, passive = false }: Props) {
+export function Canvas({ session, snap, state, title, nav, fields, grid, onProperties, passive = false }: Props) {
   const { page, handle, location, model, symbols, devices, selection, select, tool, setTool, peers, scale } = state;
   /** Blatt in Zeichnungseinheiten; auf einer Front im Massstab vergrössert. */
   const sheet = useMemo(() => sheetSize(page.format, scale), [page.format, scale]);
   const host = useRef<HTMLDivElement>(null);
+  // Zwei Zeichenflächen nebeneinander dürfen sich das Punktmuster nicht teilen.
+  const gridId = `grid${useId().replace(/:/g, '')}`;
   const svg = useRef<SVGSVGElement>(null);
   const { size, view, live, adjusted, apply, preview, fit, world, min } = useViewport(host, svg, sheet);
   const [gesture, setGesture] = useState<Gesture | null>(null);
@@ -77,7 +80,12 @@ export function Canvas({ session, snap, state, title, nav, fields, onProperties,
   /** Abstand des Anschlusses, den «Spalte mittig» beim Setzen einrastet, rechts vom Einfügepunkt. */
   const offset = ghost ? ghost.pathX ?? columnOffset(ghost.placements, new Map(ghost.symbols.map((s) => [symbolKey(s), s]))) : 0;
   /** Einfügepunkt zum Zeiger: aufs Raster oder, je Schalter, nach den Feldmitten. */
-  const spot = (at: Pt) => snapToField(at, page.format, state.paths, state.rows, fields, offset);
+  const NONE = new Set<Id>();
+  /** Lage auf einer Front: mit den Nachbarn fluchtend (bis `ALIGN_PX` Bildpunkte), sonst im gewählten Raster. */
+  const aligned = (at: Pt, moving: ReadonlySet<Id> = NONE, corner?: Pt) => frontSnap(at, alignPoints(model, moving), ALIGN_PX / view.scale, grid, corner);
+  /** Ein Gehäuse rastet nur ins Raster, seine Ecken fluchten mit nichts. */
+  const gridded = (at: Pt) => frontSnap(at, [], 0, grid);
+  const spot = (at: Pt) => (state.front ? aligned(at) : snapToField(at, page.format, state.paths, state.rows, fields, offset));
   /** Oberste Schiene des gewählten Satzes zum Zeiger. */
   const railTop = (count: number, y: number) => railSetY(page.format, count, y, fields.row ? state.rows : 0);
   /** Zeiger in Blattkoordinaten. Das Fadenkreuz folgt ihm direkt am DOM, ohne die Seite neu zu zeichnen. */
@@ -92,7 +100,8 @@ export function Canvas({ session, snap, state, title, nav, fields, onProperties,
     // Anschluss; bei Schienen waagrecht durch die oberste.
     const placing = tool.name === 'place' || tool.name === 'text' ? spot(pointer.current) : null;
     const [x, y] = placing ? [placing[0] + (fields.column ? offset : 0), placing[1]]
-      : tool.name === 'rail' ? [toGrid(pointer.current[0]), railTop(tool.entries.length, pointer.current[1])] : snapPoint(pointer.current);
+      : tool.name === 'rail' ? [toGrid(pointer.current[0]), railTop(tool.entries.length, pointer.current[1])]
+      : !state.front ? snapPoint(pointer.current) : tool.name === 'panel' ? gridded(pointer.current) : tool.name === 'select' ? snapPoint(pointer.current) : aligned(pointer.current);
     group.children[0]!.setAttribute('transform', `translate(${x} 0)`);
     group.children[1]!.setAttribute('transform', `translate(0 ${y})`);
   };
@@ -182,9 +191,9 @@ export function Canvas({ session, snap, state, title, nav, fields, onProperties,
       if (made) select(made.ids);
       return;
     }
-    if (tool.name === 'panel' || tool.name === 'cutout') { const p = snapPoint(at); start({ type: 'draw', start: p, end: p }, e); return; }
+    if (tool.name === 'panel' || tool.name === 'cutout') { const p = tool.name === 'panel' ? gridded(at) : aligned(at); start({ type: 'draw', start: p, end: p }, e); return; }
     if (tool.name === 'front') {
-      const made = placeOnFront(session, state, tool, at);
+      const made = placeOnFront(session, state, tool, aligned(at));
       if (made) { select([made]); setTool({ name: 'select' }); }
       return;
     }
@@ -226,6 +235,9 @@ export function Canvas({ session, snap, state, title, nav, fields, onProperties,
   /** Leitungen und Schienen haben keinen Einfügepunkt; wer sie anfasst, verschiebt wie gewohnt aufs Raster. */
   const anchorOf = (id: Id, ids: ReadonlySet<Id>): Anchor | null => {
     const junction = model.junctions.get(id), placement = model.placements.get(id);
+    const panel = model.panels.get(id), front = state.front ? placement ?? model.cutouts.get(id) : undefined;
+    if (front) return { pos: front.pos, row: true, offset: 0 };
+    if (state.front && panel) return { pos: panelCentre(panel), corner: panel.pos, row: true, offset: 0 };
     const el = placement ?? model.texts.get(id) ?? junction;
     if (!el) return null;
     const offset = placement ? columnOffset([{ ...placement, pos: [0, 0] }], symbols) : 0;
@@ -235,6 +247,13 @@ export function Canvas({ session, snap, state, title, nav, fields, onProperties,
   const moveDelta = (g: Extract<Gesture, { type: 'move' }>, at: Pt, screen: Pt): Pt => {
     const raw: Pt = [at[0] - g.start[0], at[1] - g.start[1]];
     const d: Pt = [toGrid(raw[0]), toGrid(raw[1])];
+    if (state.front && g.anchor) {
+      // Wie beim Einrasten auf Felder: Ein Klick darf nichts versetzen.
+      if (!g.moved && Math.hypot(screen[0] - g.screen[0], screen[1] - g.screen[1]) <= CLICK) return [0, 0];
+      const { pos, corner } = g.anchor;
+      const target = aligned(add(pos, raw), new Set(g.ids), corner && add(corner, raw));
+      return [toGrid(target[0] - pos[0]), toGrid(target[1] - pos[1])];
+    }
     const column = fields.column, row = !!g.anchor?.row && fields.row && state.rows > 0;
     if (g.anchor && (column || row)) {
       // Erst ab echtem Ziehen: Ein Klick, auch ein zittriger, darf nichts versetzen.
@@ -291,7 +310,7 @@ export function Canvas({ session, snap, state, title, nav, fields, onProperties,
         if (!g.moved || offset[0] !== g.offset[0] || offset[1] !== g.offset[1]) update({ ...g, offset, moved: true });
       }
     } else if (g?.type === 'box') update({ ...g, end: at });
-    else if (g?.type === 'draw') { const end = snapPoint(at); if (end[0] !== g.end[0] || end[1] !== g.end[1]) update({ ...g, end }); }
+    else if (g?.type === 'draw') { const end = tool.name === 'panel' ? gridded(at) : aligned(at); if (end[0] !== g.end[0] || end[1] !== g.end[1]) update({ ...g, end }); }
     if (performance.now() - lastSent.current > 50) { lastSent.current = performance.now(); handle.present('cursor', at); }
   };
 
@@ -333,7 +352,7 @@ export function Canvas({ session, snap, state, title, nav, fields, onProperties,
     }
   };
 
-  useEditorKeys({ passive, session, snap, state, nav, host, space, adjusted, fit, size, wire, setWire, finishWire, cursor, routing, setRotation, removeWithBlocks, railDy });
+  useEditorKeys({ passive, session, snap, state, nav, host, space, adjusted, fit, size, wire, setWire, finishWire, cursor, routing, setRotation, removeWithBlocks, railDy, step: state.front ? grid : GRID });
 
   const crossing = tool.name !== 'select' || ((gesture?.type === 'move' || gesture?.type === 'segment') && !!gesture.moved);
   // Auf einer Front nennt das Schriftfeld die Seitenart mit dem Massstab, wie im PDF.
@@ -390,7 +409,11 @@ export function Canvas({ session, snap, state, title, nav, fields, onProperties,
       const a = end(c.a), b = end(c.b), o = spot(cursor);
       return a && b ? [{ t: 'line', pts: route(add(a, o), null, add(b, o), null, c.via.map((p) => add(p, o))) }] : [];
     }),
-  ] : frontGhost(tool, cursor, gesture?.type === 'draw' ? gesture : null, scale);
+  ] : frontGhost(tool, state.front ? aligned(cursor) : cursor, gesture?.type === 'draw' ? gesture : null, scale);
+  // Hilfslinien beim Ziehen eines Frontelements und beim Setzen eines Geräts oder Ausschnitts.
+  const guides = !state.front ? []
+    : gesture?.type === 'move' && gesture.moved && gesture.anchor ? guideLines(add(gesture.anchor.pos, gesture.delta), alignPoints(model, new Set(gesture.ids)))
+    : tool.name === 'front' || tool.name === 'place' || tool.name === 'cutout' ? guideLines(aligned(cursor), alignPoints(model, NONE)) : [];
 
   return (
     <>
@@ -399,9 +422,9 @@ export function Canvas({ session, snap, state, title, nav, fields, onProperties,
       <svg ref={svg} width={size.w} height={size.h} viewBox={`${view.x} ${view.y} ${size.w / view.scale} ${size.h / view.scale}`} stroke="currentColor" strokeLinecap="round" strokeLinejoin="round"
         data-view={`${view.x},${view.y},${view.scale}`}>
         {/* Auf einer Front zeigen die Punkte das Raster in Papiergrösse; gerastet wird weiterhin auf GRID. */}
-        <defs><pattern id="grid" width={GRID * scale} height={GRID * scale} patternUnits="userSpaceOnUse"><circle cx="0" cy="0" r={18 * scale} className="grid-dot" /></pattern></defs>
+        <defs><pattern id={gridId} width={state.front ? grid : GRID * scale} height={state.front ? grid : GRID * scale} patternUnits="userSpaceOnUse"><circle cx="0" cy="0" r={18 * scale} className="grid-dot" /></pattern></defs>
         <rect className="paper" width={sheet.width} height={sheet.height} />
-        <rect x={area.x} y={area.y} width={area.right - area.x} height={area.bottom - area.y} fill="url(#grid)" stroke="none" />
+        <rect x={area.x} y={area.y} width={area.right - area.x} height={area.bottom - area.y} fill={`url(#${gridId})`} stroke="none" />
         <g className="frame"><Shapes shapes={frame} /><g data-testid="opening-count"><Shapes shapes={openings} /></g>{images.map((m, i) => <image key={i} x={m.x} y={m.y} width={m.w} height={m.h} href={m.data} preserveAspectRatio="none" />)}</g>
         <Areas model={shown} scale={scale} selection={selection} marks={marks} />
         {rails.map(({ rail, shapes }) => <Element key={rail.id} id={rail.id} kind="rail" shapes={shapes} selected={selection.has(rail.id)} peer={marks.get(rail.id)} hit={[[rail.x1, rail.y], [rail.x2, rail.y]]} box={null} />)}
@@ -447,6 +470,7 @@ export function Canvas({ session, snap, state, title, nav, fields, onProperties,
         <g className="overlay">
           {crossing && <g ref={cross} className="crosshair" data-testid="crosshair"><line y2={sheet.height} /><line x2={sheet.width} /></g>}
           <WireOverlay previewPath={previewPath} polePaths={polePaths} missing={missing} skipped={skipped} fullAt={fullAt} snapAt={hover && hover.target.type !== 'free' && !hoverFull ? hover.at : null} scale={view.scale} />
+          {guides.map((g) => <line key={g.axis} className="guide" data-testid="guide" {...(g.axis === 0 ? { x1: g.at, x2: g.at, y1: 0, y2: sheet.height } : { x1: 0, x2: sheet.width, y1: g.at, y2: g.at })} />)}
           {railGhost && <g className="ghost"><Shapes shapes={railGhost} /></g>}
           {ghostShapes && <g className="ghost"><Shapes shapes={ghostShapes} /></g>}
           {resizable && (['x1', 'x2'] as const).map((end) => (
@@ -462,4 +486,6 @@ export function Canvas({ session, snap, state, title, nav, fields, onProperties,
     </>
   );
 }
+/** So nah (Bildpunkte) muss ein Nachbar liegen, damit ein Frontelement mit ihm fluchtet. */
+const ALIGN_PX = 6;
 type Element_ = globalThis.Element;

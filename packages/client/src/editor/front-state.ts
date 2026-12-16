@@ -49,3 +49,35 @@ export function mmValue(text: string): number | null {
 }
 /** 1/100 mm als Millimeter zum Anzeigen, mit Dezimalkomma. */
 export const mmText = (v: number) => String(v / 100).replace('.', ',');
+
+/** Wählbare Rasterweiten einer Front in 1/100 mm, je Browser gemerkt. */
+export const FRONT_GRIDS = [250, 500, 1000, 2500, 5000] as const;
+export const DEFAULT_FRONT_GRID = 1000;
+export const readFrontGrid = (stored: string | null): number => FRONT_GRIDS.find((g) => String(g) === stored) ?? DEFAULT_FRONT_GRID;
+
+export const panelCentre = (p: Panel): Pt => [p.pos[0] + p.w / 2, p.pos[1] + p.h / 2];
+
+/** Bezugspunkte zum Fluchten: Geräte, Ausschnitte und Gehäusemitten, ohne die bewegten. */
+export function alignPoints(model: PageModel, moving: ReadonlySet<Id>): Pt[] {
+  const still = <E extends { id: Id }>(map: Map<Id, E>) => [...map.values()].filter((e) => !moving.has(e.id));
+  return [...still(model.placements).map((p) => p.pos), ...still(model.cutouts).map((c) => c.pos), ...still(model.panels).map(panelCentre)];
+}
+
+const onGrid = (v: number) => Math.round(v / GRID) * GRID + 0;
+
+/**
+ * Lage von `point`, je Achse: Liegt ein Bezug in `tolerance`, fluchtet der Punkt mit dem nächsten. Sonst wandert er so,
+ * dass `corner` (beim Gehäuse seine Ecke, sonst der Punkt selbst) auf das gewählte Raster `step` fällt.
+ */
+export function frontSnap(point: Pt, targets: Pt[], tolerance: number, step: number, corner: Pt = point): Pt {
+  const axis = (i: 0 | 1) => {
+    const near = targets.map((t) => t[i]).filter((v) => Math.abs(v - point[i]) <= tolerance)
+      .sort((a, b) => Math.abs(a - point[i]) - Math.abs(b - point[i]))[0];
+    return near === undefined ? point[i] + Math.round(corner[i] / step) * step - corner[i] + 0 : onGrid(near);
+  };
+  return [axis(0), axis(1)];
+}
+
+/** Hilfslinien durch `point`: senkrecht (`axis` 0) oder waagrecht (1), wo ein Bezug auf gleicher Höhe liegt. */
+export const guideLines = (point: Pt, targets: Pt[]): { axis: 0 | 1; at: number }[] =>
+  ([0, 1] as const).filter((i) => targets.some((t) => onGrid(t[i]) === onGrid(point[i]))).map((i) => ({ axis: i, at: point[i] }));

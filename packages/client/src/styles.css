@@ -188,3 +188,5 @@ dialog.search li.active { background: var(--accent); color: var(--paper); }
 .split-divider { flex: none; width: 6px; margin: 0 -2px; z-index: 1; cursor: col-resize; background: var(--line); touch-action: none; } .split-divider:hover, .split-divider:focus-visible { background: var(--accent); }
 .node .side-open { margin-left: .2rem; }
 @media (max-width: 900px) { .split-divider { display: none; } }
+.guide { stroke: #d6336c; stroke-width: 1; stroke-dasharray: 6 4; vector-effect: non-scaling-stroke; pointer-events: none; }
+.grid-choice { display: flex; align-items: center; gap: 6px; margin: 0; }

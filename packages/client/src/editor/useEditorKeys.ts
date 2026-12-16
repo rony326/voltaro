@@ -1,5 +1,5 @@
 import { useEffect, type Dispatch, type RefObject, type SetStateAction } from 'react';
-import { extractFragment, frontFragment, GRID, type AppliedCommand, moveElements, orientElements, railSets, snapPoint, T, type Fragment, type Id, type Pt, type Rot, type Routing, type WireTarget } from '@voltaro/shared';
+import { extractFragment, frontFragment, type AppliedCommand, moveElements, orientElements, railSets, snapPoint, T, type Fragment, type Id, type Pt, type Rot, type Routing, type WireTarget } from '@voltaro/shared';
 import type { ProjectSession, Snapshot } from '../session';
 import type { Navigation } from './Canvas';
 import type { PageState } from './usePage';
@@ -20,6 +20,8 @@ interface Keys {
   fit: (w: number, h: number) => void; size: { w: number; h: number };
   wire: WireStart | null; setWire: (wire: WireStart | null) => void; finishWire: (to: WireTarget, toAt: Pt) => void;
   cursor: Pt; routing: Routing;
+  /** Schrittweite der Pfeiltasten. */
+  step: number;
   setRotation: Dispatch<SetStateAction<Rot>>;
   removeWithBlocks: (ids: Id[]) => AppliedCommand;
   /** Senkrechte Verschiebung, begrenzt so, dass gewählte Schienen auf der Zeichenfläche bleiben. */
@@ -30,7 +32,7 @@ interface Keys {
 export function useEditorKeys(k: Keys) {
   useEffect(() => {
     if (k.passive) return;
-    const { session, snap, state, nav, host, space, adjusted, wire, setWire, finishWire, cursor, routing, setRotation, removeWithBlocks, railDy } = k;
+    const { session, snap, state, nav, host, space, adjusted, wire, setWire, finishWire, cursor, routing, setRotation, removeWithBlocks, railDy, step } = k;
     const { handle, model, symbols, devices, selection, select, tool, setTool } = state;
     const terminals = snap.project.terminals;
     const onKey = (e: KeyboardEvent) => {
@@ -70,7 +72,7 @@ export function useEditorKeys(k: Keys) {
       else if (key === 'enter' && wire) { done(); finishWire({ type: 'free', point: snapPoint(cursor) }, snapPoint(cursor)); }
       else if (key.startsWith('arrow') && ids.length) {
         done();
-        const d: Record<string, Pt> = { arrowleft: [-GRID, 0], arrowright: [GRID, 0], arrowup: [0, -GRID], arrowdown: [0, GRID] };
+        const d: Record<string, Pt> = { arrowleft: [-step, 0], arrowright: [step, 0], arrowup: [0, -step], arrowdown: [0, step] };
         const delta: Pt = [d[key]![0], railDy(ids, d[key]![1])];
         if (delta[0] !== 0 || delta[1] !== 0) session.run(() => moveElements(handle.doc, session.ctx, ids, delta, routing));
       }

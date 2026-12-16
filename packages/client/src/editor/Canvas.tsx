@@ -3,7 +3,7 @@ import {
   symbolFunction, blockMembers, removeWithBlocks as sharedRemoveWithBlocks, placementTag, placementRating, placementPurpose, coilRefAt, coreLabel, sheetImages, add,
   branchShapes, lineDash, placeRailSet, railBounds, railSetY, RAIL_PITCH, resizeRail, railShift, applySegmentMove, connectionRoute,
   connectionShapes, createText, drawingArea, GRID, insertFragment, frontFragment, jackStrips, junctionDegrees, junctionShapes, moveElements, columnOffset,
-  symbolKey, moveLabel, placeLabel, placementShapes, railShapes, route, segmentAt, segmentMove, moveSegment, sheetShapes, sheetSize, scaleShapes, frontDocType, isFrontView, widen,
+  symbolKey, moveLabel, placeLabel, placementShapes, railShapes, route, segmentAt, segmentMove, moveSegment, sheetShapes, sheetSize, scaleShapes, frontDocType, hasFrontLabel, openingCountShapes, widen,
   snap as toGrid, snapPoint, snapToField, T, transform, UNKNOWN_SYMBOL, readWireCodes, wireCodes, wireLooks, wireRoutes, wireStyles, type Fragment,
   type Id, type Pt, type Rot, type Shape, type TitleInfo,
 } from '@voltaro/shared';
@@ -340,6 +340,8 @@ export function Canvas({ session, snap, state, title, nav, fields, onProperties,
   const framed = useMemo(() => (state.front ? { ...title, docType: frontDocType(page.format, scale) } : title), [state.front, title, page.format, scale]);
   const frame = useMemo(() => scaleShapes(sheetShapes(page.format, state.paths, framed, state.rows), scale), [page.format, state.paths, framed, state.rows, scale]);
   const images = useMemo(() => sheetImages(page.format, framed, scale), [page.format, framed, scale]);
+  // Zahl der Ausschnitte unter der Zeichnung einer Front, wie im PDF (`pageShapes`).
+  const openings = useMemo(() => (state.front ? openingCountShapes(shown, page.format, scale) : []), [state.front, shown, page.format, scale]);
   const marks = new Map<Id, string>();
   for (const peer of peers) for (const id of peer.selected ?? []) marks.set(id, peer.color);
   const degrees = junctionDegrees(shown);
@@ -400,7 +402,7 @@ export function Canvas({ session, snap, state, title, nav, fields, onProperties,
         <defs><pattern id="grid" width={GRID * scale} height={GRID * scale} patternUnits="userSpaceOnUse"><circle cx="0" cy="0" r={18 * scale} className="grid-dot" /></pattern></defs>
         <rect className="paper" width={sheet.width} height={sheet.height} />
         <rect x={area.x} y={area.y} width={area.right - area.x} height={area.bottom - area.y} fill="url(#grid)" stroke="none" />
-        <g className="frame"><Shapes shapes={frame} />{images.map((m, i) => <image key={i} x={m.x} y={m.y} width={m.w} height={m.h} href={m.data} preserveAspectRatio="none" />)}</g>
+        <g className="frame"><Shapes shapes={frame} /><g data-testid="opening-count"><Shapes shapes={openings} /></g>{images.map((m, i) => <image key={i} x={m.x} y={m.y} width={m.w} height={m.h} href={m.data} preserveAspectRatio="none" />)}</g>
         <Areas model={shown} scale={scale} selection={selection} marks={marks} />
         {rails.map(({ rail, shapes }) => <Element key={rail.id} id={rail.id} kind="rail" shapes={shapes} selected={selection.has(rail.id)} peer={marks.get(rail.id)} hit={[[rail.x1, rail.y], [rail.x2, rail.y]]} box={null} />)}
         {[...shown.connections.values()].map((c) => {
@@ -415,8 +417,8 @@ export function Canvas({ session, snap, state, title, nav, fields, onProperties,
         <g className="branches"><Shapes shapes={branches} /></g>
         {[...shown.placements.values()].map((p) => {
           const symbol = symbols.get(p.symbol);
-          // Wie im PDF (`pageShapes`): Frontgeräte mit ihrer Beschriftung, Linien auf Seiten mit Massstab in Papierbreite.
-          const shapes = isFrontView(p.symbol) ? frontPlacementShapes(p, symbol, p.deviceId ? devices.get(p.deviceId) : undefined, scale)
+          // Wie im PDF (`pageShapes`): Ansichten auf einer Front und Frontgeräte mit ihrer Beschriftung, Linien auf Seiten mit Massstab in Papierbreite.
+          const shapes = hasFrontLabel(p.symbol, state.front) ? frontPlacementShapes(p, symbol, p.deviceId ? devices.get(p.deviceId) : undefined, scale)
             : widen(placementShapes(p, symbol, placementTag(p, devices, snap.project.terminals), placementRating(p, devices), coilRefAt(snap.project.annotations.get(p.id)), placementPurpose(p, devices)), scale);
           return <Element key={p.id} id={p.id} kind="placement" shapes={shapes} selected={selection.has(p.id)} peer={marks.get(p.id)} hit={null} box={bounds((symbol ?? UNKNOWN_SYMBOL).geometry.length ? placementShapes(p, symbol, '') : shapes)} />;
         })}

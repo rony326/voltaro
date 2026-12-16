@@ -375,7 +375,7 @@ export function buildDocumentation(context: DocContext, options: DocOptions = {}
         part: 'fronts', format: page.format, name: page.name.value, number: page.number.value, pageId: page.id, scale,
         docType: frontDocType(page.format, scale), kind: PAGE_TYPE_NAMES.front,
         body: (title) => ({
-          shapes: pageShapes({ model: context.pages.get(page.id) ?? emptyPage(), symbols: context.symbols, devices: project.devices, format: page.format, paths, rows, title, scale }),
+          shapes: pageShapes({ model: context.pages.get(page.id) ?? emptyPage(), symbols: context.symbols, devices: project.devices, format: page.format, paths, rows, title, scale, front: true }),
           images: sheetImages(page.format, title, scale),
         }),
       });

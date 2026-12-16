@@ -1,7 +1,7 @@
 import { simplify, transform, type Dir, type Pt } from './geometry';
 import type { LineStyle, PageFormat, PageScale } from './entities';
-import { branchPoints, byAge, computeNets, connectionRoute, endpointKey, FRAME, pathEdges, pinLoops, resolveEndpoint, rowEdges, scaleText, SHEETS, UNKNOWN_SYMBOL, type Connection, type Cutout, type Device, type Endpoint, type Junction, type PageModel, type Panel, type Placement, type Rail } from './page';
-import { PAGE_TYPE_NAMES } from './texts';
+import { branchPoints, byAge, computeNets, connectionRoute, drawingArea, endpointKey, FRAME, pathEdges, pinLoops, resolveEndpoint, rowEdges, scaleText, SHEETS, UNKNOWN_SYMBOL, type Connection, type Cutout, type Device, type Endpoint, type Junction, type PageModel, type Panel, type Placement, type Rail } from './page';
+import { PAGE_TYPE_NAMES, T } from './texts';
 import type { Id } from './ids';
 import type { Cable, Core, Potential, WireColor } from './index-doc';
 import { displayPotentials } from './pass-through';
@@ -10,7 +10,7 @@ import { textWidth, titleBlock, type Image } from './layout';
 import { DEFAULT_TITLE, type Logo, type TitleCell } from './project-data';
 import type { RailContinuation } from './refs';
 import type { Terminal } from './terminals';
-import { isBlockBox, isJack, type Shape, type SymbolDef } from './symbols';
+import { isBlockBox, isJack, keyFunction, type Shape, type SymbolDef } from './symbols';
 
 /** Gemeinsame Formen für Bildschirm (SVG) und PDF. */
 export const LINE_WIDTH = 35;
@@ -671,6 +671,27 @@ export function cutoutShapes(cutout: Cutout): Shape[] {
 /** Ansichtssymbole der Bibliothek «Front 22 mm» tragen statt Kennzeichen und Kenndaten die Beschriftung der Front (`frontLabelShapes`). */
 export const isFrontView = (symbolKey: string): boolean => symbolKey.startsWith('front22-view:');
 
+/**
+ * Trägt eine Darstellung die Beschriftung der Front (`frontLabelShapes`) statt Kennzeichen und Kenndaten? Auf einer Front jede
+ * Ansicht (Funktion `view`: «Front 22 mm», WAGO-Fronten, eigene Ansichten), auf anderen Seiten nur die Ansichten «Front 22 mm».
+ */
+export const hasFrontLabel = (symbolKey: string, front: boolean): boolean => isFrontView(symbolKey) || (front && keyFunction(symbolKey) === 'view');
+
+/** Zahl der Ausschnitte einer Front, berechnet: Ansichten «Front 22 mm» (je eine Bohrung 22,5 mm) und freie Ausschnitte. */
+export const openingCount = (model: PageModel): number =>
+  [...model.placements.values()].filter((p) => isFrontView(p.symbol)).length + model.cutouts.size;
+
+/**
+ * Zeile mit der Zahl der Ausschnitte unten links im Zeichenfeld, über dem Schriftfeld, 2,5 mm hoch auf dem Papier
+ * (`scale`: Massstabsnenner der Seite). Ohne Ausschnitt keine Zeile.
+ */
+export function openingCountShapes(model: PageModel, format: PageFormat, scale: PageScale = 1): Shape[] {
+  const n = openingCount(model);
+  if (!n) return [];
+  const area = drawingArea(format);
+  return [{ t: 'text', at: [(area.x + FRONT_LABEL_GAP) * scale, (area.bottom - FRONT_LABEL_GAP) * scale], text: T.openingCount(n), size: FRONT_LABEL_SIZE * scale, anchor: 'start' }];
+}
+
 /** Schriftgrösse und Abstand der Beschriftung eines Frontgeräts auf dem Papier: 2,5 mm und 1 mm. */
 const FRONT_LABEL_SIZE = 250, FRONT_LABEL_GAP = 100;
 
@@ -727,11 +748,14 @@ export interface PageContent {
    * Gehäuse, Ausschnitte und Symbole in echten Massen; Linienbreiten, Beschriftungen der Frontgeräte und freie Texte behalten ihre Grösse auf dem Papier.
    */
   scale?: PageScale;
+  /** Front-Seite: jede Ansicht mit der Beschriftung der Front (`hasFrontLabel`) und die Zahl der Ausschnitte (`openingCountShapes`). */
+  front?: boolean;
 }
 
 /** Alle Formen einer Seite. */
-export function pageShapes({ model, symbols, devices, format, paths, title, rows = 0, continuation, annotations, potentials, wireColors, wireCodes: codesOn = true, terminals, cables, scale = 1 }: PageContent): Shape[] {
+export function pageShapes({ model, symbols, devices, format, paths, title, rows = 0, continuation, annotations, potentials, wireColors, wireCodes: codesOn = true, terminals, cables, scale = 1, front = false }: PageContent): Shape[] {
   const shapes = scaleShapes(sheetShapes(format, paths, title, rows), scale);
+  if (front) shapes.push(...openingCountShapes(model, format, scale));
   for (const panel of model.panels.values()) shapes.push(...widen(panelShapes(panel), scale));
   for (const cutout of model.cutouts.values()) shapes.push(...widen(cutoutShapes(cutout), scale));
   for (const r of model.rails.values()) shapes.push(...railShapes(r, potentials?.get(r.potentialId), continuation?.(r.id) ?? {}, wireColors));
@@ -748,7 +772,7 @@ export function pageShapes({ model, symbols, devices, format, paths, title, rows
   for (const j of model.junctions.values()) if (!taken.has(j.pos.join())) shapes.push(...junctionShapes(model, potentials, j, false, wireColors));
   for (const p of model.placements.values()) {
     const symbol = symbols.get(p.symbol);
-    if (isFrontView(p.symbol)) {
+    if (hasFrontLabel(p.symbol, front)) {
       shapes.push(...widen(placementShapes(p, symbol, ''), scale), ...frontLabelShapes(p, p.deviceId ? devices.get(p.deviceId) : undefined, symbol, scale));
     } else {
       shapes.push(...widen(placementShapes(p, symbol, placementTag(p, devices, terminals), placementRating(p, devices), coilRefAt(annotations?.get(p.id)), placementPurpose(p, devices)), scale));

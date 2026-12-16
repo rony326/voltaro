@@ -220,6 +220,8 @@ export const T = {
   cabinetDevices: 'Gerät aus dem Schrank', cabinetDevicesHint: 'Betriebsmittel des Schranks, die noch nicht auf dieser Front stehen.', noCabinetDevices: 'Alle Betriebsmittel des Schranks stehen schon auf dieser Front.',
   frontView: 'Ansicht', noFrontSuggestion: 'kein Vorschlag', frontPlaceHint: (tag: string) => `${tag} · Klicken setzt, Esc beendet`,
   frontOnlyViews: 'Auf einer Front stehen nur Ansichtssymbole.',
+  /** Zeile unter der Zeichnung einer Front (`openingCountShapes`). */
+  openingCount: (n: number) => `Ausschnitte: ${n}`,
 } as const;
 
 export const DEFAULTS = { plantTag: '=A', locationTag: '+S', plantName: 'Neue Anlage', locationName: 'Neuer Schrank', pageName: 'Neue Seite' } as const;

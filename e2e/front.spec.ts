@@ -56,6 +56,8 @@ test('Front-Seite: Gehäuse, Ausschnitt, Gerät aus dem Schrank, Massstab; Leser
   await expect(elements(a, 'cutout')).toHaveCount(1);
   await expect(props.getByLabel('Durchmesser (mm)')).toHaveValue('22,5');
   await a.keyboard.press('Escape');
+  const openings = canvas(a).getByTestId('opening-count');
+  await expect(openings).toHaveText('Ausschnitte: 1');
 
   // Gerät aus dem Schrank: Not-Halt mit vorgeschlagener Ansicht, beschriftet mit Kennzeichen und Bezeichnung.
   const devices = cabinetDevices(a);
@@ -70,6 +72,8 @@ test('Front-Seite: Gehäuse, Ausschnitt, Gerät aus dem Schrank, Massstab; Leser
   await expect(canvas(a).locator('[data-kind="placement"] text', { hasText: 'Not-Halt' })).toHaveCount(1);
   await expect(devices.getByRole('button', { name: /Not-Halt/ })).toHaveCount(0);
   await a.keyboard.press('Escape');
+  // Berechnet: freier Ausschnitt und Bohrung des Not-Halts.
+  await expect(openings).toHaveText('Ausschnitte: 2');
 
   // Gehäuse am Rand wählen, löschen, rückgängig.
   await click(a, 200, 600);
@@ -143,6 +147,7 @@ test('Front-Seite: Gehäuse, Ausschnitt, Gerät aus dem Schrank, Massstab; Leser
   await expect(canvas(r).locator('[data-kind="placement"] text', { hasText: tag })).toHaveCount(1);
   await expect(r.getByRole('toolbar').getByRole('button', { name: 'Gehäuse', exact: true })).toHaveCount(0);
   await expect(cabinetDevices(r)).toHaveCount(0);
+  await expect(canvas(r).getByTestId('opening-count')).toHaveText('Ausschnitte: 2');
   await expect(r.getByRole('region', { name: 'Eigenschaften' }).getByLabel('Massstab')).toBeDisabled();
   await click(r, 200, 600);
   await expect(r.getByRole('region', { name: 'Eigenschaften' }).getByLabel('Höhe (mm)')).toHaveJSProperty('readOnly', true);

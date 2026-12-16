@@ -171,6 +171,48 @@ describe('pageShapes einer Front', () => {
     expect(plain.every((s) => !('w' in s) || s.t === 'line')).toBe(true);
   });
 
+  it('jede Ansicht auf einer Front (auch WAGO und eigene) trägt die Beschriftung in Papiergrösse', () => {
+    const wago: S.SymbolDef = { ...VIEW, id: 'wago-view:probe', geometry: [{ t: 'line', closed: true, pts: [[-600, -4000], [600, -4000], [600, 4000], [-600, 4000]] }] };
+    const model = S.emptyPage();
+    model.placements.set('p1', placement({ symbol: 'wago-view:probe@1' }));
+    const out = S.pageShapes({ ...content(model, 5), symbols: new Map([['wago-view:probe@1', wago]]), front: true }).slice(sheet(5).length);
+    expect(texts(out).map((t) => t.text).sort()).toEqual(['-S1', 'Start']);
+    expect(textOf(out, '-S1')).toMatchObject({ size: 1250, anchor: 'middle' });
+    expect(textOf(out, '-S1').at[1]).toBeLessThan(-4000 + 10000);
+    expect(textOf(out, 'Start').at[1] - 1250).toBeGreaterThan(4000 + 10000);
+  });
+
+  it('eine Ansicht auf einem Stromlaufplan bleibt wie bisher', () => {
+    const wago: S.SymbolDef = { ...VIEW, id: 'wago-view:probe' };
+    const model = S.emptyPage();
+    model.placements.set('p1', placement({ symbol: 'wago-view:probe@1' }));
+    const out = S.pageShapes({ ...content(model), symbols: new Map([['wago-view:probe@1', wago]]) });
+    const tag = textOf(out, '-S1');
+    expect(tag.anchor).toBe('start');
+    expect(tag.size).toBe(textOf(S.placementShapes(placement({ symbol: 'wago-view:probe@1' }), wago, '-S1'), '-S1').size);
+  });
+
+  it('Zahl der Ausschnitte: Ansichten «Front 22 mm» und freie Ausschnitte, in Papiergrösse über dem Schriftfeld', () => {
+    const model = S.emptyPage();
+    model.placements.set('p1', placement());
+    model.placements.set('p2', placement({ id: 'p2', deviceId: null, pos: [20000, 10000] }));
+    model.placements.set('p3', placement({ id: 'p3', symbol: 'wago-view:probe@1', pos: [30000, 10000] }));
+    model.cutouts.set('c', { id: 'c', shape: 'rect', pos: [40000, 10000], w: 5000, h: 2500 });
+    expect(S.openingCount(model)).toBe(3);
+    const out = S.pageShapes({ ...content(model, 5), front: true });
+    const line = textOf(out, S.T.openingCount(3));
+    expect(line).toBeDefined();
+    expect(S.T.openingCount(3)).toBe('Ausschnitte: 3');
+    expect(line.size).toBe(1250);
+    const area = S.drawingArea('A3L');
+    expect(line.at[1]).toBeLessThanOrEqual(area.bottom * 5);
+    expect(line.at[1]).toBeGreaterThan(area.y * 5);
+    expect(line.at[0]).toBeGreaterThanOrEqual(area.x * 5);
+    // Ohne Ausschnitt keine Zeile; Stromlaufpläne zeigen sie nie.
+    expect(texts(S.pageShapes({ ...content(S.emptyPage(), 5), front: true })).some((t) => t.text.startsWith('Ausschnitte'))).toBe(false);
+    expect(texts(S.pageShapes(content(model, 5))).some((t) => t.text.startsWith('Ausschnitte'))).toBe(false);
+  });
+
   it('sheetImages vergrössert das Logo mit dem Massstab', () => {
     const url = 'data:image/png;base64,iVBORw0KGgo=';
     const logo: S.Logo = { data: url, gray: url, width: 100, height: 50 };

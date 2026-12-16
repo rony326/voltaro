@@ -121,7 +121,8 @@ export function readIndex(doc: Y.Doc): ProjectIndex {
         result.pages.set(id, {
           kind, ...common, locationId: plain.locationId as Id, number: mv('number'), name: mv('name'),
           type: plain.type as PageType, format: sheetFormat(plain.format as PageFormat, fixed), storedFormat: plain.format as PageFormat,
-          scale: readPageScale(plain.scale),
+          // Der Massstab gilt nur auf einer Front; jede andere Seite zeichnet 1:1, auch wenn ein fremder Stand etwas anderes speichert.
+          scale: plain.type === 'front' ? readPageScale(plain.scale) : 1,
         });
     }
   }

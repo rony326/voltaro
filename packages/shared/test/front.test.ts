@@ -35,6 +35,13 @@ describe('Front, Schemaversion 15', () => {
     expect([read().scale, S.readIndex(p.index).invalid]).toEqual([1, []]);
   });
 
+  it('beachtet den Massstab nur auf einer Front: andere Seiten lesen immer 1', () => {
+    const p = plant();
+    const page = S.createPage(p.index, A, { locationId: p.s1.id, name: 'Plan' }).id;
+    (p.index.getMap('pages').get(page) as Y.Map<unknown>).set('scale', 5);
+    expect(S.readIndex(p.index).pages.get(page)!.scale).toBe(1);
+  });
+
   it('prüft Gehäuse', () => {
     const ok = (more: Record<string, unknown>) => S.KINDS.panels.plain.safeParse({ pos: [0, 0], w: 80000, h: 60000, kind: 'door', ...more }).success;
     expect([ok({}), ok({ kind: 'plate' }), ok({ kind: 'enclosure' })]).toEqual([true, true, true]);

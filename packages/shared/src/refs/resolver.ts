@@ -9,7 +9,7 @@ import type { PageFormat, PageScale } from '../entities';
 import type { Id } from '../ids';
 import { buildTree, byOrder, type ProjectIndex } from '../index-doc';
 import { MAX_WIRES, pathAt, pathCount } from '../page';
-import { isChannelCarrier, symbolFunction, type SymbolDef } from '../symbols';
+import { symbolFunction, type SymbolDef } from '../symbols';
 import { annotationViews } from './annotations';
 import { viewContext } from './context';
 import type { PageExtract } from './extract';
@@ -299,7 +299,7 @@ export class ProjectResolver {
   private duplicateContacts(byDevice: (deviceId: Id) => Located[] | undefined): { at: Located; names: string[] }[] {
     for (const d of this.contactDirty) {
       const group = byDevice(d) ?? [];
-      const carrier = group.find((l) => isChannelCarrier(l.placement.s) && channelsOf(l.symbol).length > 0);
+      const carrier = group.find((l) => channelsOf(l.symbol).length > 0);
       const found = contactDuplicates(group.filter(isContact), channelsOf(carrier?.symbol));
       if (found) this.contactFound.set(d, found); else this.contactFound.delete(d);
     }

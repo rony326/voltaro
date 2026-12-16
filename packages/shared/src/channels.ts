@@ -7,6 +7,7 @@ import { flatEntries, resolveMv, type MvValue } from './mv';
 import { readPage } from './page';
 import type { Located, Project } from './refs';
 import { isChannelCarrier, type SymbolDef } from './symbols';
+import { WAGO_LIBRARY } from './vendor-wago';
 
 /**
  * Kanäle eines Geräts (Loxone, DMX4ALL) und ihre Zuordnung zu Kanalkontakten im Strompfad.
@@ -120,8 +121,14 @@ const colour = (id: string) => { const m = /(?:^|\s)([RGBW])$/.exec(id); return 
 
 const cache = new WeakMap<SymbolDef, Channel[]>();
 
+/** Die Front eines WAGO-Moduls hat keine Anschlüsse: Ihre Kanäle sind die des Schemasymbols. */
+const VIEW = 'wago-view:';
+const schematicOf = (symbol: SymbolDef): SymbolDef | undefined =>
+  (symbol.id.startsWith(VIEW) ? WAGO_LIBRARY.find((x) => x.id === `wago:${symbol.id.slice(VIEW.length)}`) : symbol);
+
 /** Kanäle eines Gerätesymbols, nach Art (Relais, Ausgänge, Eingänge, Analog, Dimmer, DMX) und Nummer geordnet. */
-export function channelsOf(symbol: SymbolDef | undefined): Channel[] {
+export function channelsOf(of: SymbolDef | undefined): Channel[] {
+  const symbol = of && schematicOf(of);
   // Nur Kanalträger: Ein anderes Gerät mit Relaisklemmen (Waveshare) hätte keinen Spiegel und keinen Rückverweis.
   if (!symbol || !isChannelCarrier(symbol.id)) return [];
   let result = cache.get(symbol);
@@ -162,15 +169,15 @@ function findChannels(symbol: SymbolDef): Channel[] {
 /**
  * Anschlussnamen eines Kontakts für einen Kanal, je Anschluss-ID des Symbols; `null`, wenn der Kanal nicht zum Symbol
  * passt. Kanalkontakt: zwei Klemmen auf `1` und `2`, ein einzelner Anschluss nur auf `1`, vom Wechsler gemeinsam und
- * Schliesser. Schliesser: Relais und Ausgänge mit zwei Klemmen, vom Wechsler gemeinsam und Schliesser. Öffner und
- * Wechsler: nur Wechslerkanäle.
+ * Schliesser. Schliesser: Relais mit zwei Klemmen, vom Wechsler gemeinsam und Schliesser, und Ausgänge; ein Ausgang mit
+ * einer Klemme steht oben, unten bleibt leer (Auftraggeber, 16.12.2026). Öffner und Wechsler: nur Wechslerkanäle.
  */
 export function channelNames(channel: Channel, symbolKey: string = CHANNEL_CONTACT): Record<string, string> | null {
   const [a = '', b = '', c = ''] = channel.pins;
   const no = channel.changeover ? c : b;
   switch (symbolKey.split('@')[0]) {
     case CHANNEL_CONTACT: return { 1: a, 2: no };
-    case 'basis:schliesser': return (channel.kind === 'relay' || channel.kind === 'output') && no ? { 13: a, 14: no } : null;
+    case 'basis:schliesser': return channel.kind === 'output' || (channel.kind === 'relay' && no) ? { 13: a, 14: no } : null;
     case 'basis:oeffner': return channel.changeover ? { 21: a, 22: b } : null;
     case 'basis:wechsler': return channel.changeover ? { 11: a, 12: b, 14: c } : null;
     default: return null;
@@ -227,9 +234,9 @@ export function usedChannels(project: Project, deviceId: Id, except: Id): Map<st
   return result;
 }
 
-/** Erster Kanalträger des Geräts mit Kanälen (der Gerätekasten). */
+/** Darstellung mit den Kanälen des Geräts: der Gerätekasten, ohne ihn die Front eines WAGO-Moduls (steht zuletzt). */
 export function channelSource(project: Project, deviceId: Id): Located | undefined {
-  return (project.byDevice.get(deviceId) ?? []).find((l) => isChannelCarrier(l.placement.s) && channelsOf(l.symbol).length > 0);
+  return (project.byDevice.get(deviceId) ?? []).find((l) => channelsOf(l.symbol).length > 0);
 }
 
 /**

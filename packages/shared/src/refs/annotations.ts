@@ -1,4 +1,5 @@
 /** Beschriftungen einer Auswertung (Teil von `refs.ts`): Verweistexte, Kontaktspiegel, Rückverweise, Klemmenblöcke. */
+import { channelsOf } from '../channels';
 import { contactDigits } from '../contacts';
 import { transform, type Pt } from '../geometry';
 import type { Id } from '../ids';
@@ -38,6 +39,27 @@ export function annotationViews(v: ViewContext, { railTargets }: RailViews, { go
   };
   /** Nur der von Hand gesetzte Zweck einer Klemme, sonst leer. */
   const ownPurpose = (terminalId: Id) => { const p = terminals.get(terminalId)?.purpose; return p?.mode === 'manual' ? p.value.trim() : ''; };
+  /**
+   * Spiegel unter der Front eines Moduls, in Papiergrösse. Passen die Klemmen in die Modulbreite, steht je Kontakt die
+   * Klemme über dem Verweis; sonst (verkleinerter Massstab) eine senkrechte Zeile je Kontakt, untereinander.
+   */
+  const frontMirror = (l: Located, rows: { contact: Located; pins: string }[]): Annotation[] => {
+    const scale = index.pages.get(l.pageId)?.scale ?? 1, size = 220 * scale;
+    // Die Front setzt ihr Kennzeichen mittig über das Modul.
+    const center = l.symbol?.tagAt?.at[0] ?? 0, x = l.placement.x + center, bottom = l.placement.y + Math.max(0, ...(l.symbol?.geometry ?? []).flatMap((g) => (g.t === 'line' ? g.pts.map((p) => p[1]) : [])));
+    const horizontal = rows.every((r) => textWidth(r.pins, size) <= 2 * center);
+    // Unter der Zeile der Beschriftung (`frontLabelShapes`: 1 mm Abstand, 2,5 mm Schrift).
+    let y = bottom + 600 * scale;
+    return rows.flatMap(({ contact, pins }): Annotation[] => {
+      const note = (at: Pt, text: string, shape: Partial<Annotation['shape']>): Annotation => ({ kind: 'ref', key: `mirror:${contact.placement.id}`, jump: { pageId: contact.pageId, placementId: contact.placement.id },
+        shape: { t: 'text', at, text, size, anchor: 'middle', to: contact.pageId, ...shape } });
+      const ref = refText(l.pageId, contact), top = y;
+      if (horizontal) { y += 700 * scale; return [note([x, top + 300 * scale], pins, {}), note([x, top + 600 * scale], ref, {})]; }
+      const text = `${pins}  ${ref}`;
+      y += textWidth(text, size) + 200 * scale;
+      return [note([x + 80 * scale, top], text, { anchor: 'end', vertical: true })];
+    });
+  };
   const annotationCache = new Map<Id, Annotation[] | undefined>();
   const annotationsOf = (l: Located): Annotation[] => {
     const list: Annotation[] = [];
@@ -67,22 +89,27 @@ export function annotationViews(v: ViewContext, { railTargets }: RailViews, { go
       const note = `→ ${ref.text} (ungeprüft)`;
       if (fn(l) === 'link') annotateLink('note', note, 'unchecked'); else annotate('note', [250, 500], note, 'unchecked');
     }
-    // Kontaktspiegel unter der Spule, Rückverweis am Kontakt.
+    // Kontaktspiegel unter der Spule, Rückverweis am Kontakt. Ist ein WAGO-Modul nur als Front gezeichnet, trägt die Front
+    // den Spiegel (Auftraggeber, 16.12.2026).
     const group = l.placement.d ? byDeviceGet(l.placement.d) : undefined;
     const coil = group?.find((x) => fn(x) === 'coil');
-    if (group && coil) {
+    const head = coil ?? group?.find((x) => fn(x) === 'view' && channelsOf(x.symbol).length > 0);
+    if (group && head) {
       // Ein Gerätekasten mit Kanälen trägt den Spiegel links, unter seinem Kennzeichen.
       const tagAt = isChannelCarrier(l.placement.s) ? l.symbol?.tagAt?.at : undefined;
       const at: Pt = tagAt ? [tagAt[0], tagAt[1] + 500] : [-150, 1100];
-      if (coil.placement.id === l.placement.id) for (const contact of group.filter((x) => fn(x) === 'contact')) {
-        // Ein Kanal mit nur einem Anschluss hat einen leeren zweiten Namen.
-        // Hilfskontakte nach Funktionsziffer (Wechsler 11/12/14), sonst in der Reihenfolge der Symbolanschlüsse.
-        const digits = contactDigits(contact.placement.s);
-        const order = digits ? Object.keys(digits).sort((x, y) => digits[x]! - digits[y]!) : (contact.symbol?.pins ?? []).map((p) => p.id);
-        const pins = [...new Set(order.map((id) => pinName(contact, id)).filter(Boolean))];
-        annotate(`mirror:${contact.placement.id}`, at, `${pins.length > 3 ? `${pins[0]}…${pins.at(-1)}` : pins.join('/')}  ${refText(l.pageId, contact)}`, 'ref', { anchor: 'end', jump: jumpTo(contact) });
-      }
-      else if (fn(l) === 'contact') annotate('coil', [-350, 300], `(${refText(l.pageId, coil)})`, 'ref', { anchor: 'end', jump: jumpTo(coil) });
+      if (head.placement.id === l.placement.id) {
+        const rows = group.filter((x) => fn(x) === 'contact').map((contact) => {
+          // Ein Kanal mit nur einem Anschluss hat einen leeren zweiten Namen.
+          // Hilfskontakte nach Funktionsziffer (Wechsler 11/12/14), sonst in der Reihenfolge der Symbolanschlüsse.
+          const digits = contactDigits(contact.placement.s);
+          const order = digits ? Object.keys(digits).sort((x, y) => digits[x]! - digits[y]!) : (contact.symbol?.pins ?? []).map((p) => p.id);
+          const pins = [...new Set(order.map((id) => pinName(contact, id)).filter(Boolean))];
+          return { contact, pins: pins.length > 3 ? `${pins[0]}…${pins.at(-1)}` : pins.join('/') };
+        });
+        if (coil) for (const { contact, pins } of rows) annotate(`mirror:${contact.placement.id}`, at, `${pins}  ${refText(l.pageId, contact)}`, 'ref', { anchor: 'end', jump: jumpTo(contact) });
+        else list.push(...frontMirror(l, rows));
+      } else if (fn(l) === 'contact') annotate('coil', [-350, 300], `(${refText(l.pageId, head)})`, 'ref', { anchor: 'end', jump: jumpTo(head) });
     }
     // Einzelne Klemme: ihr Verwendungszweck 2 mm rechts neben dem Klemmenkreis, bei der RJ45-Buchse 2 mm rechts ihres
     // Kästchens. Importierte Klemmensymbole bleiben bei 3 mm ab der Mitte. Kästchen eines Blocks zeigen nur ihren eigenen

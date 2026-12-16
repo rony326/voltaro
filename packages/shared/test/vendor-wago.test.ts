@@ -20,7 +20,7 @@ describe('WAGO 750', () => {
     for (const s of S.WAGO_LIBRARY) {
       expect(S.symbolSchema.safeParse(s).error, s.id).toBeUndefined();
       // Schemasymbole Version 5 (Beschriftung in Zeilen, Stecker als ein Anschluss), Eingangsmodule Version 6 (Anschlüsse oben), Fronten unverändert Version 1.
-      expect([s.review, s.version, s.letter], s.id).toEqual(['unverified', s.id.startsWith('wago-view:') ? (brandedFront(s.id) ? (/-81[01]0$/.test(s.id) ? 3 : 5) : 1) : s.pins.length && /^WAGO [DA]I$/.test(s.category) && !s.pins.some((p) => output(p.name)) ? 6 : 5, 'K']);
+      expect([s.review, s.version, s.letter], s.id).toEqual(['unverified', s.id.startsWith('wago-view:') ? (steppedFront(s.id) ? 6 : brandedFront(s.id) ? 5 : 1) : s.pins.length && /^WAGO [DA]I$/.test(s.category) && !s.pins.some((p) => output(p.name)) ? 6 : 5, 'K']);
       expect(s.name, s.id).toMatch(/^WAGO 75[03]-\d/);
       expect(s.source, s.id).toMatch(/^(Datenblatt WAGO d07[53]\w+|Handbuch WAGO m0750\w+)_0de\.pdf, abgerufen 01\.12\.2026: .*nicht gegengeprüft$/);
     }
@@ -133,10 +133,16 @@ describe('WAGO 750', () => {
       const [w] = [(s.geometry[0] as Extract<S.SymbolShape, { t: 'line' }>).pts[2]![0]];
       for (const g of logo(s)) if (g.t === 'line') for (const [x, y] of g.pts) { expect(x, s.id).toBeGreaterThan(0); expect(x, s.id).toBeLessThan(w); expect(y, s.id).toBeGreaterThan(4000); expect(y, s.id).toBeLessThan(7500); }
     }
-    // Die Einspeiseklemmen sind eingefärbt: 24 V und «+» rot, 0 V und «-» blau, Erde gelb, Beschriftungsfeld orange. ECO hat keine eigene Klemmenleiste.
+    // Die Einspeiseklemmen sind eingefärbt: 24 V und «+» rot, 0 V und «-» blau, Erde gelb, Beschriftungsfeld orange. ECO hat nur die kleine Einspeisung im Streifen.
     const colours = (s: S.SymbolDef) => new Set(s.geometry.flatMap((g) => (g.t === 'line' && g.fill && g.color && g.color !== '#008000' && g.color !== '#ffffff' ? [g.color] : [])));
     for (const s of fronts().filter((x) => brandedFront(x.id) && !/-81[01]0$/.test(x.id))) expect(['#d8352a', '#2f6fd0', '#f0902a'].filter((c) => !colours(s).has(c)), s.id).toEqual([]);
     for (const s of fronts().filter((x) => !brandedFront(x.id))) expect(colours(s).size, s.id).toBe(0);
+    // Anzeigen je Typ nach den Handbüchern.
+    const names = (slug: string) => front(slug).geometry.flatMap((g) => (g.t === 'text' ? [g.text] : []));
+    expect(['U7', 'CAN', 'BF', 'USR', 'µSD', 'IP-Adresse'].map((n) => names('750-8202').includes(n))).toEqual([true, false, false, false, false, false]);
+    for (const [slug, has] of [['750-8203', 'CAN'], ['750-8206', 'BF'], ['750-8207', 'NET'], ['750-8217', 'WDS'], ['750-8101', 'IP-Adresse'], ['750-8102', 'USR'], ['750-8212', 'U7'], ['750-8215', 'X6 USB']] as const) expect(names(slug), slug).toContain(has);
+    expect(names('750-8102')).not.toContain('IP-Adresse');
+    expect(names('750-8212')).not.toContain('BT');
     expect(fronts().filter((s) => brandedFront(s.id))).toHaveLength(23);
   });
   it('zeichnet Fronten ohne Anschlüsse, bündig im Raster und 100 mm hoch', () => {

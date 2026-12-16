@@ -17,7 +17,7 @@
  */
 import { deviceBox, EARTH_SIGN, lineSize } from './device-box';
 import type { SymbolDef } from './symbols';
-import { wagoFront, type Clamp, type FrontSpec } from './wago-front';
+import { wagoFront, type Clamp, type Face, type FrontSpec } from './wago-front';
 
 const READ = 'nicht gegengeprüft', JOINED = `Klemmennummer und Bezeichnung zusammengezogen, ${READ}`;
 
@@ -281,12 +281,24 @@ const ETH = ['X1', 'X2'], ETH2 = ['X11', 'X12'];
  * Reihenfolge der Steckernummern, der serielle mit `serial` ausgeschrieben. `pins`: weitere Anschlüsse oben (Antenne, USB).
  */
 interface Pfc { width: number; plugs?: string[]; serial?: string; pins?: string[]; jacks?: string[]; upper?: string[]; eco?: boolean; manual?: string; /** Breite nicht im Handbuch. */ guess?: boolean }
+/** Anzeigen und Zusätze der erhobenen Front je Typ, abgelesen aus den Abbildungen «Ansicht» der Handbücher. */
+function faceOf(type: string, plugs: string[], pins: string[]): Face {
+  const nr = Number(type.slice(4)), states = ['SYS', 'RUN', 'I/O', 'MS', 'NS'], users = ['U6', 'U5', 'U4', 'U3', 'U2', 'U1'];
+  // PFC100: eine Spalte, microSD; ohne serielle Schnittstelle sitzt dort der Adressschalter.
+  if (nr < 8200) return { left: [], right: [...states, 'USR'], card: 'µSD', dip: !plugs.length };
+  const extras = { usb: pins.includes('X6 USB') };
+  if (nr === 8207) return { left: ['#5', '#4', '#3', '#2', '#1', 'NET'], right: [...states, 'USR'], card: 'SD', modem: true };
+  if (nr === 8217) return { left: ['#4', '#3', '#2', '#1', 'WDS', 'NET'], right: [...states, 'USR'], card: 'SD', modem: true };
+  const profibus = [8206, 8208, 8215, 8216].includes(nr);
+  return { left: profibus ? ['BF', 'DIA', 'U4', 'U3', 'U2', 'U1'] : users, right: [...states, profibus || [8203, 8204, 8213, 8214].includes(nr) ? 'CAN' : 'U7'], card: 'SD', ...extras };
+}
+
 function pfc(type: string, title: string, { width, plugs = [], serial = 'RS232/RS485', pins = [], jacks = ETH, upper = [], eco, manual = 'xxxxxxxx', guess }: Pfc): Module {
   const count = eco ? 'rows' : 'cols', clamps = clampsOf(eco ? '24 V,0 V' : FEED, count);
   const notes = [...(plugs.length ? ['Stecker als ein Anschluss, Steckernamen eigen'] : []), ...(guess ? ['Frontbreite angenommen'] : []), JOINED];
   const top = [...[...upper, ...jacks].map((n) => `${n} ETH`), ...[...plugs].sort().map((p) => (p === 'X3 RS' ? `X3 ${serial}` : p)), ...pins];
   return {
-    type, title, width, clamps, controller: { plugs, jacks, upper }, step: true,
+    type, title, width, clamps, controller: { plugs, jacks, upper }, face: faceOf(type, plugs, pins),
     top, bottom: namesOf(clamps, count), lines: { top: top.map(plugLines), bottom: linesOf(clamps, count) },
     document: `Handbuch WAGO m0${type.replace('-', '')}_${manual}_0de.pdf`, note: notes.join(', '),
   };
